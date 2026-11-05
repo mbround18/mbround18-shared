@@ -18,6 +18,8 @@ mod start;
 pub mod types;
 mod validate;
 
+#[cfg(feature = "clap")]
+pub mod args;
 #[cfg(feature = "figment")]
 mod loader;
 #[cfg(feature = "figment")]

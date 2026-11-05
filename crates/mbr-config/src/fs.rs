@@ -71,6 +71,24 @@ impl FileReader for MemFs {
     }
 }
 
+impl<F: FileReader + ?Sized> FileReader for &F {
+    fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        (**self).read_to_string(path)
+    }
+}
+
+impl<F: FileReader + ?Sized> FileReader for std::sync::Arc<F> {
+    fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        (**self).read_to_string(path)
+    }
+}
+
+impl<F: FileReader + ?Sized> FileReader for Box<F> {
+    fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        (**self).read_to_string(path)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
