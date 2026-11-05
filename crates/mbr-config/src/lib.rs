@@ -8,12 +8,15 @@
 
 #![forbid(unsafe_code)]
 
+pub mod env;
 mod error;
 mod fs;
 mod lookup;
+mod resolver;
 mod validate;
 
 pub use error::{ConfigError, Result};
 pub use fs::{FileReader, MemFs, StdFs};
 pub use lookup::{Lookup, ProcessEnv};
+pub use resolver::{Resolver, Source};
 pub use validate::Validate;

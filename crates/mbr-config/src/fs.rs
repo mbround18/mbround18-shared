@@ -45,7 +45,8 @@ impl MemFs {
     /// Add a file with the given contents.
     #[must_use]
     pub fn with(mut self, path: impl Into<PathBuf>, contents: impl Into<String>) -> Self {
-        self.entries.insert(path.into(), Entry::File(contents.into()));
+        self.entries
+            .insert(path.into(), Entry::File(contents.into()));
         self
     }
 
@@ -61,7 +62,10 @@ impl FileReader for MemFs {
     fn read_to_string(&self, path: &Path) -> io::Result<String> {
         match self.entries.get(path) {
             Some(Entry::File(contents)) => Ok(contents.clone()),
-            Some(Entry::Dir) => Err(io::Error::new(io::ErrorKind::IsADirectory, "is a directory")),
+            Some(Entry::Dir) => Err(io::Error::new(
+                io::ErrorKind::IsADirectory,
+                "is a directory",
+            )),
             None => Err(io::Error::new(io::ErrorKind::NotFound, "no such file")),
         }
     }
@@ -85,7 +89,10 @@ mod tests {
 
     #[test]
     fn memfs_dir_is_a_directory() {
-        let err = MemFs::new().with_dir("/d").read_to_string(Path::new("/d")).unwrap_err();
+        let err = MemFs::new()
+            .with_dir("/d")
+            .read_to_string(Path::new("/d"))
+            .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::IsADirectory);
     }
 }

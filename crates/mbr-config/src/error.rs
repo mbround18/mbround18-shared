@@ -66,7 +66,10 @@ impl ConfigError {
 
     /// Build an [`ConfigError::Invalid`].
     pub fn invalid(field: impl Into<String>, reason: impl Into<String>) -> Self {
-        Self::Invalid { field: field.into(), reason: reason.into() }
+        Self::Invalid {
+            field: field.into(),
+            reason: reason.into(),
+        }
     }
 }
 
@@ -104,7 +107,10 @@ mod tests {
 
     #[test]
     fn decode_display_is_fixed_text() {
-        let text = ConfigError::Decode { name: "TOKEN".into() }.to_string();
+        let text = ConfigError::Decode {
+            name: "TOKEN".into(),
+        }
+        .to_string();
         assert_eq!(text, "TOKEN_BASE64 is not valid standard base64");
     }
 

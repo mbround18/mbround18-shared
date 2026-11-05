@@ -78,7 +78,10 @@ mod tests {
     const fn assert_send_sync<T: Send + Sync>() {}
 
     fn map() -> HashMap<String, String> {
-        HashMap::from([("A".to_string(), "1".to_string()), ("B".to_string(), "2".to_string())])
+        HashMap::from([
+            ("A".to_string(), "1".to_string()),
+            ("B".to_string(), "2".to_string()),
+        ])
     }
 
     #[test]
@@ -92,7 +95,10 @@ mod tests {
     fn hashmap_vars_returns_all_pairs() {
         let mut vars = Lookup::vars(&map());
         vars.sort();
-        assert_eq!(vars, vec![("A".into(), "1".into()), ("B".into(), "2".into())]);
+        assert_eq!(
+            vars,
+            vec![("A".into(), "1".into()), ("B".into(), "2".into())]
+        );
     }
 
     #[test]
