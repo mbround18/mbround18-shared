@@ -277,6 +277,8 @@ impl fmt::Display for OtlpProtocol {
 
 /// OpenTelemetry exporter settings. `From<OtelConfig> for mbr_telemetry::TelemetryConfig` is
 /// provided by `mbr-telemetry` (feature 004).
+// #[cfg(feature = "telemetry")]: the feature is reserved for that conversion; it adds no code here
+// yet so that services can enable it ahead of mbr-telemetry landing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct OtelConfig {

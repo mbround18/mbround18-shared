@@ -2,6 +2,9 @@
 
 > Shared Rust crates and TypeScript packages for mbround18 services. Pin git dependencies to a tag.
 
+## Crates
+- [mbr-config](crates/mbr-config/llms.md): Configuration for mbround18 services: secrets from `NAME` / `NAME_FILE` / `NAME_BASE64`, a layered TOML + env + CLI `Loader`, standard `clap` argument groups (listen, static files, telemetry, database, TLS), a `check-config` subcommand body and stable startup exit codes (`Exit`, `StartError`: 0 ok, 1 other, 2 config, 3 dependency). Features: `clap`, `dotenv`, `figment`, `telemetry`.
+
 ## Apps (reference wiring)
 - [example-service](apps/example-service/llms.md): Reference wiring of the mbround18-shared crates into one axum service.
 
