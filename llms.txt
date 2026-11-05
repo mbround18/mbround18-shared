@@ -1,0 +1,9 @@
+# mbround18-shared
+
+> Shared Rust crates and TypeScript packages for mbround18 services. Pin git dependencies to a tag.
+
+## Apps (reference wiring)
+- [example-service](apps/example-service/llms.md): Reference wiring of the mbround18-shared crates into one axum service.
+
+## Full reference
+- [llms-full.txt](llms-full.txt)

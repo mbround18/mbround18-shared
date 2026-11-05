@@ -1,0 +1,24 @@
+# mbround18-shared
+
+Shared Rust crates (`crates/mbr-*`) and TypeScript packages (`packages/@mbround18/*`) for mbround18 services: config, errors, health, telemetry, axum server hardening, auth (OIDC, OAuth, passkeys), storage (Postgres, Mongo, blobs, sealing, Redis), NATS JetStream events, Kubernetes, GraphQL, feature flags and MCP servers.
+
+Every crate follows the same shape: an agnostic core with a trait per external dependency, adapters behind cargo features, and an in-memory adapter for tests.
+
+## Adopt
+
+Point your assistant at [`llms.txt`](llms.txt) (one line per crate) or [`llms-full.txt`](llms-full.txt) (full reference), then pin a git tag:
+
+```toml
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
+```
+
+See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
+
+## Develop
+
+```bash
+make check   # fmt, clippy, tests, cargo-deny, llms.txt drift
+make help
+```
+
+Details in [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under MIT or Apache-2.0, at your option.

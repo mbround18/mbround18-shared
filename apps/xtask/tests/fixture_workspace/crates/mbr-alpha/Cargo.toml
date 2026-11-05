@@ -1,0 +1,9 @@
+[package]
+name = "mbr-alpha"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+postgres = []
+redis = []

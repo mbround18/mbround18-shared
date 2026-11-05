@@ -1,0 +1,50 @@
+# Contributing
+
+## Setup
+
+- `rustup` installs the pinned toolchain (1.99.1, edition 2024, `wasm32-unknown-unknown`) from `rust-toolchain.toml` on first `cargo` call.
+- `cargo install cargo-deny --locked`; optionally `cargo install cargo-sweep --locked` for `make gc`.
+- Node 24+ and pnpm (`corepack enable`; the version is pinned in `package.json`).
+- Docker for `make docker`.
+
+`make check` runs what CI runs for Rust. `make web-check` runs the TypeScript side.
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `crates/mbr-*` | Library crates. Agnostic core + adapters behind cargo features. |
+| `apps/*` | Binaries: `example-service` (reference wiring), `xtask` (repo automation), later `mbr-probe`. |
+| `packages/*` | TypeScript packages, `@mbround18/*` scope, pnpm workspace. |
+| `templates/` | Dockerfile, CI workflow and (later) k8s manifests for service repos to copy. |
+| `docs/guides/` | Anything an adopter must learn. `docs/research/` is the pattern inventory the specs came from. |
+| `specs/` | Spec-kit specifications, plans and task lists, one directory per feature. |
+
+## Governance
+
+`.specify/memory/constitution.md` is binding. In short: agnostic core + adapters; adoptable from `llms.txt` in one line; edition 2024 with `unsafe` forbidden, pedantic and nursery clippy at `-D warnings`; tests first and deterministic (inject `Clock` and `RandomSource`); tracing + `/healthz` + `/readyz` + graceful shutdown in every service.
+
+## Lints and policy files
+
+- `Cargo.toml` `[workspace.lints]`: `unsafe_code = forbid`, clippy `pedantic`/`nursery` warn, `correctness`/`suspicious` deny, `unwrap_used`/`expect_used` warn. CI sets `RUSTFLAGS=-D warnings`.
+- `clippy.toml` allows `unwrap`/`expect` inside `#[cfg(test)]`; integration tests under `tests/` add `#![allow(clippy::unwrap_used, clippy::expect_used)]` at the top.
+- `deny.toml` bans OpenSSL and native-tls, allows a fixed license list, denies yanked crates and unknown registries.
+- Errors are `thiserror` enums marked `#[non_exhaustive]` with a stable `code()`. Secrets are `secrecy::SecretString`.
+
+## Adding a crate
+
+1. `cargo new --lib crates/mbr-<name>`; inherit `version`, `edition`, `rust-version`, `license`, `repository`, `authors` from the workspace and set `[lints] workspace = true`.
+2. Core first, no adapters. Define the trait, ship `Memory<Thing>` and a `<thing>_conformance!` macro in the crate's testkit so adapters prove themselves.
+3. Adapters behind features (`postgres`, `nats`, …). Integration tests that need a container go behind the `integration` feature.
+4. Write `crates/mbr-<name>/llms.md` with the six sections (`Purpose`, `When not to use`, `Features`, `Environment`, `Wiring example`, `Test adapter`; see `specs/001-workspace-foundation/contracts/llms-fragment.md`). Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`; CI fails on drift.
+5. Add a `CHANGELOG.md` entry under `Unreleased`.
+
+## Hygiene
+
+`make build` runs `make gc` first: `cargo sweep --time $(GC_DAYS)` (default 14 days) and `docker builder prune --max-used-space $(GC_DOCKER_KEEP)` (default 40GB). Both are best-effort and never fail the build. Volumes, containers and images are never pruned by this repo.
+
+## Commits and releases
+
+- Every commit is signed. Small, atomic commits; one feature per PR.
+- Conventional-ish subjects: `feat(006): …`, `fix(mbr-config): …`, `docs: …`, `spec(NNN): …`.
+- Releases are git tags `vX.Y.Z` cut from `main` after moving `Unreleased` in `CHANGELOG.md` to the version heading. All crates share the workspace version.

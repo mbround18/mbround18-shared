@@ -1,0 +1,5 @@
+[package]
+name = "mbr-beta"
+version.workspace = true
+edition.workspace = true
+publish = false

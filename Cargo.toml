@@ -42,6 +42,8 @@ todo = "warn"
 module_name_repetitions = "allow"
 missing_errors_doc = "warn"
 missing_panics_doc = "warn"
+# Conflicts with rustc `unreachable_pub` inside private modules; the rustc lint wins.
+redundant_pub_crate = "allow"
 
 [profile.release]
 lto = "thin"
