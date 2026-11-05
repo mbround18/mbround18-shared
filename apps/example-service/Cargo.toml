@@ -10,6 +10,9 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+clap = { workspace = true }
+mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
+serde = { workspace = true }
 
 [lints]
 workspace = true

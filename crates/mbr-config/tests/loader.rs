@@ -198,3 +198,15 @@ fn prefix_is_normalised() {
     assert_eq!(Loader::new("APP_").prefix(), "APP_");
     assert_eq!(Loader::new("App__").prefix(), "APP_");
 }
+
+#[test]
+fn env_config_pointing_at_missing_file_is_an_error() {
+    let env = map(&[("APP_CONFIG", "/definitely/not/here.toml")]);
+    let err = Loader::new("APP")
+        .lookup(env)
+        .env()
+        .load::<Settings>()
+        .unwrap_err();
+    assert!(matches!(err, ConfigError::Parse { .. }), "{err:?}");
+    assert!(err.to_string().contains("not found"), "{err}");
+}

@@ -84,7 +84,7 @@ impl<L: Lookup> Loader<L> {
     }
 
     /// Enable the `PREFIX_SECTION__KEY` layer and, when no `file*()` was given, read
-    /// `<PREFIX>CONFIG` as an optional TOML path.
+    /// `<PREFIX>CONFIG` as a TOML path (unset: skipped; set but missing: `Parse`).
     #[must_use]
     pub const fn env(mut self) -> Self {
         self.env = true;
@@ -120,7 +120,9 @@ impl<L: Lookup> Loader<L> {
             self.env
                 .then(|| self.lookup.get(&format!("{}CONFIG", self.prefix)))
                 .flatten()
-                .map(|p| (PathBuf::from(p), false))
+                // The operator named the file, so it must exist: silently running on defaults
+                // because of a typo in `APP_CONFIG` is worse than failing to start.
+                .map(|p| (PathBuf::from(p), true))
         });
         if let Some((path, required)) = file {
             if path.is_file() {

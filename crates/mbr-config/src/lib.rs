@@ -21,7 +21,11 @@ mod validate;
 #[cfg(feature = "clap")]
 pub mod args;
 #[cfg(feature = "figment")]
+pub mod check_config;
+#[cfg(feature = "figment")]
 mod loader;
+#[cfg(feature = "figment")]
+pub use check_config::run_check_config;
 #[cfg(feature = "figment")]
 pub use loader::{Loader, LookupEnv};
 

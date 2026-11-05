@@ -15,7 +15,7 @@ Then `T::validate()`; its error is returned unchanged.
 
 `PREFIX_SECTION__KEY=value` → `section.key`. Rules: prefix stripped, remainder lowercased, `__` splits nesting, single `_` is kept inside a key (`APP_LISTEN__PORT` → `listen.port`; `APP_DATABASE__MAX_CONNECTIONS` → `database.max_connections`). Array indices via `__0` are not supported. Values are parsed by figment's `Value` coercion (`"9001"` → integer, `"true"` → bool).
 
-`Loader::new(prefix)` normalises the prefix: uppercase, trailing underscores collapsed to exactly one (`"app"`, `"APP_"`, `"app__"` → `"APP_"`). `<PREFIX>CONFIG` (e.g. `APP_CONFIG`) names an optional TOML path consulted when `.env()` is enabled and no `.file*()` was given.
+`Loader::new(prefix)` normalises the prefix: uppercase, trailing underscores collapsed to exactly one (`"app"`, `"APP_"`, `"app__"` → `"APP_"`). `<PREFIX>CONFIG` (e.g. `APP_CONFIG`) names a TOML path consulted when `.env()` is enabled and no `.file*()` was given. The variable is optional; once set, the file it names must exist (a typo must not silently run the service on defaults).
 
 ## Loader API
 
