@@ -12,11 +12,20 @@ pub mod env;
 mod error;
 mod fs;
 mod lookup;
+pub mod redact;
 mod resolver;
+mod start;
+pub mod types;
 mod validate;
+
+#[cfg(feature = "figment")]
+mod loader;
+#[cfg(feature = "figment")]
+pub use loader::{Loader, LookupEnv};
 
 pub use error::{ConfigError, Result};
 pub use fs::{FileReader, MemFs, StdFs};
 pub use lookup::{Lookup, ProcessEnv};
 pub use resolver::{Resolver, Source};
+pub use start::{Exit, StartError, StartResult};
 pub use validate::Validate;

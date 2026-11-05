@@ -346,6 +346,7 @@ dependencies = [
  "ipnet",
  "secrecy",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "toml 1.2.0+spec-1.1.0",

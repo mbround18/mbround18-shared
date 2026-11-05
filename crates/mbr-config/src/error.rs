@@ -36,9 +36,9 @@ pub enum ConfigError {
     #[cfg(feature = "figment")]
     #[error("configuration parse error: {source}")]
     Parse {
-        /// The figment error, whose `Display` names the key path and the layer.
+        /// The figment error, whose `Display` names the key path and the layer (boxed: it is large).
         #[source]
-        source: figment::Error,
+        source: Box<figment::Error>,
     },
     /// A value was present but rejected by validation or parsing.
     #[error("invalid configuration for {field}: {reason}")]

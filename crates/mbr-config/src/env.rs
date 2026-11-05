@@ -1,7 +1,7 @@
 //! Free functions over the process environment and the real filesystem.
 //!
 //! Each function is [`Resolver::from_lookup(ProcessEnv)`](crate::Resolver::from_lookup) with the
-//! same name; see the method docs for semantics. Prefer a [`Resolver`](crate::Resolver) in code
+//! same name; see the method docs for semantics. Prefer a [`Resolver`] in code
 //! you want to test.
 
 use std::str::FromStr;
