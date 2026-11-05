@@ -1,0 +1,46 @@
+[package]
+name = "mbr-config"
+description = "Secret resolution (NAME / NAME_FILE / NAME_BASE64), layered TOML + env + CLI config loading, standard clap argument groups and stable startup exit codes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["config", "secrets", "clap", "figment", "twelve-factor"]
+categories = ["config"]
+
+[features]
+default = []
+## Flattenable `clap::Args` groups (`ListenArgs`, `StaticDirArgs`, `OtelArgs`, `DatabaseArgs`, `TlsArgs`).
+clap = ["dep:clap"]
+## Layered `Loader` (defaults < TOML < prefixed env < CLI), `run_check_config` and `redact::to_toml`.
+figment = ["dep:figment", "dep:toml"]
+## Load a `.env` file once when a `Loader` is created (local development only).
+dotenv = ["dep:dotenvy", "figment"]
+## Placeholder: `From<OtelConfig> for mbr_telemetry::TelemetryConfig` is added by feature 004 (see specs/002-config/research.md R12).
+telemetry = []
+
+[dependencies]
+base64 = { workspace = true }
+humantime = { workspace = true }
+ipnet = { workspace = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+clap = { workspace = true, optional = true }
+dotenvy = { workspace = true, optional = true }
+figment = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+drain_timeout_secs = 10
+
+[listen]
+port = 9000
+
+[database]
+max_connections = 5

@@ -19,6 +19,15 @@ serde_json = "1.0"
 thiserror = "2.0"
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 tracing = "0.1"
+secrecy = { version = "0.10", features = ["serde"] }
+base64 = "0.23"
+figment = { version = "0.10", features = ["toml", "env"] }
+toml = "1"
+ipnet = { version = "2", features = ["serde"] }
+dotenvy = "0.15"
+humantime = "2"
+tempfile = "3"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }
