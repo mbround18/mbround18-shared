@@ -5,6 +5,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Relicensed the repository and every crate and package under Apache-2.0 only (was `MIT OR Apache-2.0`). `LICENSE` holds the Apache 2.0 text; `LICENSE-MIT` is removed.
+
 ### Security
 
 - `mbr-graphql-axum`: `POST` now rejects bodies that are not `application/json` or

@@ -45,4 +45,4 @@ export default { test: { server: { deps: { inline: [/@mbround18\//] } } } };
 
 ## License
 
-MIT OR Apache-2.0
+Apache-2.0. See [LICENSE](../../LICENSE).

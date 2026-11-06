@@ -1,6 +1,7 @@
 {
   "name": "mbround18-shared",
   "private": true,
+  "license": "Apache-2.0",
   "packageManager": "pnpm@12.4.2",
   "engines": {
     "node": ">=24"

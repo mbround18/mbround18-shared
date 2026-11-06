@@ -39,4 +39,4 @@ make check   # fmt, clippy, tests, cargo-deny, llms.txt drift
 make help
 ```
 
-Details in [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under MIT or Apache-2.0, at your option.
+Details in [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
