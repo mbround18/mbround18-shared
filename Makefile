@@ -10,7 +10,7 @@ BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 
-.PHONY: help build test lint fmt fmt-check deny doc check llms llms-check gc \
+.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc \
         web-install web-check docker templates-check
 
 help: ## List targets
@@ -49,6 +49,14 @@ templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.y
 		&& echo "templates-check: ok"
 
 check: fmt-check lint test deny llms-check templates-check ## Everything CI runs for Rust
+
+check-features: ## Compile the mbr-telemetry feature matrix (every transport alone and together)
+	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features
+	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http
+	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-grpc
+	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
+	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --no-default-features
+	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --features axum
 
 gc: ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \

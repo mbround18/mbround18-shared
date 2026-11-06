@@ -20,7 +20,8 @@ pub mod axum;
 #[cfg(feature = "metrics-text")]
 pub mod bridge;
 pub mod config;
-mod env;
+/// Variable names this crate reads; see [`env::PREFIXED_KEYS`].
+pub mod env;
 pub mod error;
 #[cfg(feature = "otlp")]
 mod exporters;
@@ -153,6 +154,14 @@ fn install_inner(config: &TelemetryConfig, strict: bool) -> Result<Guard> {
     EXPORTING.store(guard.exporting(), Ordering::Release);
 
     // Everything below reaches the console through the subscriber installed above.
+    for (variable, reason) in &config.invalid_endpoints {
+        tracing::warn!(
+            target: INIT_TARGET,
+            variable,
+            reason = %reason,
+            "endpoint is not a valid URL; export disabled"
+        );
+    }
     if let Some(e) = problem {
         tracing::warn!(
             target: INIT_TARGET,

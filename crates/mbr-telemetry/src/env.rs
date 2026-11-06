@@ -1,5 +1,7 @@
-//! Environment parsing for [`TelemetryConfig`]. One function per variable family; every parse
-//! problem is a `warn!` with target `mbr_telemetry::config` naming the variable, never the value.
+//! Environment parsing for [`TelemetryConfig`] and the variable names it reads.
+//!
+//! One function per variable family; every parse problem is a `warn!` with target
+//! `mbr_telemetry::config` naming the variable, never the value.
 
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -37,6 +39,18 @@ pub(crate) const P_LOG_FORMAT: &str = "LOG_FORMAT";
 pub(crate) const P_LOG_SINK: &str = "LOG_SINK";
 pub(crate) const P_ENV: &str = "ENV";
 pub(crate) const P_OTEL_REQUIRE_PRIVATE: &str = "OTEL_REQUIRE_PRIVATE";
+
+/// The prefixed keys this crate reads, without the prefix (`"LOG"` for `APP_LOG`).
+///
+/// Hand them to `mbr_config::Loader::env_ignore` so a `deny_unknown_fields` settings struct
+/// loaded under the same prefix does not reject them.
+pub const PREFIXED_KEYS: &[&str] = &[
+    P_LOG,
+    P_LOG_FORMAT,
+    P_LOG_SINK,
+    P_ENV,
+    P_OTEL_REQUIRE_PRIVATE,
+];
 
 /// Every key `from_lookup` touches, with `<P>` standing for the normalised prefix. Checked against
 /// `contracts/env-vars.md` by a unit test so the table and the code cannot drift.
@@ -383,6 +397,22 @@ mod tests {
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");
         assert_eq!(percent_decode("plain"), "plain");
+    }
+
+    /// The guide's table is a copy of the contract's; both must agree line for line.
+    #[test]
+    fn guide_table_matches_contract_table() {
+        let rows = |doc: &'static str| -> Vec<&'static str> {
+            doc.lines().filter(|l| l.starts_with('|')).collect()
+        };
+        let contract = rows(include_str!(
+            "../../../specs/004-telemetry/contracts/env-vars.md"
+        ));
+        let guide = rows(include_str!("../../../docs/guides/telemetry.md"));
+        assert_eq!(
+            guide, contract,
+            "docs/guides/telemetry.md env table drifted from the contract"
+        );
     }
 
     /// The contract table and `READ_KEYS` cannot drift: every variable in the table is read, and

@@ -73,6 +73,7 @@ fn run(cli: &Cli, loader: Loader) -> StartResult {
     Ok(())
 }
 ```
+`Loader::env_ignore(keys)` keeps listed `PREFIX_*` keys (named without the prefix) out of the settings merge; pass `mbr_telemetry::env::PREFIXED_KEYS` when mbr-telemetry reads the same prefix.
 
 ## Test adapter
 `HashMap<String, String>` implements `Lookup` and `MemFs::new().with(path, contents)` implements `FileReader`. Build `Resolver::from_lookup(&map).with_fs(&fs)` to test secret resolution, or `Loader::new("APP").lookup(map).file("tests/fixtures/x.toml").env().cli(&cli).load::<Settings>()` to test the full merge without touching the process environment. `check_config::check::<Settings, _>(loader)` returns the redacted TOML as a `String`.

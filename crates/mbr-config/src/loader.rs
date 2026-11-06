@@ -30,6 +30,7 @@ pub struct Loader<L: Lookup = ProcessEnv> {
     lookup: L,
     file: Option<(PathBuf, bool)>,
     env: bool,
+    env_ignore: Vec<String>,
     cli: Option<Value>,
 }
 
@@ -52,6 +53,7 @@ impl Loader<ProcessEnv> {
             lookup: ProcessEnv,
             file: None,
             env: false,
+            env_ignore: Vec::new(),
             cli: None,
         }
     }
@@ -65,6 +67,7 @@ impl<L: Lookup> Loader<L> {
             lookup,
             file: self.file,
             env: self.env,
+            env_ignore: self.env_ignore,
             cli: self.cli,
         }
     }
@@ -88,6 +91,21 @@ impl<L: Lookup> Loader<L> {
     #[must_use]
     pub const fn env(mut self) -> Self {
         self.env = true;
+        self
+    }
+
+    /// Prefixed keys the env layer must not map onto settings, named without the prefix
+    /// (`"LOG"` skips `APP_LOG`). Use it for variables another crate reads under the same prefix,
+    /// such as `mbr_telemetry::env::PREFIXED_KEYS`; `deny_unknown_fields` would otherwise reject
+    /// them. Matching is case-insensitive on the upper-cased key.
+    #[must_use]
+    pub fn env_ignore<I, S>(mut self, keys: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.env_ignore
+            .extend(keys.into_iter().map(|k| k.as_ref().to_ascii_uppercase()));
         self
     }
 
@@ -142,6 +160,7 @@ impl<L: Lookup> Loader<L> {
             figment = figment.merge(LookupEnv {
                 prefix: self.prefix.clone(),
                 lookup: &self.lookup,
+                ignore: self.env_ignore.clone(),
             });
         }
         if let Some(cli) = self.cli {
@@ -187,6 +206,8 @@ pub struct LookupEnv<L: Lookup> {
     pub prefix: String,
     /// The key/value source.
     pub lookup: L,
+    /// Upper-cased keys (without the prefix) to leave out; see [`Loader::env_ignore`].
+    pub ignore: Vec<String>,
 }
 
 impl<L: Lookup> LookupEnv<L> {
@@ -195,6 +216,7 @@ impl<L: Lookup> LookupEnv<L> {
         Self {
             prefix: normalise_prefix(prefix),
             lookup,
+            ignore: Vec::new(),
         }
     }
 }
@@ -210,7 +232,7 @@ impl<L: Lookup> Provider for LookupEnv<L> {
             let Some(rest) = key.strip_prefix(&self.prefix) else {
                 continue;
             };
-            if rest.is_empty() || rest == "CONFIG" {
+            if rest.is_empty() || rest == "CONFIG" || self.ignore.iter().any(|k| k == rest) {
                 continue;
             }
             let path: Vec<String> = rest.split("__").map(str::to_ascii_lowercase).collect();
@@ -268,6 +290,26 @@ mod tests {
 
     fn data(p: &LookupEnv<HashMap<String, String>>) -> Dict {
         p.data().unwrap().remove(&Profile::Default).unwrap()
+    }
+
+    #[test]
+    fn ignored_keys_are_skipped() {
+        let mut p = provider(
+            "APP",
+            &[
+                ("APP_LOG", "debug"),
+                ("APP_LOG_FORMAT", "json"),
+                ("APP_LOGGING", "x"),
+            ],
+        );
+        p.ignore = vec!["LOG".into(), "LOG_FORMAT".into()];
+        let d = data(&p);
+        assert!(get(&d, &["log"]).is_none());
+        assert!(get(&d, &["log_format"]).is_none());
+        assert!(
+            get(&d, &["logging"]).is_some(),
+            "only exact keys are ignored"
+        );
     }
 
     #[test]

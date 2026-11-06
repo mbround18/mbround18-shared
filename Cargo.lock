@@ -714,11 +714,13 @@ dependencies = [
  "mbr-config",
  "mbr-errors",
  "mbr-health",
+ "mbr-telemetry",
  "mbr-testkit-http",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
