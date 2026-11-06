@@ -1,34 +1,33 @@
 [package]
 name = "mbr-k8s-auth"
-description = "Kubernetes in-cluster identity: projected service-account tokens and TokenReview verification"
+description = "Kubernetes in-cluster identity: projected service-account tokens, user impersonation and file-backed secret keys"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-keywords = ["kubernetes", "service-account", "tokenreview", "auth"]
+keywords = ["kubernetes", "service-account", "impersonation", "auth"]
 categories = ["authentication"]
 
 [features]
 default = []
 
 [dependencies]
+http = { workspace = true }
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-auth-jwt = { path = "../mbr-auth-jwt", version = "0.1.0", default-features = false }
 mbr-config = { path = "../mbr-config", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
-reqwest = { workspace = true, features = ["json"] }
 secrecy = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "time", "fs"] }
+tower = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
-
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0" }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros"] }
 
 [package.metadata.docs.rs]
 all-features = true

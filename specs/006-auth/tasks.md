@@ -222,12 +222,12 @@ description: "Task list for 006-auth: authentication & authorization crates"
 
 ### Tests for User Story 6
 
-- [ ] T074 [P] [US6] Write `crates/mbr-k8s-auth/tests/token_cell.rs` (temp file; `FakeClock`-driven re-read interval; redacted `Debug`; missing file → `K8sAuthError::Unavailable`) and `crates/mbr-k8s-auth/tests/impersonate.rs` (tower `Service` wrapper; headers from `ImpersonationConfig::from_identity`; group prefix; no principal → `Forbidden` without upstream call; headers `set_sensitive`) (fails until T075)
+- [x] T074 [P] [US6] Write `crates/mbr-k8s-auth/tests/token_cell.rs` (temp file; `FakeClock`-driven re-read interval; redacted `Debug`; missing file → `K8sAuthError::Unavailable`) and `crates/mbr-k8s-auth/tests/impersonate.rs` (tower `Service` wrapper; headers from `ImpersonationConfig::from_identity`; group prefix; no principal → `Forbidden` without upstream call; headers `set_sensitive`) (fails until T075)
 
 ### Implementation for User Story 6
 
-- [ ] T075 [US6] Implement `crates/mbr-k8s-auth/src/{token_cell.rs,sa_token.rs,impersonate.rs,secret_key.rs,error.rs}` (`TokenCell::{from_path,get}`, `ServiceAccountToken::default_path()`, `ImpersonationConfig { user_from: UserId|Email|Subject, group_prefix, extra_groups }`, `ImpersonationLayer`, `get_secret_key(lookup, name) -> SecretBox<[u8; 32]>` honouring `NAME_FILE` mode 0400 check, `K8sAuthError`) (depends on T014; makes T074 green)
-- [ ] T076 [US6] Document kube-rs integration (wrapping `kube::Client`'s `Service`) in `crates/mbr-k8s-auth/README.md` with a compile-tested doc example behind feature `kube-example` (depends on T075)
+- [x] T075 [US6] Implement `crates/mbr-k8s-auth/src/{token_cell.rs,sa_token.rs,impersonate.rs,secret_key.rs,error.rs}` (`TokenCell::{from_path,get}`, `ServiceAccountToken::default_path()`, `ImpersonationConfig { user_from: UserId|Email|Subject, group_prefix, extra_groups }`, `ImpersonationLayer`, `get_secret_key(lookup, name) -> SecretBox<[u8; 32]>` honouring `NAME_FILE` mode 0400 check, `K8sAuthError`) (depends on T014; makes T074 green)
+- [x] T076 [US6] Document kube-rs integration (wrapping `kube::Client`'s `Service`) in `crates/mbr-k8s-auth/README.md` with a compile-tested doc example behind feature `kube-example` (depends on T075)
 
 **Checkpoint**: fathom's `kubeauth.rs` and slam's `libs/kube` can be replaced
 

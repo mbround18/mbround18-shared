@@ -3028,16 +3028,17 @@ dependencies = [
 name = "mbr-k8s-auth"
 version = "0.1.0"
 dependencies = [
+ "http",
  "mbr-auth-core",
- "mbr-auth-jwt",
+ "mbr-auth-testkit",
  "mbr-config",
  "mbr-testkit",
- "reqwest",
  "secrecy",
- "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tower",
  "tracing",
 ]
 
