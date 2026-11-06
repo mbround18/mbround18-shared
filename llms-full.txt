@@ -1177,9 +1177,9 @@ Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `ku
 - `client` (default): `client()`, `is_in_cluster()`, `is_in_cluster_with()`, `KubeClient::builder()` (`.context()`, `.namespace()`, `.lookup()`, `.finish()`), `LazyClient` (const `new()`, `with_init(f)`, `get()`; a failed init is retried), and the `Error::Kube` variant. Without it the crate is `PodEnv` plus `Error`.
 - `controller`: `watch::reflect_into` (a reflector that sets a 003 `Readiness` flag after its first full list), `controller::run_controller` / `ControllerRun` (reconcile span, one `warn` per failure, graceful shutdown on SIGTERM), `default_error_policy`, and `finalizer::{ensure, remove, reconcile_with}`.
 - `crd`: CRD YAML output and a `--print-crds` clap group (in progress).
-- `flux`: typed `Kustomization` / `HelmRelease` views (in progress).
+- `flux`: `flux::{Kustomization, HelmRelease}` (kube `Resource`s for `Api<T>`), `FluxStatus`, `SourceRef`, and the `FluxObject` trait (`ready_condition()`, `is_ready()`: `Ready=True` for the current generation). Untyped fields are kept in `extra`.
 - `leader`: Lease-based leader election (in progress).
-- `events`: Kubernetes Event recorder (in progress).
+- `events`: `recorder::Events` (`new(client, controller)` takes `reportingInstance` from `POD_NAME`; `from_lookup`, `with_instance`; `normal` / `warning(&ObjectReference, reason, note)`). A failed publish is logged at `debug` and never returned.
 - `testkit`: `mock_client(handler)` and `MockApiServer` with a `PatchLog`.
 - `integration`: tests against a throwaway kind cluster (`make kind-integration`).
 

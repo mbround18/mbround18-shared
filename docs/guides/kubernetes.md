@@ -223,3 +223,57 @@ attempt logs one `warn` (`watch failed`). An RBAC denial therefore shows up as a
 becomes ready plus a steady stream of 403 warnings.
 
 Dropping the stream stops the background task that waits for the sync.
+
+## Reading Flux state
+
+The `flux` feature adds read-only views of Flux's `Kustomization`
+(`kustomize.toolkit.fluxcd.io/v1`) and `HelmRelease` (`helm.toolkit.fluxcd.io/v2`). They work
+with `kube::Api` like any built-in type. No CRD is generated for them because Flux owns these
+resources.
+
+```rust
+use kube::Api;
+use mbr_kube::flux::{FluxObject, Kustomization};
+
+let ks = Api::<Kustomization>::namespaced(client, "flux-system").get("roanoke").await?;
+if !ks.is_ready() {
+    let why = ks.ready_condition().map(|c| c.message.clone()).unwrap_or_default();
+    tracing::warn!(%why, "cluster config not reconciled yet");
+}
+let revision = ks.status.as_ref().and_then(|s| s.last_applied_revision.as_deref());
+```
+
+- The typed fields are the ones services act on: `path`, `sourceRef`, `interval`, `suspend`,
+  and the `HelmRelease` `chart` and `values`. Status types `conditions`, `lastAppliedRevision`
+  and `observedGeneration`. Every other field lands in `extra`, so it survives a round trip.
+- `is_ready()` means `Ready=True` for the current generation. A `Ready=True` whose
+  `observedGeneration` is older than `metadata.generation` counts as not ready, because Flux has
+  not caught up with the spec change yet.
+- The service account needs `get`/`list` on `kustomizations.kustomize.toolkit.fluxcd.io` or
+  `helmreleases.helm.toolkit.fluxcd.io`. The template grants neither by default.
+
+## Emitting events
+
+The `events` feature adds `recorder::Events`, which writes `events.k8s.io/v1` Events that show up
+in `kubectl describe` and `kubectl events`.
+
+```rust
+use mbr_kube::recorder::Events;
+
+let events = Events::new(client, "example-controller"); // reportingInstance = $POD_NAME
+events.normal(&obj.object_ref(&()), "Reconciled", "applied 3 children").await;
+events.warning(&obj.object_ref(&()), "ReconcileFailed", err.to_string()).await;
+```
+
+- Events are diagnostics, not control flow. A failed publish (RBAC, API down) is logged at
+  `debug` as `kubernetes event not published` and dropped, so `normal` and `warning` return
+  nothing.
+- `reportingInstance` is `POD_NAME` when `PodEnv` resolves, otherwise kube falls back to the
+  controller name. `Events::from_lookup(client, controller, &lookup)` reads it from a test
+  lookup, and `Events::with_instance` sets it explicitly.
+- Use `PascalCase` reasons: `Reconciled`, `ReconcileFailed`, `FinalizerAdded`, `Cleanup`. The
+  Event's `action` is the reason. A repeat of the same event becomes a series (a PATCH that
+  bumps the count) rather than a new object.
+- RBAC: `create` and `patch` on `events.events.k8s.io`.
+- Never put secrets in a note. Event objects are readable by anyone who can `get` events in the
+  namespace.
