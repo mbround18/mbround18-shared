@@ -1,4 +1,5 @@
-//! The login journey through the example router, in memory, against the `FakeProvider`.
+//! The login journey through the example router, in memory, against the `FakeProvider` and a
+//! `SoftAuthenticator`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
@@ -7,18 +8,165 @@ use axum::body::Body;
 use example_service::{app_with_auth, auth};
 use http::header::LOCATION;
 use http::{Request, StatusCode};
-use mbr_auth_testkit::{ClaimsBuilder, FakeProvider, SessionJar, SystemClock};
+use mbr_auth_passkeys::PasskeyConfig;
+use mbr_auth_passkeys::proto::{CreationChallengeResponse, RequestChallengeResponse};
+use mbr_auth_testkit::{
+    ClaimsBuilder, FakeProvider, SessionJar, SoftAuthenticator, SoftAuthenticatorOptions,
+    SystemClock,
+};
 use mbr_health::Readiness;
-use serde_json::Value;
+use serde_json::{Value, json};
 use url::Url;
 
 const ORIGIN: &str = "https://app.example";
 const ISSUER: &str = "https://idp.example/realms/demo";
 
+fn origin() -> Url {
+    Url::parse(ORIGIN).unwrap()
+}
+
+fn passkeys() -> PasskeyConfig {
+    PasskeyConfig::builder(origin())
+        .finish()
+        .expect("passkey config")
+}
+
 fn fixture() -> (FakeProvider, axum::Router) {
     let fake = FakeProvider::new(Url::parse(ISSUER).unwrap(), Arc::new(SystemClock));
-    let state = auth::state(fake.clone(), Url::parse(ORIGIN).unwrap()).expect("auth state");
+    let state = auth::state(Some(fake.clone()), Some(passkeys()), origin()).expect("auth state");
     (fake, app_with_auth(Readiness::flags(&[]), &state))
+}
+
+fn body(res: &http::Response<bytes::Bytes>) -> Value {
+    serde_json::from_slice(res.body()).unwrap()
+}
+
+async fn login(fake: &FakeProvider, app: &axum::Router, sub: &str, code: &str) -> SessionJar {
+    let mut jar = SessionJar::new();
+    let started = jar.get(app, "/auth/login?return_to=/app").await;
+    assert_eq!(started.status(), StatusCode::SEE_OTHER);
+    let state = location(&started)
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .unwrap()
+        .1
+        .into_owned();
+    fake.stage_code(
+        code,
+        ClaimsBuilder::new(sub)
+            .email(&format!("{sub}@example.com"))
+            .build(),
+    );
+    let back = jar
+        .get(app, &format!("/auth/callback?code={code}&state={state}"))
+        .await;
+    assert_eq!(back.status(), StatusCode::SEE_OTHER, "{:?}", back.body());
+    jar
+}
+
+async fn register(
+    app: &axum::Router,
+    jar: &mut SessionJar,
+    authn: &mut SoftAuthenticator,
+) -> Value {
+    let started = jar
+        .post_json(app, "/auth/passkeys/register/start", &json!({}))
+        .await;
+    assert_eq!(started.status(), StatusCode::OK, "{:?}", started.body());
+    let start = body(&started);
+    let options: CreationChallengeResponse =
+        serde_json::from_value(json!({"publicKey": start["publicKey"]})).unwrap();
+    let credential = authn.register(&origin(), &options);
+    let finished = jar
+        .post_json(
+            app,
+            "/auth/passkeys/register/finish",
+            &json!({"challengeId": start["challengeId"], "nickname": "laptop", "credential": credential}),
+        )
+        .await;
+    assert_eq!(
+        finished.status(),
+        StatusCode::CREATED,
+        "{:?}",
+        finished.body()
+    );
+    body(&finished)
+}
+
+async fn passkey_login(
+    app: &axum::Router,
+    jar: &mut SessionJar,
+    authn: &mut SoftAuthenticator,
+) -> http::Response<bytes::Bytes> {
+    let started = jar
+        .post_json(app, "/auth/passkeys/login/start", &json!({}))
+        .await;
+    assert_eq!(started.status(), StatusCode::OK, "{:?}", started.body());
+    let start = body(&started);
+    let options: RequestChallengeResponse =
+        serde_json::from_value(json!({"publicKey": start["publicKey"]})).unwrap();
+    let credential = authn.authenticate(&origin(), &options);
+    jar.post_json(
+        app,
+        "/auth/passkeys/login/finish",
+        &json!({"challengeId": start["challengeId"], "credential": credential}),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn passkey_registration_then_passkey_only_sign_in() {
+    let (fake, app) = fixture();
+    let mut jar = login(&fake, &app, "bob", "code-2").await;
+    let mut authn = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(42));
+
+    let registered = register(&app, &mut jar, &mut authn).await;
+    assert_eq!(registered["credential"]["nickname"], "laptop");
+    assert_eq!(registered["recoveryCodes"].as_array().unwrap().len(), 10);
+
+    let mut req = Request::post("/auth/logout").body(Body::empty()).unwrap();
+    *req.headers_mut() = jar.headers();
+    assert_eq!(jar.send(&app, req).await.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        jar.get(&app, "/api/me").await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let res = passkey_login(&app, &mut jar, &mut authn).await;
+    assert_eq!(res.status(), StatusCode::OK, "{:?}", res.body());
+    assert_eq!(body(&res)["provider"], "passkey");
+    let me = jar.get(&app, "/api/me").await;
+    assert_eq!(me.status(), StatusCode::OK);
+    assert_eq!(body(&me)["userId"], format!("{ISSUER}#bob"));
+    assert_eq!(body(&me)["email"], "bob@example.com");
+}
+
+#[tokio::test]
+async fn passkey_only_deployment_has_no_oidc_login() {
+    let state = auth::state(None::<FakeProvider>, Some(passkeys()), origin()).expect("auth state");
+    let app = app_with_auth(Readiness::flags(&[]), &state);
+    let mut jar = SessionJar::new();
+
+    let res = jar.get(&app, "/auth/login").await;
+    assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body(&res)["code"], "provider_unavailable");
+
+    let res = jar.get(&app, "/api/me").await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body(&res)["loginUrl"], "/auth/passkeys/login/start");
+
+    // Without a session or a Set-Cookie there is nothing to limit by: no ConnectInfo in memory,
+    // so the sign-in rate limit keys to None and lets the request through.
+    let res = jar
+        .post_json(&app, "/auth/passkeys/login/start", &json!({}))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK, "{:?}", res.body());
+}
+
+#[tokio::test]
+async fn neither_login_nor_passkeys_is_a_config_error() {
+    let err = auth::state(None::<FakeProvider>, None, origin()).expect_err("must fail");
+    assert!(err.to_string().contains("provider"), "{err}");
 }
 
 fn location(res: &http::Response<bytes::Bytes>) -> Url {
@@ -105,6 +253,42 @@ async fn login_journey() {
 
     let res = jar.get(&app, "/api/me").await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn passkeys_enabled_without_public_origin_is_a_config_error() {
+    struct OnlyPasskeys;
+    impl mbr_config::Lookup for OnlyPasskeys {
+        fn get(&self, key: &str) -> Option<String> {
+            (key == auth::PASSKEYS_ENABLED).then(|| "true".to_owned())
+        }
+        fn vars(&self) -> Vec<(String, String)> {
+            vec![(auth::PASSKEYS_ENABLED.to_owned(), "true".to_owned())]
+        }
+    }
+    let err = auth::from_env(&OnlyPasskeys).await.expect_err("must fail");
+    assert!(err.to_string().contains("PUBLIC_ORIGIN"), "{err}");
+}
+
+#[tokio::test]
+async fn passkeys_only_from_env_builds_a_state() {
+    struct PasskeysOnly;
+    impl mbr_config::Lookup for PasskeysOnly {
+        fn get(&self, key: &str) -> Option<String> {
+            match key {
+                auth::PASSKEYS_ENABLED => Some("1".to_owned()),
+                auth::PUBLIC_ORIGIN => Some(ORIGIN.to_owned()),
+                "PASSKEY_RP_NAME" => Some("Example".to_owned()),
+                _ => None,
+            }
+        }
+        fn vars(&self) -> Vec<(String, String)> {
+            Vec::new()
+        }
+    }
+    let state = auth::from_env(&PasskeysOnly).await.unwrap().expect("state");
+    assert!(state.provider.is_none());
+    assert!(state.has_passkeys());
 }
 
 #[tokio::test]

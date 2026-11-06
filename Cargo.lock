@@ -1625,6 +1625,7 @@ dependencies = [
  "mbr-auth-axum",
  "mbr-auth-core",
  "mbr-auth-oidc",
+ "mbr-auth-passkeys",
  "mbr-auth-testkit",
  "mbr-config",
  "mbr-errors",

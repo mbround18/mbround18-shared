@@ -12,9 +12,10 @@ publish = false
 [dependencies]
 axum = { workspace = true }
 clap = { workspace = true }
-mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false }
+mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys"] }
 mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
 mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
+mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
 mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
 mbr-errors = { path = "../../crates/mbr-errors", features = ["axum"] }
 mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
@@ -30,7 +31,7 @@ tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http"] }
+mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys"] }
 mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
 http = { workspace = true }
 bytes = { workspace = true }

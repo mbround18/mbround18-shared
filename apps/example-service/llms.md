@@ -1,5 +1,5 @@
 ## Purpose
-Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional OIDC login via `mbr-auth-oidc` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ## When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -18,9 +18,11 @@ None.
 | `APP_*__*` | | Any `Settings` key, e.g. `APP_LISTEN__PORT=9000`, `APP_DRAIN_TIMEOUT_SECS=30`. |
 | `OTEL_*`, `APP_LOG`, `APP_LOG_FORMAT` | | Telemetry (`mbr-telemetry`). |
 | `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Optional database; see mbr-config. |
-| `OIDC_ISSUER` | unset | Turns login on. Discovery runs at startup; an unreachable issuer is exit 3. |
-| `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI and CSRF origin. |
+| `OIDC_ISSUER` | unset | Turns OIDC login on. Discovery runs at startup; an unreachable issuer is exit 3. |
+| `PASSKEYS_ENABLED` | unset | `1`/`true` turns passkey registration and sign-in on (`/auth/passkeys/*`, `/auth/recovery*`). Without `OIDC_ISSUER` the service is passkey-only: `/auth/login` is 503 and 401 bodies point at `/auth/passkeys/login/start`. |
+| `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` or `PASSKEYS_ENABLED` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI, CSRF origin and the passkey relying-party origin. |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (`_FILE`), `OIDC_SCOPES`, ... | see mbr-auth-oidc | Client registration (`OidcConfig::from_env`). |
+| `PASSKEY_RP_ID`, `PASSKEY_RP_NAME`, `PASSKEY_CHALLENGE_TTL_SECS`, `PASSKEY_DANGER_UV_PREFERRED` | see mbr-auth-passkeys | Relying party (`PasskeyConfig::from_env`); defaults derive from `PUBLIC_ORIGIN`. |
 
 ## Wiring example
 ```rust
@@ -59,4 +61,4 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 ```
 
 ## Test adapter
-None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar}` (login → `/api/me` → CSRF-gated logout); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
+None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.

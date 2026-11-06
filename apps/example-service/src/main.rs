@@ -43,7 +43,8 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     // Routes: API, then hardening layers around everything, then the SPA as the fallback.
     let readiness = Readiness::flags(&["synced"]);
     readiness.set("synced", true); // a real service flips this after its first sync
-    // Login is optional: `OIDC_ISSUER` + `PUBLIC_ORIGIN` turn on `/auth/*`, `/api/me` and CSRF.
+    // Login is optional: `OIDC_ISSUER` and/or `PASSKEYS_ENABLED` (+ `PUBLIC_ORIGIN`) turn on
+    // `/auth/*`, `/api/me`, CSRF and the sign-in rate limit.
     let auth = example_service::auth::from_env(&mbr_config::ProcessEnv).await?;
     let api = auth.as_ref().map_or_else(example_service::api, |auth| {
         example_service::auth::with_auth(example_service::api(), auth)
@@ -70,7 +71,12 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         } else {
             "none"
         },
-        if auth.is_some() { "oidc" } else { "off" },
+        match &auth {
+            Some(a) if a.provider.is_some() && a.has_passkeys() => "oidc+passkeys",
+            Some(a) if a.has_passkeys() => "passkeys",
+            Some(_) => "oidc",
+            None => "off",
+        },
     );
 
     let opts = ServeOptions::default()
