@@ -1,0 +1,52 @@
+[package]
+name = "mbr-events-nats"
+description = "NATS JetStream adapter for mbr-events-core: TLS-by-default connection manager, publisher, durable pull consumers, stream provisioning, KV leases and switches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["nats", "jetstream", "events", "messaging"]
+categories = ["asynchronous"]
+
+[features]
+default = []
+## `NatsArgs`, a flattenable `clap::Args` group over the `NATS_*` variables.
+clap = ["dep:clap"]
+## `Bus::Memory` fallback and `MemoryKv` (re-exports `mbr-events-core/mem`).
+mem = ["mbr-events-core/mem"]
+## Testcontainers-backed tests (run with `make test-integration`).
+integration = []
+
+[dependencies]
+arc-swap = { workspace = true }
+async-nats = { workspace = true }
+bytes = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, optional = true }
+futures = { workspace = true }
+humantime = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-events-core = { path = "../mbr-events-core", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0", features = ["integration"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

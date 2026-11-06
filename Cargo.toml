@@ -65,7 +65,7 @@ mime_guess = "2"
 percent-encoding = "2"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 url = "2.5"
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
 insta = "1"
 # Auth (006). mbr-auth-oidc and mbr-auth-oauth speak OIDC/OAuth by hand over the workspace reqwest.
 jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto", "use_pem"] }
@@ -96,6 +96,11 @@ hex = "0.4"
 aws-sigv4 = "1"
 aws-credential-types = "1"
 quick-xml = "0.42"
+# 008 events. async-nats pulls rustls via ring; openssl stays banned in deny.toml.
+async-nats = "0.52"
+arc-swap = "1"
+tokio-util = { version = "0.7", default-features = false }
+nkeys = "0.4"
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }

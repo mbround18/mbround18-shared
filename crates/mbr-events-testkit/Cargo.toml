@@ -1,0 +1,44 @@
+[package]
+name = "mbr-events-testkit"
+description = "Conformance suites, scripted handlers, replay logs and a NATS testcontainer for mbr-events adapters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["testing", "conformance", "nats", "testcontainers"]
+categories = ["development-tools::testing"]
+
+[features]
+default = []
+## `containers::nats()` and the `NatsContainer` auth variants (needs Docker).
+integration = ["dep:testcontainers", "dep:nkeys", "dep:mbr-events-nats", "dep:tempfile"]
+
+[dependencies]
+bytes = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+mbr-events-core = { path = "../mbr-events-core", version = "0.1.0", features = ["mem"] }
+mbr-events-nats = { path = "../mbr-events-nats", version = "0.1.0", optional = true }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+nkeys = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true, optional = true }
+testcontainers = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

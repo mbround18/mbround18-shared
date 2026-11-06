@@ -1,0 +1,49 @@
+[package]
+name = "mbr-events-outbox"
+description = "Transactional outbox on mbr-store-postgres: enqueue inside your sqlx transaction, relay with FOR UPDATE SKIP LOCKED"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["outbox", "postgres", "events", "sqlx"]
+categories = ["database", "asynchronous"]
+
+[features]
+default = []
+## Testcontainers-backed Postgres tests (run with `make test-integration`).
+integration = []
+
+[dependencies]
+bytes = { workspace = true }
+chrono = { workspace = true }
+humantime = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-events-core = { path = "../mbr-events-core", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-store-core = { path = "../mbr-store-core", version = "0.1.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[build-dependencies]
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", default-features = false }
+
+[dev-dependencies]
+mbr-events-core = { path = "../mbr-events-core", version = "0.1.0", features = ["mem"] }
+mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0" }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
