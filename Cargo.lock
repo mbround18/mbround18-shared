@@ -2729,6 +2729,7 @@ dependencies = [
  "bytes",
  "http",
  "mbr-auth-core",
+ "mbr-auth-jwt",
  "mbr-auth-oauth",
  "mbr-auth-oidc",
  "mbr-auth-passkeys",

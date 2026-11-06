@@ -1,5 +1,5 @@
 //! Axum adapter for `mbr-auth-core`: `__Host-` cookies, the CSRF layer, session extractors,
-//! `/auth/*` routes and one-line store wiring.
+//! bearer-token and API-key credentials, `/auth/*` routes and one-line store wiring.
 //!
 //! See `specs/006-auth/data-model.md` §5 and `contracts/http-routes.md`.
 //!
@@ -29,6 +29,7 @@
 
 #![forbid(unsafe_code)]
 
+mod bearer;
 mod cookie;
 mod error;
 mod extract;
@@ -38,6 +39,10 @@ mod state;
 #[cfg(feature = "tower-sessions")]
 pub mod tower_sessions;
 
+pub use bearer::{
+    ApiKeyResolver, BearerClaims, BearerLayer, BearerService, Credential, DynApiKeyResolver,
+    SharedApiKeyResolver, bearer_token,
+};
 pub use cookie::{CookieConfig, SameSite, cookie_value};
 pub use error::{AuthRejection, no_store};
 pub use extract::{ManagementUser, OptionalUser, SessionUser};

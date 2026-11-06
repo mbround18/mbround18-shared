@@ -32,6 +32,7 @@ axum = { workspace = true }
 http = { workspace = true }
 secrecy = { workspace = true }
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false, features = ["mem"] }
+mbr-auth-jwt = { path = "../mbr-auth-jwt", version = "0.1.0", default-features = false }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"] }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 serde = { workspace = true }

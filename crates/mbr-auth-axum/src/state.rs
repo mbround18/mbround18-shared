@@ -11,6 +11,7 @@ use mbr_auth_core::{
 use mbr_testkit::{Clock, OsRandom, RandomSource, SystemClock};
 use url::Url;
 
+use crate::bearer::{ApiKeyResolver, SharedApiKeyResolver};
 use crate::cookie::{CookieConfig, SameSite};
 #[cfg(feature = "passkeys")]
 use mbr_auth_core::{PasskeyStore, RecoveryCodeStore};
@@ -108,6 +109,8 @@ pub struct AuthState {
     pub clock: Arc<dyn Clock>,
     /// Randomness for state, nonce and PKCE.
     pub rng: Arc<dyn RandomSource>,
+    /// API-key lookup for `Credential` and `PrincipalLayer`, when `.api_keys(..)` was configured.
+    pub api_keys: Option<SharedApiKeyResolver>,
     /// Passkey ceremonies, when `.passkeys(..)` was configured.
     #[cfg(feature = "passkeys")]
     pub passkeys: Option<Arc<Ceremonies>>,
@@ -122,6 +125,7 @@ impl std::fmt::Debug for AuthState {
             .field("csrf", &self.csrf)
             .field("routes", &self.routes)
             .field("passkeys", &self.has_passkeys())
+            .field("api_keys", &self.api_keys.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -140,6 +144,7 @@ impl AuthState {
             routes: RoutePaths::default(),
             clock: None,
             rng: None,
+            api_keys: None,
             #[cfg(feature = "passkeys")]
             passkeys: None,
             #[cfg(feature = "passkeys")]
@@ -241,6 +246,7 @@ pub struct AuthStateBuilder {
     routes: RoutePaths,
     clock: Option<Arc<dyn Clock>>,
     rng: Option<Arc<dyn RandomSource>>,
+    api_keys: Option<SharedApiKeyResolver>,
     #[cfg(feature = "passkeys")]
     passkeys: Option<PasskeyConfig>,
     #[cfg(feature = "passkeys")]
@@ -257,6 +263,13 @@ impl AuthStateBuilder {
     /// An already shared provider.
     pub fn shared_provider(mut self, provider: SharedProvider) -> Self {
         self.provider = Some(provider);
+        self
+    }
+
+    /// Accept `Authorization: Bearer <api key>` through `resolver` (see
+    /// [`crate::Credential`]).
+    pub fn api_keys(mut self, resolver: impl ApiKeyResolver) -> Self {
+        self.api_keys = Some(Arc::new(resolver));
         self
     }
 
@@ -460,6 +473,7 @@ impl AuthStateBuilder {
             routes: self.routes,
             clock,
             rng,
+            api_keys: self.api_keys,
             #[cfg(feature = "passkeys")]
             passkeys,
             sweeper: Arc::new(sweeper),

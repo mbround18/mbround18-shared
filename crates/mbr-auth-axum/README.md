@@ -9,6 +9,33 @@ mbr-auth-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
 
+## Machine clients
+
+Browsers carry a cookie; machines carry `Authorization: Bearer …`. Two tools cover both kinds:
+
+- **`BearerLayer`** wraps routes that accept OAuth access tokens (MCP servers, service-to-service
+  APIs). It verifies every request through `mbr_auth_jwt::AccessTokenVerifier`, exposes
+  `BearerClaims` to handlers and sets `CurrentPrincipal` to `Principal::Bearer`. Failures follow
+  RFC 6750 / 9728: 401 `unauthenticated` or `invalid_token` and 403 `insufficient_scope`, each with
+  `WWW-Authenticate: Bearer resource_metadata="…"`; 502 `upstream_unavailable` while the issuer's
+  JWKS is unreachable and no keys are cached.
+- **`Credential`** is an extractor for routes that take either a session cookie or an API key.
+  `Authorization: Bearer <key>` wins over the cookie and is resolved through the `ApiKeyResolver`
+  registered with `AuthState::builder(..).api_keys(..)`. Unknown keys get a 401 without a
+  `loginUrl`; a resolver that reports `AuthError::Upstream` gets a 502. `PrincipalLayer` resolves
+  API keys the same way and never rejects.
+
+```rust
+let verifier = Arc::new(AccessTokenVerifier::new(
+    AccessTokenConfig::new(issuer, resource).required_scopes(["mcp"]),
+    jwks_cache,
+    clock,
+)?);
+let mcp = Router::new()
+    .route("/mcp", post(handle_mcp))
+    .layer(BearerLayer::new(verifier));
+```
+
 ## Lifecycle
 
 `AuthState::builder(..).finish()` starts one background sweeper per state when called inside a

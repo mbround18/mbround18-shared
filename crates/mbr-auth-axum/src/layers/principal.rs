@@ -12,6 +12,7 @@ use http::Request;
 use mbr_auth_core::Identity;
 use tower::{Layer, Service};
 
+use crate::bearer::{bearer_token, resolve_api_key};
 use crate::extract::resolve_session;
 use crate::state::AuthState;
 
@@ -27,6 +28,8 @@ pub enum Principal {
     Session(Identity),
     /// A machine client with an API key.
     ApiKey(ApiKeyId),
+    /// A machine client with a verified OAuth access token (see `BearerLayer`).
+    Bearer(Arc<mbr_auth_jwt::AccessClaims>),
     /// Nobody we know.
     Anonymous,
 }
@@ -38,6 +41,7 @@ impl Principal {
         match self {
             Self::Session(identity) => identity.user_id().to_string(),
             Self::ApiKey(key) => key.0.clone(),
+            Self::Bearer(claims) => claims.subject.clone(),
             Self::Anonymous => "anonymous".to_owned(),
         }
     }
@@ -54,6 +58,10 @@ impl Principal {
 pub struct CurrentPrincipal(pub Arc<Principal>);
 
 /// Inserts [`CurrentPrincipal`] into every request. Never rejects.
+///
+/// An `Authorization: Bearer` header is resolved through the configured `ApiKeyResolver` when
+/// there is one; otherwise the session cookie is consulted. Unknown or failing credentials are
+/// `Anonymous`.
 #[derive(Clone, Debug)]
 pub struct PrincipalLayer {
     state: AuthState,
@@ -105,12 +113,23 @@ where
         Box::pin(async move {
             let (mut parts, body) = req.into_parts();
             if parts.extensions.get::<CurrentPrincipal>().is_none() {
-                let principal = match resolve_session(&state, &mut parts).await {
-                    Ok(Some(session)) => Principal::Session(session.identity.clone()),
-                    Ok(None) => Principal::Anonymous,
-                    Err(e) => {
-                        tracing::warn!(target: "mbr_auth", error = %e, "session lookup failed; treating as anonymous");
-                        Principal::Anonymous
+                let principal = if state.api_keys.is_some() && bearer_token(&parts).is_some() {
+                    match resolve_api_key(&state, &mut parts).await {
+                        Ok(Some(id)) => Principal::ApiKey(id),
+                        Ok(None) => Principal::Anonymous,
+                        Err(e) => {
+                            tracing::warn!(target: "mbr_auth", error = %e, "api key lookup failed; treating as anonymous");
+                            Principal::Anonymous
+                        }
+                    }
+                } else {
+                    match resolve_session(&state, &mut parts).await {
+                        Ok(Some(session)) => Principal::Session(session.identity.clone()),
+                        Ok(None) => Principal::Anonymous,
+                        Err(e) => {
+                            tracing::warn!(target: "mbr_auth", error = %e, "session lookup failed; treating as anonymous");
+                            Principal::Anonymous
+                        }
                     }
                 };
                 parts
