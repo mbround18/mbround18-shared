@@ -13,24 +13,29 @@ categories = ["development-tools::testing"]
 [features]
 default = []
 ## Shared testcontainers helpers: `postgres()`, `mongo()`, `redis()`, `minio()`.
-integration = ["dep:testcontainers", "dep:testcontainers-modules", "dep:secrecy"]
+integration = ["dep:testcontainers", "dep:testcontainers-modules", "dep:secrecy", "dep:thiserror"]
 
 [dependencies]
 bytes = { workspace = true }
+chrono = { workspace = true }
+url = { workspace = true }
 futures = { workspace = true }
 mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0", features = ["mem"] }
 mbr-cache-redis = { path = "../mbr-cache-redis", version = "0.1.0", features = ["mem"] }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
 mbr-store-core = { path = "../mbr-store-core", version = "0.1.0", features = ["mem"] }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 secrecy = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 testcontainers = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 testcontainers-modules = { workspace = true, optional = true }
-tokio = { workspace = true, features = ["sync", "time", "rt"] }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "net"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+secrecy = { workspace = true }
 
 [package.metadata.docs.rs]
 all-features = true

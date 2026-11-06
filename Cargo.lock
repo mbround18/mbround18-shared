@@ -3459,13 +3459,20 @@ name = "mbr-blob-core"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "chrono",
  "futures",
+ "hex",
+ "http",
  "mbr-errors",
  "mbr-health",
+ "mbr-store-testkit",
  "mbr-testkit",
  "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
  "url",
 ]
 
@@ -3521,6 +3528,7 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "hex",
+ "http",
  "mbr-config",
  "mbr-errors",
  "mbr-health",
@@ -3744,8 +3752,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
+ "chrono",
  "futures",
+ "http",
  "mbr-errors",
+ "mbr-store-testkit",
  "mbr-testkit",
  "serde",
  "serde_json",
@@ -3811,9 +3822,11 @@ name = "mbr-store-testkit"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "chrono",
  "futures",
  "mbr-blob-core",
  "mbr-cache-redis",
+ "mbr-health",
  "mbr-store-core",
  "mbr-testkit",
  "secrecy",
@@ -3821,7 +3834,9 @@ dependencies = [
  "serde_json",
  "testcontainers",
  "testcontainers-modules",
+ "thiserror 2.0.21",
  "tokio",
+ "url",
 ]
 
 [[package]]

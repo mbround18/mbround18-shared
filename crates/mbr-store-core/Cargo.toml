@@ -13,21 +13,23 @@ categories = ["database"]
 [features]
 default = []
 ## In-memory `MemoryKv` and `MemoryJobQueue` for tests and local development.
-mem = ["dep:tokio"]
+mem = []
 
 [dependencies]
 base64 = { workspace = true }
+chrono = { workspace = true }
 bytes = { workspace = true }
 futures = { workspace = true }
+http = { workspace = true }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true, features = ["sync", "time"] }
 uuid = { workspace = true, features = ["v4", "serde"] }
 
 [dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
 tokio = { workspace = true, features = ["rt", "macros"] }
 
 [package.metadata.docs.rs]

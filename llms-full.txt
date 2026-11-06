@@ -517,25 +517,46 @@ Sign fixtures with `hmac::Hmac<sha2::Sha256>` over the body and put `sha256=<hex
 ## mbr-blob-core (0.1.0)
 
 ### Purpose
-Object-storage port: BlobKey, Body, BlobStore and Presign traits, BlobError, Prefixed and an in-memory store. Implementation in progress (feature 007).
+Object-storage port shared by `mbr-blob-s3` and `mbr-blob-fs`: `BlobKey` (validated, no leading `/`, `//`, `..`, control bytes, 1024 bytes max), `Body` (bytes or a stream with an optional size hint), the `BlobStore` trait (`put` with `PutOptions { content_type, cache_control, if_none_match }`, `get`, `get_range`, `head`, `delete`, `list(prefix, continuation)`, `copy`, `delete_prefix`), the `Presign` trait (`presign_get`, `presign_put`, `upload_ticket` with `UploadConstraints`), `BlobError` with `is_retryable()` and `scrub_url` (signatures never reach logs), `Prefixed<S>` for per-tenant key scoping and `DynBlobStore` for object-safe use.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not implement `BlobStore` over the AWS SDK or `object_store` here; this crate has no HTTP client. Adapters live in `mbr-blob-s3`/`mbr-blob-fs`.
+- Do not use `MemoryBlobStore` outside tests; `memory://` presigned URLs are not fetchable.
+- Do not build keys by string concatenation across tenants; wrap the store in `Prefixed::new(store, "tenants/<id>")` so listing and `delete_prefix` cannot escape.
+- Do not log a presigned URL or a `BlobError` with `{:?}` before `scrub_url`; the `Display` form is already scrubbed.
 
 ### Features
-- `mem`: `MemoryBlobStore` with `memory://` presigned URLs for tests.
-- `errors`: `From<BlobError> for mbr_errors::ApiError`.
+- `mem`: `MemoryBlobStore` (SHA-256 ETags, `max_size` to exercise `TooLarge`, `memory://` presigned URLs with a fake signature so scrubbing is tested).
+- `errors`: `From<BlobError> for mbr_errors::ApiError` (`NotFound` 404, `AlreadyExists` 409, `TooLarge` 413, `InvalidKey` 400, `Unavailable` 503, else 500).
 
 ### Environment
-None yet.
+None; adapters read `S3_*` or `BLOB_DIR` themselves.
 
 ### Wiring example
 ```rust
-// use mbr_blob_core::*;  (see specs/007-storage/quickstart.md)
+use std::time::Duration;
+use bytes::Bytes;
+use mbr_blob_core::{BlobKey, BlobStore, Body, MemoryBlobStore, Prefixed, Presign, PutOptions, UploadConstraints};
+
+async fn demo() -> mbr_blob_core::Result<()> {
+    let inner = MemoryBlobStore::new();                 // swap for S3Store / FsStore in production
+    let store = Prefixed::new(inner, "tenants/acme")?;  // keys below are relative to the tenant
+    let key = BlobKey::new("docs/readme.md")?;
+    let meta = store
+        .put(&key, Body::bytes(Bytes::from_static(b"# hi")), PutOptions { content_type: Some("text/markdown".into()), ..Default::default() })
+        .await?;
+    assert_eq!(meta.size, 4);
+
+    let ticket = store
+        .upload_ticket(&key, Duration::from_secs(300), UploadConstraints { max_size: Some(10 << 20), content_type: Some("text/markdown".into()) })
+        .await?;                                        // ticket.url / ticket.method / ticket.headers for the browser
+    tracing::info!(url = %mbr_blob_core::scrub_url(ticket.url.as_str()), "issued upload ticket");
+    Ok(())
+}
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+`MemoryBlobStore::new()` (feature `mem`) implements `BlobStore`, `Presign` and `HealthCheck`; `MemoryBlobStore::with_clock(Arc<dyn Clock>)` pins presign expiries and `max_size(n)` forces `TooLarge`. Every adapter runs `mbr_store_testkit::blob_store_conformance!` (15 rows: round-trips, ranges, paged listing, copy, prefix deletion, 20 MiB streaming, key rejection before I/O, health) and `presign_conformance!` (3 rows incl. signature scrubbing).
 
 
 ## mbr-blob-fs (0.1.0)
@@ -588,27 +609,52 @@ See `mbr-store-testkit` conformance suites once implemented.
 ## mbr-cache-redis (0.1.0)
 
 ### Purpose
-Cache port with Redis adapter: namespaced keys, TTL get/set, get_or_compute with a lock, exclusive locks and FIFO queues. Implementation in progress (feature 007).
+Cache port plus Redis adapter. `KeyNamespace::new(service)` makes every physical key `<service>:<area>:<id>` (locks `<service>:lock:<id>`, queues `<service>:queue:<name>`) and rejects bad names before I/O. The `Cache` trait gives `get`/`set` with a mandatory TTL, `delete`, single-flight `get_or_compute` (a `compute:<area>:<id>` lock for 10 s, waiters poll every 25 ms and compute themselves if the holder vanishes), `try_lock` returning a compare-and-delete `LockGuard`, and FIFO `queue_push`/`queue_pop` with timeout. `CacheError` maps to 503 `unavailable`, 400 `invalid_key` or 500 `internal`; a poisoned (undeserialisable) value is deleted and reported as `Serde`. Every adapter implements `HealthCheck`.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not use a cache as the source of truth; `Unavailable` is retryable by design and callers must fall back to the store.
+- Do not use `queue_*` for durable work; it is a Redis list without acknowledgements. Use NATS JetStream or `mbr-store-postgres` jobs when a message must survive a crash.
+- Do not connect to Redis over plaintext off-loopback; the `redis` adapter requires TLS unless `danger_plaintext` is set at runtime.
+- Do not hold a `LockGuard` across an `await` longer than its TTL; release it explicitly and check the `bool` (false means the lock had already expired and someone else may hold it).
 
 ### Features
-- `redis`: `RedisCache` over `redis::aio::ConnectionManager` (TLS required outside loopback).
-- `mem`: `MemoryCache` driven by a `Clock` for tests.
+- `redis`: `RedisCache` over one `redis::aio::ConnectionManager` (TLS required outside loopback, degraded health on reconnect).
+- `mem`: `MemoryCache<C: Clock>` with the same semantics for tests and local development.
 - `errors`: `From<CacheError> for mbr_errors::ApiError`.
 - `integration`: Testcontainers-backed Redis tests (run with `make test-integration`).
 
 ### Environment
-None yet.
+| Variable | Default | Meaning |
+|---|---|---|
+| `REDIS_URL` | required by the `redis` adapter | `rediss://` or loopback `redis://`; read through `mbr-config` as a secret |
+| `REDIS_DANGER_PLAINTEXT` | `false` | Allow `redis://` to a non-loopback host |
 
 ### Wiring example
 ```rust
-// use mbr_cache_redis::*;  (see specs/007-storage/quickstart.md)
+use std::time::Duration;
+use mbr_cache_redis::{Cache, MemoryCache};
+use mbr_testkit::SystemClock;
+
+async fn demo() -> mbr_cache_redis::Result<()> {
+    let cache = MemoryCache::new("billing", SystemClock)?;          // RedisCache::connect(&cfg).await? in production
+    let ttl = Duration::from_secs(60);
+    let plan: String = cache
+        .get_or_compute("plan", "customer-42", ttl, || async { Ok::<_, mbr_cache_redis::CacheError>("pro".to_owned()) })
+        .await?;                                                        // one computation under contention
+    assert_eq!(plan, "pro");
+    if let Some(guard) = cache.try_lock("nightly-rollup", Duration::from_secs(30)).await? {
+        // do the work exactly once across replicas
+        let _released = guard.release().await?;
+    }
+    cache.queue_push("emails", &"welcome:42".to_owned()).await?;
+    let next: Option<String> = cache.queue_pop("emails", Duration::from_millis(500)).await?;
+    assert_eq!(next.as_deref(), Some("welcome:42"));
+    Ok(())
+}
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+`MemoryCache::new(service, FakeClock)` (feature `mem`) expires values and locks against the fake clock and exposes `raw`/`set_raw`/`lock_held` to plant poisoned values or inspect locks. `mbr_store_testkit::cache_conformance!(|| async { (cache, clock) })` runs 11 rows: round-trip, miss, TTL, delete, single-flight under 10 tasks, error propagation releasing the lock, exclusive locks, compare-and-delete release, FIFO queue with timeout, poisoned value, key validation.
 
 
 ## mbr-config (0.1.0)
@@ -1075,24 +1121,47 @@ Point `StaticSite::new` at a `tempfile::tempdir()` holding `index.html` (and wha
 ## mbr-store-core (0.1.0)
 
 ### Purpose
-Storage-agnostic core: StoreError, keyset Cursor/Page/Limit, KvStore and JobQueue traits. Implementation in progress (feature 007).
+Driver-free storage core shared by every `mbr-store-*` adapter: `StoreError` (`NotFound`, `Conflict`, `InvalidCursor`, `Unavailable`, `Config`, `Other`) with `code()`/`is_retryable()` and an `ApiError` mapping; opaque keyset paging (`Cursor::encode`/`decode`, `Keyset`, `Limit`, `Page { items, next_cursor }`); the `KvStore<V>` port (`put` with optional TTL, `get`, `delete`, `list_prefix` paged by cursor) and the `JobQueue<P>` port (`enqueue` with `run_at`, `claim(kind, lease)` with `SKIP LOCKED` semantics, `complete`, `fail` with `Backoff`). Adapters in `mbr-store-postgres` and `mbr-store-mongo` re-export these so import paths stay stable.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not implement `KvStore`/`JobQueue` over a driver here; this crate never links a database client. Put adapters in their own `mbr-store-<backend>` crate and run the `mbr-store-testkit` suites.
+- Do not use `MemoryKv`/`MemoryJobQueue` in production; they are process-local fakes driven by an injected `Clock`.
+- Do not hand `Cursor` strings to users as stable identifiers; they encode the keyset and a version byte and are rejected as `InvalidCursor` after a schema change.
 
 ### Features
-- `mem`: In-memory `MemoryKv` and `MemoryJobQueue` for tests and local development.
+- `mem`: `MemoryKv<V, C: Clock>` and `MemoryJobQueue<P, C: Clock>`, cloneable handles over one shared state, for tests and local development.
 
 ### Environment
-None yet.
+None; adapters read `DatabaseConfig` from `mbr-config`.
 
 ### Wiring example
 ```rust
-// use mbr_store_core::*;  (see specs/007-storage/quickstart.md)
+use std::time::Duration;
+use mbr_store_core::{JobQueue, KvStore, Limit, MemoryJobQueue, MemoryKv, Backoff};
+use mbr_testkit::SystemClock;
+
+async fn demo() -> mbr_store_core::Result<()> {
+    let kv = MemoryKv::<serde_json::Value, _>::new(SystemClock);
+    kv.put("tenant/42", serde_json::json!({"plan": "pro"}), Some(Duration::from_secs(3600))).await?;
+    let page = kv.list_prefix("tenant/", Limit { value: 100 }, None).await?; // page.next_cursor continues
+    assert_eq!(page.items.len(), 1);
+
+    let jobs = MemoryJobQueue::<serde_json::Value, _>::new(SystemClock);
+    let id = jobs.enqueue("email", serde_json::json!({"to": "a@example.com"}), None).await?;
+    if let Some(job) = jobs.claim("email", Duration::from_secs(30)).await? {
+        match send(&job.payload).await {
+            Ok(()) => jobs.complete(job.id).await?,
+            Err(e) => jobs.fail(job.id, &e.to_string(), Backoff::default()).await?,
+        }
+    }
+    let _ = id;
+    Ok(())
+}
+# async fn send(_: &serde_json::Value) -> Result<(), std::io::Error> { Ok(()) }
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+`MemoryKv` and `MemoryJobQueue` (feature `mem`) take a `FakeClock`, so TTL expiry, lease expiry and backoff are asserted by advancing time. `mbr_store_testkit::kv_conformance!` and `job_queue_conformance!` run the same rows against any adapter; `tests/cursor.rs` covers cursor round-trips and every `InvalidCursor` rejection.
 
 
 ## mbr-store-mongo (0.1.0)
@@ -1149,24 +1218,47 @@ See `mbr-store-testkit` conformance suites once implemented.
 ## mbr-store-testkit (0.1.0)
 
 ### Purpose
-Conformance suites and container helpers for BlobStore, Presign, Cache, KvStore and JobQueue implementations. Implementation in progress (feature 007).
+One conformance suite per storage port, so every adapter is tested against the same contract: `blob_store_conformance!`, `presign_conformance!`, `cache_conformance!`, `kv_conformance!` and `job_queue_conformance!` each expand to a module with one `#[tokio::test]` per contract row (append `, ignore` for container-backed callers). The same rows are available as `pub async fn *_suite(factory)` under `conformance::{blob, presign, cache, kv, jobs}`. Deterministic helpers: `bytes(n, seed)`, `stream_of(bytes, chunk)` and re-exported `FakeClock`, `FakeRandom`, `Clock`, `SystemClock`.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not add this crate to `[dependencies]`; it is a dev-dependency (`mbr-store-testkit = { ..., features = ["integration"] }` under `[dev-dependencies]`).
+- Do not skip failing rows by filtering the suite; fix the adapter, or if the contract is wrong, change `specs/007-storage/contracts/*.md` and the suite in the same commit.
+- Do not call the container helpers outside a tokio runtime or hold them in a `static`; they are `Arc`s whose last drop removes the container.
 
 ### Features
-- `integration`: Shared testcontainers helpers: `postgres()`, `mongo()`, `redis()`, `minio()`.
+- `integration`: Shared testcontainers helpers under `containers`: `postgres()` (postgres:16-alpine, database `mbr_test`, NOLOGIN role `app` with grants), `mongo()` (mongo:7, database `mbr_test`), `redis()` (redis:7-alpine) and `minio()` (an S3-compatible RustFS server with static credentials and the reserved bucket `mbr-test`). URLs are `SecretString`, hosts are loopback, `Debug` never prints credentials.
 
 ### Environment
-None yet.
+| Variable | Default | Meaning |
+|---|---|---|
+| `DOCKER_HOST` | unix socket | Where `testcontainers` finds the daemon (feature `integration` only) |
 
 ### Wiring example
 ```rust
-// use mbr_store_testkit::*;  (see specs/007-storage/quickstart.md)
+// tests/mem_conformance.rs of an adapter crate
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+use mbr_store_testkit::FakeClock;
+
+mbr_store_testkit::blob_store_conformance!(|| async { my_crate::MyBlobStore::new_for_test() });
+mbr_store_testkit::presign_conformance!(|| async { my_crate::MyBlobStore::new_for_test() });
+mbr_store_testkit::cache_conformance!(|| async {
+    let clock = FakeClock::epoch();
+    (my_crate::MyCache::new("svc", clock.clone()).unwrap(), clock)
+});
+
+// tests/redis_integration.rs, compiled only with --features integration, run by `make test-integration`
+#[cfg(feature = "integration")]
+mbr_store_testkit::cache_conformance!(
+    || async {
+        let redis = mbr_store_testkit::containers::redis().await.expect("docker");
+        (my_crate::RedisCache::connect_url(&redis.url).await.unwrap(), FakeClock::epoch())
+    },
+    ignore
+);
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+This crate is the test adapter. Its own tests run the suites against the memory adapters in `mbr-store-core`, `mbr-blob-core` and `mbr-cache-redis`, and `tests/containers.rs` (`#[ignore]`) proves every helper starts on loopback, is shared while held and redacts credentials.
 
 
 ## mbr-telemetry (0.1.0)
