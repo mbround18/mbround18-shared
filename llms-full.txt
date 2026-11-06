@@ -1132,24 +1132,43 @@ let app = Router::new().route("/api/flags", get(handler)).layer(FlagsLayer::new(
 ## mbr-gen (0.1.0)
 
 ### Purpose
-mbr-gen (in progress, spec 013).
+The project generator engine behind `mbr`. A `ProjectSpec { name, kind: Kind, with: BTreeSet<Capability>, license, versions: Versions { rust, node, pnpm }, mbr: MbrSource, date, pin_toolchain }` is checked by `spec.validate()` (name rules via `validate_name`; capabilities against `Capability::allowed_for(kind)`, giving `Error::Incompatible` with the allowed list; `outbox` adds `postgres` and `nats`; `Kind::Web` adds `web`). `render(&TemplateSet, &spec) -> Vec<Rendered { dest, bytes, owner }>` runs the minijinja templates (`TemplateSet::embedded()` compiled in, or `TemplateSet::from_dir(dir)` with its `set.toml`). `plan_new(dir, &rendered, force)` gives a `FilePlan` of `create`/`overwrite` rows (a non-empty target without `force` is an error); `apply(dir, &plan, &rendered, take, &mut manifest)` writes atomically and records the SHA-256 of each generator-owned file. `Manifest` is `mbr.toml` (`load`, `save`, `to_toml`, `spec()`, `project.template_set` from `manifest::template_set_id(revision)`). `plan_sync(dir, &manifest, &rendered)` classifies every file as `unchanged`, `update` (generator-owned, unedited), `conflict` (generator-owned, edited), `new` or `user`; `FilePlan::changes()` counts the non-unchanged rows. `adopt` re-records hashes as the files are now. `add(dir, &manifest, cap, &set) -> Addition { spec, plan, rendered, manifest }` turns on one capability, merging into user-owned `Cargo.toml` and `compose.yaml` in place (`edit`: keys and services added, none removed) and keeping any other edited file.
 
 ### When not to use
-Not yet usable.
+- Do not use it for terminal output, prompts or network access: it does none. `apps/mbr` owns the CLI, toolchain detection and version resolution.
+- Do not edit a generated project's user-owned files through it after `new`; only `add` merges, and only `Cargo.toml` and `compose.yaml`.
+- Do not change rendered output without bumping `revision` in `templates/set.toml`; `sync` uses it to say the project is behind.
 
 ### Features
-None yet.
+None. Templates live in `templates/` (`common/`, `kind/<kind>/`, `cap/<cap>/`) and are embedded with `include_dir`. Each `[[file]]` in `set.toml` has `src` (`.j2` renders, else verbatim; a trailing `/` takes a tree), `dest`, `when` (a minijinja expression over `render::context(&spec)`), `owner` (`generator` or `user`) and `replace` (placeholder to template, for files shared verbatim with the repo's `templates/`, guarded by `tests/shared_templates.rs`).
 
 ### Environment
-None.
+None. The generation date is `spec.date`, so output is reproducible.
 
 ### Wiring example
 ```rust
-// in progress
+use mbr_gen::{Capability, Kind, Manifest, ProjectSpec, TemplateSet, add, apply, plan_new, plan_sync, render};
+
+let set = TemplateSet::embedded()?;
+let spec = ProjectSpec { name: "roanoke".into(), kind: Kind::Service, with: [Capability::Postgres].into(), ..base }.validate()?;
+let rendered = render(&set, &spec)?;
+let plan = plan_new(&dir, &rendered, false)?;
+for row in &plan.files { println!("{row}"); }            // `create  Cargo.toml  1.2 KiB`
+let mut manifest = Manifest::new(&spec, set.revision);
+apply(&dir, &plan, &rendered, &[], &mut manifest)?;
+manifest.save(&dir)?;
+
+// Later: sync against today's templates.
+let manifest = Manifest::load(&dir)?;
+let plan = plan_sync(&dir, &manifest, &render(&set, &manifest.spec()?)?)?;
+println!("{} changes", plan.changes());
+
+// Turn on a capability.
+let a = add(&dir, &manifest, Capability::Nats, &set)?;
 ```
 
 ### Test adapter
-None yet.
+None needed: every function takes the target directory, so tests use `tempfile::tempdir()`. `ProjectSpec.date` and `Versions` are plain values, so snapshots (`tests/snapshots`) are stable. `TemplateSet::from_dir` on a copied, edited template tree exercises `sync` against a newer template revision.
 
 
 ## mbr-github-app (0.1.0)
@@ -2922,6 +2941,39 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 
 ### Test adapter
 None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
+
+
+## mbr (0.1.0)
+
+### Purpose
+The `mbr` binary: a project generator and toolchain doctor whose subcommands are also MCP tools (via `mbr-mcp-clap`). `mbr new NAME --kind KIND [--with CAP,...]` generates a project (`--dry-run`, `--force`, `--git`, `--pin-toolchain`, `--prefer-lts`, `--strict`, `--offline`, `--mbr-source crates-io|git|git=URL@TAG|path=DIR`, `--templates DIR`, `--date YYYY-MM-DD`, `--license mit|apache-2.0|bsd-3-clause`). `mbr add CAP [--dir D] [--dry-run]` turns on a capability. `mbr sync [--dir D] [--apply] [--take PATH]... [--adopt] [--templates DIR]` compares with today's templates. `mbr upgrade [--dir D] [--apply] [--prefer-lts]` moves `rust-version`, the `mbr-*` tags, the Node engine and `packageManager` to the system's versions, showing a unified diff. `mbr doctor [--json] [--strict] [--offline] [--rust-max-behind N]` reports each tool. `mbr mcp serve|install|uninstall` serves or registers it. Exit codes: 0 ok, 1 failure, 2 usage, 3 `--strict` with a toolchain warning.
+
+### When not to use
+- Do not use it to install or switch toolchains; it reports and targets versions only.
+- Do not depend on it as a library: the reusable parts are `mbr-gen`, `mbr-toolchain` and `mbr-mcp-clap`.
+
+### Features
+- `integration`: enables `tests/generated.rs`, which generates every kind and runs its `make check` (`make test-integration`).
+
+### Environment
+| Variable | Effect |
+|---|---|
+| `MBR_RUST_MAX_BEHIND` | `doctor --rust-max-behind` (default 3) |
+| `XDG_CACHE_HOME` | release-data cache at `<cache>/mbr/feeds` |
+| `CLAUDE_CONFIG_PATH` | config file `mcp install --target claude` edits |
+| `MCP_READ_ONLY=1` | `mcp serve` lists only read-only tools (`doctor`) |
+
+### Wiring example
+```sh
+mbr doctor --offline
+mbr new roanoke --kind service --with postgres,nats,auth,k8s --dry-run
+mbr new roanoke --kind service --with postgres,nats,auth,k8s && cd roanoke && make check
+mbr add redis && mbr sync && mbr upgrade
+mbr mcp install            # registers `mbr mcp serve` with Claude
+```
+
+### Test adapter
+Tests drive the built binary (`env!("CARGO_BIN_EXE_mbr")`) in a temp dir with `--offline` and `--date`. `mbr-mcp-testkit::FakeBin` puts fake `rustc`/`cargo` on `PATH` for `doctor`; `StdioClient::spawn_command` drives `mbr mcp serve`; `CLAUDE_CONFIG_PATH` points `mcp install` at a temp file.
 
 
 ## mbr-probe (0.1.0)

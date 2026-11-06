@@ -14,6 +14,7 @@ mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.
 
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
 Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
+Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
 
 The TypeScript packages ship source (no build step) and install from the same git tag:
 

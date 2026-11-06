@@ -447,11 +447,11 @@
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T057 [P] Write `docs/guides/generator.md` (FR-017): install, kinds, capabilities and compatibility, the toolchain policy table, `--prefer-lts`/`--strict`, `sync`/`add`/`upgrade` and ownership, MCP registration, and wiring `mbr-mcp-clap` into any CLI (link the contract).
-- [ ] T058 [P] Write `llms.md` and `README.md` for `crates/mbr-gen` and `apps/mbr`, then run `make llms`.
+- [x] T057 [P] Write `docs/guides/generator.md` (FR-017): install, kinds, capabilities and compatibility, the toolchain policy table, `--prefer-lts`/`--strict`, `sync`/`add`/`upgrade` and ownership, MCP registration, and wiring `mbr-mcp-clap` into any CLI (link the contract).
+- [x] T058 [P] Write `llms.md` and `README.md` for `crates/mbr-gen` and `apps/mbr`, then run `make llms`.
   - Add the README crate table rows, a `CONTRIBUTING.md` layout row for `apps/mbr` and the templates, and a CHANGELOG `### Added` entry.
-- [ ] T059 Run `make doc` (rustdoc `-D warnings`) and `make deps-check`. Confirm that `mbr-toolchain` without `fetch` has no `reqwest` (`cargo tree -p mbr-toolchain -e normal | grep -q reqwest` fails), and add that assertion to `make deps-check`.
-- [ ] T060 Run the batch-end gate: `make check`, `make test-integration` (includes T039), and the quickstart.md steps 1–5 by hand. Record SC-003 timings (`mbr doctor --offline` wall time) and any deviations in Notes.
+- [x] T059 Run `make doc` (rustdoc `-D warnings`) and `make deps-check`. Confirm that `mbr-toolchain` without `fetch` has no `reqwest` (`cargo tree -p mbr-toolchain -e normal | grep -q reqwest` fails), and add that assertion to `make deps-check`.
+- [x] T060 Run the batch-end gate: `make check`, `make test-integration` (includes T039), and the quickstart.md steps 1–5 by hand. Record SC-003 timings (`mbr doctor --offline` wall time) and any deviations in Notes.
 
 ---
 
@@ -547,3 +547,7 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T053:** `upgrade` edits only user-owned pins: root `Cargo.toml` (`rust-version`, the `mbr-*` `tag` for the default git source or `version` for crates-io; a path or custom git source is left alone) and `mbr.toml`. In `package.json` it replaces only the `engines.node` and `packageManager` value text rather than re-serialising with `serde_json` `preserve_order`, so the file's formatting is kept exactly. Generator-owned files that carry versions (`Dockerfile`, `ci.yml`, `rust-toolchain.toml`) are moved by the follow-up `mbr sync --apply`, which the output prints as `next:`. `upgrade` has no `--strict` (not in the contract); warnings are printed. `sync --adopt` conflicts with `--apply`/`--take`. The N+1 fixture in `tests/maintain.rs` copies the embedded templates and bumps `revision` 1 → 2.
   - **T054/T056:** `Mcp(McpArgs)` was already wired in `main.rs` (US2); the annotations live in `cli::bridge()`, which `main` uses. `doctor` is read-only + idempotent; the rest keep the defaults. The install test points `CLAUDE_CONFIG_PATH` at a temp file. The `new` call passes `date` as well, so the plan is reproducible.
   - **T055:** the table columns are tool, version, source and message. The long `missing …; install:` messages go last, so they don't widen the other columns. JSON goes to stdout as `[{tool,version,status,message,source}]`, and the same rows are the structured MCP output under `tools`. A missing *required* tool (rustc, cargo) counts as a warning for `--strict`; missing optional tools do not. `tests/doctor.rs` (added beyond the plan) covers the JSON fields, `--strict` exit 3 and `MBR_RUST_MAX_BEHIND`. Its `PATH` holds only fake rustc/cargo and a `bash` symlink, so it never sees the host's tools.
+  - **T057:** `docs/guides/generator.md` lists the kinds that exist (`service`, `web`, `lib`, `cli`, `mcp`, `operator`); `templates/kind/core` is the service domain crate, not a kind. The README Adopt section links the guide.
+  - **T058:** `apps/mbr/llms.md` is picked up by `xtask llms` as an `apps/*` fragment, so it appears in `llms.txt`.
+  - **T059:** the `reqwest` assertion was added to `make deps-check` with mbr-toolchain (eb820fb). `make doc` was failing on a 007 broken intra-doc link (`migrate!` in `mbr-store-postgres/src/macros.rs`); fixed separately in 3abc4c8.
+  - **T060:** `make check` failed at `cargo deny` bans: `apps/mbr` path dependencies had no `version` (wildcard, and the crate is publishable). They now carry `version = "0.1.0"`, as `mbr-probe` does. SC-003: `mbr doctor --offline` took 0.34 s cold and 0.08 s warm (debug build). Quickstart steps 1, 2 and 5 were run by hand. Steps 3 and 4 are covered by `make test-integration` (`tests/generated.rs`) and `tests/maintain.rs`.

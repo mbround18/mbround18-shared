@@ -16,7 +16,7 @@
 | Path | Holds |
 |---|---|
 | `crates/mbr-*` | Library crates. Agnostic core + adapters behind cargo features. |
-| `apps/*` | Binaries: `example-service` (reference wiring), `xtask` (repo automation), `mbr-probe` (distroless health probe, `make probe-build`). |
+| `apps/*` | Binaries: `example-service` (reference wiring), `xtask` (repo automation), `mbr-probe` (distroless health probe, `make probe-build`), `mbr` (project generator, toolchain doctor and MCP server; templates live in `crates/mbr-gen/templates`). |
 | `packages/*` | TypeScript packages, `@mbround18/*` scope, pnpm workspace. |
 | `templates/` | Dockerfile, CI workflow and the `k8s` Kustomize base for service repos to copy. `make k8s-check` renders and validates it; deployment is covered in `docs/guides/kubernetes.md`. |
 | `docs/guides/` | Anything an adopter must learn. `docs/research/` is the pattern inventory the specs came from. |
