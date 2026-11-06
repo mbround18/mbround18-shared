@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: roanoke
+  namespace: roanoke
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: roanoke.example.com
+spec:
+  selector:
+    app: roanoke
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

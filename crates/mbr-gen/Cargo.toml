@@ -12,3 +12,18 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+clap = { workspace = true }
+include_dir = { workspace = true }
+mbr-toolchain = { path = "../mbr-toolchain", version = "0.1.0" }
+minijinja = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true, features = ["macros", "serde", "formatting", "parsing"] }
+toml = { workspace = true }
+toml_edit = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

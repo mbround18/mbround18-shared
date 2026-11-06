@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = ["apps/roanoke", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# mbround18-shared crates (path=/repo). `mbr upgrade` moves the tag.
+mbr-config = { path = "/repo/crates/mbr-config" }
+mbr-mcp-core = { path = "/repo/crates/mbr-mcp-core" }
+roanoke-core = { path = "crates/roanoke-core" }
+
+# Third-party pins, shared by every member.
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tracing = "0.1"
+rmcp = { version = ">=3.5, <4", default-features = false }
+schemars = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+redundant_pub_crate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+overflow-checks = true
+panic = "abort"

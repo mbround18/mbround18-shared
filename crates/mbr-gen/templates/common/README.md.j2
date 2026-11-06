@@ -1,0 +1,35 @@
+# {{ title }}
+
+{% if kind == "lib" %}
+A Rust library.
+{% elif kind == "cli" %}
+A command-line tool. Every subcommand is also an MCP tool (`{{ name }} mcp serve`).
+{% elif kind == "operator" %}
+A Kubernetes operator for the `{{ title | replace(" ", "") }}` custom resource.
+{% elif kind == "mcp" %}
+An MCP server over stdio.
+{% else %}
+An HTTP service{% if "web" in with %} with a React front end{% endif %}.
+{% endif %}
+
+## Quick start
+
+```sh
+make check      # fmt, clippy, tests
+{% if is_server %}
+cargo run -p {{ name }}
+{% elif kind == "cli" %}
+cargo run -p {{ name }} -- --help
+{% elif kind == "mcp" %}
+cargo run -p {{ name }}
+{% elif kind == "operator" %}
+cargo run -p {{ name }} -- crd    # print the CRD
+{% endif %}
+```
+
+User guides live in [`docs/guides`](docs/guides/README.md); developer setup is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+{{ license_spdx }}. See [LICENSE](LICENSE).

@@ -1,0 +1,41 @@
+[package]
+name = "roanoke"
+description = "Roanoke HTTP service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+roanoke-core = { workspace = true }
+axum = { workspace = true }
+clap = { workspace = true }
+mbr-config = { workspace = true, features = ["clap", "figment"] }
+mbr-health = { workspace = true, features = ["axum"] }
+mbr-server = { workspace = true }
+mbr-server-layers = { workspace = true }
+mbr-telemetry = { workspace = true, features = ["otlp-http", "json"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tracing = { workspace = true }
+mbr-spa = { workspace = true, features = ["clap"] }
+mbr-store-postgres = { workspace = true }
+sqlx = { workspace = true }
+mbr-events-core = { workspace = true }
+mbr-events-nats = { workspace = true, features = ["clap", "mem"] }
+mbr-testkit = { workspace = true }
+mbr-auth-axum = { workspace = true }
+mbr-auth-core = { workspace = true }
+mbr-auth-oidc = { workspace = true }
+url = { workspace = true }
+async-graphql = { workspace = true }
+mbr-graphql-axum = { workspace = true, features = ["flags"] }
+mbr-flags = { workspace = true, features = ["axum"] }
+
+[build-dependencies]
+mbr-store-postgres = { workspace = true, default-features = false }
+
+[lints]
+workspace = true

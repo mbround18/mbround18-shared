@@ -1,0 +1,16 @@
+{
+  "name": "{{ name }}",
+  "private": true,
+  "license": "{{ license_spdx }}",
+  "packageManager": "pnpm@{{ versions.pnpm }}",
+  "engines": {
+    "node": ">={{ versions.node_major }}"
+  },
+  "scripts": {
+    "build": "pnpm -r --if-present run build",
+    "check": "pnpm -r --if-present run check"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,76 @@
+//! An MCP server mounted at `/mcp` (streamable HTTP) behind a bearer token. Yours to edit.
+
+use mbr_config::StartError;
+use mbr_mcp_core::result::respond;
+use mbr_mcp_core::schema::compact;
+use mbr_mcp_core::server_info;
+use mbr_mcp_http::layers::bearer_auth;
+use mbr_mcp_http::{HttpConfig, Layers, MountTable};
+use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{CallToolResult, ErrorData, ServerConfig};
+use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+
+/// Arguments of the `hello` tool.
+#[derive(serde::Deserialize, schemars::JsonSchema, Default)]
+#[serde(default)]
+pub(crate) struct HelloParams {
+    /// Who to greet.
+    name: String,
+}
+
+/// The MCP server.
+#[derive(Clone)]
+pub(crate) struct Server {
+    router: ToolRouter<Self>,
+}
+
+#[tool_router]
+impl Server {
+    #[allow(clippy::unused_self, reason = "rmcp tools take &self")]
+    #[tool(description = "Greets `name`.")]
+    fn hello(&self, Parameters(p): Parameters<HelloParams>) -> Result<CallToolResult, ErrorData> {
+        respond({{ snake }}_core::greet(&p.name).map_err(|e| mbr_mcp_core::Error::InvalidRequest { detail: e.to_string() }))
+    }
+}
+
+impl Server {
+    fn new() -> Self {
+        let mut router = compact(Self::tool_router());
+        mbr_mcp_core::guard::annotations::set(
+            &mut router,
+            "hello",
+            mbr_mcp_core::guard::annotations::read_only(),
+        );
+        Self { router }
+    }
+}
+
+#[allow(clippy::unused_async_trait_impl, reason = "expanded by #[tool_handler]")]
+#[tool_handler(router = self.router)]
+impl ServerHandler for Server {
+    fn get_info(&self) -> ServerConfig {
+        server_info!("{{ title }} tools.")
+    }
+}
+
+/// `/mcp` when `MCP_TOKEN` is set, else `None`.
+///
+/// # Errors
+///
+/// [`StartError::Other`] for an unreadable token or a bad mount.
+pub(crate) fn router() -> Result<Option<axum::Router>, StartError> {
+    let Some(token) = mbr_config::env::secret_opt("MCP_TOKEN").map_err(StartError::other)? else {
+        return Ok(None);
+    };
+    MountTable::new(HttpConfig::default())
+        .add("/mcp", Server::new)
+        .map_err(StartError::other)?
+        .layers(Layers {
+            auth: Some(bearer_auth(token)),
+            ..Layers::default()
+        })
+        .into_router()
+        .map(Some)
+        .map_err(StartError::other)
+}

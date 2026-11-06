@@ -1,0 +1,253 @@
+# The embedded template set. Bump `revision` whenever rendered output changes; `mbr sync`
+# compares it with `template_set` in a project's `mbr.toml`.
+#
+# [[file]] src     path under this directory; `.j2` renders with minijinja, else copied verbatim;
+#                  a trailing `/` takes the whole tree.
+#          dest    destination (a template); default: src minus its first directory and `.j2`.
+#          when    minijinja expression over the context (see src/render.rs `context`).
+#          owner   "generator" (kept in step by `mbr sync`) or "user" (written once).
+#          replace placeholder → template, for verbatim files shared with ../../templates.
+
+[set]
+revision = 1
+
+# --- common -----------------------------------------------------------------------------
+[[file]]
+src = "common/Cargo.toml.j2"
+owner = "user"
+
+[[file]]
+src = "common/Makefile.j2"
+
+[[file]]
+src = "common/clippy.toml"
+
+[[file]]
+src = "common/rustfmt.toml"
+
+[[file]]
+src = "common/deny.toml"
+
+[[file]]
+src = "common/gitignore.j2"
+dest = ".gitignore"
+
+[[file]]
+src = "common/LICENSE-mit.j2"
+dest = "LICENSE"
+when = "license == 'mit'"
+owner = "user"
+
+[[file]]
+src = "common/LICENSE-apache-2.0.j2"
+dest = "LICENSE"
+when = "license == 'apache-2.0'"
+owner = "user"
+
+[[file]]
+src = "common/LICENSE-bsd-3-clause.j2"
+dest = "LICENSE"
+when = "license == 'bsd-3-clause'"
+owner = "user"
+
+[[file]]
+src = "common/README.md.j2"
+owner = "user"
+
+[[file]]
+src = "common/CONTRIBUTING.md.j2"
+owner = "user"
+
+[[file]]
+src = "common/docs/guides/README.md.j2"
+owner = "user"
+
+[[file]]
+src = "common/rust-toolchain.toml.j2"
+when = "pin_toolchain"
+
+[[file]]
+src = "common/ci.yml.j2"
+dest = ".github/workflows/ci.yml"
+
+[[file]]
+src = "common/Dockerfile.j2"
+when = "has_binary"
+
+[[file]]
+src = "common/dockerignore"
+dest = ".dockerignore"
+when = "has_binary"
+
+[[file]]
+src = "common/compose.yaml.j2"
+when = "'postgres' in with or 'mongo' in with or 'redis' in with or 'nats' in with"
+owner = "user"
+
+[[file]]
+src = "common/env.example.j2"
+dest = ".env.example"
+when = "is_server"
+owner = "user"
+
+# --- kind: lib ----------------------------------------------------------------------------
+[[file]]
+src = "kind/lib/Cargo.toml.j2"
+dest = "crates/{{ name }}/Cargo.toml"
+when = "kind == 'lib'"
+owner = "user"
+
+[[file]]
+src = "kind/lib/lib.rs.j2"
+dest = "crates/{{ name }}/src/lib.rs"
+when = "kind == 'lib'"
+owner = "user"
+
+# --- core crate (every kind with a binary) ---------------------------------------------------
+[[file]]
+src = "kind/core/Cargo.toml.j2"
+dest = "crates/{{ name }}-core/Cargo.toml"
+when = "has_binary"
+owner = "user"
+
+[[file]]
+src = "kind/core/lib.rs.j2"
+dest = "crates/{{ name }}-core/src/lib.rs"
+when = "has_binary"
+owner = "user"
+
+# --- kind: service / web ------------------------------------------------------------------
+[[file]]
+src = "kind/service/Cargo.toml.j2"
+dest = "apps/{{ name }}/Cargo.toml"
+when = "is_server"
+owner = "user"
+
+[[file]]
+src = "kind/service/main.rs.j2"
+dest = "apps/{{ name }}/src/main.rs"
+when = "is_server"
+
+[[file]]
+src = "kind/service/settings.rs.j2"
+dest = "apps/{{ name }}/src/settings.rs"
+when = "is_server"
+
+[[file]]
+src = "kind/service/routes.rs.j2"
+dest = "apps/{{ name }}/src/routes.rs"
+when = "is_server"
+owner = "user"
+
+[[file]]
+src = "kind/service/build.rs.j2"
+dest = "apps/{{ name }}/build.rs"
+when = "is_server and 'postgres' in with"
+
+# --- kind: cli ----------------------------------------------------------------------------
+[[file]]
+src = "kind/cli/Cargo.toml.j2"
+dest = "apps/{{ name }}/Cargo.toml"
+when = "kind == 'cli'"
+owner = "user"
+
+[[file]]
+src = "kind/cli/main.rs.j2"
+dest = "apps/{{ name }}/src/main.rs"
+when = "kind == 'cli'"
+owner = "user"
+
+# --- kind: operator -----------------------------------------------------------------------
+[[file]]
+src = "kind/operator/Cargo.toml.j2"
+dest = "apps/{{ name }}/Cargo.toml"
+when = "kind == 'operator'"
+owner = "user"
+
+[[file]]
+src = "kind/operator/main.rs.j2"
+dest = "apps/{{ name }}/src/main.rs"
+when = "kind == 'operator'"
+
+[[file]]
+src = "kind/operator/resource.rs.j2"
+dest = "apps/{{ name }}/src/resource.rs"
+when = "kind == 'operator'"
+owner = "user"
+
+[[file]]
+src = "kind/operator/reconcile.rs.j2"
+dest = "apps/{{ name }}/src/reconcile.rs"
+when = "kind == 'operator'"
+owner = "user"
+
+# --- kind: mcp ----------------------------------------------------------------------------
+[[file]]
+src = "kind/mcp/Cargo.toml.j2"
+dest = "apps/{{ name }}/Cargo.toml"
+when = "kind == 'mcp'"
+owner = "user"
+
+[[file]]
+src = "kind/mcp/main.rs.j2"
+dest = "apps/{{ name }}/src/main.rs"
+when = "kind == 'mcp'"
+owner = "user"
+
+# --- capabilities -------------------------------------------------------------------------
+[[file]]
+src = "cap/postgres/db.rs.j2"
+dest = "apps/{{ name }}/src/db.rs"
+when = "'postgres' in with"
+
+[[file]]
+src = "cap/postgres/0001_init.sql.j2"
+dest = "apps/{{ name }}/migrations/0001_init.sql"
+when = "'postgres' in with"
+owner = "user"
+
+[[file]]
+src = "cap/outbox/0002_mbr_outbox.sql"
+dest = "apps/{{ name }}/migrations/0002_mbr_outbox.sql"
+when = "'outbox' in with"
+owner = "user"
+
+[[file]]
+src = "cap/auth/auth.rs.j2"
+dest = "apps/{{ name }}/src/auth.rs"
+when = "'auth' in with"
+
+[[file]]
+src = "cap/graphql/schema.rs.j2"
+dest = "apps/{{ name }}/src/schema.rs"
+when = "'graphql' in with"
+owner = "user"
+
+[[file]]
+src = "cap/flags/flags.rs.j2"
+dest = "apps/{{ name }}/src/flags.rs"
+when = "'flags' in with"
+owner = "user"
+
+[[file]]
+src = "cap/mcp/mcp.rs.j2"
+dest = "apps/{{ name }}/src/mcp.rs"
+when = "'mcp' in with and is_server"
+owner = "user"
+
+[[file]]
+src = "cap/web/"
+dest = ""
+when = "'web' in with"
+owner = "user"
+
+[[file]]
+src = "cap/k8s/"
+dest = "deploy/k8s"
+when = "'k8s' in with"
+[file.replace]
+__APP__ = "{{ name }}"
+__NAMESPACE__ = "{{ name }}"
+__HOST__ = "{{ name }}.example.com"
+__IMAGE__ = "ghcr.io/OWNER/{{ name }}"
+__IMAGE_TAG__ = "0.1.0"

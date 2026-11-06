@@ -1,0 +1,51 @@
+# Local dependencies for {{ name }}: `docker compose up -d`. Credentials are for local use only.
+# Restart policy defaults to "no"; set RESTART_POLICY=unless-stopped on a server.
+services:
+{% if "postgres" in with %}
+  postgres:
+    image: postgres:18
+    restart: ${RESTART_POLICY:-no}
+    environment:
+      POSTGRES_USER: {{ snake }}
+      POSTGRES_PASSWORD: {{ snake }}
+      POSTGRES_DB: {{ snake }}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{ snake }}"]
+      interval: 5s
+{% endif %}
+{% if "mongo" in with %}
+  mongo:
+    image: mongo:8
+    restart: ${RESTART_POLICY:-no}
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo:/data/db]
+{% endif %}
+{% if "redis" in with %}
+  redis:
+    image: redis:8-alpine
+    restart: ${RESTART_POLICY:-no}
+    ports: ["127.0.0.1:6379:6379"]
+{% endif %}
+{% if "nats" in with %}
+  nats:
+    image: nats:2
+    restart: ${RESTART_POLICY:-no}
+    command: ["-js", "-sd", "/data"]
+    ports: ["127.0.0.1:4222:4222"]
+    volumes: [nats:/data]
+{% endif %}
+{% if "postgres" in with or "mongo" in with or "nats" in with %}
+
+volumes:
+{% if "postgres" in with %}
+  postgres:
+{% endif %}
+{% if "mongo" in with %}
+  mongo:
+{% endif %}
+{% if "nats" in with %}
+  nats:
+{% endif %}
+{% endif %}

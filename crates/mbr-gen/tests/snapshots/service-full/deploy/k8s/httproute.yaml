@@ -1,0 +1,19 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: roanoke-route
+  namespace: roanoke
+spec:
+  parentRefs:
+    - name: shared-gateway
+      namespace: ingress
+  hostnames:
+    - roanoke.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: roanoke
+          port: 8080

@@ -1,0 +1,134 @@
+{% set has = with %}
+[workspace]
+resolver = "3"
+members = [{% if kind == "lib" %}"crates/*"{% else %}"apps/{{ name }}", "crates/*"{% endif %}]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "{{ versions.rust }}"
+license = "{{ license_spdx }}"
+publish = false
+
+[workspace.dependencies]
+# mbround18-shared crates ({{ mbr.display }}). `mbr upgrade` moves the tag.
+mbr-config = {{ mbr_dep("mbr-config") }}
+{% if is_server or kind == "operator" %}
+mbr-health = {{ mbr_dep("mbr-health") }}
+{% endif %}
+{% if is_server %}
+mbr-errors = {{ mbr_dep("mbr-errors") }}
+mbr-server = {{ mbr_dep("mbr-server") }}
+mbr-server-layers = {{ mbr_dep("mbr-server-layers") }}
+mbr-telemetry = {{ mbr_dep("mbr-telemetry") }}
+{% endif %}
+{% if "web" in has %}
+mbr-spa = {{ mbr_dep("mbr-spa") }}
+{% endif %}
+{% if "postgres" in has %}
+mbr-store-postgres = {{ mbr_dep("mbr-store-postgres") }}
+{% endif %}
+{% if "mongo" in has %}
+mbr-store-mongo = {{ mbr_dep("mbr-store-mongo") }}
+{% endif %}
+{% if "redis" in has %}
+mbr-cache-redis = {{ mbr_dep("mbr-cache-redis") }}
+{% endif %}
+{% if "nats" in has %}
+mbr-events-core = {{ mbr_dep("mbr-events-core") }}
+mbr-events-nats = {{ mbr_dep("mbr-events-nats") }}
+mbr-testkit = {{ mbr_dep("mbr-testkit") }}
+{% endif %}
+{% if "outbox" in has %}
+mbr-events-outbox = {{ mbr_dep("mbr-events-outbox") }}
+{% endif %}
+{% if "auth" in has %}
+mbr-auth-axum = {{ mbr_dep("mbr-auth-axum") }}
+mbr-auth-core = {{ mbr_dep("mbr-auth-core") }}
+mbr-auth-oidc = {{ mbr_dep("mbr-auth-oidc") }}
+{% if "nats" not in has %}
+mbr-testkit = {{ mbr_dep("mbr-testkit") }}
+{% endif %}
+{% endif %}
+{% if "graphql" in has %}
+mbr-graphql-axum = {{ mbr_dep("mbr-graphql-axum") }}
+{% endif %}
+{% if "flags" in has %}
+mbr-flags = {{ mbr_dep("mbr-flags") }}
+{% endif %}
+{% if "mcp" in has or kind == "mcp" %}
+mbr-mcp-core = {{ mbr_dep("mbr-mcp-core") }}
+{% endif %}
+{% if "mcp" in has and is_server %}
+mbr-mcp-http = {{ mbr_dep("mbr-mcp-http") }}
+{% endif %}
+{% if kind == "cli" %}
+mbr-mcp-clap = {{ mbr_dep("mbr-mcp-clap") }}
+{% endif %}
+{% if kind == "operator" %}
+mbr-kube = {{ mbr_dep("mbr-kube") }}
+{% endif %}
+{% if kind != "lib" %}
+{{ name }}-core = { path = "crates/{{ name }}-core" }
+{% endif %}
+
+# Third-party pins, shared by every member.
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tracing = "0.1"
+{% if is_server %}
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+{% endif %}
+{% if "postgres" in has %}
+sqlx = { version = "0.9", default-features = false }
+{% endif %}
+{% if "outbox" in has %}
+tokio-util = { version = "0.7", default-features = false }
+{% endif %}
+{% if "auth" in has %}
+url = "2.5"
+{% endif %}
+{% if "graphql" in has %}
+async-graphql = { version = "7", default-features = false }
+{% endif %}
+{% if "mcp" in has or kind == "mcp" %}
+rmcp = { version = ">=3.5, <4", default-features = false }
+schemars = "1"
+{% endif %}
+{% if kind == "operator" %}
+kube = { version = "5", default-features = false, features = ["client", "rustls-tls", "ring", "derive", "runtime"] }
+k8s-openapi = { version = "0.29", default-features = false, features = ["std", "v1_33"] }
+schemars = "1"
+futures = "0.3"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+{% endif %}
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+redundant_pub_crate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+overflow-checks = true
+panic = "abort"

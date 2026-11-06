@@ -1,0 +1,11 @@
+/target
+.env
+.env.*
+!.env.example
+*.log
+{% if "web" in with %}
+**/node_modules
+**/dist
+.pnpm-store
+*.tsbuildinfo
+{% endif %}

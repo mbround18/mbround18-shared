@@ -1,0 +1,24 @@
+# Copy this directory to fluxified/overlays/applications/roanoke/ and replace the placeholders.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ./deployment.yaml
+  - ./service.yaml
+  - ./httproute.yaml
+
+labels:
+  - pairs:
+      managed-by: flux
+      flux-overlay-type: application
+
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+
+secretGenerator:
+  - name: roanoke-env
+    namespace: roanoke
+    envs:
+      - secrets/roanoke.sops.env

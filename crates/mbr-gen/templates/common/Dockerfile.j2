@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+# Multi-stage build for {{ name }}: dependencies are cooked apart from application code.
+#   make docker   (or: docker build -t {{ name }} .)
+
+ARG RUST_VERSION={{ versions.rust }}
+
+FROM lukemathwalker/cargo-chef:latest-rust-${RUST_VERSION} AS chef
+WORKDIR /app
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+RUN cargo chef cook --release --locked --recipe-path recipe.json -p {{ name }}
+COPY . .
+RUN cargo build --release --locked -p {{ name }} \
+    && cp target/release/{{ name }} /app/{{ name }}
+{% if is_server %}
+
+# mbr-probe: a static healthcheck binary for the shell-less runtime.
+FROM chef AS probe
+RUN rustup target add "$(uname -m)-unknown-linux-musl"
+RUN cargo install --locked --target "$(uname -m)-unknown-linux-musl" --root /probe \
+        {{ mbr_install("mbr-probe") }}
+{% endif %}
+{% if "web" in with %}
+
+# Front end, built with pnpm apart from the binary; served from STATIC_DIR at runtime.
+FROM node:{{ versions.node_major }}-slim AS web
+WORKDIR /web
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/package.json
+RUN pnpm install --frozen-lockfile
+COPY apps/web apps/web
+RUN pnpm -r build
+{% endif %}
+
+FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+COPY --from=builder /app/{{ name }} /usr/local/bin/{{ name }}
+{% if is_server %}
+COPY --from=probe /probe/bin/mbr-probe /mbr-probe
+{% endif %}
+{% if "web" in with %}
+COPY --from=web /web/apps/web/dist /srv/static
+ENV STATIC_DIR=/srv/static
+{% endif %}
+USER 65532:65532
+{% if is_server %}
+ENV HOST=0.0.0.0 PORT=8080
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["/mbr-probe", "live"]
+{% endif %}
+ENTRYPOINT ["/usr/local/bin/{{ name }}"]

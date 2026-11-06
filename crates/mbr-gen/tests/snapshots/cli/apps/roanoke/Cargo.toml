@@ -1,0 +1,17 @@
+[package]
+name = "roanoke"
+description = "Roanoke command-line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+roanoke-core = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+mbr-mcp-clap = { workspace = true }
+
+[lints]
+workspace = true

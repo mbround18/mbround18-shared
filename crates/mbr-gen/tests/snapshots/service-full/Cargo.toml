@@ -1,0 +1,69 @@
+[workspace]
+resolver = "3"
+members = ["apps/roanoke", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# mbround18-shared crates (path=/repo). `mbr upgrade` moves the tag.
+mbr-config = { path = "/repo/crates/mbr-config" }
+mbr-health = { path = "/repo/crates/mbr-health" }
+mbr-errors = { path = "/repo/crates/mbr-errors" }
+mbr-server = { path = "/repo/crates/mbr-server" }
+mbr-server-layers = { path = "/repo/crates/mbr-server-layers" }
+mbr-telemetry = { path = "/repo/crates/mbr-telemetry" }
+mbr-spa = { path = "/repo/crates/mbr-spa" }
+mbr-store-postgres = { path = "/repo/crates/mbr-store-postgres" }
+mbr-events-core = { path = "/repo/crates/mbr-events-core" }
+mbr-events-nats = { path = "/repo/crates/mbr-events-nats" }
+mbr-testkit = { path = "/repo/crates/mbr-testkit" }
+mbr-auth-axum = { path = "/repo/crates/mbr-auth-axum" }
+mbr-auth-core = { path = "/repo/crates/mbr-auth-core" }
+mbr-auth-oidc = { path = "/repo/crates/mbr-auth-oidc" }
+mbr-graphql-axum = { path = "/repo/crates/mbr-graphql-axum" }
+mbr-flags = { path = "/repo/crates/mbr-flags" }
+roanoke-core = { path = "crates/roanoke-core" }
+
+# Third-party pins, shared by every member.
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tracing = "0.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+sqlx = { version = "0.9", default-features = false }
+url = "2.5"
+async-graphql = { version = "7", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+redundant_pub_crate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+overflow-checks = true
+panic = "abort"

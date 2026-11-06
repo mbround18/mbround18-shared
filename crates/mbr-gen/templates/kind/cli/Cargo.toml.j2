@@ -1,0 +1,20 @@
+[package]
+name = "{{ name }}"
+description = "{{ title }} command-line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+{{ name }}-core = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+mbr-mcp-clap = { workspace = true }
+{% if "otel" in with %}
+tracing = { workspace = true }
+{% endif %}
+
+[lints]
+workspace = true

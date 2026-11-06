@@ -1,0 +1,73 @@
+[package]
+name = "{{ name }}"
+description = "{{ title }} HTTP service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+{{ name }}-core = { workspace = true }
+axum = { workspace = true }
+clap = { workspace = true }
+mbr-config = { workspace = true, features = ["clap", "figment"] }
+mbr-health = { workspace = true, features = ["axum"] }
+mbr-server = { workspace = true }
+mbr-server-layers = { workspace = true }
+mbr-telemetry = { workspace = true{% if "otel" in with %}, features = ["otlp-http", "json"]{% endif %} }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tracing = { workspace = true }
+{% if "web" in with %}
+mbr-spa = { workspace = true, features = ["clap"] }
+{% endif %}
+{% if "postgres" in with %}
+mbr-store-postgres = { workspace = true }
+sqlx = { workspace = true }
+{% endif %}
+{% if "mongo" in with %}
+mbr-store-mongo = { workspace = true }
+{% endif %}
+{% if "redis" in with %}
+mbr-cache-redis = { workspace = true, features = ["redis"] }
+{% endif %}
+{% if "nats" in with %}
+mbr-events-core = { workspace = true }
+mbr-events-nats = { workspace = true, features = ["clap", "mem"] }
+{% endif %}
+{% if "nats" in with or "auth" in with %}
+mbr-testkit = { workspace = true }
+{% endif %}
+{% if "outbox" in with %}
+mbr-events-outbox = { workspace = true }
+tokio-util = { workspace = true }
+{% endif %}
+{% if "auth" in with %}
+mbr-auth-axum = { workspace = true }
+mbr-auth-core = { workspace = true }
+mbr-auth-oidc = { workspace = true }
+url = { workspace = true }
+{% endif %}
+{% if "graphql" in with %}
+async-graphql = { workspace = true }
+mbr-graphql-axum = { workspace = true{% if "flags" in with %}, features = ["flags"]{% endif %} }
+{% endif %}
+{% if "flags" in with %}
+mbr-flags = { workspace = true, features = ["axum"] }
+{% endif %}
+{% if "mcp" in with %}
+mbr-mcp-core = { workspace = true }
+mbr-mcp-http = { workspace = true }
+rmcp = { workspace = true, features = ["server", "macros", "schemars"] }
+schemars = { workspace = true }
+{% endif %}
+{% if "postgres" in with %}
+
+[build-dependencies]
+mbr-store-postgres = { workspace = true, default-features = false }
+{% endif %}
+
+[lints]
+workspace = true

@@ -1,0 +1,52 @@
+//! Reconcile one `{{ title | replace(" ", "") }}`. Yours to edit.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use kube::runtime::controller::Action;
+use kube::{Api, ResourceExt as _};
+use mbr_kube::finalizer::{FinalizerError, reconcile_with};
+
+use crate::resource::{{ title | replace(" ", "") }};
+
+/// Owned by exactly one controller.
+const FINALIZER: &str = "{{ name }}.example.com/cleanup";
+
+/// What reconcile can fail with.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Error {
+    /// The domain rejected the spec.
+    #[error(transparent)]
+    Core(#[from] {{ snake }}_core::Error),
+}
+
+/// Shared state for every reconcile.
+pub(crate) struct Ctx {
+    pub(crate) api: Api<{{ title | replace(" ", "") }}>,
+}
+
+/// Apply or clean up `obj`.
+///
+/// # Errors
+///
+/// [`FinalizerError`] wrapping [`Error`], or a Kubernetes API failure.
+pub(crate) async fn reconcile(
+    obj: Arc<{{ title | replace(" ", "") }}>,
+    ctx: Arc<Ctx>,
+) -> Result<Action, FinalizerError<Error>> {
+    reconcile_with(
+        &ctx.api,
+        obj,
+        FINALIZER,
+        |obj| async move {
+            let greeting = {{ snake }}_core::greet(&obj.spec.name)?;
+            tracing::info!(name = %obj.name_any(), %greeting, "applied");
+            Ok(Action::requeue(Duration::from_secs(300)))
+        },
+        |obj| async move {
+            tracing::info!(name = %obj.name_any(), "cleaned up");
+            Ok(Action::await_change())
+        },
+    )
+    .await
+}

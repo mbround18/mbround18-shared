@@ -33,7 +33,7 @@
   - Add `[workspace.dependencies]` for `minijinja = { version = "2.24", default-features = false, features = ["builtins", "serde"] }`, `include_dir = "0.7.4"`, `toml_edit = "0.25"` and `etcetera = "0.11"`.
   - Add path entries for the four new packages. Each gets `Cargo.toml` (`publish` follows the workspace, `lints.workspace = true`), `src/lib.rs` or `src/main.rs` with `#![forbid(unsafe_code)]`, `README.md` and a stub `llms.md` with the six section headings.
   - `cargo check --workspace` passes.
-- [ ] T002 [P] Add `make feeds` to `Makefile`. It runs `cargo run -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds`.
+- [x] T002 [P] Add `make feeds` to `Makefile`. It runs `cargo run -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds`.
   - Add `apps/mbr` to `test-integration` (`cargo test -p mbr --features integration -- --ignored`).
   - Add an `mbr-install` target (`cargo install --path apps/mbr --locked`).
 - [x] T003 [P] Add `crates/mbr-toolchain`, `crates/mbr-mcp-clap` and `crates/mbr-gen` to `deny.toml` exceptions only if `cargo deny check` flags a new licence (minijinja Apache-2.0, include_dir MIT). Record the result in this file's notes either way.
@@ -273,7 +273,7 @@
 
 ### Tests for User Story 2
 
-- [ ] T034 [P] [US2] Write `crates/mbr-gen/tests/spec.rs` (failing):
+- [x] T034 [P] [US2] Write `crates/mbr-gen/tests/spec.rs` (failing):
   - **`ProjectSpec::validate`:**
     - name `Roanoke` or `9lives` or `a b` → `Error::InvalidName`. The rules are lower-case ASCII, digits, `-` and `_`, starting with a letter, and not a Rust keyword.
     - `--kind lib --with postgres` → `Error::Incompatible { capability: postgres, kind: lib, allowed: [] }`.
@@ -281,7 +281,7 @@
     - `--kind web` adds `web`.
     - `mcp` kind with `postgres` → incompatible.
   - **`MbrSource::from_str`:** `crates-io`, `git` and `path=/x` parse; `foo` → error.
-- [ ] T035 [P] [US2] Write `crates/mbr-gen/tests/render.rs` (failing). For each kind, render the embedded set with:
+- [x] T035 [P] [US2] Write `crates/mbr-gen/tests/render.rs` (failing). For each kind, render the embedded set with:
   - a fixed `ProjectSpec { name: "roanoke", date: 2026-11-06, versions: rust 1.99.1, node 26.13.0, pnpm 12.4.2, mbr: Path("/repo") }`.
   - Compare the file list and every file's bytes against `tests/snapshots/<kind>/` (bless with `MBR_UPDATE_SNAPSHOTS=1`).
   - The snapshot set covers `service`, `service+postgres,nats,auth,web,k8s,otel,graphql,flags`, `lib`, `cli`, `operator`, `mcp` and `web`.
@@ -293,20 +293,20 @@
     - the `Dockerfile` has `cargo chef prepare` and `cargo chef cook` and no `rust-embed`;
     - `web` `package.json` has `"packageManager": "pnpm@12.4.2"` and `"engines": {"node": ">=26"}`;
     - there is no `rust-toolchain.toml` unless `pin_toolchain`.
-- [ ] T036 [P] [US2] Write `crates/mbr-gen/tests/plan.rs` (failing):
+- [x] T036 [P] [US2] Write `crates/mbr-gen/tests/plan.rs` (failing):
   - `plan_new` into an empty dir → all `Create`, sorted by path, each with a size.
   - A non-empty dir without `force` → `Error::NotEmpty { would_overwrite: [..] }`, listing the paths that exist (scenario 4).
   - With `force`, existing paths → `Overwrite`.
   - `FilePlan` `Display` gives `create  Cargo.toml  1.2 KiB` lines (scenario 5).
   - `apply` writes the files and returns a `Manifest` with `sha256:` hashes for generator-owned files only.
-- [ ] T037 [P] [US2] Write `crates/mbr-gen/tests/shared_templates.rs` (failing): every verbatim template file that has a counterpart in `../../templates/` (`k8s/deployment.yaml`, `k8s/service.yaml`, `k8s/httproute.yaml`, `k8s/README.md`, `ci.yml`) is byte-identical to it (research R10).
-- [ ] T038 [P] [US2] Write `apps/mbr/tests/cli.rs` (failing), running `env!("CARGO_BIN_EXE_mbr")` with `HOME`/`XDG_CACHE_HOME` pointed at a tempdir and `PATH` from `FakeBin`s for `rustc`/`cargo`/`node`/`pnpm`:
+- [x] T037 [P] [US2] Write `crates/mbr-gen/tests/shared_templates.rs` (failing): every verbatim template file that has a counterpart in `../../templates/` (`k8s/deployment.yaml`, `k8s/service.yaml`, `k8s/httproute.yaml`, `k8s/README.md`, `ci.yml`) is byte-identical to it (research R10).
+- [x] T038 [P] [US2] Write `apps/mbr/tests/cli.rs` (failing), running `env!("CARGO_BIN_EXE_mbr")` with `HOME`/`XDG_CACHE_HOME` pointed at a tempdir and `PATH` from `FakeBin`s for `rustc`/`cargo`/`node`/`pnpm`:
   - `new roanoke --dir <tmp>/roanoke --kind service --dry-run --offline --mbr-source path=<repo>` → exit 0, the plan is printed, nothing is written.
   - Without `--dry-run`, files exist, `mbr.toml` exists, and stdout ends with `next: cd`.
   - A second run → exit 1, `refusing: … not empty`.
   - `--strict` with a fake node 25 → exit 3.
   - An invalid name → exit 1 before any write.
-- [ ] T039 [P] [US2] Write `apps/mbr/tests/generated.rs` (`#![cfg(feature = "integration")]`, each test `#[ignore]`). For each kind and the full service matrix:
+- [x] T039 [P] [US2] Write `apps/mbr/tests/generated.rs` (`#![cfg(feature = "integration")]`, each test `#[ignore]`). For each kind and the full service matrix:
   - generate with `--mbr-source path=<CARGO_MANIFEST_DIR>/../..`;
   - the generated workspace has no lockfile, so run `cargo generate-lockfile --offline` first, then `cargo check --offline`, `cargo clippy --all-targets --offline -- -D warnings` and `cargo test --offline`.
   - Use a shared `CARGO_TARGET_DIR=<repo>/target/mbr-gen-it`.
@@ -314,8 +314,8 @@
 
 ### Implementation for User Story 2
 
-- [ ] T040 [US2] Implement `Kind`, `Capability` (`implies`, `allowed_for`), `License`, `MbrSource` (`FromStr`, `dependency_line(crate) -> String`), `Versions` and `ProjectSpec::validate` in `crates/mbr-gen/src/{spec.rs,capability.rs}`, with `Error` in `src/error.rs`. T034 passes.
-- [ ] T041 [US2] Implement `TemplateSet` in `crates/mbr-gen/src/templates.rs`:
+- [x] T040 [US2] Implement `Kind`, `Capability` (`implies`, `allowed_for`), `License`, `MbrSource` (`FromStr`, `dependency_line(crate) -> String`), `Versions` and `ProjectSpec::validate` in `crates/mbr-gen/src/{spec.rs,capability.rs}`, with `Error` in `src/error.rs`. T034 passes.
+- [x] T041 [US2] Implement `TemplateSet` in `crates/mbr-gen/src/templates.rs`:
   - parse `set.toml` (`[set] revision`, `[[file]] src dest when owner`);
   - sources: `Embedded` via `include_dir!("$CARGO_MANIFEST_DIR/templates")`, or `Dir(path)`;
   - `render(&TemplateSet, &ProjectSpec) -> Vec<Rendered>` in `src/render.rs`:
@@ -324,7 +324,7 @@
     - a `when` expression via `env.compile_expression`;
     - non-`.j2` files copied verbatim;
     - output sorted by `dest`.
-- [ ] T042 [US2] Create the common template set in `crates/mbr-gen/templates/common/`:
+- [x] T042 [US2] Create the common template set in `crates/mbr-gen/templates/common/`:
   - `Cargo.toml.j2` (workspace, `resolver = "3"`, edition 2024, `rust-version`, `[workspace.dependencies]` from `mbr_dep`, workspace lints copied from this repo's root `Cargo.toml`);
   - `Makefile.j2`: `build: gc`, `check`, `test`, `lint`, `fmt`, `gc` (with `cargo sweep --time $(GC_DAYS)` and a docker builder prune capped at `GC_DOCKER_KEEP`, both never failing), plus `docker`;
   - `clippy.toml`, `deny.toml`, `rustfmt.toml` and `.gitignore`;
@@ -335,14 +335,14 @@
   - `.github/workflows/ci.yml`, verbatim from `templates/ci.yml`.
 
   Register them all in `templates/set.toml`.
-- [ ] T043 [US2] Create the kind templates in `crates/mbr-gen/templates/{service,lib,cli,operator,mcp}/`:
+- [x] T043 [US2] Create the kind templates in `crates/mbr-gen/templates/{service,lib,cli,operator,mcp}/`:
   - **service:** `apps/{{name}}` is a thin `mbr-server` binary that mirrors `apps/example-service/src/main.rs` minus examples (health, telemetry, `--static-dir` when `web`, graceful shutdown); `crates/{{name}}-core` has a domain crate with one unit test.
   - **lib:** `crates/{{name}}` with a doctest.
   - **cli:** `apps/{{name}}` with clap and `mbr-mcp-clap` wiring (`Mcp(McpArgs)`), plus `crates/{{name}}-core`.
   - **operator:** `apps/{{name}}` with `mbr-kube` features `controller,crd`, an example CR, a `crd` subcommand and a `deploy/k8s` base.
   - **mcp:** `apps/{{name}}-mcp` from the `mbr-mcp-core` wiring example (`common_cli!`, one read-only tool).
   - **Dockerfile.j2** for every kind that has a binary: multi-stage with cargo-chef planner/cook/builder; an extra `pnpm` stage and a `COPY --from=web /app/dist /srv/static` when `web`; a distroless runtime with `mbr-probe`. It is parameterised from `templates/Dockerfile`.
-- [ ] T044 [US2] Create the capability templates in `crates/mbr-gen/templates/cap/<name>/`, plus `when` guards in `set.toml`, porting each crate's `llms.md` wiring example:
+- [x] T044 [US2] Create the capability templates in `crates/mbr-gen/templates/cap/<name>/`, plus `when` guards in `set.toml`, porting each crate's `llms.md` wiring example:
   - `postgres`: `mbr-store-postgres`, `migrations/0001_init.sql`, a compose `postgres` service, readiness.
   - `mongo`: `mbr-store-mongo`.
   - `redis`: `mbr-cache-redis`.
@@ -357,10 +357,10 @@
   - `flags`: `mbr-flags`.
 
   Every compose service uses `restart: ${RESTART_POLICY:-no}`. T035 and T037 pass after blessing, and you review the snapshots by reading them.
-- [ ] T045 [US2] Implement `plan_new`, `FilePlan`/`PlannedFile`/`Action` with `Display`, and `apply(dir, &FilePlan, &[Rendered], take)` in `crates/mbr-gen/src/plan.rs`. `apply` writes atomically per file and creates parents.
+- [x] T045 [US2] Implement `plan_new`, `FilePlan`/`PlannedFile`/`Action` with `Display`, and `apply(dir, &FilePlan, &[Rendered], take)` in `crates/mbr-gen/src/plan.rs`. `apply` writes atomically per file and creates parents.
   - Implement `Manifest` (`load`/`save`, `toml` from `BTreeMap`s, `sha256:<hex>`) in `src/manifest.rs`.
   - T036 passes.
-- [ ] T046 [US2] Implement `apps/mbr/src/{main.rs,cli.rs,commands/new.rs}`:
+- [x] T046 [US2] Implement `apps/mbr/src/{main.rs,cli.rs,commands/new.rs}`:
   - `Cli { #[command(subcommand)] cmd: Cmd }` with the `new` flags from `contracts/mbr-cli.md`, and `Mcp(McpArgs)`.
   - `new` does the following:
     1. detect the toolchain;
@@ -375,7 +375,7 @@
     10. set structured `{files, warnings, next}`.
   - Exit codes are 0/1/2/3.
   - T038 passes.
-- [ ] T047 [US2] Run `cargo test -p mbr --features integration -- --ignored` (T039) for every kind. Fix the templates until all pass, and record the per-kind wall time in Notes.
+- [x] T047 [US2] Run `cargo test -p mbr --features integration -- --ignored` (T039) for every kind. Fix the templates until all pass, and record the per-kind wall time in Notes.
 
 **Checkpoint**: one `mbr new` call gives a project that passes its own `make check` (SC-001).
 
@@ -532,3 +532,13 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T030:** an unknown tool is a JSON-RPC `invalid_params` error, not `isError`. A `confirm` that is not a boolean is refused. Output is cut on a char boundary.
   - **T031:** `CommonCli` comes from `mbr_mcp_core::common_cli!(prefix = "MCP")` inside this crate. Its `ServeArgs` `PartialEq` is written by hand because the macro derives only `Debug`/`Clone`. `register(bridge, args, exe, lookup, out, install)` is the testable core of install/uninstall. `Error::Io` was added (not in the data model) for `current_exe` and the printed lines. `ArgSpec` gained `level` (the command depth that defines the arg), so globals go before the path in argv.
   - **T033:** the wiring doctest is in the crate docs (`src/lib.rs`, `no_run`). `llms.md` carries the R2 table and the limitations.
+- Implementation notes (mbr-gen + `mbr new`, T002, T034–T047):
+  - **T002:** `make test-integration` already runs `cargo test --all-features -- --ignored` across the workspace, so `apps/mbr`'s `integration` feature (T039) is picked up with no Makefile change.
+  - **T035/T037:** `ci.yml` is a `.j2` (one `make check` job plus web, deny and image jobs) rather than a verbatim copy of `templates/ci.yml`, so `shared_templates.rs` covers the `k8s` set only. The k8s files are copied verbatim with `replace` placeholders (applied to destination paths too).
+  - **T040:** `cli` accepts `[otel]`. `capability.rs` is merged into `spec.rs`.
+  - **T041/T043:** the binary lives at `apps/{{name}}` for every kind (including `mcp`). Workspace members are explicit (`"apps/{{ name }}", "crates/*"`; `crates/*` for `lib`) because an `apps/*` glob picked up pnpm's `apps/web`. The generated Dockerfile `cargo install`s `mbr-probe` only for server kinds. `mbr-health` is a workspace dependency for `operator` too.
+  - **T044:** `auth` is OIDC only, with in-memory sessions, and runtime-optional on `OIDC_ISSUER`. The `mcp` capability mounts `/mcp` only when `MCP_TOKEN` is set. `postgres` requires `DATABASE_URL`. `redis` enables `mbr-cache-redis`'s `redis` feature. The `web` template does not depend on `@mbround18` packages. The graphql resolver stays `async` (async-graphql requires it) with `#[allow(clippy::unused_async_trait_impl)]`; rmcp tools carry `#[allow(clippy::unused_self)]`.
+  - **T045:** `apply` takes `&mut Manifest` and the caller saves it. `PlannedFile` `Display` is `{action}  {path}  {size}` with no column padding.
+  - **T046:** node and pnpm are detected only when `web` is on. `--strict` maps to exit 3 by downcasting `mbr_toolchain::Error::Strict`. `--date YYYY-MM-DD` pins the generation date (tests, reproducible renders). `--git` commits through the runner with no signing flags; a failed commit prints a hint and leaves the files.
+  - **T047:** every kind and the capability matrix pass `generate-lockfile` + `clippy --all-targets -D warnings` + `test`, all `--offline`, sharing `target/mbr-gen-it`. Wall times with a warm shared target: lib 2 s, cli 21 s, mcp 8 s, operator 31 s, service 9 s, web 13 s (cargo) and the full service 49 s; single-capability services 11–30 s. The first cold build is several minutes. `web` + postgres,auth,graphql also passes `pnpm install --offline --ignore-scripts && pnpm -r build` (vite 8, 221 kB main chunk).
+  - **Licence default:** generated projects default to MIT (`--license`), per spec, even though this repository is Apache-2.0.
