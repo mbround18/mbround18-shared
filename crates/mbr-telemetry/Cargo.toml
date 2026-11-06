@@ -37,7 +37,7 @@ otlp-http = [
   "opentelemetry-otlp/reqwest-rustls",
 ]
 ## OTLP over gRPC (`OTEL_EXPORTER_OTLP_PROTOCOL=grpc`). rustls with webpki roots.
-otlp-grpc = ["otlp", "opentelemetry-otlp/grpc-tonic", "opentelemetry-otlp/tls-webpki-roots"]
+otlp-grpc = ["otlp", "dep:tonic", "opentelemetry-otlp/grpc-tonic", "opentelemetry-otlp/tls-webpki-roots"]
 ## `mbr_telemetry::axum::trace_layer()` built on tower-http.
 axum = ["dep:axum", "dep:tower-http", "dep:http", "dep:mbr-errors"]
 ## `TextMetricsBridge`: expose an `mbr-metrics-text` registry through the OTel meter.
@@ -65,6 +65,7 @@ opentelemetry-http = { workspace = true, optional = true }
 tracing-opentelemetry = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, default-features = false, features = ["rt"] }
 uuid = { workspace = true, optional = true }
+tonic = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 tower-http = { workspace = true, optional = true, features = ["trace"] }
 axum = { workspace = true, optional = true, features = ["matched-path"] }
