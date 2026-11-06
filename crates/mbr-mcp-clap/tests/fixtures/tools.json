@@ -1,0 +1,182 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Delete every row",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Must be true; this tool is destructive",
+          "type": "boolean"
+        },
+        "cwd": {
+          "description": "Directory to run in",
+          "format": "path",
+          "type": "string"
+        },
+        "verbose": {
+          "default": false,
+          "description": "Print more detail",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "danger_wipe"
+  },
+  {
+    "description": "Apply pending migrations",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cwd": {
+          "description": "Directory to run in",
+          "format": "path",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Print the plan without applying it",
+          "type": "boolean"
+        },
+        "steps": {
+          "description": "Apply at most this many migrations",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verbose": {
+          "default": false,
+          "description": "Print more detail",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "db_migrate"
+  },
+  {
+    "description": "Load seed data",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cwd": {
+          "description": "Directory to run in",
+          "format": "path",
+          "type": "string"
+        },
+        "file": {
+          "description": "Seed file to load",
+          "format": "path",
+          "type": "string"
+        },
+        "verbose": {
+          "default": false,
+          "description": "Print more detail",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "name": "db_seed"
+  },
+  {
+    "description": "Deploy to an environment",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "default": true,
+          "description": "Disable colour (false passes --no-color)",
+          "type": "boolean"
+        },
+        "cwd": {
+          "description": "Directory to run in",
+          "format": "path",
+          "type": "string"
+        },
+        "env": {
+          "description": "Target environment",
+          "enum": [
+            "dev",
+            "prod"
+          ],
+          "type": "string"
+        },
+        "extra": {
+          "description": "Passed through to the deploy tool",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "level": {
+          "description": "Log level offset",
+          "maximum": 127,
+          "minimum": -128,
+          "type": "integer"
+        },
+        "q": {
+          "description": "Less output; repeat for less",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tag": {
+          "description": "Image tags to deploy",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout": {
+          "default": 2.5,
+          "description": "Seconds to wait for rollout",
+          "type": "number"
+        },
+        "token": {
+          "description": "Registry token (env: FIXTURE_TOKEN)",
+          "type": "string"
+        },
+        "verbose": {
+          "default": false,
+          "description": "Print more detail",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "env"
+      ],
+      "type": "object"
+    },
+    "name": "deploy"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Show the current state",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cwd": {
+          "description": "Directory to run in",
+          "format": "path",
+          "type": "string"
+        },
+        "verbose": {
+          "default": false,
+          "description": "Print more detail",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "status"
+  }
+]

@@ -171,7 +171,7 @@
 
 ### Tests for User Story 1
 
-- [ ] T021 [P] [US1] Write `crates/mbr-mcp-clap/examples/fixture-cli.rs`. Its `Cli` has:
+- [x] T021 [P] [US1] Write `crates/mbr-mcp-clap/examples/fixture-cli.rs`. Its `Cli` has:
   - **Globals:** `--verbose` (`SetTrue`, global) and `--cwd <PathBuf>` (global).
   - **`db migrate`:** `--dry-run` (`SetTrue`) and `--steps <u32>`.
   - **`db seed`:** `--file <PathBuf>`, required.
@@ -187,7 +187,7 @@
   - **`danger wipe`**, **`hidden-cmd`** (`#[command(hide = true)]`) and **`mcp`** (`McpArgs`).
   - A `run` handler writes `format!("{:?}", cli)` to `Output` and sets structured `{"ok":true}`.
   - The example compiles as part of T022's tests (dev-only).
-- [ ] T022 [P] [US1] Write `crates/mbr-mcp-clap/tests/schema.rs` (failing):
+- [x] T022 [P] [US1] Write `crates/mbr-mcp-clap/tests/schema.rs` (failing):
   - `Bridge::<Cli>::new()` lists exactly `db_migrate`, `db_seed`, `deploy`, `danger_wipe` (no `hidden_cmd`, no `mcp_*`).
   - `db_migrate` has `dry_run: {type: boolean, default: false}`, `steps: {type: integer, minimum: 0}`, `verbose` and `cwd: {type: string, format: path}`; `required` is absent or empty, and descriptions come from the doc comments.
   - `deploy` has:
@@ -201,7 +201,7 @@
   - `additionalProperties: false`.
   - The snapshot assertion against `tests/fixtures/tools.json` passes (bless with `MBR_UPDATE_SNAPSHOTS=1`).
   - A fixture with `db-migrate` and `db migrate` both present → `Error::Collision` naming both paths.
-- [ ] T023 [P] [US1] Write `crates/mbr-mcp-clap/tests/argv.rs` (failing):
+- [x] T023 [P] [US1] Write `crates/mbr-mcp-clap/tests/argv.rs` (failing):
   - `{"steps": 3}` on `db_migrate` → `["fixture-cli", "db", "migrate", "--steps", "3"]`.
   - Globals go before the path: `{"verbose": true, "cwd": "/x"}` → `[bin, "--verbose", "--cwd", "/x", "db", "migrate"]`.
   - Defaults are not emitted.
@@ -213,17 +213,17 @@
   - An unknown key → `Error::Args("unknown argument \"x\"; expected one of: …")`.
   - A wrong JSON type (`steps: "3"`) → `Error::Args` naming the field.
   - For each case, `parse_without_env::<Cli>(argv)` equals `Cli::try_parse_from(argv)` (env unset) (scenario 2).
-- [ ] T024 [P] [US1] Write `crates/mbr-mcp-clap/tests/env_barrier.rs` (failing). With `FIXTURE_TOKEN=secret` set *for the test process only*, by spawning the example via `StdioClient` with that env:
+- [x] T024 [P] [US1] Write `crates/mbr-mcp-clap/tests/env_barrier.rs` (failing). With `FIXTURE_TOKEN=secret` set *for the test process only*, by spawning the example via `StdioClient` with that env:
   - call `deploy {"env":"dev"}`; the handler's debug output shows `token: None`;
   - `mcp serve` itself still starts.
   - Also unit-test `parse_without_env` through the testkit spawn. Don't use `std::env::set_var`, which is unsafe in 2024 and forbidden.
-- [ ] T025 [P] [US1] Write `crates/mbr-mcp-clap/tests/server.rs` (failing), with `mbr_mcp_testkit::duplex_client`:
+- [x] T025 [P] [US1] Write `crates/mbr-mcp-clap/tests/server.rs` (failing), with `mbr_mcp_testkit::duplex_client`:
   - a valid call returns text equal to the handler's output and `structuredContent {"ok":true}`;
   - `deploy {"env":"staging"}` → `isError` with clap's message (no ANSI escape, no `Usage:` block), and the handler did not run (a counter);
   - a missing required `db_seed {}` → `isError` naming `--file`;
   - a handler returning `Err("boom")` → `isError` containing `boom` and the text written before it;
   - output larger than `--max-bytes 64` is cut and ends with the 011 `Budget` footer (scenario 7).
-- [ ] T026 [P] [US1] Write `crates/mbr-mcp-clap/tests/read_only.rs` (failing):
+- [x] T026 [P] [US1] Write `crates/mbr-mcp-clap/tests/read_only.rs` (failing):
   - `Bridge::annotate("db migrate", Annotations::read_only())` and `annotate("danger_wipe", Annotations::destructive())`.
   - With `read_only` true, only `db_migrate` is listed, and calling `deploy` → the `ensure_writable` text (scenario 6).
   - Without read-only, `danger_wipe` has a `confirm` property; a call without it → the `require_confirm` text; `confirm: true` runs, and `confirm` is not in argv.
@@ -232,31 +232,31 @@
 
 ### Implementation for User Story 1
 
-- [ ] T027 [US1] Implement the spec types in `crates/mbr-mcp-clap/src/schema.rs`:
+- [x] T027 [US1] Implement the spec types in `crates/mbr-mcp-clap/src/schema.rs`:
   - `ArgSpec`, `ArgKind` and `ValueType`;
   - `from_arg(&clap::Arg)` using the R2 table (type ids via `arg.get_value_parser().type_id() == TypeId::of::<u32>()`, and so on);
   - `to_json(&[ArgSpec]) -> JsonObject`.
   - Then implement `Bridge<C: CommandFactory>`, `ToolSpec`, the leaf walk, the `McpArgs` subtree detection (a subcommand with children exactly `serve`/`install`/`uninstall`), collision checks and `annotate` in `src/bridge.rs`.
   - T022 passes.
-- [ ] T028 [US1] Implement `argv_for(&ToolSpec, &JsonObject)`, `parse_without_env::<C>` (recursive `mut_args(|a| a.env(None))` over `get_subcommands_mut`, then `C::from_arg_matches`) and the clap error rendering (`err.render().to_string()` with ANSI stripped, `Usage:` block dropped) in `crates/mbr-mcp-clap/src/argv.rs`. T023 passes.
-- [ ] T029 [US1] Implement `Output` (`io::Write`, `buffer()`, `stdout()`, `set_structured`, `into_parts`) in `crates/mbr-mcp-clap/src/output.rs`.
+- [x] T028 [US1] Implement `argv_for(&ToolSpec, &JsonObject)`, `parse_without_env::<C>` (recursive `mut_args(|a| a.env(None))` over `get_subcommands_mut`, then `C::from_arg_matches`) and the clap error rendering (`err.render().to_string()` with ANSI stripped, `Usage:` block dropped) in `crates/mbr-mcp-clap/src/argv.rs`. T023 passes.
+- [x] T029 [US1] Implement `Output` (`io::Write`, `buffer()`, `stdout()`, `set_structured`, `into_parts`) in `crates/mbr-mcp-clap/src/output.rs`.
   - Implement `Handler<C>`, `HandlerResult`, the blanket impl for `F: AsyncFn(C, &mut Output) -> HandlerResult + Send + Sync + 'static`, and `sync_handler` in `src/handler.rs`. If the `AsyncFn` future is not `Send`-provable, fall back to `F: Fn(C, &mut Output) -> BoxFuture<'_, HandlerResult>` with a `handler!` helper, and record which in Notes.
-- [ ] T030 [US1] Implement `ClapServer<C, H>` (`rmcp::ServerHandler` with `get_info` from `server_info!`-equivalent fields, `list_tools` and `call_tool`) and `Mode::{InProcess, Subprocess { timeout }}` in `crates/mbr-mcp-clap/src/server.rs`:
+- [x] T030 [US1] Implement `ClapServer<C, H>` (`rmcp::ServerHandler` with `get_info` from `server_info!`-equivalent fields, `list_tools` and `call_tool`) and `Mode::{InProcess, Subprocess { timeout }}` in `crates/mbr-mcp-clap/src/server.rs`:
   - The handler runs in `tokio::task::spawn`, and a panic → `result::internal`.
   - Output is truncated with `Budget`.
   - Subprocess mode uses `SystemRunner` with `env_clear()` plus `PATH`/`HOME`/`LANG`.
   - Add a `tracing` span `mbr_mcp_clap.call` with `tool`, `mode` and `outcome`.
   - T025 and T026 pass.
-- [ ] T031 [US1] Implement `McpArgs` (`Serve(ServeArgs { #[command(flatten)] common: mbr_mcp_core::CommonCli })`, `Install(InstallArgs { --target (repeatable, default claude), --name })`, `Uninstall(InstallArgs)`) and `serve::<C, H>(args, handler)` in `crates/mbr-mcp-clap/src/mcp_args.rs`.
+- [x] T031 [US1] Implement `McpArgs` (`Serve(ServeArgs { #[command(flatten)] common: mbr_mcp_core::CommonCli })`, `Install(InstallArgs { --target (repeatable, default claude), --name })`, `Uninstall(InstallArgs)`) and `serve::<C, H>(args, handler)` in `crates/mbr-mcp-clap/src/mcp_args.rs`.
   - `serve` uses `mbr_mcp_core::bootstrap::serve_stdio`.
   - `install`/`uninstall` build an `mbr_mcp_install::Entry` with `command = current_exe()` canonicalised and `args = [mcp path…, "serve"]`, then print `<target>: <changed> <name> (<path>)` to stdout. Install writes to stdout, which is fine because it is not serve.
   - T024 passes.
-- [ ] T032 [US1] Write `crates/mbr-mcp-clap/tests/stdio.rs`:
+- [x] T032 [US1] Write `crates/mbr-mcp-clap/tests/stdio.rs`:
   - `build_example("mbr-mcp-clap", "fixture-cli")`, then `StdioClient::spawn(.., ["mcp", "serve"])`.
   - `assert_tools_match_snapshot` against the same `tests/fixtures/tools.json`.
   - One `call`.
   - `MCP_READ_ONLY=1` hides the non-read-only tools.
-- [ ] T033 [US1] Write `crates/mbr-mcp-clap/README.md` and `llms.md` (wiring example from `contracts/mcp-clap.md` as a doctest that compiles; the R2 mapping table; limitations: ranges, `println!` in in-process mode, the env barrier).
+- [x] T033 [US1] Write `crates/mbr-mcp-clap/README.md` and `llms.md` (wiring example from `contracts/mcp-clap.md` as a doctest that compiles; the R2 mapping table; limitations: ranges, `println!` in in-process mode, the env barrier).
   - Run `cargo clippy -p mbr-mcp-clap --all-targets -- -D warnings`.
 
 **Checkpoint**: any clap CLI gains `mcp serve` with one variant and one match arm (SC-002).
@@ -525,3 +525,10 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T011:** the corrupt-cache `warn!` is emitted but not asserted (no subscriber capture in tests). Tests use their own `Clock` instead of the `testing` feature's `FixedClock`.
   - **T018:** `doctor` takes `rust_max_behind` as a fifth argument. A feed failure gives `Unknown` for that tool.
   - **T019:** `make feeds` ran against the live APIs on 2026-11-06 and the snapshot is committed.
+  - **T021:** the fixture lives in `examples/support/fixture_cli.rs` and the tests share it via `#[path]`. It adds a `status` leaf (annotated read-only) and a `bridge()` that also marks `danger wipe` destructive. `FIXTURE_SUBPROCESS=1` serves it in `Mode::Subprocess`.
+  - **T022/T026:** the collision case uses `a-b` and `a b`; the error names the paths in declaration order. `Bridge::from_command` lives on `impl<C> Bridge<C>`, so `Bridge::<()>` inspects a hand-built `Command`. A `SetFalse` flag's description gains `(false passes --no-color)`, because `color: {default: true}` with the help text "Disable colour" would mislead an agent. A wrong type on an unsigned field says "must be a non-negative integer".
+  - **T024/T032:** the env-barrier test is `tests/env_barrier.rs`. `tests/stdio.rs` also covers `Mode::Subprocess`, where the env is cleared to `PATH`/`HOME`/`LANG`, the text is the child's stdout and there is no `structuredContent`. Both spawn with `StdioClient::spawn_command`, because `spawn` takes no arguments.
+  - **T029:** fallback taken. Stable Rust cannot require an `AsyncFn` future to be `Send`, so the blanket impl is over `for<'a> HandlerFn<'a, C>` (`Fn(C, &'a mut Output) -> Fut`, `Fut: Send + 'a`). A plain `async fn run(cli, out)` item satisfies it and needs no `handler!` macro, but an async closure does not.
+  - **T030:** an unknown tool is a JSON-RPC `invalid_params` error, not `isError`. A `confirm` that is not a boolean is refused. Output is cut on a char boundary.
+  - **T031:** `CommonCli` comes from `mbr_mcp_core::common_cli!(prefix = "MCP")` inside this crate. Its `ServeArgs` `PartialEq` is written by hand because the macro derives only `Debug`/`Clone`. `register(bridge, args, exe, lookup, out, install)` is the testable core of install/uninstall. `Error::Io` was added (not in the data model) for `current_exe` and the printed lines. `ArgSpec` gained `level` (the command depth that defines the arg), so globals go before the path in argv.
+  - **T033:** the wiring doctest is in the crate docs (`src/lib.rs`, `no_run`). `llms.md` carries the R2 table and the limitations.

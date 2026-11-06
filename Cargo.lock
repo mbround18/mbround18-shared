@@ -4386,6 +4386,20 @@ dependencies = [
 [[package]]
 name = "mbr-mcp-clap"
 version = "0.1.0"
+dependencies = [
+ "clap",
+ "mbr-config",
+ "mbr-mcp-core",
+ "mbr-mcp-install",
+ "mbr-mcp-runner",
+ "mbr-mcp-testkit",
+ "rmcp",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "mbr-mcp-core"
