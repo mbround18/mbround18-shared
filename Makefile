@@ -77,7 +77,7 @@ k8s-check: ## Render templates/k8s with example values, check hardening, validat
 KIND_CLUSTER ?= mbr-shared-it
 KIND_NODE    ?= kindest/node:v1.33.1
 GATEWAY_API  ?= https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.3.0/standard-install.yaml
-KIND_KUBECONFIG := target/kind-kubeconfig
+KIND_KUBECONFIG := $(CURDIR)/target/kind-kubeconfig
 
 # Throwaway kind cluster; kept between runs (delete with `kind delete cluster --name $(KIND_CLUSTER)`).
 kind-integration: k8s-check ## Deploy the rendered template to a kind cluster and wait for Ready (needs kind + Docker)
