@@ -1,5 +1,5 @@
 ## Purpose
-Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ## When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -22,6 +22,8 @@ None.
 | `PASSKEYS_ENABLED` | unset | `1`/`true` turns passkey registration and sign-in on (`/auth/passkeys/*`, `/auth/recovery*`). Without `OIDC_ISSUER` the service is passkey-only: `/auth/login` is 503 and 401 bodies point at `/auth/passkeys/login/start`. |
 | `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` or `PASSKEYS_ENABLED` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI, CSRF origin and the passkey relying-party origin. |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (`_FILE`), `OIDC_SCOPES`, ... | see mbr-auth-oidc | Client registration (`OidcConfig::from_env`). |
+| `BEARER_ISSUER`, `BEARER_JWKS_URL` | unset | Turns `/api/admin` on for machine clients: access tokens from this issuer (`JwksCache` over `ReqwestFetch`, keys fetched on first use) with the `admin` scope; 401 carries a `WWW-Authenticate` challenge, 403 `insufficient_scope` names the scope. Registered as the soft health check `auth-jwks`. |
+| `BEARER_RESOURCE` | `PUBLIC_ORIGIN` | Audience access tokens must carry; one of the two is required with `BEARER_ISSUER`. |
 | `PASSKEY_RP_ID`, `PASSKEY_RP_NAME`, `PASSKEY_CHALLENGE_TTL_SECS`, `PASSKEY_DANGER_UV_PREFERRED` | see mbr-auth-passkeys | Relying party (`PasskeyConfig::from_env`); defaults derive from `PUBLIC_ORIGIN`. |
 
 ## Wiring example

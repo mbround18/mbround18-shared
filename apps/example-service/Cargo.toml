@@ -14,6 +14,7 @@ axum = { workspace = true }
 clap = { workspace = true }
 mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite"] }
 mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
+mbr-auth-jwt = { path = "../../crates/mbr-auth-jwt" }
 mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
 mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
 mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }

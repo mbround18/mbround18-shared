@@ -6,6 +6,9 @@
 //!
 //! Auth is optional: with neither `OIDC_ISSUER` nor `PASSKEYS_ENABLED` in the environment the
 //! service runs without it. Passkeys alone make a passkey-only deployment.
+//!
+//! Machine clients are separate: `BEARER_ISSUER` + `BEARER_JWKS_URL` put `/api/admin` behind
+//! `mbr-auth-jwt`'s [`BearerLayer`] with the `admin` scope required (see [`bearer_from_env`]).
 
 use std::sync::Arc;
 
@@ -13,8 +16,14 @@ use axum::http::request::Parts;
 use axum::routing::get;
 use axum::{Json, Router};
 use mbr_auth_axum::store::{PgAuthStore, SqliteAuthStore};
-use mbr_auth_axum::{AuthState, AuthStateBuilder, CsrfLayer, SessionUser, routes};
+use mbr_auth_axum::{
+    AuthState, AuthStateBuilder, BearerClaims, BearerLayer, CsrfLayer, SessionUser, routes,
+};
 use mbr_auth_core::{AuthError, IdentityProvider, MemoryAuthStore};
+use mbr_auth_jwt::{
+    AccessTokenConfig, AccessTokenVerifier, JwksCache, JwksConfig, JwksFetch, JwksHealth,
+    ReqwestFetch,
+};
 use mbr_auth_oidc::{OidcConfig, OidcProvider};
 use mbr_auth_passkeys::PasskeyConfig;
 use mbr_config::types::DatabaseConfig;
@@ -31,6 +40,19 @@ pub const PUBLIC_ORIGIN: &str = "PUBLIC_ORIGIN";
 
 /// Environment variable (`1`/`true`) turning passkey registration and sign-in on.
 pub const PASSKEYS_ENABLED: &str = "PASSKEYS_ENABLED";
+
+/// Environment variable naming the issuer of machine access tokens; turns `/api/admin` on.
+pub const BEARER_ISSUER: &str = "BEARER_ISSUER";
+
+/// Environment variable naming the issuer's JWKS document; required with [`BEARER_ISSUER`].
+pub const BEARER_JWKS_URL: &str = "BEARER_JWKS_URL";
+
+/// Environment variable naming the audience access tokens must carry; defaults to
+/// [`PUBLIC_ORIGIN`].
+pub const BEARER_RESOURCE: &str = "BEARER_RESOURCE";
+
+/// The scope `/api/admin` requires.
+pub const ADMIN_SCOPE: &str = "admin";
 
 /// Anonymous sign-in attempts allowed per client IP: sustained per second and burst.
 ///
@@ -242,5 +264,97 @@ async fn me(SessionUser(session): SessionUser) -> Json<serde_json::Value> {
         "email": session.identity.email,
         "displayName": session.identity.display_name,
         "roles": session.identity.roles,
+    }))
+}
+
+/// The verifier behind `/api/admin`; `None` without [`BEARER_ISSUER`].
+///
+/// Reads [`BEARER_ISSUER`], [`BEARER_JWKS_URL`] and [`BEARER_RESOURCE`] (or [`PUBLIC_ORIGIN`]).
+/// Nothing is fetched here: the first request (or the `auth-jwks` health check) fills the key
+/// cache.
+///
+/// # Errors
+/// [`StartError::Other`] for a missing `BEARER_JWKS_URL`, a resource that is neither set nor
+/// derivable from `PUBLIC_ORIGIN`, an unparsable URL, or an HTTP client that cannot start.
+pub fn bearer_from_env(
+    lookup: &impl Lookup,
+) -> Result<Option<Arc<AccessTokenVerifier<ReqwestFetch>>>, StartError> {
+    let Some(issuer) = lookup.get(BEARER_ISSUER) else {
+        return Ok(None);
+    };
+    let url = |name: &str, raw: &str| {
+        Url::parse(raw).map_err(|e| StartError::other(AuthError::Config(format!("{name}: {e}"))))
+    };
+    let issuer = url(BEARER_ISSUER, &issuer)?;
+    let jwks = lookup
+        .get(BEARER_JWKS_URL)
+        .ok_or_else(|| {
+            StartError::other(AuthError::Config(format!(
+                "{BEARER_JWKS_URL} is required with {BEARER_ISSUER}"
+            )))
+        })
+        .and_then(|raw| url(BEARER_JWKS_URL, &raw))?;
+    let resource = match (lookup.get(BEARER_RESOURCE), lookup.get(PUBLIC_ORIGIN)) {
+        (Some(raw), _) => url(BEARER_RESOURCE, &raw)?,
+        (None, Some(raw)) => url(PUBLIC_ORIGIN, &raw)?,
+        (None, None) => {
+            return Err(StartError::other(AuthError::Config(format!(
+                "{BEARER_RESOURCE} or {PUBLIC_ORIGIN} is required with {BEARER_ISSUER}"
+            ))));
+        }
+    };
+    let fetch = ReqwestFetch::new().map_err(StartError::other)?;
+    bearer_verifier(issuer, jwks, resource, fetch)
+        .map(Some)
+        .map_err(StartError::other)
+}
+
+/// An admin-scoped verifier for access tokens from `issuer` whose keys come from `jwks` via
+/// `fetch`, with `resource` as the required audience. Tests pass an in-process fetch.
+///
+/// # Errors
+/// [`AuthError::Config`] when the verifier configuration is rejected.
+pub fn bearer_verifier<F: JwksFetch>(
+    issuer: Url,
+    jwks: Url,
+    resource: Url,
+    fetch: F,
+) -> Result<Arc<AccessTokenVerifier<F>>, AuthError> {
+    let clock = Arc::new(SystemClock);
+    let cache = Arc::new(JwksCache::new(
+        JwksConfig::new(jwks, issuer.as_str().trim_end_matches('/')),
+        fetch,
+        clock.clone(),
+    ));
+    let cfg = AccessTokenConfig::new(issuer, resource).required_scopes([ADMIN_SCOPE]);
+    AccessTokenVerifier::new(cfg, cache, clock)
+        .map(Arc::new)
+        .map_err(AuthError::from)
+}
+
+/// The soft health check for the verifier's key cache (`auth-jwks`): fetches once if it never
+/// has, degraded when the keys are stale.
+#[must_use]
+pub fn jwks_health<F: JwksFetch>(verifier: &AccessTokenVerifier<F>) -> JwksHealth<F> {
+    JwksHealth::new(Arc::clone(verifier.cache()))
+}
+
+/// `/api/admin` behind [`BearerLayer`].
+///
+/// 401 with a `WWW-Authenticate` challenge without a valid token, 403 `insufficient_scope`
+/// without [`ADMIN_SCOPE`]. Independent of the cookie login, so it composes with or without
+/// [`with_auth`].
+pub fn with_admin<F: JwksFetch>(api: Router, verifier: Arc<AccessTokenVerifier<F>>) -> Router {
+    let admin = Router::new()
+        .route("/api/admin", get(admin))
+        .layer(BearerLayer::new(verifier));
+    api.merge(admin)
+}
+
+async fn admin(BearerClaims(claims): BearerClaims) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "subject": claims.subject,
+        "clientId": claims.client_id,
+        "scopes": claims.scopes,
     }))
 }

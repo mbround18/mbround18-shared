@@ -12,6 +12,7 @@ use mbr_server::{HealthRoutes, ServeOptions, serve_with, shutdown_signal};
 use mbr_server_layers::Hardening;
 use mbr_spa::StaticSite;
 use settings::{Cli, Command, Settings};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 
@@ -52,6 +53,13 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let api = auth.as_ref().map_or_else(example_service::api, |auth| {
         example_service::auth::with_auth(example_service::api(), auth)
     });
+    // Machine clients: `BEARER_ISSUER` + `BEARER_JWKS_URL` put `/api/admin` behind a bearer
+    // verifier requiring the `admin` scope; keys are fetched lazily and watched by `auth-jwks`.
+    let bearer = example_service::auth::bearer_from_env(&mbr_config::ProcessEnv)?;
+    let api = match &bearer {
+        Some(verifier) => example_service::auth::with_admin(api, Arc::clone(verifier)),
+        None => api,
+    };
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
@@ -65,7 +73,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .local_addr()
         .map_err(|e| StartError::dependency("listener address", e))?;
     println!(
-        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
@@ -83,12 +91,16 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         store
             .as_ref()
             .map_or("none", example_service::auth::AuthStore::kind),
+        if bearer.is_some() { "on" } else { "off" },
     );
 
     // The auth store is a hard check: a service that cannot read sessions is not ready.
     let mut checks = example_service::checks(readiness);
     if let Some(store) = store {
         checks = checks.hard("auth-store", store);
+    }
+    if let Some(verifier) = &bearer {
+        checks = checks.soft("auth-jwks", example_service::auth::jwks_health(verifier));
     }
     let opts = ServeOptions::default()
         .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))

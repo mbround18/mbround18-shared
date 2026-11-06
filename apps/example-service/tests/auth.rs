@@ -1,13 +1,18 @@
 //! The login journey through the example router, in memory, against the `FakeProvider` and a
 //! `SoftAuthenticator`.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::unused_async_trait_impl
+)]
 
 use std::sync::Arc;
 
 use axum::body::Body;
 use example_service::{app_with_auth, auth};
-use http::header::LOCATION;
+use http::header::{AUTHORIZATION, LOCATION, WWW_AUTHENTICATE};
 use http::{Request, StatusCode};
+use mbr_auth_jwt::{JwksFetch, JwtError};
 use mbr_auth_passkeys::PasskeyConfig;
 use mbr_auth_passkeys::proto::{CreationChallengeResponse, RequestChallengeResponse};
 use mbr_auth_testkit::{
@@ -15,6 +20,8 @@ use mbr_auth_testkit::{
     SystemClock,
 };
 use mbr_health::Readiness;
+use mbr_testkit_http::oneshot;
+use secrecy::ExposeSecret as _;
 use serde_json::{Value, json};
 use url::Url;
 
@@ -359,4 +366,126 @@ async fn database_url_picks_the_store() {
     .await
     .expect_err("unsupported scheme");
     assert!(err.to_string().contains("DATABASE_URL"), "{err}");
+}
+
+/// Serves the fake's JWKS in-process so `/api/admin` needs no network.
+#[derive(Clone)]
+struct FakeFetch(FakeProvider);
+
+impl JwksFetch for FakeFetch {
+    async fn fetch(&self, _url: &Url) -> Result<Vec<u8>, JwtError> {
+        self.0.record_fetch();
+        Ok(self.0.jwks().to_string().into_bytes())
+    }
+}
+
+fn admin_fixture() -> (FakeProvider, axum::Router) {
+    let fake = FakeProvider::new(Url::parse(ISSUER).unwrap(), Arc::new(SystemClock));
+    let verifier = auth::bearer_verifier(
+        Url::parse(ISSUER).unwrap(),
+        fake.jwks_url(),
+        origin(),
+        FakeFetch(fake.clone()),
+    )
+    .expect("verifier");
+    let state = auth::state(Some(fake.clone()), None, origin()).expect("auth state");
+    let app = auth::with_admin(app_with_auth(Readiness::flags(&[]), &state), verifier);
+    (fake, app)
+}
+
+async fn admin(app: &axum::Router, token: Option<&str>) -> http::Response<bytes::Bytes> {
+    let mut req = Request::builder().uri("/api/admin");
+    if let Some(token) = token {
+        req = req.header(AUTHORIZATION, format!("Bearer {token}"));
+    }
+    oneshot(app, req.body(Body::empty()).unwrap()).await
+}
+
+#[tokio::test]
+async fn admin_without_a_token_is_401_with_a_challenge() {
+    let (_fake, app) = admin_fixture();
+    let res = admin(&app, None).await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body(&res)["code"], "unauthenticated");
+    assert_eq!(
+        res.headers().get(WWW_AUTHENTICATE).unwrap(),
+        &format!("Bearer resource_metadata=\"{ORIGIN}/.well-known/oauth-protected-resource\"")
+    );
+}
+
+#[tokio::test]
+async fn admin_without_the_admin_scope_is_403() {
+    let (fake, app) = admin_fixture();
+    let token = fake.access_token(ClaimsBuilder::new("svc").aud(ORIGIN).scope("read").build());
+    let res = admin(&app, Some(token.expose_secret())).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "{:?}", res.body());
+    assert_eq!(body(&res)["code"], "insufficient_scope");
+    let challenge = res
+        .headers()
+        .get(WWW_AUTHENTICATE)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(
+        challenge.contains("error=\"insufficient_scope\""),
+        "{challenge}"
+    );
+    assert!(challenge.contains("scope=\"admin\""), "{challenge}");
+}
+
+#[tokio::test]
+async fn admin_with_the_admin_scope_is_200() {
+    let (fake, app) = admin_fixture();
+    let token = fake.access_token(
+        ClaimsBuilder::new("svc")
+            .aud(ORIGIN)
+            .scope("read admin")
+            .extra("azp", "ops-cli")
+            .build(),
+    );
+    let res = admin(&app, Some(token.expose_secret())).await;
+    assert_eq!(res.status(), StatusCode::OK, "{:?}", res.body());
+    let json = body(&res);
+    assert_eq!(json["subject"], "svc");
+    assert_eq!(json["clientId"], "ops-cli");
+    assert_eq!(json["scopes"], serde_json::json!(["admin", "read"]));
+    assert_eq!(fake.fetch_count(), 1, "one JWKS fetch fills the cache");
+
+    // The cookie login is untouched by the bearer layer.
+    let res = oneshot(
+        &app,
+        Request::builder()
+            .uri("/api/me")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body(&res)["loginUrl"], "/auth/login");
+}
+
+#[tokio::test]
+async fn bearer_issuer_needs_a_jwks_url_and_a_resource() {
+    let env = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    assert!(auth::bearer_from_env(&env(&[])).unwrap().is_none());
+    let err = auth::bearer_from_env(&env(&[(auth::BEARER_ISSUER, ISSUER)])).unwrap_err();
+    assert!(err.to_string().contains(auth::BEARER_JWKS_URL), "{err}");
+    let err = auth::bearer_from_env(&env(&[
+        (auth::BEARER_ISSUER, ISSUER),
+        (auth::BEARER_JWKS_URL, "https://idp.example/jwks"),
+    ]))
+    .unwrap_err();
+    assert!(err.to_string().contains(auth::BEARER_RESOURCE), "{err}");
+    let ok = auth::bearer_from_env(&env(&[
+        (auth::BEARER_ISSUER, ISSUER),
+        (auth::BEARER_JWKS_URL, "https://idp.example/jwks"),
+        (auth::PUBLIC_ORIGIN, ORIGIN),
+    ]))
+    .unwrap();
+    assert!(ok.is_some());
 }
