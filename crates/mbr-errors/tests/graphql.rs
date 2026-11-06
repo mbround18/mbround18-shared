@@ -1,6 +1,11 @@
 //! GraphQL extensions and `classify` (feature `graphql`).
 #![cfg(feature = "graphql")]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::unused_async, clippy::unused_async_trait_impl)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl
+)]
 
 use async_graphql::{
     EmptyMutation, EmptySubscription, ErrorExtensions as _, Object, Schema, Value,
