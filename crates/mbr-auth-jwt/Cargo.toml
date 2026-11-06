@@ -1,0 +1,41 @@
+[package]
+name = "mbr-auth-jwt"
+description = "JWT verification against a JWKS with cached key rotation, strict algorithm allow-list and bearer-token identity resolution"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["jwt", "jwks", "oidc", "bearer"]
+categories = ["authentication", "web-programming"]
+
+[features]
+default = ["reqwest"]
+## Fetch JWKS documents over HTTPS with the workspace `reqwest`.
+reqwest = ["dep:reqwest"]
+
+[dependencies]
+jsonwebtoken = { workspace = true }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+reqwest = { workspace = true, optional = true, features = ["json"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
+
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

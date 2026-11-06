@@ -1,0 +1,42 @@
+[package]
+name = "mbr-auth-core"
+description = "Transport-agnostic authentication core: identities, sessions, CSRF, PKCE, token hashing, passkey/recovery ports and an in-memory store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["auth", "session", "csrf", "pkce"]
+categories = ["authentication", "web-programming"]
+
+[features]
+default = ["mem"]
+## `MemoryAuthStore`: every store port in one in-process map, for tests and single-replica services.
+mem = []
+
+[dependencies]
+base64 = { workspace = true }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true, features = ["serde"] }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true, features = ["serde"] }
+uuid = { workspace = true, features = ["serde"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
+
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

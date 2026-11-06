@@ -17,6 +17,8 @@ Decisions resolved before design. Each entry: decision, rationale, alternatives.
 - **Rationale**: 10 is the maintained line; its pluggable backend lets us pick the pure-Rust `rsa`/`p256`/`p384` stack and avoid `aws-lc-rs` (a C build dependency that complicates the cargo-chef/distroless pipeline and MSRV pinning). `deny.toml` from 001 already bans OpenSSL; staying pure-Rust keeps `cargo deny` quiet. 9.x is still common in the sibling repos (finops, slam, audit-mcp) but is on `ring` only and will not receive new algorithm/backend work. The `DecodingKey::from_jwk` + `Validation::algorithms` API we need is identical in 9 and 10, so the slam/finops code ports without rewrite.
 - **Alternatives**: `jsonwebtoken` 9 (ring; fine today, dead-end); `josekit` (OpenSSL); hand-rolled with `rsa`/`p256` (more code to audit).
 
+> **Implementation note (T001):** crates.io has `jsonwebtoken` 11.1.0 (MSRV 1.88); 10 is superseded. Used with `default-features = false, features = ["rust_crypto", "use_pem"]`. It pins `rsa` 0.9 and `p256` 0.13, which carry RUSTSEC-2023-0071 / RUSTSEC-2026-0387 (private-key timing side channels, no fix). Both are ignored in `deny.toml` with reasons: services only verify with public keys.
+
 ## R4. ID-token verification in `mbr-auth-oidc`
 - **Decision**: In discovery mode `mbr-auth-oidc` uses `openidconnect` 4's `IdTokenVerifier` configured with the same asymmetric allowlist (`set_allowed_algs`), nonce check and `azp` rule, because the library already performs them during `exchange_code`. In manual-endpoints mode (FR-016) and for every `AccessTokenVerifier` use, the hardened `mbr-auth-jwt` verifier is used directly. Both paths run the identical `FakeProvider` forgery suite in `mbr-auth-testkit` (SC-003), so neither can be laxer than the other.
 - **Rationale**: Verifying twice costs CPU for no gain; verifying only with `mbr-auth-jwt` would mean bypassing `openidconnect`'s built-in checks, which is more code and more risk. Conformance tests, not shared code, guarantee parity.
@@ -26,6 +28,8 @@ Decisions resolved before design. Each entry: decision, rationale, alternatives.
 - **Decision**: Use `reqwest` 0.12 with `default-features = false, features = ["rustls-tls", "json", "http2"]` through `openidconnect`'s `reqwest` feature, with `redirect(Policy::none())` always (the libraries require it). `OriginLockedClient` (FR-017, feature `origin-locked`) wraps `reqwest` with: host must equal the issuer's host, scheme `https` unless loopback, timeout 10 s, response body cap 1 MiB, no redirects. `OIDC_CA_FILE` adds a root certificate to the client.
 - **Rationale**: One HTTP stack for the workspace (005 and 003 already pick rustls); `openidconnect` 4 accepts any `AsyncHttpClient`, so the origin lock is a thin adapter rather than a fork.
 - **Alternatives**: `hyper` directly (finops did this; more code); `ureq` (blocking).
+
+> **Implementation note (T001):** `openidconnect` 4.1 and `oauth2` 5.0 depend on `reqwest` 0.12 when their HTTP features are on, while the workspace is on 0.13. Both are pulled with `default-features = false` and no `reqwest` feature; `mbr-auth-oidc` implements `oauth2::AsyncHttpClient` over the workspace `reqwest`, which is exactly the `OriginLockedClient` of FR-017. One reqwest copy in the tree.
 
 ## R6. PKCE
 - **Decision**: S256 only. `pkce::Verifier::new(&dyn RandomSource)` draws 32 bytes and base64url-encodes them (43 chars, inside RFC 7636's 43–128 and its unreserved alphabet). `pkce::challenge(&Verifier) -> Challenge` is `base64url(SHA-256(verifier))` without padding. Unit test pins the RFC 7636 Appendix B vector: verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` → challenge `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`. `plain` is not implemented and there is no `danger_` opt-in for it.
@@ -65,6 +69,8 @@ Decisions resolved before design. Each entry: decision, rationale, alternatives.
 - **Rationale**: FR-035 and the "UV required" rule; `webauthn-rs`'s `Passkey` type defaults to UV *preferred*, so the policy is set explicitly. `webauthn-rs` is the only maintained Rust WebAuthn implementation and is what fathom and offroad already use.
 - **Alternatives**: `webauthn-rs-proto` + hand-rolled verification (never).
 
+> **Implementation note (T001):** `webauthn-rs`, `webauthn-rs-proto` and `webauthn-authenticator-rs` are at 0.6.2 (MSRV 1.89); 0.5 is not the current line. Feature names are unchanged (`danger-allow-state-serialisation`, `softpasskey`).
+
 ## R14. Software authenticator for tests
 - **Decision**: `webauthn-authenticator-rs` (same workspace/version line as `webauthn-rs` 0.5) `SoftPasskey` behind `mbr-auth-testkit` feature `passkeys`, wrapped as `SoftAuthenticator { new(uv: bool), register(&CreationChallengeResponse) -> RegisterPublicKeyCredential, authenticate(&RequestChallengeResponse) -> PublicKeyCredential, set_counter(u32), clone_authenticator() }`. `clone_authenticator()` duplicates the key material with the current counter so the `credential_cloned` path (US8 AS3) is testable; `SoftPasskey::new(false)` produces assertions with UV unset for the `user_verification_required` test.
 - **Rationale**: Runs offline, deterministic with an injected RNG, and is maintained by the `webauthn-rs` authors so protocol changes land together.
@@ -98,9 +104,13 @@ Decisions resolved before design. Each entry: decision, rationale, alternatives.
 - **Rationale**: Constitution Principle I database exception; `sqlx` 0.9 is the current line at the time of writing (verify on crates.io at task T003 and fall back to 0.8 if 0.9 is not yet released; the APIs used are identical).
 - **Alternatives**: one crate with two features (feature-combination explosion in CI and in `sqlx::migrate!` paths); `sea-orm`/`diesel` (not the workspace choice).
 
+> **Implementation note (T001):** `sqlx` 0.9.0 is on crates.io (MSRV 1.94) and is what the stores use, with `runtime-tokio`, `tls-rustls-ring`, `migrate`, `time`, `json`, `uuid` and the driver feature. Integration tests use `testcontainers` 0.27 + `testcontainers-modules` 0.15 (0.23 predates the current API).
+
 ## R22. `tower-sessions` 0.14 adapter
 - **Decision**: Feature `tower-sessions` in `mbr-auth-axum` implements `tower_sessions::SessionStore` over `Arc<dyn SessionStore>`, mapping `Record.id` through `token_hash` and storing the record's `data` under a `tower_sessions` key in the session's `identity.claims` extension bag. nats-map keeps its middleware; no ready-made routes depend on this adapter.
 - **Rationale**: FR-024; keep it a thin shim, not a second session system.
+
+> **Implementation note (T001):** `tower-sessions` is at 0.15.0; used with `default-features = false, features = ["axum-core"]`.
 
 ## R23. Refresh tokens at rest — **FLAGGED**
 - **Decision (assumed)**: `Session.refresh_token` is stored as-is in `auth_sessions.refresh_token` (as keel does today). Envelope encryption with a key from `get_secret_key` is not in this feature's scope.

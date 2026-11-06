@@ -1,0 +1,31 @@
+[package]
+name = "mbr-auth-webhooks"
+description = "Webhook signature verification (HMAC-SHA256, GitHub and generic schemes) with replay windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["webhook", "hmac", "github", "signature"]
+categories = ["authentication", "web-programming"]
+
+[features]
+default = []
+
+[dependencies]
+hmac = { workspace = true }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

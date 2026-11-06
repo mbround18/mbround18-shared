@@ -1,0 +1,41 @@
+[package]
+name = "mbr-auth-store-postgres"
+description = "PostgreSQL implementation of the mbr-auth-core session, user, challenge, passkey and recovery-code stores"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["auth", "session", "postgres", "sqlx"]
+categories = ["authentication", "database"]
+
+[features]
+default = []
+## Integration tests against a Dockerised Postgres via testcontainers.
+integration = []
+
+[dependencies]
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+serde_json = { workspace = true }
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "migrate", "time", "json", "uuid"] }
+thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+testcontainers = { workspace = true }
+testcontainers-modules = { workspace = true }
+
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

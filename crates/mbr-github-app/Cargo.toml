@@ -1,0 +1,37 @@
+[package]
+name = "mbr-github-app"
+description = "GitHub App authentication: app JWTs from a private key and cached installation tokens"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["github", "app", "jwt", "installation"]
+categories = ["authentication", "web-programming"]
+
+[features]
+default = []
+
+[dependencies]
+jsonwebtoken = { workspace = true }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+reqwest = { workspace = true, features = ["json"] }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
+
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
