@@ -21,12 +21,16 @@ pub mod error;
 #[cfg(feature = "otlp")]
 mod exporters;
 mod guard;
+mod noise;
+mod panic_hook;
 pub mod private;
 #[cfg(feature = "otlp")]
 pub mod propagation;
 #[cfg(feature = "otlp")]
 mod resource;
 mod subscriber;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use config::{
     LogFormat, LogSink, MakeWriterFn, Protocol, SignalEndpoints, Signals, TelemetryConfig,
@@ -39,7 +43,7 @@ pub use private::{Resolver, StdResolver, is_private};
 static INIT: AtomicBool = AtomicBool::new(false);
 static EXPORTING: AtomicBool = AtomicBool::new(false);
 
-const INIT_TARGET: &str = "mbr_telemetry::init";
+pub(crate) const INIT_TARGET: &str = "mbr_telemetry::init";
 
 /// Whether `init` installed exporters. Informational; the span layer is correct either way.
 #[must_use]
@@ -133,6 +137,7 @@ fn install_inner(config: &TelemetryConfig, strict: bool) -> Result<Guard> {
     if tracing::subscriber::set_global_default(subscriber).is_err() {
         return Err(TelemetryError::AlreadyInitialised);
     }
+    panic_hook::install_panic_hook();
 
     #[cfg(feature = "otlp")]
     let guard = providers.map_or_else(Guard::console_only, |providers| {

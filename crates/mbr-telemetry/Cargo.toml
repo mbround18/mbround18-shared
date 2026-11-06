@@ -45,7 +45,7 @@ metrics-text = ["dep:mbr-metrics-text", "otlp"]
 ## `From<mbr_config::OtelArgs> for TelemetryConfig`.
 config-clap = ["mbr-config/clap"]
 ## `mbr_telemetry::testing::in_memory()`: a scoped subscriber with in-memory exporters for tests.
-testing = ["otlp", "opentelemetry_sdk/testing"]
+testing = ["otlp"]
 
 [dependencies]
 mbr-config = { path = "../mbr-config", version = "0.1.0" }

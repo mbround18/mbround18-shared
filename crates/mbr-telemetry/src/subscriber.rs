@@ -138,7 +138,10 @@ pub(crate) fn compose(
     #[cfg_attr(not(feature = "otlp"), allow(unused_mut))]
     let mut layers: Vec<BoxedLayer> = vec![
         Box::new(build_filter(config, deferred)),
-        fmt_layer(config, deferred),
+        Box::new(crate::noise::OtelNoiseLayer::new(
+            fmt_layer(config, deferred),
+            mbr_testkit::SystemClock,
+        )),
     ];
     #[cfg(feature = "otlp")]
     if let Some(providers) = providers {
