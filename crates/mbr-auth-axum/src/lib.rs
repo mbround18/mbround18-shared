@@ -43,5 +43,21 @@ pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLaye
 pub use routes::routes;
 pub use state::{AuthState, AuthStateBuilder, RoutePaths};
 
+/// The database-backed stores, re-exported under the `postgres` / `sqlite` features so a
+/// service depends on this crate alone: `AuthState::builder(origin).store(PgAuthStore::connect(&cfg).await?)`.
+///
+/// Both stores implement every port (`SessionStore`, `UserDirectory`, `ChallengeStore`,
+/// `PasskeyStore`, `RecoveryCodeStore`) and `mbr_health::HealthCheck`.
+pub mod store {
+    #[cfg(feature = "postgres")]
+    pub use mbr_auth_store_postgres as postgres;
+    #[cfg(feature = "postgres")]
+    pub use mbr_auth_store_postgres::PgAuthStore;
+    #[cfg(feature = "sqlite")]
+    pub use mbr_auth_store_sqlite as sqlite;
+    #[cfg(feature = "sqlite")]
+    pub use mbr_auth_store_sqlite::SqliteAuthStore;
+}
+
 /// Header the CSRF token travels in on state-changing requests.
 pub const CSRF_HEADER: &str = "x-csrf-token";

@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 axum = { workspace = true }
 clap = { workspace = true }
-mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys"] }
+mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite"] }
 mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
 mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
 mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
@@ -24,6 +24,7 @@ mbr-server-layers = { path = "../../crates/mbr-server-layers" }
 mbr-spa = { path = "../../crates/mbr-spa", features = ["clap"] }
 mbr-telemetry = { path = "../../crates/mbr-telemetry", features = ["otlp-http", "otlp-grpc", "axum", "json"] }
 mbr-testkit = { path = "../../crates/mbr-testkit" }
+secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "time"] }
@@ -35,6 +36,7 @@ mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http",
 mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
 http = { workspace = true }
 bytes = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

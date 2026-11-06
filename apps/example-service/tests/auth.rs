@@ -266,7 +266,9 @@ async fn passkeys_enabled_without_public_origin_is_a_config_error() {
             vec![(auth::PASSKEYS_ENABLED.to_owned(), "true".to_owned())]
         }
     }
-    let err = auth::from_env(&OnlyPasskeys).await.expect_err("must fail");
+    let err = auth::from_env(&OnlyPasskeys, None)
+        .await
+        .expect_err("must fail");
     assert!(err.to_string().contains("PUBLIC_ORIGIN"), "{err}");
 }
 
@@ -286,9 +288,13 @@ async fn passkeys_only_from_env_builds_a_state() {
             Vec::new()
         }
     }
-    let state = auth::from_env(&PasskeysOnly).await.unwrap().expect("state");
+    let (state, store) = auth::from_env(&PasskeysOnly, None)
+        .await
+        .unwrap()
+        .expect("state");
     assert!(state.provider.is_none());
     assert!(state.has_passkeys());
+    assert_eq!(store.kind(), "memory");
 }
 
 #[tokio::test]
@@ -302,7 +308,7 @@ async fn auth_is_off_without_oidc_issuer() {
             Vec::new()
         }
     }
-    assert!(auth::from_env(&Empty).await.unwrap().is_none());
+    assert!(auth::from_env(&Empty, None).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -316,6 +322,41 @@ async fn oidc_issuer_without_public_origin_is_a_config_error() {
             vec![("OIDC_ISSUER".to_owned(), ISSUER.to_owned())]
         }
     }
-    let err = auth::from_env(&OnlyIssuer).await.expect_err("must fail");
+    let err = auth::from_env(&OnlyIssuer, None)
+        .await
+        .expect_err("must fail");
     assert!(err.to_string().contains("PUBLIC_ORIGIN"), "{err}");
+}
+
+#[tokio::test]
+async fn database_url_picks_the_store() {
+    use mbr_config::types::DatabaseConfig;
+    use mbr_health::{HealthCheck as _, Status};
+
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("sqlite://{}/auth.db", dir.path().display());
+    let store = auth::AuthStore::connect(Some(&DatabaseConfig::new(url.into())))
+        .await
+        .expect("sqlite store");
+    assert_eq!(store.kind(), "sqlite");
+    assert_eq!(store.check().await, Status::Up);
+    // The store drives a full login journey exactly like the in-memory one.
+    let fake = FakeProvider::new(Url::parse(ISSUER).unwrap(), Arc::new(SystemClock));
+    let state = auth::state_with(store, Some(fake.clone()), Some(passkeys()), origin())
+        .expect("auth state");
+    let app = app_with_auth(Readiness::flags(&[]), &state);
+    let mut jar = login(&fake, &app, "sqlite-user", "code-sqlite").await;
+    let res = jar.get(&app, "/api/me").await;
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let none = auth::AuthStore::connect(None).await.expect("memory");
+    assert_eq!(none.kind(), "memory");
+    assert_eq!(none.check().await, Status::Up);
+
+    let err = auth::AuthStore::connect(Some(&DatabaseConfig::new(
+        "mysql://db/app".to_owned().into(),
+    )))
+    .await
+    .expect_err("unsupported scheme");
+    assert!(err.to_string().contains("DATABASE_URL"), "{err}");
 }

@@ -44,8 +44,11 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let readiness = Readiness::flags(&["synced"]);
     readiness.set("synced", true); // a real service flips this after its first sync
     // Login is optional: `OIDC_ISSUER` and/or `PASSKEYS_ENABLED` (+ `PUBLIC_ORIGIN`) turn on
-    // `/auth/*`, `/api/me`, CSRF and the sign-in rate limit.
-    let auth = example_service::auth::from_env(&mbr_config::ProcessEnv).await?;
+    // `/auth/*`, `/api/me`, CSRF and the sign-in rate limit. `DATABASE_URL` picks the session
+    // store (Postgres, SQLite, or memory when unset).
+    let (auth, store) = example_service::auth::from_env(&mbr_config::ProcessEnv, database.as_ref())
+        .await?
+        .unzip();
     let api = auth.as_ref().map_or_else(example_service::api, |auth| {
         example_service::auth::with_auth(example_service::api(), auth)
     });
@@ -62,7 +65,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .local_addr()
         .map_err(|e| StartError::dependency("listener address", e))?;
     println!(
-        "{} {} listening on {addr} (tls {}, database {}, auth {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
@@ -77,11 +80,19 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
             Some(_) => "oidc",
             None => "off",
         },
+        store
+            .as_ref()
+            .map_or("none", example_service::auth::AuthStore::kind),
     );
 
+    // The auth store is a hard check: a service that cannot read sessions is not ready.
+    let mut checks = example_service::checks(readiness);
+    if let Some(store) = store {
+        checks = checks.hard("auth-store", store);
+    }
     let opts = ServeOptions::default()
         .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))
-        .health(HealthRoutes::new(example_service::checks(readiness)))
+        .health(HealthRoutes::new(checks))
         .telemetry(guard);
 
     let opts = match &auth {

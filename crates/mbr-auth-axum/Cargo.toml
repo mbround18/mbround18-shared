@@ -20,9 +20,9 @@ oauth-github = ["dep:mbr-auth-oauth", "mbr-auth-oauth/github"]
 oauth-discord = ["dep:mbr-auth-oauth", "mbr-auth-oauth/discord"]
 ## Passkey registration/authentication routes via `mbr-auth-passkeys`.
 passkeys = ["dep:mbr-auth-passkeys", "dep:uuid"]
-## `AuthStore::postgres(url)` wiring.
+## Re-exports `mbr-auth-store-postgres` as `mbr_auth_axum::store::postgres`.
 postgres = ["dep:mbr-auth-store-postgres"]
-## `AuthStore::sqlite(path)` wiring.
+## Re-exports `mbr-auth-store-sqlite` as `mbr_auth_axum::store::sqlite`.
 sqlite = ["dep:mbr-auth-store-sqlite"]
 ## `tower_sessions::SessionStore` shim over an `mbr-auth-core` session store.
 tower-sessions = ["dep:tower-sessions"]

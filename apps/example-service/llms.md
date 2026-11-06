@@ -17,7 +17,7 @@ None.
 | `APP_CONFIG` | unset | TOML settings file; must exist if set. |
 | `APP_*__*` | | Any `Settings` key, e.g. `APP_LISTEN__PORT=9000`, `APP_DRAIN_TIMEOUT_SECS=30`. |
 | `OTEL_*`, `APP_LOG`, `APP_LOG_FORMAT` | | Telemetry (`mbr-telemetry`). |
-| `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Optional database; see mbr-config. |
+| `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Auth session store: `postgres://` → `PgAuthStore`, `sqlite://path` → `SqliteAuthStore`, unset → in-memory (lost on restart). Migrations run at startup (`OWNER_DATABASE_URL` for Postgres DDL if the app role cannot). Registered as the hard health check `auth-store`. |
 | `OIDC_ISSUER` | unset | Turns OIDC login on. Discovery runs at startup; an unreachable issuer is exit 3. |
 | `PASSKEYS_ENABLED` | unset | `1`/`true` turns passkey registration and sign-in on (`/auth/passkeys/*`, `/auth/recovery*`). Without `OIDC_ISSUER` the service is passkey-only: `/auth/login` is 503 and 401 bodies point at `/auth/passkeys/login/start`. |
 | `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` or `PASSKEYS_ENABLED` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI, CSRF origin and the passkey relying-party origin. |
@@ -30,7 +30,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
     let settings: Settings = loader.load()?;                          // defaults < APP_CONFIG < APP_* < flags
     let guard = mbr_telemetry::init(settings::telemetry_config(&settings.otel));
     let readiness = Readiness::flags(&["synced"]);
-    let auth = example_service::auth::from_env(&ProcessEnv).await?;    // None without OIDC_ISSUER
+    let (auth, store) = example_service::auth::from_env(&ProcessEnv, database.as_ref()).await?.unzip(); // None without OIDC_ISSUER/PASSKEYS_ENABLED
     let api = auth.as_ref().map_or_else(example_service::api, |auth| {
         example_service::auth::with_auth(example_service::api(), auth)  // /auth/*, CsrfLayer, /api/me
     });
