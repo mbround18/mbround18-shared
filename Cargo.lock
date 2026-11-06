@@ -2807,8 +2807,10 @@ dependencies = [
 name = "mbr-auth-jwt"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "jsonwebtoken",
  "mbr-auth-core",
+ "mbr-auth-testkit",
  "mbr-health",
  "mbr-testkit",
  "reqwest",

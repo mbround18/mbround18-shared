@@ -16,6 +16,7 @@ default = ["reqwest"]
 reqwest = ["dep:reqwest"]
 
 [dependencies]
+base64 = { workspace = true }
 jsonwebtoken = { workspace = true }
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
 mbr-health = { path = "../mbr-health", version = "0.1.0" }
@@ -31,6 +32,8 @@ url = { workspace = true }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 
 [dev-dependencies]
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-auth-testkit = { path = "../mbr-auth-testkit" }
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
 
 
