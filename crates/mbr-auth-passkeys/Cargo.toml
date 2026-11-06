@@ -16,16 +16,22 @@ default = []
 [dependencies]
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
 mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+base64 = { workspace = true }
 serde = { workspace = true }
+serde_cbor_2 = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
-webauthn-rs = { workspace = true }
+uuid = { workspace = true }
+webauthn-rs-core = { workspace = true }
 webauthn-rs-proto = { workspace = true }
 
 [dev-dependencies]
+mbr-auth-testkit = { path = "../mbr-auth-testkit", features = ["passkeys"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 
 

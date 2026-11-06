@@ -1,6 +1,26 @@
-//! Passkeys (`WebAuthn`) for `mbr-auth-core`: registration and authentication ceremonies, with
-//! challenges and credentials persisted through the core store ports.
+//! `WebAuthn` passkey ceremonies over the `mbr-auth-core` ports.
 //!
-//! See `specs/006-auth/data-model.md` §6 and `contracts/passkeys.md`.
+//! [`Ceremonies`] drives registration and login against `webauthn-rs-core`, keeps the in-flight
+//! state in the [`mbr_auth_core::ChallengeStore`], persists credentials through
+//! [`mbr_auth_core::PasskeyStore`] and hands out recovery codes through
+//! [`mbr_auth_core::RecoveryCodeStore`]. Transport (JSON over axum) lives in `mbr-auth-axum`.
+//!
+//! See `specs/006-auth/contracts/passkeys.md`.
 
 #![forbid(unsafe_code)]
+
+mod ceremonies;
+mod config;
+mod error;
+
+pub use ceremonies::{
+    Ceremonies, CredentialStore, Listing, LoginOutcome, LoginStart, RegistrationOutcome,
+    RegistrationStart, SharedCredentialStore,
+};
+pub use config::{
+    PASSKEY_CHALLENGE_TTL_SECS, PASSKEY_DANGER_UV_PREFERRED, PASSKEY_RP_ID, PASSKEY_RP_NAME,
+    PasskeyConfig, PasskeyConfigBuilder,
+};
+pub use error::PasskeyError;
+/// The wire types browsers exchange (`navigator.credentials` options and responses).
+pub use webauthn_rs_proto as proto;

@@ -1,0 +1,542 @@
+//! T047: registration, login, counter enforcement, management and recovery codes against the
+//! in-memory store with the testkit's soft authenticator.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use mbr_auth_core::{AuthError, CredentialId, Identity, MemoryAuthStore, UserDirectory, UserId};
+use mbr_auth_passkeys::{Ceremonies, PasskeyConfig, PasskeyError};
+use mbr_auth_testkit::{
+    Clock as _, FakeClock, FakeRandom, SoftAuthenticator, SoftAuthenticatorOptions,
+};
+use url::Url;
+
+const ORIGIN: &str = "https://app.example";
+const ISSUER: &str = "https://idp.example";
+
+struct Fx {
+    ceremonies: Ceremonies,
+    store: Arc<MemoryAuthStore>,
+    clock: Arc<FakeClock>,
+    origin: Url,
+}
+
+fn identity(sub: &str) -> Identity {
+    Identity {
+        subject: sub.to_owned(),
+        issuer: ISSUER.to_owned(),
+        email: Some(format!("{sub}@example.com")),
+        display_name: Some(sub.to_uppercase()),
+        roles: BTreeSet::new(),
+        claims: serde_json::Map::new(),
+    }
+}
+
+fn user(sub: &str) -> UserId {
+    UserId::new(ISSUER, sub)
+}
+
+async fn fixture(
+    customise: impl FnOnce(
+        mbr_auth_passkeys::PasskeyConfigBuilder,
+    ) -> mbr_auth_passkeys::PasskeyConfigBuilder,
+) -> Fx {
+    let origin = Url::parse(ORIGIN).unwrap();
+    let cfg = customise(PasskeyConfig::builder(origin.clone()))
+        .finish()
+        .unwrap();
+    let store = Arc::new(MemoryAuthStore::new());
+    let clock = Arc::new(FakeClock::new(
+        SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+    ));
+    let ceremonies = Ceremonies::new(
+        cfg,
+        Arc::clone(&store),
+        clock.clone(),
+        Arc::new(FakeRandom::from_seed(1)),
+    );
+    store.upsert(&identity("alice")).await.unwrap();
+    Fx {
+        ceremonies,
+        store,
+        clock,
+        origin,
+    }
+}
+
+async fn register(
+    fx: &Fx,
+    auth: &mut SoftAuthenticator,
+    sub: &str,
+    nickname: &str,
+) -> mbr_auth_passkeys::RegistrationOutcome {
+    let start = fx.ceremonies.register_start(&identity(sub)).await.unwrap();
+    let reg = auth.register(&fx.origin, &start.public_key);
+    fx.ceremonies
+        .register_finish(&user(sub), &start.challenge_id, nickname, &reg)
+        .await
+        .unwrap()
+}
+
+async fn login(
+    fx: &Fx,
+    auth: &mut SoftAuthenticator,
+) -> Result<mbr_auth_passkeys::LoginOutcome, PasskeyError> {
+    let start = fx.ceremonies.login_start(false).await.unwrap();
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    fx.ceremonies
+        .login_finish(&start.challenge_id, &assertion)
+        .await
+}
+
+fn auth_err(e: &PasskeyError) -> &AuthError {
+    match e {
+        PasskeyError::Auth(a) => a,
+        other => panic!("expected an AuthError, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn register_then_login() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let pk = &start.public_key.public_key;
+    assert_eq!(pk.rp.id, "app.example");
+    assert_eq!(pk.user.name, "alice@example.com");
+    assert_eq!(pk.user.display_name, "ALICE");
+    assert_eq!(
+        pk.user.id,
+        Ceremonies::user_handle(&user("alice")).as_bytes().to_vec()
+    );
+    assert!(pk.exclude_credentials.is_none());
+
+    let reg = auth.register(&fx.origin, &start.public_key);
+    let out = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, " Laptop ", &reg)
+        .await
+        .unwrap();
+    assert_eq!(out.credential.nickname, "Laptop");
+    assert_eq!(out.credential.sign_count, 1);
+    assert!(out.credential.counter_supported);
+    assert_eq!(out.credential.transports, ["internal"]);
+    assert!(out.credential.aaguid.is_none(), "all-zero aaguid is None");
+    assert_eq!(
+        out.credential.credential_id.as_bytes(),
+        reg.raw_id.as_slice()
+    );
+    let codes = out
+        .recovery_codes
+        .expect("first passkey mints recovery codes");
+    assert_eq!(codes.len(), 10);
+
+    let listing = fx.ceremonies.list(&user("alice")).await.unwrap();
+    assert_eq!(listing.passkeys.len(), 1);
+    assert_eq!(listing.recovery_codes_remaining, 10);
+
+    let start = fx.ceremonies.login_start(true).await.unwrap();
+    assert!(
+        start.public_key.public_key.allow_credentials.is_empty(),
+        "discoverable"
+    );
+    assert!(matches!(
+        start.public_key.mediation,
+        Some(mbr_auth_passkeys::proto::Mediation::Conditional)
+    ));
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let out = fx
+        .ceremonies
+        .login_finish(&start.challenge_id, &assertion)
+        .await
+        .unwrap();
+    assert_eq!(out.identity.subject, "alice");
+    assert_eq!(out.credential.sign_count, 2);
+    assert_eq!(out.credential.last_used_at, Some(fx.clock.now()));
+
+    let stored = fx.ceremonies.list(&user("alice")).await.unwrap().passkeys;
+    assert_eq!(stored[0].sign_count, 2);
+    assert_eq!(stored[0].last_used_at, Some(fx.clock.now()));
+}
+
+#[tokio::test]
+async fn second_passkey_excludes_the_first_and_mints_no_codes() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let first = register(&fx, &mut auth, "alice", "one").await;
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let excluded = start
+        .public_key
+        .public_key
+        .exclude_credentials
+        .clone()
+        .unwrap();
+    assert_eq!(excluded[0].id, first.credential.credential_id.as_bytes());
+
+    let mut second_auth = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    let reg = second_auth.register(&fx.origin, &start.public_key);
+    let out = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, "", &reg)
+        .await
+        .unwrap();
+    assert_eq!(out.credential.nickname, "Passkey");
+    assert!(out.recovery_codes.is_none());
+    assert_eq!(
+        fx.ceremonies
+            .list(&user("alice"))
+            .await
+            .unwrap()
+            .passkeys
+            .len(),
+        2
+    );
+}
+
+#[tokio::test]
+async fn user_verification_is_required_by_default() {
+    let fx = fixture(|b| b).await;
+    let mut auth =
+        SoftAuthenticator::new(SoftAuthenticatorOptions::default().user_verification(false));
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let reg = auth.register(&fx.origin, &start.public_key);
+    let err = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, "x", &reg)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::UserVerificationRequired),
+        "{err:?}"
+    );
+
+    // A registered key that stops verifying is refused at login too.
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "x").await;
+    auth.set_user_verification(false);
+    let err = login(&fx, &mut auth).await.unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::UserVerificationRequired),
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn danger_preferred_accepts_unverified_users() {
+    let fx = fixture(|b| b.danger_user_verification_preferred(true)).await;
+    let mut auth =
+        SoftAuthenticator::new(SoftAuthenticatorOptions::default().user_verification(false));
+    register(&fx, &mut auth, "alice", "x").await;
+    assert!(login(&fx, &mut auth).await.is_ok());
+}
+
+#[tokio::test]
+async fn challenges_are_single_use_kind_bound_and_user_bound() {
+    let fx = fixture(|b| b).await;
+    fx.store.upsert(&identity("bob")).await.unwrap();
+    let mut auth = SoftAuthenticator::default();
+
+    // A registration challenge is not a login challenge.
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let reg = auth.register(&fx.origin, &start.public_key);
+    let login_start = fx.ceremonies.login_start(false).await.unwrap();
+    let assertion = auth.authenticate(&fx.origin, &login_start.public_key);
+    let err = fx
+        .ceremonies
+        .login_finish(&start.challenge_id, &assertion)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+
+    // Bob cannot finish Alice's registration, and the attempt burns the challenge.
+    let err = fx
+        .ceremonies
+        .register_finish(&user("bob"), &start.challenge_id, "x", &reg)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+    let err = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, "x", &reg)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::InvalidState),
+        "consumed"
+    );
+
+    // Replaying a login challenge fails.
+    let out = fx
+        .ceremonies
+        .login_finish(&login_start.challenge_id, &assertion)
+        .await;
+    assert!(
+        matches!(auth_err(&out.unwrap_err()), AuthError::InvalidCredential),
+        "never registered"
+    );
+    let err = fx
+        .ceremonies
+        .login_finish(&login_start.challenge_id, &assertion)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::InvalidState),
+        "consumed"
+    );
+}
+
+#[tokio::test]
+async fn expired_challenges_are_invalid_state() {
+    let fx = fixture(|b| b.challenge_ttl(Duration::from_secs(60))).await;
+    let mut auth = SoftAuthenticator::default();
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let reg = auth.register(&fx.origin, &start.public_key);
+    fx.clock.advance(Duration::from_secs(61));
+    let err = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, "x", &reg)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn a_counter_rollback_flags_the_credential_for_good() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let out = register(&fx, &mut auth, "alice", "key").await;
+    let id = out.credential.credential_id.clone();
+    login(&fx, &mut auth).await.unwrap();
+
+    let mut clone = auth.clone_authenticator();
+    login(&fx, &mut clone).await.unwrap();
+
+    let err = login(&fx, &mut auth).await.unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::CredentialCloned),
+        "{err:?}"
+    );
+    let stored = fx.ceremonies.list(&user("alice")).await.unwrap().passkeys;
+    assert_eq!(stored[0].credential_id, id);
+    assert_eq!(stored[0].cloned_at, Some(fx.clock.now()));
+
+    // Even the clone, now ahead, is refused.
+    let err = login(&fx, &mut clone).await.unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::InvalidCredential),
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn counterless_authenticators_are_not_flagged() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::new(SoftAuthenticatorOptions::default().counter(false));
+    let out = register(&fx, &mut auth, "alice", "key").await;
+    assert!(!out.credential.counter_supported);
+    login(&fx, &mut auth).await.unwrap();
+    login(&fx, &mut auth).await.unwrap();
+    // A counterless credential that suddenly reports a counter is accepted (upgrade) ...
+    auth.set_counter(5);
+    let _ = auth; // ... but the soft authenticator cannot switch modes; covered by the rule itself.
+}
+
+#[tokio::test]
+async fn unknown_credentials_and_unknown_users_are_rejected() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "key").await;
+
+    let mut stranger = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(7));
+    // Register against a throwaway RP so the stranger holds a credential for app.example.
+    let other = fixture(|b| b).await;
+    register(&other, &mut stranger, "alice", "elsewhere").await;
+    let err = login(&fx, &mut stranger).await.unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
+
+    fx.store.remove(&user("alice")).await.unwrap();
+    // The directory cascade deleted the passkey too, so this is `invalid_credential`.
+    let err = login(&fx, &mut auth).await.unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
+}
+
+#[tokio::test]
+async fn recovery_codes_are_single_use() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let codes = register(&fx, &mut auth, "alice", "key")
+        .await
+        .recovery_codes
+        .unwrap();
+    let code = codes[3].expose().to_owned();
+
+    let identity = fx.ceremonies.consume_recovery_code(&code).await.unwrap();
+    assert_eq!(identity.subject, "alice");
+    assert_eq!(
+        fx.ceremonies
+            .list(&user("alice"))
+            .await
+            .unwrap()
+            .recovery_codes_remaining,
+        9
+    );
+
+    let err = fx
+        .ceremonies
+        .consume_recovery_code(&code)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidRecoveryCode));
+    let err = fx
+        .ceremonies
+        .consume_recovery_code("not a code!!")
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidRecoveryCode));
+
+    // Lower-case and spacing variations are accepted.
+    let relaxed = codes[4].expose().to_lowercase().replace('-', " ");
+    assert!(fx.ceremonies.consume_recovery_code(&relaxed).await.is_ok());
+
+    let fresh = fx
+        .ceremonies
+        .regenerate_recovery_codes(&user("alice"))
+        .await
+        .unwrap();
+    assert_eq!(fresh.len(), 10);
+    assert_eq!(
+        fx.ceremonies
+            .list(&user("alice"))
+            .await
+            .unwrap()
+            .recovery_codes_remaining,
+        10
+    );
+    let err = fx
+        .ceremonies
+        .consume_recovery_code(codes[5].expose())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::InvalidRecoveryCode),
+        "old codes are gone"
+    );
+
+    // A code whose owner vanished.
+    fx.store.remove(&user("alice")).await.unwrap();
+    let err = fx
+        .ceremonies
+        .consume_recovery_code(fresh[0].expose())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::InvalidRecoveryCode),
+        "cascade removed the codes"
+    );
+}
+
+#[tokio::test]
+async fn rename_and_delete_rules() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let a = register(&fx, &mut auth, "alice", "a")
+        .await
+        .credential
+        .credential_id;
+    let mut auth_b = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    let b = register(&fx, &mut auth_b, "alice", "b")
+        .await
+        .credential
+        .credential_id;
+    let alice = user("alice");
+
+    let renamed = fx
+        .ceremonies
+        .rename(&alice, &a, "Work laptop")
+        .await
+        .unwrap();
+    assert_eq!(renamed.nickname, "Work laptop");
+    assert!(matches!(
+        fx.ceremonies.rename(&alice, &a, &"x".repeat(65)).await,
+        Err(PasskeyError::InvalidNickname)
+    ));
+    assert!(matches!(
+        fx.ceremonies.rename(&alice, &a, "tab\there").await,
+        Err(PasskeyError::InvalidNickname)
+    ));
+    let missing = CredentialId::new(vec![9; 16]);
+    assert!(matches!(
+        fx.ceremonies.rename(&alice, &missing, "x").await,
+        Err(PasskeyError::NotFound)
+    ));
+    assert!(matches!(
+        fx.ceremonies.rename(&user("bob"), &a, "x").await,
+        Err(PasskeyError::NotFound)
+    ));
+
+    fx.ceremonies.delete(&alice, &b, false).await.unwrap();
+    assert!(matches!(
+        fx.ceremonies.delete(&alice, &b, false).await,
+        Err(PasskeyError::NotFound)
+    ));
+    let err = fx.ceremonies.delete(&alice, &a, false).await.unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::LastCredential));
+    fx.ceremonies.delete(&alice, &a, true).await.unwrap();
+    assert_eq!(fx.ceremonies.list(&alice).await.unwrap().passkeys, []);
+}
+
+#[tokio::test]
+async fn a_flagged_credential_does_not_count_as_another_login() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let a = register(&fx, &mut auth, "alice", "a")
+        .await
+        .credential
+        .credential_id;
+    let mut auth_b = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    let b = register(&fx, &mut auth_b, "alice", "b")
+        .await
+        .credential
+        .credential_id;
+    login(&fx, &mut auth_b).await.unwrap();
+    auth_b.set_counter(0);
+    let err = login(&fx, &mut auth_b).await.unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::CredentialCloned));
+
+    let err = fx
+        .ceremonies
+        .delete(&user("alice"), &a, false)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(auth_err(&err), AuthError::LastCredential),
+        "b is flagged, a is the last usable one"
+    );
+    fx.ceremonies
+        .delete(&user("alice"), &b, false)
+        .await
+        .unwrap();
+}

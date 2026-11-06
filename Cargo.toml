@@ -69,9 +69,10 @@ uuid = { version = "1", features = ["v4"] }
 insta = "1"
 # Auth (006). mbr-auth-oidc and mbr-auth-oauth speak OIDC/OAuth by hand over the workspace reqwest.
 jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto", "use_pem"] }
-webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation"] }
+webauthn-rs-core = "0.6"
 webauthn-rs-proto = "0.6"
-webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
+crypto-glue = "0.2"
+serde_cbor_2 = "0.13"
 subtle = "2"
 sha2 = "0.10"
 hmac = "0.12"

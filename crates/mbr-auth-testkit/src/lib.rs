@@ -20,6 +20,8 @@ pub mod spans;
 
 #[cfg(feature = "http")]
 pub mod jar;
+#[cfg(feature = "passkeys")]
+pub mod soft_authenticator;
 #[cfg(feature = "wiremock")]
 pub mod wiremock_issuer;
 #[cfg(feature = "wiremock")]
@@ -34,6 +36,8 @@ pub use spans::{Captured, SpanCapture, capture_spans};
 
 #[cfg(feature = "http")]
 pub use jar::SessionJar;
+#[cfg(feature = "passkeys")]
+pub use soft_authenticator::{SoftAuthenticator, SoftAuthenticatorOptions};
 #[cfg(feature = "wiremock")]
 pub use wiremock_issuer::{Flavor, MockIssuer, TokenRequest};
 #[cfg(feature = "wiremock")]
