@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"`compose down` stops and removes this project's containers and networks. Re-send with `confirm: true` if that is what you want. `compose stop` stops without removing anything, and `ps` says what would be affected."}],"isError":true}

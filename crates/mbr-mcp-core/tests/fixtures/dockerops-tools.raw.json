@@ -1,0 +1,1522 @@
+[
+  {
+    "description": "Compose lifecycle verbs, summarised to one line per outcome: `up`, `down`, `start`, `stop`, `restart`, `kill`, `build`, `pull`, `create`, `rm`. `up` is always detached; `wait: true` returns once healthy. `down`, `rm` and `kill` need `confirm: true`, and `volumes: true` also deletes named volumes. For other verbs use `passthrough`.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "build": {
+          "default": false,
+          "description": "`up --build`: rebuild images first.",
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "description": "Required for `down`, `rm` and `kill`, which throw something away.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "force_recreate": {
+          "default": false,
+          "description": "`up --force-recreate`.",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "no_deps": {
+          "default": false,
+          "description": "Act only on the services named, not on what they depend on.",
+          "type": "boolean"
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remove_orphans": {
+          "default": false,
+          "description": "Remove containers for services no longer in the compose file.",
+          "type": "boolean"
+        },
+        "services": {
+          "default": [],
+          "description": "Services to act on. Empty means the whole project.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stop_timeout": {
+          "default": null,
+          "description": "Seconds a container gets to shut down before SIGKILL.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "verb": {
+          "description": "`up`, `down`, `start`, `stop`, `restart`, `kill`, `build`, `pull`, `create`, `rm`.",
+          "type": "string"
+        },
+        "volumes": {
+          "default": false,
+          "description": "With `down` or `rm`: also delete the project's named volumes and their data. Never\nimplied.",
+          "type": "boolean"
+        },
+        "wait": {
+          "default": false,
+          "description": "`up --wait`: return once containers are healthy. Bounded by `timeout_seconds`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "verb"
+      ],
+      "type": "object"
+    },
+    "name": "compose"
+  },
+  {
+    "description": "A compose project as it resolves, with overrides, profiles and `.env` applied, as facts per service: image, ports, mounts, dependencies. `mode` selects another view; `raw: true` leaves `${VAR}` unresolved. A file that does not parse returns the error line.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "default": null,
+          "description": "`summary` (default), `services` (names only), `images`, `resources` (volumes and\nnetworks, and what uses them), `profiles` (what each `--profile` brings up), or\n`validate` (`config --quiet`: valid, or the error).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "raw": {
+          "default": false,
+          "description": "Leave `${VAR}` unresolved.",
+          "type": "boolean"
+        },
+        "services": {
+          "default": [],
+          "description": "Limit to these services.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "config"
+  },
+  {
+    "description": "A bounded window of daemon events, in order: restarts, OOM kills, health transitions, with exit codes and signals. Both ends are always set; the default is the last 15 minutes. Narrow with `targets`, `types` or `actions`; `collapse: true` folds a crash loop into one line with a count.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "actions": {
+          "default": [],
+          "description": "Actions to keep: `die`, `start`, `kill`, `oom`, `health_status`, `restart`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "collapse": {
+          "default": false,
+          "description": "Fold runs of identical events into one line with a `×N` count.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filter": {
+          "default": [],
+          "description": "Docker filters as `key=value`, for anything the fields above do not cover.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": null,
+          "description": "Cap on events rendered, keeping the recent end. Defaults to 100.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "since": {
+          "default": null,
+          "description": "Start of the window: `15m` (the default), `2h`, or a timestamp.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "targets": {
+          "default": [],
+          "description": "Containers, images, networks or volumes to narrow to, by name or id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "types": {
+          "default": [],
+          "description": "Object types to keep: `container`, `image`, `network`, `volume`, `daemon`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "until": {
+          "default": null,
+          "description": "End of the window. Defaults to `0s`, meaning now.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "events"
+  },
+  {
+    "description": "A command in a container, with `grep`, `exclude` and `max_lines` applied here instead of in a pipe, and the exit status reported. Send `argv` as a list, or `shell` (run as `sh -c`) for pipes and redirects. No TTY is allocated. `project`/`files` addresses a compose service.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "argv": {
+          "default": [],
+          "description": "The command as a list: `[\"ls\", \"-la\", \"/data\"]`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "default": [],
+          "description": "`--env` entries, as `KEY=value`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": null,
+          "description": "Drop output lines matching this regex, applied after `grep`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "grep": {
+          "default": null,
+          "description": "Keep only output lines matching this regex.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head": {
+          "default": false,
+          "description": "Keep the first lines rather than the last.",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignore_case": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_lines": {
+          "default": null,
+          "description": "Cap on lines rendered. Defaults to 200.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shell": {
+          "default": null,
+          "description": "A command line run as `sh -c`, instead of `argv`, for pipes and redirects.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "description": "A container name or id, or a compose service when `project`/`files` is given.",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "user": {
+          "default": null,
+          "description": "`--user`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workdir": {
+          "default": null,
+          "description": "`--workdir`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "type": "object"
+    },
+    "name": "exec"
+  },
+  {
+    "description": "Images on disk, largest first: reference, size, age, and a total. Narrow with `patterns` or `key=value` `filter`s; `dangling: false` hides untagged images.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "all": {
+          "default": false,
+          "description": "Include intermediate layers (`--all`).",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dangling": {
+          "default": null,
+          "description": "Include untagged images. On by default.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "filter": {
+          "default": [],
+          "description": "Docker filters, as `key=value`: `dangling=true`, `before=postgres:17`, `label=…`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": null,
+          "description": "Cap on rows. Defaults to 50.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "patterns": {
+          "default": [],
+          "description": "Only images matching these references: `ghcr.io/acme/*`, `postgres`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sort": {
+          "default": null,
+          "description": "`size` (default), `created` or `name`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "images"
+  },
+  {
+    "description": "Chosen fields of `docker inspect`, for many targets in one call: dotted paths in `fields` (`State.Health.Status`, `Mounts.*.Destination`) or a `preset`. `*` matches every element or key and reports which; `keys: true` lists a level's keys instead of values. A path that matches nothing is reported as such.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fields": {
+          "default": [],
+          "description": "Dotted paths: `State.Health.Status`, `Config.Env`,\n`NetworkSettings.Networks.*.IPAddress`. `*` matches every element or key.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys": {
+          "default": false,
+          "description": "List the keys at each path instead of their values.",
+          "type": "boolean"
+        },
+        "kind": {
+          "default": null,
+          "description": "`container`, `image`, `network` or `volume`. Omitted, Docker tries containers first.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_value": {
+          "default": null,
+          "description": "Cap on the characters of any one rendered value. Defaults to 240.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "preset": {
+          "default": null,
+          "description": "Used when `fields` is empty: `health`, `env`, `mounts`, `ports`, `network`, `image`,\n`labels`, `restart`, `entrypoint`, `limits`, or `summary` (default).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "targets": {
+          "description": "Containers, images, networks or volumes. Several in one call.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "targets"
+      ],
+      "type": "object"
+    },
+    "name": "inspect"
+  },
+  {
+    "description": "Log tails from several containers or compose services in one call. `grep`, `exclude`, `context`, `level` and `since`/`until` filter before anything is rendered; `tail` is always bounded; runs of identical lines fold into `… ×N`; stdout and stderr interleave in the order written. No follow mode: call again with `since`. A target that fails is one line of output, not a failed call.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "collapse": {
+          "default": null,
+          "description": "Fold runs of identical lines into one with a `×N` count. On by default.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "context": {
+          "default": null,
+          "description": "Lines of context either side of a kept line.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": [],
+          "description": "Drop lines matching any of these regexes, applied after `grep`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "grep": {
+          "default": [],
+          "description": "Keep only lines matching any of these regexes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "head": {
+          "default": false,
+          "description": "Render the start of the window rather than the end.",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignore_case": {
+          "default": null,
+          "description": "Case-insensitive `grep` and `exclude`. On by default.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "level": {
+          "default": null,
+          "description": "`error` or `warn`: a built-in pattern, combined with `grep` as either-matches.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_lines": {
+          "default": null,
+          "description": "Cap on rendered lines per target, after filtering. Defaults to 200.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "since": {
+          "default": null,
+          "description": "Only lines since this point: `10m`, `2h`, `2026-10-06T12:00:00`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tail": {
+          "default": null,
+          "description": "Lines fetched per target before filtering. Defaults to 80; raise it when using\n`grep`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "targets": {
+          "default": [],
+          "description": "Containers, or compose services when `project`/`files` is given. Empty with a\nproject reads every service.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timestamps": {
+          "default": false,
+          "description": "Keep each line's timestamp. Off by default.",
+          "type": "boolean"
+        },
+        "until": {
+          "default": null,
+          "description": "Only lines before this point, same syntax. With `since`, a window.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "logs"
+  },
+  {
+    "description": "Any other docker or compose subcommand as an argument list (`cp`, `top`, `history`, `network inspect`, `volume prune`, …), under the same byte budget and deadline. Commands that never return are refused, naming the bounded form: `attach`, `wait`, `compose watch`, `logs -f`, `stats` without `--no-stream`, `events` without `--until`, `compose up` without `-d`. `-i` reads `stdin`; `-t` output has escape codes stripped; `-it` runs as `-i`. Subcommands are classed read, mutate or destroy by verb (unknown means mutate), and destroy needs `confirm: true`. Prefer a dedicated tool when one exists.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "args": {
+          "description": "Subcommand and arguments: `[\"volume\", \"inspect\", \"ens-data\"]`. No global flags; use\n`host` and `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "confirm": {
+          "default": false,
+          "description": "Required for subcommands classed destroy: `rm`, `rmi`, `prune`, `kill`, `down`,\nunder any noun.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": null,
+          "description": "Drop output lines matching this regex, applied after `grep`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "grep": {
+          "default": null,
+          "description": "Keep only output lines matching this regex.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head": {
+          "default": false,
+          "description": "Keep the first lines rather than the last.",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignore_case": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_lines": {
+          "default": null,
+          "description": "Cap on lines rendered. Defaults to 300.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stdin": {
+          "default": null,
+          "description": "Text written to stdin, then closed (max 1 MiB), e.g. a SQL script for `[\"exec\",\n\"-i\", \"db\", \"psql\"]`. `run`, `create`, `exec` and `start` need `-i` to pass it on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "args"
+      ],
+      "type": "object"
+    },
+    "name": "passthrough"
+  },
+  {
+    "description": "What is running, one line per container: name, state and age, image, published ports. `project`/`files` asks `docker compose ps` instead. `all` includes stopped containers; `filter` takes Docker's `key=value` filters. Health is shown only when it is bad.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "all": {
+          "default": false,
+          "description": "Include stopped containers.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env_file": {
+          "default": null,
+          "description": "Compose env file (`--env-file`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Compose files (`-f`), in order. Relative paths resolve against `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "filter": {
+          "default": [],
+          "description": "Docker filters, as `key=value`: `status=exited`, `health=unhealthy`, `name=api`,\n`label=com.docker.compose.project=ens`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": null,
+          "description": "Cap on containers listed. Defaults to 200.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profiles": {
+          "default": [],
+          "description": "Compose profiles to enable (`--profile`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "default": null,
+          "description": "Compose project name (`-p`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "services": {
+          "default": [],
+          "description": "Limit to these containers, or these compose services.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sort": {
+          "default": null,
+          "description": "`name` (default), `state`, or `given` to keep Docker's own order.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "ps"
+  },
+  {
+    "description": "A bounded `docker run` with structured arguments and capped output; prefer it to `passthrough` for `docker run`. Set `detach: true` for a background container (its id is returned), or keep the default `rm: true` for a one-off run.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "command": {
+          "default": [],
+          "description": "Command and arguments after the image.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detach": {
+          "default": false,
+          "description": "`--detach` (`-d`).",
+          "type": "boolean"
+        },
+        "env": {
+          "default": [],
+          "description": "`--env` entries, as `KEY=value`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude": {
+          "default": null,
+          "description": "Drop output lines matching this regex, applied after `grep`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "grep": {
+          "default": null,
+          "description": "Keep only output lines matching this regex.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head": {
+          "default": false,
+          "description": "Keep the first lines rather than the last.",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignore_case": {
+          "default": false,
+          "type": "boolean"
+        },
+        "image": {
+          "description": "Image reference to run (`hello-world`, `postgres:17`, `ghcr.io/acme/api:sha`).",
+          "type": "string"
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_lines": {
+          "default": null,
+          "description": "Cap on lines rendered. Defaults to 200.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "default": null,
+          "description": "`--name`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "network": {
+          "default": null,
+          "description": "`--network`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "publish": {
+          "default": [],
+          "description": "`--publish` entries (`8080:80`, `127.0.0.1:5432:5432`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rm": {
+          "default": null,
+          "description": "`--rm`. Defaults to true for one-off runs when not set.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "user": {
+          "default": null,
+          "description": "`--user`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "volume": {
+          "default": [],
+          "description": "`--volume` entries (`host:container[:mode]`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workdir": {
+          "default": null,
+          "description": "`--workdir`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "type": "object"
+    },
+    "name": "run"
+  },
+  {
+    "description": "A resource snapshot, one line per container, worst first, memory as a share of its limit. Always `--no-stream`. Network and disk figures appear only when nonzero.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": null,
+          "description": "Cap on rows. Defaults to 40.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sort": {
+          "default": null,
+          "description": "`cpu` (default), `memory` or `name`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "targets": {
+          "default": [],
+          "description": "Containers to measure. Empty means every running container.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "stats"
+  },
+  {
+    "description": "`docker system df` with a total and the reclaimable share, for images, containers, volumes and build cache. `detail` adds the per-item breakdown.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "default": false,
+          "description": "Ask Docker for the per-item detail as well (`docker system df -v`).",
+          "type": "boolean"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "top": {
+          "default": null,
+          "description": "How many items to name per class when `detail` is set. Defaults to 5.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "usage"
+  },
+  {
+    "description": "Cold-start check of one or more images in one call. For each: create a fresh volume, run detached with `env`/`publish`, poll `probe_url` up to `max_attempts` times, capture a log tail, and clean up when `cleanup` is set. Returns pass/fail with evidence per image.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cleanup": {
+          "default": true,
+          "description": "Remove the test container and volume after each image run.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "default": [],
+          "description": "`KEY=value` entries passed as `docker run --env`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "images": {
+          "description": "Images to verify, in order. Each image is run in an isolated fresh volume.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "initial_delay_seconds": {
+          "default": null,
+          "description": "Delay before the first probe. Defaults to 30.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "interval_seconds": {
+          "default": null,
+          "description": "Delay between probes while the container is still running. Defaults to 10.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "log_tail_lines": {
+          "default": null,
+          "description": "`docker logs --tail` line count captured per image. Defaults to 80.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_attempts": {
+          "default": null,
+          "description": "Maximum probe attempts before timeout. Defaults to 120.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pause_between_images_seconds": {
+          "default": null,
+          "description": "Delay between image runs when several images are verified in one call.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "probe_url": {
+          "description": "Readiness URL, for example `http://127.0.0.1:3000/ready`.",
+          "type": "string"
+        },
+        "publish": {
+          "default": [],
+          "description": "`host:container` entries passed as `docker run --publish`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "default": null,
+          "description": "Fixed suffix for container and volume names, for deterministic runs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout_seconds": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "volume_target": {
+          "description": "Container path where the fresh test volume is mounted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "images",
+        "volume_target",
+        "probe_url"
+      ],
+      "type": "object"
+    },
+    "name": "verify_startup"
+  }
+]

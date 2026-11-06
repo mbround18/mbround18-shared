@@ -4411,6 +4411,7 @@ name = "mbr-mcp-testkit"
 version = "0.1.0"
 dependencies = [
  "rmcp",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "similar 3.2.1",

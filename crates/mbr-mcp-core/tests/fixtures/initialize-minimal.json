@@ -1,0 +1,1 @@
+{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"minimal-stdio","version":"0.1.0"},"instructions":"Example server for mbr-mcp-core. `echo` returns its text within the output budget (`max_bytes`); `wipe` is destructive, needs `confirm: true` and is refused under `--read-only`."}

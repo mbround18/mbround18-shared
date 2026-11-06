@@ -1,0 +1,447 @@
+[
+  {
+    "description": "Replay specific commits onto the current branch, oldest first, as signed commits (`git cherry-pick -x -S`). Signing config is reconciled first; each new commit keeps the original author and records the commit it came from. Refuses on a dirty work tree, an unfinished merge/rebase/cherry-pick, an unknown commit, a range, or a merge commit. If any pick conflicts or fails, the whole cherry-pick is aborted and the branch is left exactly where it was.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "commits": {
+          "description": "Commits to pick, oldest first. Each must name a single non-merge commit; ranges\nare refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "commits"
+      ],
+      "type": "object"
+    },
+    "name": "cherry_pick"
+  },
+  {
+    "description": "Create a signed git commit. Pass `files` to stage specific paths or `all: true` to stage everything, with a `message`. Signing config is reconciled with the signing key first, and the commit is signed; if signing is unavailable the call fails rather than producing an unsigned commit.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "all": {
+          "default": false,
+          "description": "Stage every change in the working tree, including untracked files.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to commit in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Paths to stage. Mutually exclusive with `all`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "message": {
+          "description": "Commit message. The first line is the subject.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "name": "commit"
+  },
+  {
+    "description": "Summarise what changed: one line per file with its status and its added/removed counts, then the totals. Reads only — nothing here stages, resets or checks anything out. Without `rev` it is the working tree against `HEAD`; `staged: true` is what a commit would contain; `rev` takes a commit, a branch or a range. `patch: true` adds the hunks, capped at `max_lines` and reporting what it cut. Prefer this over `git diff`, which answers the same question with thousands of lines nobody budgeted for.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "context": {
+          "default": null,
+          "description": "Context lines either side of each hunk. Defaults to git's 3.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "default": [],
+          "description": "Limit the diff to these paths, relative to the repository.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_lines": {
+          "default": null,
+          "description": "Ceiling on patch lines (default 400). What is cut is reported, not dropped.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "patch": {
+          "default": false,
+          "description": "Include the hunks. Off by default, because the per-file summary answers most\nquestions for a fraction of the output.",
+          "type": "boolean"
+        },
+        "rev": {
+          "default": null,
+          "description": "What to compare: a commit (`HEAD~3`), a branch (`main`), or a range\n(`main..topic`). Omitted, it compares the working tree with `HEAD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "staged": {
+          "default": false,
+          "description": "Compare the index with `HEAD` instead of the working tree — what a commit would\ncontain right now. Cannot be combined with `rev`.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "diff"
+  },
+  {
+    "description": "Reconcile git signing config with the effective signing key for this repository: keep `commit.gpgsign` on, repair `user.email`, preserve intentional repo-local signer overrides, and auto-manage SSH allowed signers when needed. Use this instead of editing git config directly.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Report the corrections that would be made without writing any config.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "git_signing_enforce"
+  },
+  {
+    "description": "Report git commit-signing configuration: the verbatim output of `git config commit.gpgsign` and `git config user.signingkey`, the value at every scope, the signing key's own identity, and any drift that needs correcting.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to inspect. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "git_signing_status"
+  },
+  {
+    "description": "Fast-forward the current branch onto a ref (`git merge --ff-only`). Refuses if the work tree has uncommitted changes, if the ref is unknown, or if the branches have diverged. Because it only ever fast-forwards, no commit can be lost or rewritten and no merge commit is created.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "description": "Branch, tag or commit to fast-forward the current branch to.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "type": "object"
+    },
+    "name": "merge_ff_only"
+  },
+  {
+    "description": "Publish the current branch to a remote (default `origin`). It pushes only that branch, only when every commit it would publish is signed, and only when the remote can fast-forward to it; otherwise it refuses and explains why. Nothing already on the remote is ever rewritten or removed.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remote": {
+          "default": null,
+          "description": "Remote to push to. Defaults to `origin`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "push"
+  },
+  {
+    "description": "Throw away local changes to specific paths, restoring them to their committed state — the safe form of `git checkout -- <path>`. Requires explicit paths; it cannot restore the whole tree. Whatever is discarded is saved as a recovery patch first, and if that patch cannot be written nothing is restored.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to act in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Paths whose local changes should be thrown away. Required.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "type": "object"
+    },
+    "name": "restore"
+  },
+  {
+    "description": "Apply a workspace patch in the current repository. Use `dry_run: true` to verify applicability without changing files.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to apply in. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Validate patch applicability without applying it.",
+          "type": "boolean"
+        },
+        "index": {
+          "default": false,
+          "description": "Update index while applying.",
+          "type": "boolean"
+        },
+        "patch": {
+          "description": "Patch file to apply or check.",
+          "type": "string"
+        },
+        "three_way": {
+          "default": false,
+          "description": "Try a 3-way merge when context does not match exactly.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "patch"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_apply"
+  },
+  {
+    "description": "Delete or quarantine sibling workspaces (`<prefix>-*`) with explicit confirmation. Requires `confirm: true`; quarantine mode additionally requires `quarantine_dir`.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base_dir": {
+          "default": null,
+          "description": "Parent directory containing sibling workspaces. Defaults to the current repo parent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confirm": {
+          "default": false,
+          "description": "Required: true to allow cleanup.",
+          "type": "boolean"
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to anchor relative paths. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "default": null,
+          "description": "Cleanup mode: `delete` removes directories, `quarantine` moves them aside.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prefix": {
+          "default": null,
+          "description": "Prefix used to match sibling directories (`<prefix>-*`). Defaults to `ThunderForgeVTT`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quarantine_dir": {
+          "default": null,
+          "description": "Required when mode is `quarantine`: destination directory for moved workspaces.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "workspace_cleanup"
+  },
+  {
+    "description": "Export tracked changes from a sibling workspace into a patch file (`git diff --binary --full-index --patch <base_ref>`), and report untracked files not included in the patch.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base_ref": {
+          "default": null,
+          "description": "Git ref to diff against in the source workspace. Defaults to `HEAD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to anchor relative paths. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "output": {
+          "description": "Destination patch file path.",
+          "type": "string"
+        },
+        "workspace": {
+          "description": "Sibling workspace path to export from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace",
+        "output"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_diff_export"
+  },
+  {
+    "description": "Enumerate sibling workspace checkouts (`<prefix>-*`) and report branch, HEAD, ahead/behind against the current repo HEAD, and dirty/tracked/untracked counts.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base_dir": {
+          "default": null,
+          "description": "Parent directory containing sibling workspaces. Defaults to the current repo parent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to anchor relative paths. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prefix": {
+          "default": null,
+          "description": "Prefix used to match sibling directories (`<prefix>-*`). Defaults to `ThunderForgeVTT`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "workspace_scan"
+  },
+  {
+    "description": "Run one or more validation commands in order and fail fast on the first non-zero exit.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "commands": {
+          "description": "Shell commands to run in order. Fails fast on first non-zero exit.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "default": null,
+          "description": "Repository directory to run validation from. Defaults to the server's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "commands"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_validate"
+  }
+]

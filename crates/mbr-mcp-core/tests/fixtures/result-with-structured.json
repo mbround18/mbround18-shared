@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"[no containers running; pass `all` to include stopped ones]\n"}],"structuredContent":{"command":"docker ps --format {{json .}}","containers":[],"running":0,"stopped":0,"text":"[no containers running; pass `all` to include stopped ones]\n","total":0},"isError":false}

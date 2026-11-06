@@ -1,0 +1,744 @@
+[
+  {
+    "description": "Pull named values out of a JSON, YAML or TOML file without reading the document — `jq`/`yq` over a batch of files. `query` is a dotted path (`package.version`, `jobs.build.steps[0].run`, `jobs[].name` to fan out over an array); each result renders as one `path = value` line. `keys: true` lists what is at a level with each child's type and size, which is the call to make first against a config you have not seen, and `depth` summarises below the query instead of expanding it. A file with no parser, a parse error or a query that matches nothing is reported on its own line and does not fail the call.",
+    "inputSchema": {
+      "$defs": {
+        "ExtractSpecParams": {
+          "properties": {
+            "depth": {
+              "default": null,
+              "description": "Levels below the query to render. `1` summarises each child instead of expanding\nit, so a large object costs a line per key.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "keys": {
+              "default": false,
+              "description": "List what is at that path rather than its values — each key with its type and\nsize. The cheap first call against a document you have not seen.",
+              "type": "boolean"
+            },
+            "max_leaves": {
+              "default": null,
+              "description": "Values rendered from this document (default 200).",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "path": {
+              "description": "A `.json`, `.yml`/`.yaml` or `.toml` file.",
+              "type": "string"
+            },
+            "query": {
+              "default": null,
+              "description": "Dotted path into the document: `package.version`, `jobs.build.steps[0].run`,\n`jobs[].name` for every element of an array, `[\"key.with.dots\"]` for an awkward\nkey. Omit it for the whole document.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "specs": {
+          "description": "The batch of documents to pull values out of.",
+          "items": {
+            "$ref": "#/$defs/ExtractSpecParams"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "specs"
+      ],
+      "type": "object"
+    },
+    "name": "extract"
+  },
+  {
+    "description": "List a tree, grouped by directory so each directory is named once and its entries are packed onto wrapped lines — `ls`, `find` and `tree` in one call. `depth: 1` is `ls`; `glob`, `exclude` and `kind` narrow it; `stat` adds size and date; `sort: size` finds what is big. Skips `.gitignore`d and hidden paths, and never lists `.git`.",
+    "inputSchema": {
+      "$defs": {
+        "EntryKind": {
+          "enum": [
+            "any",
+            "file",
+            "dir"
+          ],
+          "type": "string"
+        },
+        "SortBy": {
+          "enum": [
+            "path",
+            "size",
+            "modified"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "default": null,
+          "description": "Maximum depth below each root. `1` is `ls`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": [],
+          "description": "Drop entries matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "flat": {
+          "default": false,
+          "description": "One full path per line instead of grouping by directory.",
+          "type": "boolean"
+        },
+        "follow": {
+          "default": false,
+          "description": "Follow symlinks.",
+          "type": "boolean"
+        },
+        "glob": {
+          "default": [],
+          "description": "Keep only entries matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Include dotfiles and dot-directories. `.git` is never listed either way.",
+          "type": "boolean"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`any` (default), `file` or `dir`."
+        },
+        "limit": {
+          "default": null,
+          "description": "Entries rendered (default 500).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "no_ignore": {
+          "default": false,
+          "description": "List paths `.gitignore` excludes.",
+          "type": "boolean"
+        },
+        "roots": {
+          "default": [],
+          "description": "Directories or globs to list. Defaults to `.`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SortBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`path` (default, grouped), `size` or `modified`. Sorting by size or date renders\nflat, since grouping is alphabetical."
+        },
+        "stat": {
+          "default": false,
+          "description": "Add size and modification date. Implies `flat`.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "find"
+  },
+  {
+    "description": "Search files for one or more regexes, grouped by file: the path is written once, matches carry their line numbers, and two caps (per file and per call) are always in force and always reported. `mode: counts` or `mode: files` answers \"where is this?\" for a fraction of the output. Respects `.gitignore` unless `no_ignore` is set. Prefer this over shell `grep -r`.",
+    "inputSchema": {
+      "$defs": {
+        "GrepMode": {
+          "enum": [
+            "lines",
+            "counts",
+            "files"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "context": {
+          "default": 0,
+          "description": "Lines of context either side of each match.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "default": null,
+          "description": "Maximum depth below each directory searched.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": [],
+          "description": "Skip paths matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fixed": {
+          "default": false,
+          "description": "Treat the patterns as literal text.",
+          "type": "boolean"
+        },
+        "glob": {
+          "default": [],
+          "description": "Only search paths matching these globs (`*.rs`, `src/**/*.ts`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Search dotfiles and dot-directories.",
+          "type": "boolean"
+        },
+        "ignore_case": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_matches": {
+          "default": null,
+          "description": "Matches rendered in total (default 200, `lines` mode only).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_per_file": {
+          "default": null,
+          "description": "Matches rendered per file before truncating (default 20, `lines` mode only).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GrepMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`lines` (default) renders matching lines; `counts` one line per file with its match\ncount; `files` just the paths. Use the cheaper modes to locate before reading."
+        },
+        "no_ignore": {
+          "default": false,
+          "description": "Search paths `.gitignore` excludes.",
+          "type": "boolean"
+        },
+        "paths": {
+          "default": [],
+          "description": "Files, directories or globs to search. Defaults to `.`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "patterns": {
+          "description": "Regexes, searched as alternatives. Several patterns in one call beat several calls.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "patterns"
+      ],
+      "type": "object"
+    },
+    "name": "grep"
+  },
+  {
+    "description": "Describe a batch of paths — size, line count, kind, modification date, whether it is a symlink or binary or simply missing — one line each. This is the cheap call that prevents an expensive one: check before reading anything you have not seen, and it is also the fastest way to confirm a path exists. `lines: false` skips opening files.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "default": null,
+          "description": "Count lines, which reads each file. Defaults to true; turn it off to stat very\nlarge files cheaply.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "paths": {
+          "description": "Paths or globs to describe.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "type": "object"
+    },
+    "name": "inspect"
+  },
+  {
+    "description": "The shape of a batch of files without their contents: one line per declaration, with its line number. Markdown headings, Rust `fn`/`struct`/`impl`, Python `def`/`class`, JS/TS `function`/`class`/`interface`, Go, Ruby, JVM-family and C-family declarations, shell functions, Make targets, TOML sections, top-level YAML/JSON keys. Use it instead of reading the first hundred lines of an unfamiliar file: the line numbers it returns are what a following `read` should name. `pattern` overrides the built-in regexes, `levels` limits heading depth.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "default": null,
+          "description": "Directory levels to walk. `1` is the named directory itself.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": [],
+          "description": "Skip paths matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "glob": {
+          "default": [],
+          "description": "Only outline paths matching these globs (`**/*.rs`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Include hidden files. `.git` is never walked either way.",
+          "type": "boolean"
+        },
+        "levels": {
+          "default": null,
+          "description": "Markdown heading depth: `2` keeps `#` and `##` and drops the rest.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": null,
+          "description": "Declarations rendered in total (default 400).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_per_file": {
+          "default": null,
+          "description": "Declarations rendered per file (default 60).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "no_ignore": {
+          "default": false,
+          "description": "Ignore `.gitignore` and friends.",
+          "type": "boolean"
+        },
+        "paths": {
+          "default": [],
+          "description": "Files, directories or globs to outline. Defaults to `.`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pattern": {
+          "default": null,
+          "description": "Use this regex instead of the built-in language patterns, for a file type that has\nnone or a convention of your own (`^TASK `).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "outline"
+  },
+  {
+    "description": "Read line slices of many files in one call — `cat`, `head`, `tail` and `sed -n` batched. Each spec names a `path` (a glob is fine) and optionally `lines` (`12-40,98-120`), `head`/`tail`, a `grep` filter with `context`, or `max_lines`. Output is one compact header per file saying exactly which lines follow, numbered by default, under a byte budget that reports what it truncated. Prefer this over a shell command that chains reads together.",
+    "inputSchema": {
+      "$defs": {
+        "SpecParams": {
+          "properties": {
+            "context": {
+              "default": null,
+              "description": "Lines of context either side of a `grep` match.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "from": {
+              "default": null,
+              "description": "Start at the first line matching this regex and run to `to`, or to the end of the\nfile — `sed -n '/pattern/,$p'`. Ignored when `lines` is given.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "grep": {
+              "default": null,
+              "description": "Keep only lines matching this regex, within whatever `lines`/`head`/`tail` selected.\nPrefix with `(?i)` for case-insensitive.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "head": {
+              "default": null,
+              "description": "First N lines. Combine with `tail` to see both ends of an unfamiliar file.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "lines": {
+              "default": null,
+              "description": "`sed`-style line selection: `12`, `12-40`, `40-` (to the end), `12-40,98-120`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "max_lines": {
+              "default": null,
+              "description": "Hard cap on lines from this file.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "path": {
+              "description": "File to read. A glob (`specs/*/spec.md`) expands to every match; `~` is your home.",
+              "type": "string"
+            },
+            "tail": {
+              "default": null,
+              "description": "Last N lines.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "to": {
+              "default": null,
+              "description": "End the selection at the next line matching this regex, inclusive. `{from: \"^## \\\nInvariants\", to: \"^## \"}` is how you read one section of a document without\nknowing its line numbers; alone, it reads from the top down to the first match.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "description": "Directory relative paths resolve against. Defaults to the server's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "description": "Ceiling on rendered output in bytes (default 40000, max 400000). Output is\ntruncated with a marker rather than silently cut.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "number": {
+          "default": null,
+          "description": "Prefix each line with its number. Defaults to true; turn it off only when the\ncontent is being read as prose rather than located for an edit.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "raw": {
+          "default": false,
+          "description": "Keep trailing whitespace exactly as stored.",
+          "type": "boolean"
+        },
+        "specs": {
+          "description": "The batch of files to read. One call with many specs is the point of this tool.",
+          "items": {
+            "$ref": "#/$defs/SpecParams"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "specs"
+      ],
+      "type": "object"
+    },
+    "name": "read"
+  },
+  {
+    "description": "What a tree is made of, in one bounded call: a line per file type with its file count, total size and total lines, then the largest files, then the totals. This is the orientation call for an unfamiliar repository — it answers \"what language is this, how big is it, where is the weight\" without a listing. `glob`/`exclude`/`depth` narrow it, `lines: false` skips opening files on a very large tree, `top: 0` drops the largest-files table.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cwd": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "default": null,
+          "description": "Directory levels to walk. `1` is the named directory itself.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exclude": {
+          "default": [],
+          "description": "Skip paths matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "glob": {
+          "default": [],
+          "description": "Only count paths matching these globs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Include hidden files. `.git` is never walked either way.",
+          "type": "boolean"
+        },
+        "kinds": {
+          "default": null,
+          "description": "File types listed separately before the tail folds into one `other` line\n(default 12).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "lines": {
+          "default": null,
+          "description": "Count lines, which opens every file. Defaults to true; turn it off on a very large\ntree where sizes are enough.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "default": null,
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "no_ignore": {
+          "default": false,
+          "description": "Ignore `.gitignore` and friends.",
+          "type": "boolean"
+        },
+        "paths": {
+          "default": [],
+          "description": "Directories, files or globs to survey. Defaults to `.`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "top": {
+          "default": null,
+          "description": "Largest files listed (default 10, `0` drops the table).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "survey"
+  }
+]

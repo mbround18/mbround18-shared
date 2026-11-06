@@ -20,4 +20,10 @@ serde_json = { workspace = true }
 similar = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util", "rt"] }
+
+[dev-dependencies]
+rmcp = { workspace = true, features = ["server", "client", "macros", "schemars"] }
+schemars = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
