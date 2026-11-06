@@ -119,16 +119,32 @@ impl<F: JwksFetch> IdTokenVerifier<F> {
         id_token: &SecretString,
         expected_nonce: &str,
     ) -> Result<Claims, JwtError> {
+        let claims = self.verify_claims(id_token).await?;
+        match claims.get("nonce").and_then(Value::as_str) {
+            Some(nonce) if ct_eq(nonce, expected_nonce) => Ok(claims),
+            _ => Err(JwtError::Invalid("nonce")),
+        }
+    }
+
+    /// Verify an ID token minted by a refresh grant, which carries no nonce (OIDC Core §12.2).
+    ///
+    /// Everything else (`signature`, `iss`, `aud`, `exp`, `iat`) is checked exactly as in
+    /// [`Self::verify`]. Never use this on the login callback.
+    ///
+    /// # Errors
+    /// As [`Self::verify`], minus `nonce`.
+    pub async fn verify_refreshed(&self, id_token: &SecretString) -> Result<Claims, JwtError> {
+        self.verify_claims(id_token).await
+    }
+
+    async fn verify_claims(&self, id_token: &SecretString) -> Result<Claims, JwtError> {
         let claims = decode_signed(&self.cache, id_token).await?;
         let now = self.clock.now();
         require(&claims, &["exp", "iss", "aud", "sub", "iat"])?;
         check_issuer(&claims, &self.cfg.issuer)?;
         check_audience(&claims, &self.cfg.client_id)?;
         check_times(&claims, now, self.cfg.leeway)?;
-        match claims.get("nonce").and_then(Value::as_str) {
-            Some(nonce) if ct_eq(nonce, expected_nonce) => Ok(claims),
-            _ => Err(JwtError::Invalid("nonce")),
-        }
+        Ok(claims)
     }
 }
 

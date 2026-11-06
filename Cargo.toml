@@ -67,9 +67,8 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"]
 url = "2.5"
 uuid = { version = "1", features = ["v4"] }
 insta = "1"
-# Auth (006). openidconnect/oauth2 run with their HTTP features off: mbr-auth-oidc implements
-# `AsyncHttpClient` over the workspace reqwest so one reqwest copy serves the tree.
-openidconnect = { version = "4", default-features = false }
+# Auth (006). mbr-auth-oidc speaks OIDC by hand over the workspace reqwest and mbr-auth-jwt;
+# oauth2 (HTTP features off) is kept for the GitHub/Discord adapters.
 oauth2 = { version = "5", default-features = false }
 jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto", "use_pem"] }
 webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation"] }

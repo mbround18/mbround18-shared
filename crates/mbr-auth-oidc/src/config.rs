@@ -1,0 +1,434 @@
+//! `OidcConfig`: builder and `from_env`.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use mbr_auth_core::{ClaimsConfig, RoleMapping};
+use mbr_config::{Lookup, Resolver};
+use secrecy::SecretString;
+use url::Url;
+
+use crate::OidcError;
+
+/// Default `scope`.
+pub const DEFAULT_SCOPES: [&str; 3] = ["openid", "profile", "email"];
+/// Default path appended to the public origin for the callback.
+pub const DEFAULT_CALLBACK_PATH: &str = "/auth/callback";
+/// Default clock leeway for ID-token times.
+pub const DEFAULT_LEEWAY: Duration = Duration::from_secs(60);
+
+/// Where the provider's endpoints come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one value per process; the manual variant is the whole point of the enum"
+)]
+pub enum Endpoints {
+    /// `GET <issuer>/.well-known/openid-configuration` once, at construction.
+    Discover,
+    /// Fixed endpoints for issuers without discovery.
+    Manual {
+        /// Authorization endpoint.
+        authorization: Url,
+        /// Token endpoint.
+        token: Url,
+        /// JWKS URI.
+        jwks: Url,
+        /// RP-initiated logout endpoint.
+        end_session: Option<Url>,
+        /// `UserInfo` endpoint.
+        userinfo: Option<Url>,
+    },
+}
+
+/// Everything the adapter needs; see `data-model.md` §3.
+#[derive(Clone, Debug)]
+pub struct OidcConfig {
+    /// Issuer URL (`https` unless loopback).
+    pub issuer: Url,
+    /// `client_id`.
+    pub client_id: String,
+    /// `client_secret`; absent for public clients.
+    pub client_secret: Option<SecretString>,
+    /// Where the issuer sends the browser back.
+    pub redirect_url: Url,
+    /// Scopes requested at login.
+    pub scopes: Vec<String>,
+    /// Extra PEM root for the issuer's TLS certificate.
+    pub ca_file: Option<PathBuf>,
+    /// How claims map to an identity.
+    pub claims: ClaimsConfig,
+    /// Endpoint source.
+    pub endpoints: Endpoints,
+    /// Send `prompt=none` when the pending login's `return_to` carries `silent=1`.
+    pub silent_reauth: bool,
+    /// Refuse HTTP requests to any origin but the issuer's.
+    pub origin_locked: bool,
+    /// Clock leeway for `exp`/`iat`/`nbf`.
+    pub leeway: Duration,
+}
+
+impl OidcConfig {
+    /// Start a builder.
+    #[must_use]
+    pub fn builder(issuer: Url, client_id: impl Into<String>) -> OidcConfigBuilder {
+        OidcConfigBuilder {
+            issuer,
+            client_id: client_id.into(),
+            client_secret: None,
+            redirect_url: None,
+            scopes: DEFAULT_SCOPES.iter().map(|s| (*s).to_owned()).collect(),
+            ca_file: None,
+            claims: ClaimsConfig::keycloak(),
+            endpoints: Endpoints::Discover,
+            silent_reauth: false,
+            origin_locked: cfg!(feature = "origin-locked"),
+            leeway: DEFAULT_LEEWAY,
+        }
+    }
+
+    /// Read `OIDC_*` from `lookup`; the redirect URL defaults to `<public_origin>/auth/callback`.
+    ///
+    /// # Errors
+    /// [`OidcError::Config`] naming the offending variable.
+    pub fn from_env(lookup: &impl Lookup, public_origin: &Url) -> Result<Self, OidcError> {
+        Self::from_env_prefixed(lookup, "OIDC", public_origin)
+    }
+
+    /// As [`Self::from_env`] with another variable prefix (`<P>_ISSUER`, `<P>_CLIENT_ID`, …).
+    ///
+    /// Variables: `_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (`_FILE`/`_BASE64` too),
+    /// `_REDIRECT_URL`, `_SCOPES` (space or comma separated), `_CA_FILE`, `_CLAIMS_PRESET`
+    /// (`keycloak` | `generic` | `keycloak-client`), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`,
+    /// `_ROLE_USER`, `_ROLE_REQUIRED` (comma lists), `_SILENT_REAUTH`, `_ORIGIN_LOCKED`,
+    /// `_LEEWAY_SECS`, and for issuers without discovery `_AUTHORIZATION_URL`, `_TOKEN_URL`,
+    /// `_JWKS_URL`, `_END_SESSION_URL`, `_USERINFO_URL`.
+    ///
+    /// # Errors
+    /// [`OidcError::Config`] naming the offending variable.
+    pub fn from_env_prefixed(
+        lookup: &impl Lookup,
+        prefix: &str,
+        public_origin: &Url,
+    ) -> Result<Self, OidcError> {
+        let env = Env { lookup, prefix };
+        let issuer = env.url("ISSUER")?.ok_or_else(|| env.missing("ISSUER"))?;
+        let client_id = env
+            .string("CLIENT_ID")
+            .ok_or_else(|| env.missing("CLIENT_ID"))?;
+        let mut b = Self::builder(issuer, client_id);
+        let resolver = Resolver::from_lookup(lookup);
+        b.client_secret = resolver
+            .secret_opt(&env.key("CLIENT_SECRET"))
+            .map_err(|e| OidcError::Config(e.to_string()))?;
+        b.redirect_url = Some(match env.url("REDIRECT_URL")? {
+            Some(u) => u,
+            None => public_origin
+                .join(DEFAULT_CALLBACK_PATH)
+                .map_err(|e| OidcError::Config(format!("PUBLIC_ORIGIN: {e}")))?,
+        });
+        if let Some(scopes) = env.string("SCOPES") {
+            b.scopes = scopes
+                .split([' ', ','])
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+        }
+        b.ca_file = env.string("CA_FILE").map(PathBuf::from);
+        b.claims = match env.string("CLAIMS_PRESET").as_deref() {
+            None | Some("keycloak") => ClaimsConfig::keycloak(),
+            Some("generic") => ClaimsConfig::generic(),
+            Some("keycloak-client") => ClaimsConfig::keycloak_client(&b.client_id),
+            Some(other) => {
+                return Err(env.invalid(
+                    "CLAIMS_PRESET",
+                    &format!("unknown preset {other:?} (keycloak | generic | keycloak-client)"),
+                ));
+            }
+        };
+        if let Some(claim) = env.string("ROLES_CLAIM") {
+            b.claims.roles.claim = claim;
+        }
+        let RoleMapping {
+            owner,
+            admin,
+            user,
+            required,
+            ..
+        } = &mut b.claims.roles;
+        for (key, slot) in [
+            ("ROLE_OWNER", owner),
+            ("ROLE_ADMIN", admin),
+            ("ROLE_USER", user),
+            ("ROLE_REQUIRED", required),
+        ] {
+            if let Some(list) = env.string(key) {
+                *slot = list
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+            }
+        }
+        if let Some(v) = env.bool("SILENT_REAUTH")? {
+            b.silent_reauth = v;
+        }
+        if let Some(v) = env.bool("ORIGIN_LOCKED")? {
+            b.origin_locked = v;
+        }
+        if let Some(secs) = env.string("LEEWAY_SECS") {
+            let secs: u64 = secs
+                .trim()
+                .parse()
+                .map_err(|_| env.invalid("LEEWAY_SECS", "expected whole seconds"))?;
+            b.leeway = Duration::from_secs(secs);
+        }
+        if let Some(authorization) = env.url("AUTHORIZATION_URL")? {
+            let token = env
+                .url("TOKEN_URL")?
+                .ok_or_else(|| env.missing("TOKEN_URL"))?;
+            let jwks = env
+                .url("JWKS_URL")?
+                .ok_or_else(|| env.missing("JWKS_URL"))?;
+            b.endpoints = Endpoints::Manual {
+                authorization,
+                token,
+                jwks,
+                end_session: env.url("END_SESSION_URL")?,
+                userinfo: env.url("USERINFO_URL")?,
+            };
+        }
+        b.finish()
+    }
+
+    /// The issuer as it appears in `iss`: no trailing slash.
+    #[must_use]
+    pub fn issuer_str(&self) -> &str {
+        self.issuer.as_str().trim_end_matches('/')
+    }
+}
+
+struct Env<'a, L> {
+    lookup: &'a L,
+    prefix: &'a str,
+}
+
+impl<L: Lookup> Env<'_, L> {
+    fn key(&self, name: &str) -> String {
+        format!("{}_{name}", self.prefix)
+    }
+
+    fn string(&self, name: &str) -> Option<String> {
+        self.lookup
+            .get(&self.key(name))
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    }
+
+    fn url(&self, name: &str) -> Result<Option<Url>, OidcError> {
+        self.string(name)
+            .map(|raw| Url::parse(&raw).map_err(|e| self.invalid(name, &format!("not a URL: {e}"))))
+            .transpose()
+    }
+
+    fn bool(&self, name: &str) -> Result<Option<bool>, OidcError> {
+        self.string(name)
+            .map(|raw| match raw.to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" | "on" => Ok(true),
+                "0" | "false" | "no" | "off" => Ok(false),
+                _ => Err(self.invalid(name, "expected true or false")),
+            })
+            .transpose()
+    }
+
+    fn missing(&self, name: &str) -> OidcError {
+        OidcError::Config(format!("{} is required", self.key(name)))
+    }
+
+    fn invalid(&self, name: &str, reason: &str) -> OidcError {
+        OidcError::Config(format!("{}: {reason}", self.key(name)))
+    }
+}
+
+/// Builder for [`OidcConfig`]; `finish` validates.
+#[derive(Clone, Debug)]
+pub struct OidcConfigBuilder {
+    issuer: Url,
+    client_id: String,
+    client_secret: Option<SecretString>,
+    redirect_url: Option<Url>,
+    scopes: Vec<String>,
+    ca_file: Option<PathBuf>,
+    claims: ClaimsConfig,
+    endpoints: Endpoints,
+    silent_reauth: bool,
+    origin_locked: bool,
+    leeway: Duration,
+}
+
+impl OidcConfigBuilder {
+    /// Confidential client secret.
+    #[must_use]
+    pub fn client_secret(mut self, secret: SecretString) -> Self {
+        self.client_secret = Some(secret);
+        self
+    }
+
+    /// Callback URL (required).
+    #[must_use]
+    pub fn redirect_url(mut self, url: Url) -> Self {
+        self.redirect_url = Some(url);
+        self
+    }
+
+    /// Scopes (default `openid profile email`).
+    #[must_use]
+    pub fn scopes<I, S>(mut self, scopes: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.scopes = scopes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Extra PEM root for the issuer's TLS certificate.
+    #[must_use]
+    pub fn ca_file(mut self, path: PathBuf) -> Self {
+        self.ca_file = Some(path);
+        self
+    }
+
+    /// Claims mapping (default [`ClaimsConfig::keycloak`]).
+    #[must_use]
+    pub fn claims(mut self, claims: ClaimsConfig) -> Self {
+        self.claims = claims;
+        self
+    }
+
+    /// Fixed endpoints for an issuer without discovery.
+    #[must_use]
+    pub fn manual_endpoints(
+        mut self,
+        authorization: Url,
+        token: Url,
+        jwks: Url,
+        end_session: Option<Url>,
+    ) -> Self {
+        self.endpoints = Endpoints::Manual {
+            authorization,
+            token,
+            jwks,
+            end_session,
+            userinfo: None,
+        };
+        self
+    }
+
+    /// Any [`Endpoints`] value.
+    #[must_use]
+    pub fn endpoints(mut self, endpoints: Endpoints) -> Self {
+        self.endpoints = endpoints;
+        self
+    }
+
+    /// Send `prompt=none` for `?silent=1` logins.
+    #[must_use]
+    pub const fn silent_reauth(mut self, on: bool) -> Self {
+        self.silent_reauth = on;
+        self
+    }
+
+    /// Lock HTTP requests to the issuer's origin.
+    #[must_use]
+    pub const fn origin_locked(mut self, on: bool) -> Self {
+        self.origin_locked = on;
+        self
+    }
+
+    /// ID-token time leeway (capped by `mbr_auth_jwt::MAX_LEEWAY` at construction).
+    #[must_use]
+    pub const fn leeway(mut self, leeway: Duration) -> Self {
+        self.leeway = leeway;
+        self
+    }
+
+    /// Validate and build.
+    ///
+    /// # Errors
+    /// [`OidcError::Config`] when the issuer is not `https` (and not loopback), the redirect URL is
+    /// missing, `client_id` or a scope is empty, or `openid` is not among the scopes.
+    pub fn finish(self) -> Result<OidcConfig, OidcError> {
+        require_https(&self.issuer, "issuer")?;
+        let redirect_url = self
+            .redirect_url
+            .ok_or_else(|| OidcError::Config("redirect_url is required".into()))?;
+        if self.client_id.trim().is_empty() {
+            return Err(OidcError::Config("client_id must not be empty".into()));
+        }
+        if self.scopes.iter().any(|s| s.trim().is_empty()) {
+            return Err(OidcError::Config(
+                "scopes must not contain empty entries".into(),
+            ));
+        }
+        if !self.scopes.iter().any(|s| s == "openid") {
+            return Err(OidcError::Config("scopes must include `openid`".into()));
+        }
+        if let Endpoints::Manual {
+            authorization,
+            token,
+            jwks,
+            end_session,
+            userinfo,
+        } = &self.endpoints
+        {
+            require_https(authorization, "authorization endpoint")?;
+            require_https(token, "token endpoint")?;
+            require_https(jwks, "jwks uri")?;
+            for (url, what) in [
+                (end_session, "end_session endpoint"),
+                (userinfo, "userinfo endpoint"),
+            ] {
+                if let Some(url) = url {
+                    require_https(url, what)?;
+                }
+            }
+        }
+        Ok(OidcConfig {
+            issuer: self.issuer,
+            client_id: self.client_id,
+            client_secret: self.client_secret,
+            redirect_url,
+            scopes: self.scopes,
+            ca_file: self.ca_file,
+            claims: self.claims,
+            endpoints: self.endpoints,
+            silent_reauth: self.silent_reauth,
+            origin_locked: self.origin_locked,
+            leeway: self.leeway,
+        })
+    }
+}
+
+/// `localhost`, `127.0.0.0/8` or `::1`.
+#[must_use]
+pub(crate) fn is_loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
+fn require_https(url: &Url, what: &str) -> Result<(), OidcError> {
+    match url.scheme() {
+        "https" => Ok(()),
+        "http" if is_loopback(url) => Ok(()),
+        scheme => Err(OidcError::Config(format!(
+            "{what} must use https (got {scheme}://{}); plain http is allowed for loopback only",
+            url.host_str().unwrap_or("")
+        ))),
+    }
+}
