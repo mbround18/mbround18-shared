@@ -1,0 +1,47 @@
+Entity.createdAt: DateTime!
+Entity.id: ID!
+Mutation.setNote(input: NoteInput!): Note!
+Node.id: ID!
+Note.pinned: Boolean!
+Note.text: String!
+NoteInput.meta: NoteMeta = {author: null, priority: 2, source: "web"}
+NoteInput.pinned: Boolean = false
+NoteInput.tags: [String!] = []
+NoteInput.text: String! = "hello \"world\"\n"
+NoteInput.weight: Float = 1.5
+NoteMeta.author: ID
+NoteMeta.priority: Int
+NoteMeta.source: String
+Query.legacy: String
+Query.node(id: ID!): Node
+Query.ping: String!
+Query.search(first: Int = 10, kinds: [Kind!] = [USER, TEAM], term: String!): [SearchResult!]!
+Subscription.ticks(n: Int! = 3): Int!
+Team.id: ID!
+Team.members: [User!]!
+User.createdAt: DateTime!
+User.id: ID!
+User.name: String
+enum Kind
+enum Kind.TEAM
+enum Kind.USER
+input NoteInput
+input NoteMeta
+interface Entity
+interface Entity implements Node
+interface Node
+scalar DateTime
+schema.mutation = Mutation
+schema.query = Query
+schema.subscription = Subscription
+type Mutation
+type Note
+type Query
+type Subscription
+type Team
+type Team implements Node
+type User
+type User implements Entity
+type User implements Node
+union SearchResult = Team
+union SearchResult = User

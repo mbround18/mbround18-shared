@@ -30,7 +30,7 @@ axum = [
 upload = ["axum", "async-graphql/tempfile"]
 ## `contract` (canonical SDL, `assert_sdl_matches`, `bless_or_assert`) and `build::sdl_hash`.
 ## No axum: builds for wasm32 and from `build.rs`.
-contract = ["dep:async-graphql-parser", "dep:sha2", "dep:similar"]
+contract = ["dep:async-graphql-parser", "dep:async-graphql-value", "dep:sha2", "dep:similar"]
 ## `GraphqlAppBuilder::flags(store)`: the request's `FlagsSnapshot<F>` in every operation's data.
 flags = ["axum", "dep:mbr-flags"]
 
@@ -42,6 +42,7 @@ thiserror = { workspace = true }
 async-graphql = { workspace = true, optional = true, features = ["graphiql"] }
 async-graphql-axum = { workspace = true, optional = true }
 async-graphql-parser = { workspace = true, optional = true }
+async-graphql-value = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 axum = { workspace = true, optional = true, features = ["ws"] }
 futures = { workspace = true, optional = true }

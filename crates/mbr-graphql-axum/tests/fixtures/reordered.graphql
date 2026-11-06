@@ -1,0 +1,53 @@
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+enum Kind { TEAM USER }
+
+union SearchResult = Team | User
+
+type Note {
+  pinned: Boolean!
+  "The note's body."
+  text: String!
+}
+
+input NoteMeta { author: ID, priority: Int, source: String }
+
+input NoteInput {
+  meta: NoteMeta = {priority: 2, source: "web", author: null}
+  weight: Float = 1.5
+  tags: [String!] = []
+  pinned: Boolean = false
+  text: String! = "hello \"world\"\n"
+}
+
+type User implements Entity & Node {
+  name: String
+  createdAt: DateTime!
+  id: ID! @deprecated
+}
+
+type Team implements Node { members: [User!]! id: ID! }
+
+interface Entity implements Node { createdAt: DateTime! id: ID! }
+
+interface Node { id: ID! }
+
+scalar DateTime @specifiedBy(url: "https://example.com")
+
+type Subscription { ticks(n: Int! = 3): Int! }
+type Mutation { setNote(input: NoteInput!): Note! }
+
+type Query {
+  search(kinds: [Kind!] = [USER, TEAM], term: String!, first: Int = 10): [SearchResult!]!
+  node(id: ID!): Node
+  legacy: String
+}
+
+extend type Query {
+  "Described differently."
+  ping: String!
+}

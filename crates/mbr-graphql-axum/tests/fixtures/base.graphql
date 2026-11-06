@@ -1,0 +1,69 @@
+"""Root query."""
+type Query {
+  "A liveness check."
+  ping: String!
+  node(id: ID!): Node
+  search(term: String!, first: Int = 10, kinds: [Kind!] = [USER, TEAM]): [SearchResult!]!
+  legacy: String @deprecated(reason: "use ping")
+}
+
+type Mutation {
+  setNote(input: NoteInput!): Note!
+}
+
+type Subscription {
+  ticks(n: Int! = 3): Int!
+}
+
+directive @internal on FIELD_DEFINITION
+
+scalar DateTime
+
+interface Node {
+  id: ID!
+}
+
+interface Entity implements Node {
+  id: ID!
+  createdAt: DateTime!
+}
+
+type User implements Node & Entity {
+  id: ID!
+  createdAt: DateTime!
+  name: String @internal
+}
+
+type Team implements Node {
+  id: ID!
+  members: [User!]!
+}
+
+union SearchResult = User | Team
+
+enum Kind {
+  USER
+  TEAM
+}
+
+input NoteInput {
+  text: String! = "hello \"world\"\n"
+  pinned: Boolean = false
+  weight: Float = 1.5
+  tags: [String!] = []
+  meta: NoteMeta = {source: "web", priority: 2, author: null}
+}
+
+input NoteMeta {
+  source: String
+  priority: Int
+  author: ID
+}
+
+type Note {
+  text: String!
+}
+
+extend type Note {
+  pinned: Boolean!
+}

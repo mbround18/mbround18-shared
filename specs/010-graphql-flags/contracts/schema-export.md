@@ -38,18 +38,18 @@ Input: an SDL document. Output: UTF-8 text.
 2. Fold every `extend type|interface|input|enum|union|scalar|schema` into its base definition.
 3. Discard: all descriptions; all directive applications (`@deprecated`, `@oneOf`, custom); all directive definitions (`directive @x ...`).
 4. Emit fact lines (each exactly as shown, single spaces, no trailing whitespace):
-   - `schema.query = <Type>`; `schema.mutation = <Type>`; `schema.subscription = <Type>` (only those declared; an implicit `Query` root with no `schema {}` block emits `schema.query = Query`)
+   - `schema.query = <Type>`; `schema.mutation = <Type>`; `schema.subscription = <Type>` (only those declared). With no `schema {}` / `extend schema` block the GraphQL default root names apply: each of `Query`, `Mutation`, `Subscription` that is defined emits its line
    - `scalar <Name>`
    - `type <Name>`; one `type <Name> implements <Iface>` per implemented interface
    - `interface <Name>`; one `interface <Name> implements <Iface>` per implemented interface
-   - `union <Name> = <Member>` one per member
+   - `union <Name> = <Member>` one per member (a union with no members emits nothing)
    - `enum <Name>`; `enum <Name>.<VALUE>` one per value
    - `input <Name>`
    - fields of `type`/`interface`: `<Name>.<field>(<args>): <Type>` when the field has arguments, else `<Name>.<field>: <Type>`; `<args>` = arguments sorted by name, joined by `, `, each `<arg>: <Type>` or `<arg>: <Type> = <default>`
    - fields of `input`: `<Name>.<field>: <Type>` or `<Name>.<field>: <Type> = <default>`
    - `<Type>` is the type reference as written: `String`, `String!`, `[Int!]!`
-   - `<default>` is the GraphQL const-value literal: `true`, `3`, `1.5`, `"s"` (double-quoted, GraphQL string escaping), `ENUM_VALUE`, `null`, `[1, 2]` (`, ` separated), `{a: 1, b: "x"}` with keys sorted bytewise and `, ` separated
-5. Sort all lines bytewise (byte-wise `Ord` on UTF-8 / JS default sort on code units — identical for the ASCII that GraphQL names allow).
+   - `<default>` is the GraphQL const-value literal: `true`, `3`, `1.5`, `"s"` (double-quoted, GraphQL string escaping), `ENUM_VALUE`, `null`, `[1, 2]` (`, ` separated), `{a: 1, b: "x"}` with keys sorted bytewise and `, ` separated. Strings use graphql-js `print` escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\uXXXX` (upper-case hex) for other C0 controls and U+007F–U+009F. Numbers print as parsed (`1.5`, `10`)
+5. Remove duplicate lines, then sort all lines bytewise (byte-wise `Ord` on UTF-8 / JS default sort on code units — identical for the ASCII that GraphQL names allow).
 6. Join with `\n` and append one final `\n`.
 
 Properties: order-insensitive, description- and directive-insensitive; sensitive to names, type references, nullability, arguments and defaults.
@@ -60,7 +60,7 @@ Properties: order-insensitive, description- and directive-insensitive; sensitive
 
 - Rust: `mbr_graphql_axum::build::sdl_hash(path) -> Result<String, ContractError>` from `build.rs`, which also prints `cargo:rustc-env=CONTRACT_SDL_HASH=<hex>` and `cargo:rerun-if-changed=<path>`; consumers read `env!("CONTRACT_SDL_HASH")`.
 - TS (012): `contract-hash` script computes the same bytes from `schema.graphql` and writes `export const CONTRACT_SDL_HASH = "<hex>"`.
-- Cross-language pin: `crates/mbr-graphql-axum/tests/fixtures/base.graphql` and its expected hash are recorded in `tests/build_hash.rs`; 012 copies the fixture into `packages/contracts/test/` and asserts the identical literal. The literal is filled in by the first implementation and then frozen.
+- Cross-language pin: `crates/mbr-graphql-axum/tests/fixtures/base.graphql` and its expected hash are recorded in `tests/build_hash.rs`; 012 copies the fixture into `packages/contracts/test/` and asserts the identical literal. Frozen literal: `154a683f66177cb5b25ec85dd1d9142bf7d5aac6b61677b3d23eab61f5aacf9b` (canonical text in `tests/fixtures/base.canonical.txt`).
 - Served: `GET <path>/schema-hash` (`text/plain`) and `X-Contract-Hash` on `<path>` responses when `.schema_hash(env!("CONTRACT_SDL_HASH"))` is used.
 
 ## Makefile targets (added by this feature)

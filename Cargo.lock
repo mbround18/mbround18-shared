@@ -4256,6 +4256,7 @@ dependencies = [
  "async-graphql",
  "async-graphql-axum",
  "async-graphql-parser",
+ "async-graphql-value",
  "async-trait",
  "axum",
  "clap",
