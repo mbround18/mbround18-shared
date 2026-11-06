@@ -159,3 +159,189 @@ async fn schema_harnesses_are_isolated_and_cleaned_up() {
 fn ignore_reason_is_shared() {
     assert!(IGNORE.contains("Docker"));
 }
+
+// ---- T032: advisory locks and keyset paging -------------------------------------------------
+
+#[tokio::test]
+#[ignore = "needs Docker; run via `make test-integration`"]
+async fn advisory_lock_serialises_two_transactions() {
+    use std::time::Instant;
+
+    use mbr_store_postgres::lock::{advisory_xact_lock, key_for};
+    use tokio::sync::Barrier;
+
+    let (_pg, cfg) = cfg().await;
+    let store = PgStore::connect(cfg).await.unwrap();
+    let key = key_for("test", "serialise");
+    let barrier = Arc::new(Barrier::new(2));
+
+    let holder = {
+        let store = store.clone();
+        let barrier = Arc::clone(&barrier);
+        tokio::spawn(async move {
+            let mut tx = store.begin().await.unwrap();
+            advisory_xact_lock(&mut tx, key).await.unwrap();
+            barrier.wait().await; // the lock is held before the waiter starts
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            let released = Instant::now();
+            tx.commit().await.unwrap();
+            released
+        })
+    };
+    let waiter = {
+        let store = store.clone();
+        let barrier = Arc::clone(&barrier);
+        tokio::spawn(async move {
+            barrier.wait().await;
+            let mut tx = store.begin().await.unwrap();
+            advisory_xact_lock(&mut tx, key).await.unwrap();
+            let acquired = Instant::now();
+            tx.rollback().await.unwrap();
+            acquired
+        })
+    };
+    let (released, acquired) = (holder.await.unwrap(), waiter.await.unwrap());
+    assert!(
+        acquired >= released,
+        "waiter acquired the key before the holder released it"
+    );
+
+    // Different keys do not block each other.
+    let mut a = store.begin().await.unwrap();
+    advisory_xact_lock(&mut a, key_for("test", "a"))
+        .await
+        .unwrap();
+    let mut b = store.begin().await.unwrap();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        advisory_xact_lock(&mut b, key_for("test", "b")),
+    )
+    .await
+    .expect("independent key must not block")
+    .unwrap();
+    a.rollback().await.unwrap();
+    b.rollback().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs Docker; run via `make test-integration`"]
+async fn advisory_lock_released_on_rollback() {
+    use mbr_store_postgres::lock::{advisory_xact_lock, key_for};
+
+    let (_pg, cfg) = cfg().await;
+    let store = PgStore::connect(cfg).await.unwrap();
+    let key = key_for("test", "rollback");
+    let mut tx = store.begin().await.unwrap();
+    advisory_xact_lock(&mut tx, key).await.unwrap();
+    tx.rollback().await.unwrap();
+
+    let mut again = store.begin().await.unwrap();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        advisory_xact_lock(&mut again, key),
+    )
+    .await
+    .expect("rollback must release the lock")
+    .unwrap();
+    again.rollback().await.unwrap();
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct Event {
+    id: i64,
+    created_at: chrono::DateTime<chrono::Utc>,
+}
+
+const fn event_keyset(e: &Event) -> (chrono::DateTime<chrono::Utc>, i64) {
+    (e.created_at, e.id)
+}
+
+#[tokio::test]
+#[ignore = "needs Docker; run via `make test-integration`"]
+async fn fetch_page_stable_under_insert() {
+    use mbr_store_postgres::paging::fetch_page;
+    use mbr_store_postgres::{Cursor, Limit};
+
+    const SQL: &str = "SELECT id, created_at FROM events";
+    const ORDER: &[&str] = &["created_at", "id"];
+
+    let (_pg, cfg) = cfg().await;
+    let store = PgStore::connect(cfg).await.unwrap();
+    let harness = SchemaHarness::new(&store).await.unwrap();
+    let pool = harness.pool();
+    sqlx::raw_sql(
+        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL); \
+         INSERT INTO events (created_at) \
+         SELECT TIMESTAMPTZ '2026-01-01T00:00:00Z' + make_interval(secs => g / 5) \
+         FROM generate_series(1, 250) AS g;",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+
+    let limit = Limit::clamp(Some(100), 50, 1000);
+
+    let first = fetch_page(pool, SQL, ORDER, None, limit, event_keyset)
+        .await
+        .unwrap();
+    assert_eq!(first.items.len(), 100);
+    let cursor = first.next_cursor.clone().expect("more pages");
+
+    // Rows land both behind the cursor (ignored) and ahead of it (picked up) between pages.
+    sqlx::raw_sql(
+        "INSERT INTO events (created_at) VALUES (TIMESTAMPTZ '2025-12-31T00:00:00Z'); \
+         INSERT INTO events (created_at) \
+         SELECT TIMESTAMPTZ '2026-02-01T00:00:00Z' + make_interval(secs => g) \
+         FROM generate_series(1, 5) AS g;",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+
+    let mut seen: Vec<i64> = first.items.iter().map(|e| e.id).collect();
+    let mut next: Option<Cursor> = Some(cursor);
+    let mut sizes = vec![100];
+    while let Some(c) = next {
+        let page = fetch_page(pool, SQL, ORDER, Some(&c), limit, event_keyset)
+            .await
+            .unwrap();
+        sizes.push(page.items.len());
+        seen.extend(page.items.iter().map(|e| e.id));
+        next = page.next_cursor;
+    }
+    assert_eq!(sizes, [100, 100, 55]);
+    let distinct: std::collections::BTreeSet<i64> = seen.iter().copied().collect();
+    assert_eq!(distinct.len(), seen.len(), "a row appeared twice");
+    assert!(
+        (1..=250).all(|id| distinct.contains(&id)),
+        "original rows lost"
+    );
+    assert!(
+        !distinct.contains(&251),
+        "row inserted behind the cursor must not appear"
+    );
+    harness.teardown().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs Docker; run via `make test-integration`"]
+async fn fetch_page_rejects_tampered_cursor() {
+    use mbr_store_postgres::paging::fetch_page;
+    use mbr_store_postgres::{Cursor, Limit};
+
+    let (_pg, cfg) = cfg().await;
+    let store = PgStore::connect(cfg).await.unwrap();
+    // No `events` table on this connection: a query would be a database error, not InvalidCursor.
+    let bad = Cursor::from_raw("AQ.tampered");
+    let err = fetch_page::<_, _, Event, (chrono::DateTime<chrono::Utc>, i64)>(
+        store.pool(),
+        "SELECT id, created_at FROM events",
+        &["created_at", "id"],
+        Some(&bad),
+        Limit::clamp(None, 50, 1000),
+        event_keyset,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, StoreError::InvalidCursor), "{err:?}");
+}

@@ -4,7 +4,8 @@
 //!
 //! With default features off only the re-exports of `mbr-store-core`, [`classify`] and the
 //! migration macros compile. Feature `postgres` adds [`PgStore`]; feature `sqlite` adds
-//! [`SqliteStore`]; feature `testkit` adds [`SchemaHarness`].
+//! [`SqliteStore`]; feature `testkit` adds [`SchemaHarness`]. [`paging::fetch_page`] works on
+//! both drivers; [`lock`] and [`jobs`] are Postgres-only.
 #![forbid(unsafe_code)]
 
 pub use mbr_store_core::*;
@@ -15,7 +16,13 @@ mod classify;
 mod macros;
 
 #[cfg(feature = "postgres")]
+pub mod jobs;
+#[cfg(feature = "postgres")]
+pub mod lock;
+#[cfg(feature = "postgres")]
 mod options;
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
+pub mod paging;
 #[cfg(feature = "postgres")]
 mod pg;
 #[cfg(all(feature = "postgres", feature = "testkit"))]

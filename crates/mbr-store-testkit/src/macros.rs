@@ -8,7 +8,7 @@ macro_rules! __maybe_ignore {
         $item
     };
     ({ ignore } $item:item) => {
-        #[ignore]
+        #[ignore = "needs Docker; run via `make test-integration`"]
         $item
     };
     ({ $other:ident } $item:item) => {

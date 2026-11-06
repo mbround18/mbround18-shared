@@ -78,16 +78,16 @@
 
 ### Tests for User Story 2
 
-- [ ] T032 [P] [US2] Extend `crates/mbr-store-postgres/tests/pg_integration.rs` with `#[ignore]` cases: `advisory_lock_serialises` (two tasks, shared `Barrier`, observe ordering), `advisory_lock_released_on_rollback`, `fetch_page_stable_under_insert` (250 rows, `(created_at, id)` keyset), `fetch_page_rejects_tampered_cursor`
-- [ ] T033 [P] [US2] Add `job_queue_conformance!(|| async { pg_job_queue().await }, ignore)` in `crates/mbr-store-postgres/tests/pg_jobs.rs` (feature `integration`) applying `jobs::JOBS_MIGRATION` to the container
-- [ ] T034 [P] [US2] Write `crates/mbr-store-postgres/tests/sqlite_paging.rs` (feature `sqlite`): `fetch_page` over a SQLite table proves the generic SQL path offline (250 rows, three pages, tampered cursor → `InvalidCursor` before any query)
+- [x] T032 [P] [US2] Extend `crates/mbr-store-postgres/tests/pg_integration.rs` with `#[ignore]` cases: `advisory_lock_serialises` (two tasks, shared `Barrier`, observe ordering), `advisory_lock_released_on_rollback`, `fetch_page_stable_under_insert` (250 rows, `(created_at, id)` keyset), `fetch_page_rejects_tampered_cursor`
+- [x] T033 [P] [US2] Add `job_queue_conformance!(|| async { pg_job_queue().await }, ignore)` in `crates/mbr-store-postgres/tests/pg_jobs.rs` (feature `integration`) applying `jobs::JOBS_MIGRATION` to the container
+- [x] T034 [P] [US2] Write `crates/mbr-store-postgres/tests/sqlite_paging.rs` (feature `sqlite`): `fetch_page` over a SQLite table proves the generic SQL path offline (250 rows, three pages, tampered cursor → `InvalidCursor` before any query)
 
 ### Implementation for User Story 2
 
-- [ ] T035 [P] [US2] Implement `crates/mbr-store-postgres/src/lock.rs` (`advisory_xact_lock`, `key_for` with sha256 prefix; unit test `key_for` is stable and differs across namespaces) with span `db.advisory_lock`
-- [ ] T036 [P] [US2] Implement `crates/mbr-store-postgres/src/paging.rs` (`fetch_page` with `QueryBuilder`, keyset predicate `(cols) > (binds)`, `LIMIT limit + 1`, `Page::from_rows`), span `db.page`; passes T034 then T032
-- [ ] T037 [US2] Write `crates/mbr-store-postgres/migrations/0001_mbr_jobs.sql` (table per data-model.md) and implement `crates/mbr-store-postgres/src/jobs.rs` (`PgJobQueue` with table-name validation, `claim` via `FOR UPDATE SKIP LOCKED`, `complete`, `fail`, `enqueue`; spans `db.job_*`) until T033 passes
-- [ ] T038 [US2] Document paging/lock/jobs usage in `crates/mbr-store-postgres/README.md` and `llms.md` (`## Features` lists `postgres`, `sqlite`, `testkit`, `integration`)
+- [x] T035 [P] [US2] Implement `crates/mbr-store-postgres/src/lock.rs` (`advisory_xact_lock`, `key_for` with sha256 prefix; unit test `key_for` is stable and differs across namespaces) with span `db.advisory_lock`
+- [x] T036 [P] [US2] Implement `crates/mbr-store-postgres/src/paging.rs` (`fetch_page` with `QueryBuilder`, keyset predicate `(cols) > (binds)`, `LIMIT limit + 1`, `Page::from_rows`), span `db.page`; passes T034 then T032
+- [x] T037 [US2] Write `crates/mbr-store-postgres/migrations/0001_mbr_jobs.sql` (table per data-model.md) and implement `crates/mbr-store-postgres/src/jobs.rs` (`PgJobQueue` with table-name validation, `claim` via `FOR UPDATE SKIP LOCKED`, `complete`, `fail`, `enqueue`; spans `db.job_*`) until T033 passes
+- [x] T038 [US2] Document paging/lock/jobs usage in `crates/mbr-store-postgres/README.md` and `llms.md` (`## Features` lists `postgres`, `sqlite`, `testkit`, `integration`)
 
 **Checkpoint**: US1 + US2 complete.
 
