@@ -1,0 +1,33 @@
+[package]
+name = "mbr-mcp-http"
+description = "Mount rmcp streamable-HTTP MCP services into an axum app with hardened defaults: loopback hosts, required auth, constant-time bearer layer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["mcp", "axum", "http", "rmcp"]
+categories = ["development-tools"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+[dependencies]
+rmcp = { workspace = true, features = ["server", "transport-streamable-http-server"] }
+axum = { workspace = true }
+tower = { workspace = true }
+http = { workspace = true }
+secrecy = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-mcp-core = { path = "../mbr-mcp-core" }
+mbr-testkit-http = { path = "../mbr-testkit-http" }
+serde_json = { workspace = true }
+tokio = { workspace = true }

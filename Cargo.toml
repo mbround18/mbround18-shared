@@ -28,6 +28,8 @@ dotenvy = "0.15"
 humantime = "2"
 tempfile = "3"
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "registry"] }
+# MCP (011): rmcp >=3.5 so the ops family (3.5.1) and newer resolve to one version.
+rmcp = { version = ">=3.5, <4", default-features = false }
 # HTTP stack (003+). axum/tower pins are shared by every server-side crate.
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
 tower = { version = "0.5", features = ["util"] }

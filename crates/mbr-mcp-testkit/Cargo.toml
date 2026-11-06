@@ -1,0 +1,23 @@
+[package]
+name = "mbr-mcp-testkit"
+description = "Test kit for MCP servers: a stdio JSON-RPC client, in-process duplex client, fake binaries on PATH and tools/list snapshot assertions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["mcp", "testing", "rmcp", "stdio"]
+categories = ["development-tools"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rmcp = { workspace = true, features = ["server", "client", "transport-io"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+similar = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-util"] }

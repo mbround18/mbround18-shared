@@ -1,0 +1,28 @@
+[package]
+name = "mbr-mcp-runner"
+description = "Bounded subprocess runner for MCP servers: timeouts, kill on deadline, concurrent output drain, and a scripted fake for tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["mcp", "process", "subprocess", "testing"]
+categories = ["development-tools"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+## `ScriptedRunner`: canned replies keyed by argv, for tests.
+testing = []
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

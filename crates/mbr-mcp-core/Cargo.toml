@@ -1,0 +1,42 @@
+[package]
+name = "mbr-mcp-core"
+description = "MCP stdio server bootstrap: common CLI flags, result helpers, schema compaction, output budget, text formatting and read-only/confirm guards"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["mcp", "rmcp", "llm", "stdio"]
+categories = ["development-tools"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["server"]
+## Return from `serve_stdio` on mbr-server's SIGINT/SIGTERM `shutdown_signal()` (else Ctrl-C only).
+server = ["dep:mbr-server"]
+## Use mbr-telemetry's stderr subscriber instead of the built-in one.
+telemetry = ["dep:mbr-telemetry"]
+
+[dependencies]
+rmcp = { workspace = true, features = ["server", "macros", "transport-io", "schemars"] }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-std"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+mbr-server = { path = "../mbr-server", version = "0.1.0", optional = true, default-features = false }
+mbr-telemetry = { path = "../mbr-telemetry", version = "0.1.0", optional = true }
+
+[dev-dependencies]
+mbr-mcp-testkit = { path = "../mbr-mcp-testkit" }
+tempfile = { workspace = true }
+
+[[example]]
+name = "minimal-stdio"
+path = "examples/minimal-stdio/main.rs"
