@@ -1,9 +1,14 @@
-//! `/login`, `/callback`, `/logout`, `/me`. Mount with `Router::nest(routes.prefix, routes(state))`.
+//! `/login`, `/callback`, `/logout`, `/me` and, with the `passkeys` feature, `/passkeys/*` and
+//! `/recovery*`. Mount with `Router::nest(routes.prefix, routes(state))`.
 
 mod callback;
 mod login;
 mod logout;
 mod me;
+#[cfg(feature = "passkeys")]
+mod passkeys;
+#[cfg(feature = "passkeys")]
+mod recovery;
 
 use axum::Router;
 use axum::response::{IntoResponse, Redirect, Response};
@@ -21,13 +26,68 @@ pub fn routes<S>(state: AuthState) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    Router::new()
+    let router = Router::new()
         .route("/login", get(login::login))
         .route("/callback", get(callback::callback))
         .route("/logout", post(logout::logout))
-        .route("/me", get(me::me))
+        .route("/me", get(me::me));
+    #[cfg(feature = "passkeys")]
+    let router = if state.passkeys.is_some() {
+        router
+            .route("/passkeys/register/start", post(passkeys::register_start))
+            .route("/passkeys/register/finish", post(passkeys::register_finish))
+            .route("/passkeys/login/start", post(passkeys::login_start))
+            .route("/passkeys/login/finish", post(passkeys::login_finish))
+            .route("/passkeys", get(passkeys::list))
+            .route(
+                "/passkeys/{credential_id}",
+                axum::routing::patch(passkeys::rename).delete(passkeys::delete),
+            )
+            .route("/recovery", post(recovery::recover))
+            .route("/recovery/regenerate", post(recovery::regenerate))
+    } else {
+        router
+    };
+    router
         .layer(axum::middleware::map_response(apply_no_store))
         .with_state(state)
+}
+
+/// Resolve the session and run the CSRF decision: the preamble of every in-session mutation.
+#[cfg(feature = "passkeys")]
+pub(crate) async fn mutation(
+    auth: &AuthState,
+    parts: &mut http::request::Parts,
+) -> Result<std::sync::Arc<mbr_auth_core::Session>, crate::error::AuthRejection> {
+    let session = crate::extract::require_session(auth, parts).await?;
+    let csrf = session.csrf_token();
+    if let Err(reason) = mbr_auth_core::csrf::check_mutation(
+        &crate::layers::request_parts(&parts.headers),
+        &csrf,
+        &auth.csrf,
+    ) {
+        tracing::debug!(
+            target: "mbr_auth",
+            user = %session.user_id,
+            reason = %reason,
+            "mutation rejected by cross-site protection"
+        );
+        return Err(mbr_auth_core::AuthError::CsrfRejected(reason).into());
+    }
+    Ok(session)
+}
+
+/// The origin-only CSRF decision for mutations that create a session.
+#[cfg(feature = "passkeys")]
+pub(crate) fn anonymous_mutation(
+    auth: &AuthState,
+    headers: &http::HeaderMap,
+) -> Result<(), crate::error::AuthRejection> {
+    mbr_auth_core::csrf::check_anonymous_mutation(
+        &crate::layers::request_parts(headers),
+        &auth.csrf,
+    )
+    .map_err(|reason| mbr_auth_core::AuthError::CsrfRejected(reason).into())
 }
 
 async fn apply_no_store(response: Response) -> Response {

@@ -9,7 +9,10 @@ use std::task::{Context, Poll};
 use axum::body::Body;
 use axum::response::{IntoResponse, Response};
 use http::{Method, Request};
-use mbr_auth_core::{AuthError, csrf::check_mutation};
+use mbr_auth_core::{
+    AuthError,
+    csrf::{check_anonymous_mutation, check_mutation},
+};
 use tower::{Layer, Service};
 
 use crate::error::AuthRejection;
@@ -23,6 +26,11 @@ use crate::state::AuthState;
 /// (any scope; 401 `unauthenticated` otherwise) and a passing CSRF decision (403
 /// `csrf_rejected` otherwise). The resolved session is inserted into the request extensions, so
 /// [`crate::SessionUser`] and friends do not look it up again.
+///
+/// With passkeys configured, the three sign-in routes that create a session rather than act
+/// inside one (`<prefix>/passkeys/login/start`, `<prefix>/passkeys/login/finish`,
+/// `<prefix>/recovery`) pass without a session; they still fail `csrf_rejected` on a cross-site
+/// `Sec-Fetch-Site` or a foreign `Origin`.
 #[derive(Clone, Debug)]
 pub struct CsrfLayer {
     state: AuthState,
@@ -54,6 +62,20 @@ pub struct CsrfService<S> {
     state: AuthState,
 }
 
+/// Whether `path` is one of the passkey/recovery sign-in routes, which have no session yet.
+fn is_anonymous_signin(state: &AuthState, path: &str) -> bool {
+    if !state.has_passkeys() {
+        return false;
+    }
+    let prefix = state.routes.prefix.as_str();
+    path.strip_prefix(prefix).is_some_and(|rest| {
+        matches!(
+            rest,
+            "/passkeys/login/start" | "/passkeys/login/finish" | "/recovery"
+        )
+    })
+}
+
 /// Whether `method` never changes state.
 pub(crate) const fn is_safe(method: &Method) -> bool {
     matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
@@ -81,6 +103,19 @@ where
         let state = self.state.clone();
         Box::pin(async move {
             let (mut parts, body) = req.into_parts();
+            if is_anonymous_signin(&state, parts.uri.path()) {
+                if let Err(reason) =
+                    check_anonymous_mutation(&request_parts(&parts.headers), &state.csrf)
+                {
+                    tracing::debug!(
+                        target: "mbr_auth",
+                        reason = %reason,
+                        "anonymous sign-in rejected by cross-site protection"
+                    );
+                    return Ok(AuthRejection::from(AuthError::CsrfRejected(reason)).into_response());
+                }
+                return inner.call(Request::from_parts(parts, body)).await;
+            }
             let session = match require_session(&state, &mut parts).await {
                 Ok(session) => session,
                 Err(rejection) => return Ok(rejection.into_response()),

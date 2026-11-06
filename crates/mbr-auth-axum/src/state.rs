@@ -12,6 +12,10 @@ use mbr_testkit::{Clock, OsRandom, RandomSource, SystemClock};
 use url::Url;
 
 use crate::cookie::{CookieConfig, SameSite};
+#[cfg(feature = "passkeys")]
+use mbr_auth_core::{PasskeyStore, RecoveryCodeStore};
+#[cfg(feature = "passkeys")]
+use mbr_auth_passkeys::{Ceremonies, PasskeyConfig, SharedCredentialStore};
 
 /// Where the routes are mounted and where logout lands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,10 +62,16 @@ impl RoutePaths {
         self
     }
 
-    /// `<prefix>/login`: the `loginUrl` hint on 401 bodies.
+    /// `<prefix>/login`: the `loginUrl` hint on 401 bodies when a provider is configured.
     #[must_use]
     pub fn login_url(&self) -> String {
         format!("{}/login", self.prefix)
+    }
+
+    /// `<prefix>/passkeys/login/start`: the `loginUrl` hint for passkey-only deployments.
+    #[must_use]
+    pub fn passkey_login_url(&self) -> String {
+        format!("{}/passkeys/login/start", self.prefix)
     }
 }
 
@@ -98,6 +108,9 @@ pub struct AuthState {
     pub clock: Arc<dyn Clock>,
     /// Randomness for state, nonce and PKCE.
     pub rng: Arc<dyn RandomSource>,
+    /// Passkey ceremonies, when `.passkeys(..)` was configured.
+    #[cfg(feature = "passkeys")]
+    pub passkeys: Option<Arc<Ceremonies>>,
     sweeper: Arc<Sweeper>,
 }
 
@@ -108,6 +121,7 @@ impl std::fmt::Debug for AuthState {
             .field("cookies", &self.cookies)
             .field("csrf", &self.csrf)
             .field("routes", &self.routes)
+            .field("passkeys", &self.has_passkeys())
             .finish_non_exhaustive()
     }
 }
@@ -126,6 +140,34 @@ impl AuthState {
             routes: RoutePaths::default(),
             clock: None,
             rng: None,
+            #[cfg(feature = "passkeys")]
+            passkeys: None,
+            #[cfg(feature = "passkeys")]
+            passkey_store: None,
+        }
+    }
+
+    /// Whether passkey ceremonies are configured.
+    #[must_use]
+    pub const fn has_passkeys(&self) -> bool {
+        #[cfg(feature = "passkeys")]
+        {
+            self.passkeys.is_some()
+        }
+        #[cfg(not(feature = "passkeys"))]
+        {
+            false
+        }
+    }
+
+    /// The `loginUrl` hint for 401 bodies: `<prefix>/login` when a browser provider is
+    /// configured, `<prefix>/passkeys/login/start` for passkey-only deployments.
+    #[must_use]
+    pub fn login_url(&self) -> String {
+        if self.provider.is_none() && self.has_passkeys() {
+            self.routes.passkey_login_url()
+        } else {
+            self.routes.login_url()
         }
     }
 
@@ -199,6 +241,10 @@ pub struct AuthStateBuilder {
     routes: RoutePaths,
     clock: Option<Arc<dyn Clock>>,
     rng: Option<Arc<dyn RandomSource>>,
+    #[cfg(feature = "passkeys")]
+    passkeys: Option<PasskeyConfig>,
+    #[cfg(feature = "passkeys")]
+    passkey_store: Option<SharedCredentialStore>,
 }
 
 impl AuthStateBuilder {
@@ -243,9 +289,47 @@ impl AuthStateBuilder {
         self
     }
 
+    /// One store implementing every port, passkeys and recovery codes included.
+    #[cfg(feature = "passkeys")]
+    pub fn store_with_passkeys<S>(mut self, store: S) -> Self
+    where
+        S: SessionStore + UserDirectory + ChallengeStore + PasskeyStore + RecoveryCodeStore,
+    {
+        let store = Arc::new(store);
+        self.passkey_store = Some(SharedCredentialStore::from(Arc::clone(&store)));
+        self.stores = Some(Stores {
+            sessions: SharedSessionStore::from(Arc::clone(&store)),
+            users: SharedUserDirectory::from(Arc::clone(&store)),
+            challenges: SharedChallengeStore::from(store),
+        });
+        self
+    }
+
+    /// A separate passkey + recovery-code store (when `.stores(..)` splits the ports).
+    #[cfg(feature = "passkeys")]
+    pub fn passkey_store(mut self, store: SharedCredentialStore) -> Self {
+        self.passkey_store = Some(store);
+        self
+    }
+
+    /// Enable the passkey routes. Needs a credential store: `.store_with_passkeys(..)`,
+    /// `.in_memory()` or `.passkey_store(..)`.
+    #[cfg(feature = "passkeys")]
+    pub fn passkeys(mut self, config: PasskeyConfig) -> Self {
+        self.passkeys = Some(config);
+        self
+    }
+
     /// `MemoryAuthStore`: for tests and single-replica services.
     pub fn in_memory(self) -> Self {
-        self.store(mbr_auth_core::MemoryAuthStore::new())
+        #[cfg(feature = "passkeys")]
+        {
+            self.store_with_passkeys(mbr_auth_core::MemoryAuthStore::new())
+        }
+        #[cfg(not(feature = "passkeys"))]
+        {
+            self.store(mbr_auth_core::MemoryAuthStore::new())
+        }
     }
 
     /// Session lifetimes and limits (default: 8h absolute, 30m idle, 10 per user).
@@ -294,7 +378,8 @@ impl AuthStateBuilder {
     /// `policy.sweep_interval`) when called inside a tokio runtime.
     ///
     /// # Errors
-    /// [`AuthError::Config`] when no store or provider is configured, the origin is plain
+    /// [`AuthError::Config`] when no store is configured, neither a provider nor passkeys are
+    /// configured, passkeys are configured without a credential store, the origin is plain
     /// `http://` off loopback, the cookie name is invalid, or the post-logout redirect does not
     /// resolve against the origin.
     pub fn finish(self) -> Result<AuthState, AuthError> {
@@ -303,11 +388,16 @@ impl AuthStateBuilder {
                 "AuthState needs a store: call `.store(..)` or `.in_memory()`".to_owned(),
             ));
         };
-        let Some(provider) = self.provider else {
+        #[cfg(feature = "passkeys")]
+        let passkey_login = self.passkeys.is_some();
+        #[cfg(not(feature = "passkeys"))]
+        let passkey_login = false;
+        if self.provider.is_none() && !passkey_login {
             return Err(AuthError::Config(
-                "AuthState needs an identity provider: call `.provider(..)`".to_owned(),
+                "AuthState needs a way to log in: call `.provider(..)` or `.passkeys(..)`"
+                    .to_owned(),
             ));
-        };
+        }
         let cookies = CookieConfig::from_public_origin(&self.cookie_name, &self.public_origin)?
             .same_site(self.same_site);
         if self
@@ -338,8 +428,29 @@ impl AuthStateBuilder {
             stores.challenges.clone(),
             Arc::clone(&clock),
         );
+        #[cfg(feature = "passkeys")]
+        let passkeys = match self.passkeys {
+            None => None,
+            Some(cfg) => {
+                let Some(store) = self.passkey_store else {
+                    return Err(AuthError::Config(
+                        "passkeys need a credential store: call `.store_with_passkeys(..)`, \
+                         `.in_memory()` or `.passkey_store(..)`"
+                            .to_owned(),
+                    ));
+                };
+                Some(Arc::new(Ceremonies::with_stores(
+                    cfg,
+                    store,
+                    stores.challenges.clone(),
+                    stores.users.clone(),
+                    Arc::clone(&clock),
+                    Arc::clone(&rng),
+                )))
+            }
+        };
         Ok(AuthState {
-            provider: Some(provider),
+            provider: self.provider,
             sessions,
             users: stores.users,
             challenges: stores.challenges,
@@ -349,6 +460,8 @@ impl AuthStateBuilder {
             routes: self.routes,
             clock,
             rng,
+            #[cfg(feature = "passkeys")]
+            passkeys,
             sweeper: Arc::new(sweeper),
         })
     }

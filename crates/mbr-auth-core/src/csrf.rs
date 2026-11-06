@@ -89,13 +89,8 @@ pub fn check_mutation(
         Some(t) if ct_eq(t, session_csrf) => Ok(()),
         Some(_) => Err(CsrfError::TokenMismatch),
     };
-    if let Some("cross-site" | "same-site") = parts.sec_fetch_site.map(str::trim) {
-        return Err(CsrfError::CrossSite);
-    }
+    check_anonymous_mutation(parts, cfg)?;
     match parts.origin {
-        Some(origin) if !same_origin(origin, &cfg.public_origin) => {
-            return Err(CsrfError::OriginMismatch);
-        }
         Some(_) => {
             if cfg.require_token || parts.csrf_token.is_some() {
                 check_token()?;
@@ -104,6 +99,27 @@ pub fn check_mutation(
         None => check_token()?,
     }
     Ok(())
+}
+
+/// The origin-only part of [`check_mutation`], for mutations that create a session.
+///
+/// Passkey login and recovery-code sign-in have no session yet: a cross-site `Sec-Fetch-Site`
+/// or an `Origin` that is not the service's own is rejected; a missing `Origin` is accepted
+/// because there is no session token to compare against.
+///
+/// # Errors
+/// [`CsrfError::CrossSite`] or [`CsrfError::OriginMismatch`].
+pub fn check_anonymous_mutation(
+    parts: &RequestParts<'_>,
+    cfg: &CsrfConfig,
+) -> Result<(), CsrfError> {
+    if let Some("cross-site" | "same-site") = parts.sec_fetch_site.map(str::trim) {
+        return Err(CsrfError::CrossSite);
+    }
+    match parts.origin {
+        Some(origin) if !same_origin(origin, &cfg.public_origin) => Err(CsrfError::OriginMismatch),
+        _ => Ok(()),
+    }
 }
 
 /// Maximum accepted `return_to` length.

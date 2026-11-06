@@ -78,6 +78,60 @@ pub(crate) fn fixture(
     }
 }
 
+/// A fixture with passkeys enabled; the CSRF layer wraps the `/auth` routes too, so the
+/// anonymous sign-in exemption is exercised. `with_provider = false` is a passkey-only
+/// deployment.
+#[cfg(feature = "passkeys")]
+pub(crate) fn passkey_fixture(with_provider: bool) -> Fixture {
+    let origin = Url::parse(ORIGIN).unwrap();
+    let clock = Arc::new(FakeClock::new(std::time::SystemTime::now()));
+    let fake =
+        FakeProvider::new(Url::parse(ISSUER).unwrap(), clock.clone()).with_end_session(false);
+    let passkeys = mbr_auth_passkeys::PasskeyConfig::builder(origin.clone())
+        .finish()
+        .expect("passkey config");
+    let mut builder = AuthState::builder(origin)
+        .store_with_passkeys(MemoryAuthStore::new())
+        .passkeys(passkeys);
+    if with_provider {
+        builder = builder.provider(fake.clone());
+    }
+    let auth = builder.finish().expect("auth state");
+    let app = Router::new()
+        .route(
+            "/api/me",
+            axum::routing::get(|SessionUser(s): SessionUser| async move {
+                Json(serde_json::json!({"user": s.user_id.as_str()}))
+            }),
+        )
+        .nest("/auth", routes(auth.clone()))
+        .layer(CsrfLayer::new(auth.clone()))
+        .with_state(auth.clone());
+    Fixture {
+        auth,
+        fake,
+        clock,
+        app,
+    }
+}
+
+/// Put a directly issued session into a jar, as if the browser had just logged in.
+pub(crate) fn jar_with(fx: &Fixture, token: &SecretString, session: &Session) -> SessionJar {
+    let max_age = fx.auth.policy().absolute;
+    let mut headers = http::HeaderMap::new();
+    headers.append(
+        http::header::SET_COOKIE,
+        fx.auth.cookies.set_session(token, max_age),
+    );
+    headers.append(
+        http::header::SET_COOKIE,
+        fx.auth.cookies.set_csrf(&session.csrf_token(), max_age),
+    );
+    let mut jar = SessionJar::new();
+    jar.absorb(&headers);
+    jar
+}
+
 pub(crate) fn claims(sub: &str) -> mbr_auth_core::Claims {
     ClaimsBuilder::new(sub)
         .email(&format!("{sub}@example.com"))

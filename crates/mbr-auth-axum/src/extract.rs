@@ -53,7 +53,7 @@ pub(crate) fn had_stale_cookie(state: &AuthState, parts: &Parts) -> bool {
 /// 401 `unauthenticated` with `loginUrl`, clearing the cookies when a stale one was sent.
 pub(crate) fn unauthenticated(state: &AuthState, parts: &Parts) -> AuthRejection {
     let rejection =
-        AuthRejection::from(AuthError::Unauthenticated).with_login_url(state.routes.login_url());
+        AuthRejection::from(AuthError::Unauthenticated).with_login_url(state.login_url());
     if had_stale_cookie(state, parts) {
         rejection.clearing(&state.cookies)
     } else {
