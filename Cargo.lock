@@ -2991,8 +2991,10 @@ dependencies = [
 name = "mbr-github-app"
 version = "0.1.0"
 dependencies = [
+ "futures",
  "jsonwebtoken",
- "mbr-auth-core",
+ "mbr-auth-jwt",
+ "mbr-auth-testkit",
  "mbr-config",
  "mbr-testkit",
  "reqwest",
@@ -3000,8 +3002,11 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "time",
  "tokio",
  "tracing",
+ "url",
+ "wiremock",
 ]
 
 [[package]]
