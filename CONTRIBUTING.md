@@ -9,7 +9,7 @@
 
 `make check` runs what CI runs for Rust. `make web-check` runs the TypeScript side.
 
-`make schema-check` fails if `packages/contracts/schema.graphql` drifted from the example service's schema; after an intended change run `make schema-bless` (refused when `CI` is set) and commit the file. `make wasm-check` builds the `contract` feature of `mbr-graphql-axum` and the `mbr-flags` core for `wasm32-unknown-unknown` (the target is in `rust-toolchain.toml`); it is part of `make check`.
+`make schema-check` fails if `packages/contracts/schema.graphql` drifted from the example service's schema; after an intended change run `make schema-bless` (refused when `CI` is set) and commit the file. `make bindings` regenerates the TypeScript contract (`cargo test --features ts` for each crate in `BINDINGS_CRATES`, then the `codegen` and `contract-hash` scripts of `@mbround18/contracts`); commit what it writes. `make bindings-check` runs it and fails when a generated file differs from the commit. `make wasm-check` runs `cargo check --target wasm32-unknown-unknown --no-default-features` for each crate in `WASM_CRATES` (`mbr-contract-kit`, `example-contracts`, `mbr-graphql-axum`, `mbr-flags`), adding `WASM_FEATURES_<crate>` (the target is in `rust-toolchain.toml`). Both targets live in `crates/mbr-contract-kit/mk/bindings.mk` and are part of `make check`. `cargo test -p mbr-contract-kit --all-features -- --ignored bindings` exercises that file in a temporary checkout (needs pnpm with a filled store, so run `make web-install` first); `make test-integration` includes it.
 
 ## Layout
 
@@ -40,6 +40,17 @@
 3. Adapters behind features (`postgres`, `nats`, …). Integration tests that need a container go behind the `integration` feature and are marked `#[ignore]`; `make integration` runs the auth Postgres suite, `make test-integration` runs every ignored container test across the workspace (Docker required, four threads so containers are reused per crate).
 4. Write `crates/mbr-<name>/llms.md` with the six sections (`Purpose`, `When not to use`, `Features`, `Environment`, `Wiring example`, `Test adapter`; see `specs/001-workspace-foundation/contracts/llms-fragment.md`). Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`; CI fails on drift.
 5. Add a `CHANGELOG.md` entry under `Unreleased`.
+
+## Adding a package
+
+1. `packages/<name>/` with the same shape as the others: `package.json` (`@mbround18/<name>`, `"type": "module"`, workspace version and license, `exports` pointing at `./src/*.ts` with `types` and `default`, scripts `check` = `tsc --noEmit`, `lint` = `eslint src`, `test` = `vitest run`), `tsconfig.json` extending `../../tsconfig.base.json`, `vitest.config.ts`, `README.md`, `llms.md` and `src/index.ts`. There is no build step: consumers compile the source.
+2. Runtime libraries the consumer also uses (`react`, `urql`, `vite`, `@playwright/test`) are `peerDependencies`, repeated in `devDependencies` for the package's own tests. Other `@mbround18/*` packages are `workspace:*` dependencies; each one adds a line to the consumer's pnpm overrides (see `docs/guides/adopting-ts-packages.md`), so keep them few.
+3. Tests first. Write the `*.test.ts` file next to the module, watch it fail, then write the code. Inject time, randomness, `fetch` and `location` so tests are deterministic.
+4. No `any` (`@typescript-eslint/no-explicit-any` is an error under `strictTypeChecked`); use `unknown` and narrow. Imports of types use `import type`.
+5. Export names, header values, paths and defaults as constants (for example `DEFAULT_PREFIX`, `VENDOR_GROUPS`) instead of repeating string literals, so consumers and tests share them.
+6. Write `llms.md` with the same six sections as a crate. Run `make llms` and commit `llms.txt` and `llms-full.txt`.
+7. If the package consumes generated contract files, run `make bindings` and commit the output; `make bindings-check` must pass. `make web-check` must pass.
+8. Add the package to the README table, `docs/guides/adopting-ts-packages.md` and a `CHANGELOG.md` entry under `Unreleased`.
 
 ## Hygiene
 

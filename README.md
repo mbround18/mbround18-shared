@@ -15,6 +15,23 @@ mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
 Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
 
+The TypeScript packages ship source (no build step) and install from the same git tag:
+
+| Package | What it gives a frontend |
+|---|---|
+| [`@mbround18/contracts`](packages/contracts/llms.md) | Contract types, typed GraphQL documents and `CONTRACT_SDL_HASH`, generated from the Rust side |
+| [`@mbround18/api-client`](packages/api-client/llms.md) | A urql client and fetch wrapper that report sign-in and access errors |
+| [`@mbround18/auth-client`](packages/auth-client/llms.md) | `AuthGate`, `useMe`, sign-in redirects and passkey calls |
+| [`@mbround18/vite-config`](packages/vite-config/llms.md) | `vitePreset`: API proxy, vendor chunks, Brotli, CSP check |
+| [`@mbround18/playwright-config`](packages/playwright-config/llms.md) | `definePlaywrightConfig`: one project per feature area, env files, web server |
+| [`@mbround18/wasm-loader`](packages/wasm-loader/llms.md) | `createLazyWasm` and `viteWasmAlias` for wasm-pack output |
+
+```json
+"@mbround18/api-client": "github:mbround18/mbround18-shared#v0.1.0&path:packages/api-client"
+```
+
+See [docs/guides/adopting-ts-packages.md](docs/guides/adopting-ts-packages.md).
+
 ## Develop
 
 ```bash
