@@ -489,3 +489,51 @@ async fn bearer_issuer_needs_a_jwks_url_and_a_resource() {
     .unwrap();
     assert!(ok.is_some());
 }
+
+/// The auth fixture plus `/graphql` behind the principal layer, as `main.rs` wires it.
+async fn graphql_fixture() -> (FakeProvider, axum::Router) {
+    let fake = FakeProvider::new(Url::parse(ISSUER).unwrap(), Arc::new(SystemClock));
+    let state = auth::state(Some(fake.clone()), Some(passkeys()), origin()).expect("auth state");
+    let flags = example_service::flags::store(std::collections::HashMap::<String, String>::new())
+        .await
+        .unwrap();
+    let app = app_with_auth(Readiness::flags(&[]), &state)
+        .merge(example_service::schema::router_with_auth(flags.clone(), Some(&state)).unwrap())
+        .layer(mbr_flags::axum::FlagsLayer::new(flags));
+    (fake, app)
+}
+
+const ME_QUERY: &str = "query Me { me { userId email displayName roles } greeting }";
+
+#[tokio::test]
+async fn graphql_me_without_a_session_is_unauthenticated() {
+    let (_, app) = graphql_fixture().await;
+    let mut jar = SessionJar::new();
+    let res = jar
+        .post_json(&app, "/graphql", &json!({ "query": ME_QUERY }))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = body(&res);
+    // Public fields still resolve; only `me` is nulled, with the sign-in code.
+    assert_eq!(body["data"]["greeting"], "hello");
+    assert_eq!(body["data"]["me"], Value::Null);
+    assert_eq!(body["errors"][0]["path"], json!(["me"]));
+    assert_eq!(body["errors"][0]["extensions"]["code"], "UNAUTHENTICATED");
+}
+
+#[tokio::test]
+async fn graphql_me_matches_api_me_when_signed_in() {
+    let (fake, app) = graphql_fixture().await;
+    let mut jar = login(&fake, &app, "grace", "code-gql").await;
+    let res = jar
+        .post_json(&app, "/graphql", &json!({ "query": ME_QUERY }))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = body(&res);
+    assert!(body.get("errors").is_none(), "{body}");
+    let rest = jar.get(&app, "/api/me").await;
+    let rest: Value = serde_json::from_slice(rest.body()).unwrap();
+    assert_eq!(body["data"]["me"], rest);
+    assert_eq!(body["data"]["me"]["userId"], format!("{ISSUER}#grace"));
+    assert_eq!(body["data"]["me"]["email"], "grace@example.com");
+}

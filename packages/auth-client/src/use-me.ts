@@ -1,23 +1,19 @@
 import { useEffect } from "react";
 import { useQuery } from "urql";
 import type { CombinedError, TypedDocumentNode } from "@urql/core";
-import { AccessError, document, hasUnauthenticatedGraphQLError } from "@mbround18/api-client";
+import { AccessError, hasUnauthenticatedGraphQLError } from "@mbround18/api-client";
+import { MeDocument } from "@mbround18/contracts";
+import type { MeQuery } from "@mbround18/contracts";
 
 import { clearSignedInBefore, markSignedInBefore } from "./signed-in-before";
 
-export interface Me {
-  readonly id: string;
-  readonly displayName: string;
-  readonly signedInAt: string;
-}
+/** The signed-in user as the contract's GraphQL `me` returns it. */
+export type Me = NonNullable<MeQuery["me"]>;
 
 type NoVariables = Record<string, never>;
 
-// TODO(012): switch to @mbround18/contracts MeDocument
-export const MeDocument: TypedDocumentNode<{ me: Me | null }, NoVariables> = document<
-  { me: Me | null },
-  NoVariables
->("query Me { me { id displayName signedInAt } }");
+/** The contract's `query Me`, re-exported so apps need only this package for the default. */
+export { MeDocument };
 
 export interface UseMeResult<T> {
   /** `undefined` while loading, when signed out, or on error. */

@@ -27,7 +27,7 @@ mbr-blob-fs = { path = "../../crates/mbr-blob-fs" }
 mbr-kube = { path = "../../crates/mbr-kube", default-features = false }
 mbr-seal = { path = "../../crates/mbr-seal" }
 mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
-mbr-errors = { path = "../../crates/mbr-errors", features = ["axum"] }
+mbr-errors = { path = "../../crates/mbr-errors", features = ["axum", "graphql"] }
 mbr-events-core = { path = "../../crates/mbr-events-core" }
 mbr-events-nats = { path = "../../crates/mbr-events-nats", features = ["clap", "mem", "otel"] }
 mbr-events-outbox = { path = "../../crates/mbr-events-outbox" }
@@ -54,7 +54,7 @@ mbr-store-postgres = { path = "../../crates/mbr-store-postgres", default-feature
 
 [dev-dependencies]
 mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags", "contract"] }
-mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys"] }
+mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys", "wiremock"] }
 mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
 http = { workspace = true }
 bytes = { workspace = true }

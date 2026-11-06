@@ -104,3 +104,20 @@ fn bless_is_refused_under_ci() {
         mbr_graphql_axum::contract::ContractError::BlessInCi { .. }
     ));
 }
+
+#[tokio::test]
+async fn me_is_null_when_login_is_off() {
+    let app = app(&[]).await;
+    let (status, _, body) = send_raw(
+        &app,
+        request("POST", "/graphql")
+            .header("content-type", "application/json")
+            .body(r#"{"query":"{ me { userId } }"}"#.into())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["data"]["me"], serde_json::Value::Null);
+    assert!(body.get("errors").is_none(), "{body}");
+}

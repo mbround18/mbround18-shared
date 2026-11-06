@@ -16,8 +16,9 @@ use serde::{Deserialize, Serialize};
 
 pub use constants::{MAX_PAGE_SIZE, SESSION_COOKIE_NAME};
 
-/// The signed-in user, as `GET /api/me` returns it.
+/// The signed-in user, as `GET /api/me` and the GraphQL `me` query return it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "graphql", derive(async_graphql::SimpleObject))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 #[serde(rename_all = "camelCase")]

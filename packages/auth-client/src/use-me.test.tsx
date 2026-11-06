@@ -27,7 +27,7 @@ function Probe() {
   const { me, loading, error } = useMe();
   if (loading) return <p>loading</p>;
   if (error) return <p>error</p>;
-  return <p>{me ? `hi ${me.displayName}` : "anon"}</p>;
+  return <p>{me ? `hi ${me.displayName ?? me.userId}` : "anon"}</p>;
 }
 
 const Custom = document<{ me: { name: string } | null }>("query Custom { me { name } }");
@@ -39,7 +39,7 @@ function CustomProbe() {
 describe("useMe", () => {
   it("resolves me and sets the signed-in hint", async () => {
     const client = mockClient({
-      data: { me: { id: "u1", displayName: "Ada", signedInAt: "2026-11-06T00:00:00Z" } },
+      data: { me: { userId: "https://idp.test#u1", email: null, displayName: "Ada", roles: ["user"] } },
     });
     render(
       <Provider value={client}>

@@ -19,7 +19,7 @@ use mbr_auth_axum::store::{PgAuthStore, SqliteAuthStore};
 use mbr_auth_axum::{
     AuthState, AuthStateBuilder, BearerClaims, BearerLayer, CsrfLayer, SessionUser, routes,
 };
-use mbr_auth_core::{AuthError, IdentityProvider, MemoryAuthStore};
+use mbr_auth_core::{AuthError, IdentityProvider, MemoryAuthStore, Session};
 use mbr_auth_jwt::{
     AccessTokenConfig, AccessTokenVerifier, JwksCache, JwksConfig, JwksFetch, JwksHealth,
     ReqwestFetch,
@@ -259,18 +259,23 @@ pub fn with_auth(api: Router, auth: &AuthState) -> Router {
 }
 
 async fn me(SessionUser(session): SessionUser) -> Json<example_contracts::Me> {
-    let roles = session
-        .identity
-        .roles
-        .iter()
-        .map(|r| r.as_str().to_owned())
-        .collect();
-    Json(example_contracts::Me {
+    Json(me_from_session(&session))
+}
+
+/// The [`example_contracts::Me`] view of `session`, shared by `GET /api/me` and GraphQL `me`.
+#[must_use]
+pub fn me_from_session(session: &Session) -> example_contracts::Me {
+    example_contracts::Me {
         user_id: session.user_id.to_string(),
         email: session.identity.email.clone(),
         display_name: session.identity.display_name.clone(),
-        roles,
-    })
+        roles: session
+            .identity
+            .roles
+            .iter()
+            .map(|r| r.as_str().to_owned())
+            .collect(),
+    }
 }
 
 /// The verifier behind `/api/admin`; `None` without [`BEARER_ISSUER`].

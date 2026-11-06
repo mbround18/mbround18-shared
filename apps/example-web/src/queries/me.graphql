@@ -1,0 +1,9 @@
+# The signed-in user (null when login is off; an UNAUTHENTICATED error without a session).
+query Me {
+  me {
+    userId
+    email
+    displayName
+    roles
+  }
+}

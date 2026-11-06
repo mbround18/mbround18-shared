@@ -1,3 +1,25 @@
+"""
+The signed-in user, as `GET /api/me` and the GraphQL `me` query return it.
+"""
+type Me {
+	"""
+	`"<issuer>#<subject>"`: stable across logins.
+	"""
+	userId: String!
+	"""
+	Email, if the provider shared one.
+	"""
+	email: String
+	"""
+	Display name, if the provider shared one.
+	"""
+	displayName: String
+	"""
+	Role names (`owner`, `admin`, `user`), sorted.
+	"""
+	roles: [String!]!
+}
+
 type Mutation {
 	"""
 	Echo a note (the example keeps no state).
@@ -24,6 +46,11 @@ type Query {
 	The `greeting` flag, read from this request's snapshot.
 	"""
 	greeting: String!
+	"""
+	The signed-in user. `null` when login is off; with login on and no session, `null` plus
+	an `UNAUTHENTICATED` error.
+	"""
+	me: Me
 }
 
 type Subscription {

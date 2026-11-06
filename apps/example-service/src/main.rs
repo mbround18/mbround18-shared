@@ -187,8 +187,12 @@ async fn serve(
 }
 
 /// Runtime flags (`FLAGS_FILE`, `FLAG_*`), one snapshot per request for handlers and GraphQL
-/// alike. `/graphql` is hardened by `GRAPHQL_*` (limits, introspection, `GraphiQL`).
-async fn with_flags_and_graphql(api: axum::Router) -> Result<axum::Router, StartError> {
+/// alike. `/graphql` is hardened by `GRAPHQL_*` (limits, introspection, `GraphiQL`); with login
+/// on, its `me` query reads the session cookie.
+async fn with_flags_and_graphql(
+    api: axum::Router,
+    auth: Option<&mbr_auth_axum::AuthState>,
+) -> Result<axum::Router, StartError> {
     let flags = example_service::flags::store(mbr_config::ProcessEnv)
         .await
         .map_err(StartError::other)?;
@@ -197,7 +201,10 @@ async fn with_flags_and_graphql(api: axum::Router) -> Result<axum::Router, Start
             "/api/flags",
             axum::routing::get(example_service::flags::handler),
         )
-        .merge(example_service::schema::router(Arc::clone(&flags))?)
+        .merge(example_service::schema::router_with_auth(
+            Arc::clone(&flags),
+            auth,
+        )?)
         .layer(mbr_flags::axum::FlagsLayer::new(flags)))
 }
 
@@ -256,7 +263,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         clock: clock.clone(),
         outbox: outbox.as_ref().map(|o| o.state.clone()),
     }));
-    let api = with_flags_and_graphql(api).await?;
+    let api = with_flags_and_graphql(api, auth.as_ref()).await?;
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
