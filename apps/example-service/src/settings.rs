@@ -5,6 +5,7 @@ use clap::Parser;
 use mbr_config::args::{DatabaseArgs, ListenArgs, OtelArgs, StaticDirArgs, TlsArgs};
 use mbr_config::types::{DatabaseConfig, ListenConfig, OtelConfig, StaticDirConfig, TlsConfig};
 use mbr_config::{ConfigError, Validate};
+use mbr_events_nats::NatsArgs;
 use mbr_telemetry::TelemetryConfig;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,11 @@ pub(crate) struct Cli {
     pub(crate) database: DatabaseArgs,
     #[command(flatten)]
     pub(crate) tls: TlsArgs,
+    /// NATS settings resolve through `NatsConfig::from_lookup` (secrets, `_FILE` rules); they
+    /// never pass through the config overlay.
+    #[command(flatten)]
+    #[serde(skip)]
+    pub(crate) nats: NatsArgs,
     /// Directory for the filesystem blob store (`mbr-blob-fs`); unset disables it.
     #[arg(long, env = "BLOB_DIR", value_name = "DIR")]
     #[serde(skip)]

@@ -40,6 +40,8 @@ pub mod headers;
 pub mod stream;
 
 pub use bus::{Bus, Choice, NatsBus, choose};
+#[cfg(feature = "clap")]
+pub use config::NatsArgs;
 pub use config::NatsConfig;
 pub use connection::{ConnState, ConnectionManager, reconnect_delay};
 pub use credentials::CredentialSpec;

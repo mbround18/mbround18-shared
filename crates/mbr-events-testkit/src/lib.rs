@@ -17,6 +17,8 @@ pub mod consumer_loop_suite;
 #[cfg(feature = "integration")]
 pub mod containers;
 pub mod events;
+#[cfg(feature = "integration")]
+mod jwt;
 pub mod memory_support;
 #[cfg(feature = "integration")]
 pub mod nats_support;

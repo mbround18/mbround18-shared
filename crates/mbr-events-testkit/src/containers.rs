@@ -39,6 +39,9 @@ pub enum CredentialKind {
     UserPass,
     /// An `authorization { users = [{ nkey }] }` block; the seed is generated per container.
     NKey,
+    /// Operator mode: a fresh operator/account/user chain minted per container and handed out
+    /// as a `.creds` file (`JetStream` limits unlimited on the account).
+    Creds,
 }
 
 /// A container could not be started or controlled.
@@ -48,6 +51,9 @@ pub enum ContainerError {
     /// Docker refused to pull, start, stop or describe the container.
     #[error("nats container: {0}")]
     Docker(#[from] TestcontainersError),
+    /// Credentials for the server could not be minted or written.
+    #[error("nats test credentials: {0}")]
+    Credentials(String),
 }
 
 /// A running NATS server with `JetStream` on.
@@ -57,6 +63,8 @@ pub struct NatsContainer {
     port: u16,
     kind: CredentialKind,
     credentials: CredentialSpec,
+    /// Holds the `.creds` file for [`CredentialKind::Creds`] until the container goes.
+    _creds_dir: Option<tempfile::TempDir>,
 }
 
 impl NatsContainer {
@@ -185,6 +193,7 @@ async fn start(
         request = request.with_mapped_port(p, ContainerPort::Tcp(NATS_PORT));
     }
     let mut cmd: Vec<String> = ["-js", "-sd", "/data"].map(str::to_owned).into();
+    let mut creds_dir = None;
     let credentials = match kind {
         CredentialKind::None => CredentialSpec::None,
         CredentialKind::Token => {
@@ -212,6 +221,27 @@ async fn start(
                 ContainerError::Docker(TestcontainersError::other("nkey seed unavailable"))
             })?)
         }
+        CredentialKind::Creds => {
+            let setup = crate::jwt::operator_setup().map_err(ContainerError::Credentials)?;
+            let conf = format!(
+                "operator: {}\nsystem_account: {}\nresolver: MEMORY\nresolver_preload: {{\n  {}: {}\n  {}: {}\n}}\n",
+                setup.operator_jwt,
+                setup.system_public,
+                setup.account_public,
+                setup.account_jwt,
+                setup.system_public,
+                setup.system_jwt,
+            );
+            request = request.with_copy_to(CONF_PATH, conf.into_bytes());
+            cmd.extend(["-c".to_owned(), CONF_PATH.to_owned()]);
+            let dir = tempfile::tempdir()
+                .map_err(|e| ContainerError::Credentials(format!("temp dir: {e}")))?;
+            let path = dir.path().join("user.creds");
+            std::fs::write(&path, setup.creds_file)
+                .map_err(|e| ContainerError::Credentials(format!("write creds file: {e}")))?;
+            creds_dir = Some(dir);
+            CredentialSpec::creds(path)
+        }
     };
     let container = request.with_cmd(cmd).start().await?;
     let host = container.get_host().await?.to_string();
@@ -222,6 +252,7 @@ async fn start(
         port,
         kind,
         credentials,
+        _creds_dir: creds_dir,
     })
 }
 

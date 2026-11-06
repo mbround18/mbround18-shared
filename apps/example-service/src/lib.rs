@@ -4,6 +4,7 @@
 
 pub mod auth;
 pub mod db;
+pub mod events;
 
 use std::io;
 use std::time::Duration;

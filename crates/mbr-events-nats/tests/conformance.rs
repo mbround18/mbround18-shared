@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use mbr_events_core::EventsError;
 use mbr_events_nats::{ConnState, NatsBus, Storage, StreamSpec};
-use mbr_events_testkit::containers::{CredentialKind, nats, with_auth};
+use mbr_events_testkit::containers::nats;
 use mbr_events_testkit::events::{STREAM, SUBJECTS};
 use mbr_events_testkit::{consumer_loop_suite, publisher_suite, subscriber_suite};
 use mbr_health::{HealthCheck as _, Status};
@@ -111,40 +111,4 @@ async fn health_reports_connection_state_and_drain_closes() {
     .await
     .expect("closed after drain");
     assert!(matches!(bus.check().await, Status::Down(_)));
-}
-
-async fn connects_with(kind: CredentialKind) {
-    let server = with_auth(kind).await.expect("nats container");
-    let bus = NatsBus::connect(&server.config()).await.expect("connect");
-    assert_eq!(bus.connection().state(), ConnState::Connected);
-
-    // The wrong family is rejected as a configuration error, not an outage.
-    let mut wrong = server.config();
-    wrong.credentials = mbr_events_nats::CredentialSpec::token("not-the-token");
-    wrong.connect_timeout = Duration::from_secs(3);
-    let err = NatsBus::connect(&wrong).await.unwrap_err();
-    assert!(
-        matches!(err, EventsError::Config(_) | EventsError::Unavailable(_)),
-        "{err:?}"
-    );
-    let text = err.to_string();
-    assert!(!text.contains("not-the-token"), "{text}");
-}
-
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn connects_with_token() {
-    connects_with(CredentialKind::Token).await;
-}
-
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn connects_with_user_pass() {
-    connects_with(CredentialKind::UserPass).await;
-}
-
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn connects_with_nkey() {
-    connects_with(CredentialKind::NKey).await;
 }

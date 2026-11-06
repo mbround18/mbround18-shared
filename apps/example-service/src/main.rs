@@ -5,12 +5,14 @@
 mod settings;
 
 use clap::Parser;
+use example_service::events;
 use mbr_config::{Exit, Loader, StartError, StartResult};
-use mbr_health::Readiness;
+use mbr_events_nats::Bus;
 use mbr_server::tls::{RedirectListener, TlsAcceptorConfig, TlsListener};
 use mbr_server::{HealthRoutes, ServeOptions, serve_with, shutdown_signal};
 use mbr_server_layers::Hardening;
 use mbr_spa::StaticSite;
+use mbr_testkit::SystemClock;
 use settings::{Cli, Command, Settings};
 use std::sync::Arc;
 use std::time::Duration;
@@ -67,6 +69,63 @@ fn open_sealer(path: Option<&std::path::Path>) -> Result<Option<mbr_seal::Sealer
     Ok(Some(sealer))
 }
 
+/// `NATS_*`: connect (or fall back to memory where allowed) and provision the `ORDERS` stream.
+async fn open_bus(
+    args: mbr_events_nats::NatsArgs,
+    clock: &Arc<dyn mbr_testkit::Clock>,
+) -> Result<Bus, StartError> {
+    let cfg = args.into_config().map_err(StartError::other)?;
+    let bus = Bus::from_config(&cfg, Arc::clone(clock))
+        .await
+        .map_err(|e| StartError::dependency("nats", e))?;
+    if let Bus::Nats(nats) = &bus {
+        nats.ensure_stream(&events::stream_spec())
+            .await
+            .map_err(|e| StartError::dependency("nats stream ORDERS", e))?;
+    }
+    Ok(bus)
+}
+
+/// Stop the mailer, wait for it, then drain NATS: runs after the HTTP listener drained.
+async fn stop_events(bus: &Bus, mailer: tokio::task::JoinHandle<mbr_events_core::Result<()>>) {
+    match mailer.await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => tracing::warn!(error = %e, "mailer loop ended with an error"),
+        Err(e) => tracing::warn!(error = %e, "mailer task panicked"),
+    }
+    if let Bus::Nats(nats) = bus
+        && let Err(e) = nats.drain().await
+    {
+        tracing::warn!(error = %e, "nats drain failed");
+    }
+}
+
+/// Hard checks for the optional stores that were configured.
+fn optional_checks(
+    mut checks: mbr_health::HealthChecksBuilder,
+    store: Option<example_service::auth::AuthStore>,
+    db: Option<mbr_store_postgres::PgStore>,
+    blobs: Option<mbr_blob_fs::FsBlobStore>,
+) -> mbr_health::HealthChecksBuilder {
+    if let Some(store) = store {
+        checks = checks.hard("auth-store", store);
+    }
+    if let Some(db) = db {
+        checks = checks.hard("postgres", db);
+    }
+    if let Some(blobs) = blobs {
+        checks = checks.hard("blob", blobs);
+    }
+    checks
+}
+
+fn seal_label(sealer: Option<&mbr_seal::Sealer>) -> String {
+    sealer.map_or_else(
+        || "off".to_owned(),
+        |s| format!("v{}", s.ring().primary_version()),
+    )
+}
+
 const fn database_label(has_pg: bool, configured: bool) -> &'static str {
     if has_pg {
         "postgres"
@@ -98,7 +157,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     );
 
     // Routes: API, then hardening layers around everything, then the SPA as the fallback.
-    let readiness = Readiness::flags(&["synced"]);
+    let readiness = events::readiness();
     readiness.set("synced", true); // a real service flips this after its first sync
     // Login is optional: `OIDC_ISSUER` and/or `PASSKEYS_ENABLED` (+ `PUBLIC_ORIGIN`) turn on
     // `/auth/*`, `/api/me`, CSRF and the sign-in rate limit. `DATABASE_URL` picks the session
@@ -123,6 +182,14 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let blobs = open_blobs(cli.blob_dir.as_deref()).await?;
     // `--master-key-file` / `MASTER_KEY_FILE`: a `Sealer` for column encryption, self-tested.
     let sealer = open_sealer(cli.master_key_file.as_deref())?;
+    // `NATS_URL` → JetStream (stream `ORDERS` provisioned here, mailer consumer below). Unset
+    // in a debug build → in-memory bus, so local runs and tests need no broker.
+    let clock: Arc<dyn mbr_testkit::Clock> = Arc::new(SystemClock);
+    let bus = open_bus(cli.nats, &clock).await?;
+    let api = api.merge(events::routes(events::EventsState {
+        publisher: mbr_events_core::boxed_publisher(bus.clone()),
+        clock: clock.clone(),
+    }));
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
@@ -137,7 +204,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .map_err(|e| StartError::dependency("listener address", e))?;
     // `database` is the auth store's URL; `db` is the application store (Postgres only).
     println!(
-        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {}, seal {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {}, bus {}, seal {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
@@ -147,30 +214,30 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
             .as_ref()
             .map_or("none", example_service::auth::AuthStore::kind),
         if bearer.is_some() { "on" } else { "off" },
-        sealer.as_ref().map_or_else(
-            || "off".to_owned(),
-            |s| format!("v{}", s.ring().primary_version())
-        ),
+        if bus.is_memory() { "memory" } else { "nats" },
+        seal_label(sealer.as_ref()),
     );
 
     // The auth store is a hard check: a service that cannot read sessions is not ready.
-    let mut checks = example_service::checks(readiness);
-    if let Some(store) = store {
-        checks = checks.hard("auth-store", store);
-    }
-    if let Some(db) = db {
-        checks = checks.hard("postgres", db);
-    }
-    if let Some(blobs) = blobs {
-        checks = checks.hard("blob", blobs);
-    }
+    let mut checks = optional_checks(example_service::checks(readiness.clone()), store, db, blobs);
     if let Some(verifier) = &bearer {
         checks = checks.soft("auth-jwks", example_service::auth::jwks_health(verifier));
     }
+    // The bus is a hard check: an order that cannot be published is a failed request.
+    checks = checks.hard("nats", bus.clone());
+    // The mailer consumer owns `consumer:mailer` in `readiness`; it goes false when the loop
+    // stops. The loop is stopped from the shutdown hook and awaited after the listener drains.
+    let (stop_mailer, mailer_stopped) = tokio::sync::oneshot::channel::<()>();
+    let mailer = events::spawn_mailer(&bus, readiness, clock, async move {
+        drop(mailer_stopped.await);
+    })?;
     let opts = ServeOptions::default()
         .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))
         .health(HealthRoutes::new(checks))
-        .telemetry(guard);
+        .telemetry(guard)
+        .on_shutdown(move || {
+            let _ = stop_mailer.send(());
+        });
 
     let opts = match &auth {
         Some(auth) => {
@@ -196,5 +263,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
             serve_with(listener, router, shutdown_signal(), opts).await?;
         }
     }
+    // Shutdown sequence: listener drained → mailer loop stopped (flag false) → NATS drained.
+    stop_events(&bus, mailer).await;
     Ok(())
 }

@@ -13,9 +13,10 @@ categories = ["development-tools::testing"]
 [features]
 default = []
 ## `containers::nats()` and the `NatsContainer` auth variants (needs Docker).
-integration = ["dep:testcontainers", "dep:nkeys", "dep:mbr-events-nats", "dep:thiserror"]
+integration = ["dep:testcontainers", "dep:nkeys", "dep:mbr-events-nats", "dep:thiserror", "dep:base64", "dep:tempfile"]
 
 [dependencies]
+base64 = { workspace = true, optional = true }
 bytes = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
@@ -26,6 +27,7 @@ mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 nkeys = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 testcontainers = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }

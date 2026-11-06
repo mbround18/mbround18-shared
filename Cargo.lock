@@ -2026,6 +2026,8 @@ dependencies = [
  "mbr-blob-fs",
  "mbr-config",
  "mbr-errors",
+ "mbr-events-core",
+ "mbr-events-nats",
  "mbr-health",
  "mbr-seal",
  "mbr-server",
@@ -2041,8 +2043,10 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "tower",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]
@@ -3709,6 +3713,7 @@ dependencies = [
 name = "mbr-events-testkit"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "futures",
@@ -3719,6 +3724,7 @@ dependencies = [
  "nkeys",
  "serde",
  "serde_json",
+ "tempfile",
  "testcontainers",
  "thiserror 2.0.21",
  "tokio",

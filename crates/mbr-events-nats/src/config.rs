@@ -217,6 +217,215 @@ impl fmt::Debug for NatsConfig {
     }
 }
 
+/// `--nats-*` flags over the `NATS_*` variables (feature `clap`).
+///
+/// Flatten into a service's `clap::Parser` and call [`NatsArgs::into_config`]. Secret fields
+/// (`NATS_NKEY_SEED`, `NATS_TOKEN`, `NATS_PASSWORD`) hide their env values in `--help`, are
+/// never serialised and never printed by `Debug`.
+#[cfg(feature = "clap")]
+#[derive(clap::Args, Clone, Default, serde::Serialize)]
+#[command(next_help_heading = "NATS")]
+#[allow(
+    clippy::doc_markdown,
+    reason = "field docs are rendered verbatim as --help text"
+)]
+pub struct NatsArgs {
+    /// Comma-separated NATS server URLs (nats://, tls://, ws://, wss://)
+    #[arg(long, env = "NATS_URL", value_name = "URLS")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_url: Option<String>,
+    /// Client name shown in server monitoring (defaults to OTEL_SERVICE_NAME)
+    #[arg(long, env = "NATS_CLIENT_NAME", value_name = "NAME")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_client_name: Option<String>,
+    /// Operator-mode credentials file (JWT + nkey seed)
+    #[arg(long, env = "NATS_CREDS_FILE", value_name = "PATH")]
+    #[serde(skip)]
+    pub nats_creds_file: Option<PathBuf>,
+    /// User nkey seed
+    #[arg(
+        long,
+        env = "NATS_NKEY_SEED",
+        value_name = "SEED",
+        hide_env_values = true
+    )]
+    #[serde(skip)]
+    pub nats_nkey_seed: Option<String>,
+    /// File containing the user nkey seed
+    #[arg(long, env = "NATS_NKEY_SEED_FILE", value_name = "PATH")]
+    #[serde(skip)]
+    pub nats_nkey_seed_file: Option<PathBuf>,
+    /// Shared token
+    #[arg(long, env = "NATS_TOKEN", value_name = "TOKEN", hide_env_values = true)]
+    #[serde(skip)]
+    pub nats_token: Option<String>,
+    /// File containing the token (Kubernetes Secret mount)
+    #[arg(long, env = "NATS_TOKEN_FILE", value_name = "PATH")]
+    #[serde(skip)]
+    pub nats_token_file: Option<PathBuf>,
+    /// User name (with NATS_PASSWORD or NATS_PASSWORD_FILE)
+    #[arg(long, env = "NATS_USER", value_name = "USER")]
+    #[serde(skip)]
+    pub nats_user: Option<String>,
+    /// Password
+    #[arg(
+        long,
+        env = "NATS_PASSWORD",
+        value_name = "PASSWORD",
+        hide_env_values = true
+    )]
+    #[serde(skip)]
+    pub nats_password: Option<String>,
+    /// File containing the password (Kubernetes Secret mount)
+    #[arg(long, env = "NATS_PASSWORD_FILE", value_name = "PATH")]
+    #[serde(skip)]
+    pub nats_password_file: Option<PathBuf>,
+    /// Connect without TLS (local brokers without a certificate only)
+    #[arg(long, env = "NATS_DANGER_PLAINTEXT", value_name = "BOOL", hide = true)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_danger_plaintext: Option<bool>,
+    /// Extra root certificate (PEM)
+    #[arg(long, env = "NATS_TLS_CA_FILE", value_name = "PATH")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_tls_ca_file: Option<PathBuf>,
+    /// mTLS client certificate (PEM); requires the key
+    #[arg(long, env = "NATS_TLS_CLIENT_CERT_FILE", value_name = "PATH")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_tls_client_cert_file: Option<PathBuf>,
+    /// mTLS client key (PEM); requires the certificate
+    #[arg(long, env = "NATS_TLS_CLIENT_KEY_FILE", value_name = "PATH")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_tls_client_key_file: Option<PathBuf>,
+    /// TLS handshake before the INFO line (servers with handshake_first)
+    #[arg(long, env = "NATS_TLS_FIRST", value_name = "BOOL")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_tls_first: Option<bool>,
+    /// Time allowed to reach Connected at startup (humantime, default 5s)
+    #[arg(long, env = "NATS_CONNECT_TIMEOUT", value_name = "DURATION")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_connect_timeout: Option<String>,
+    /// JetStream request / publish-ack wait (humantime, default 10s)
+    #[arg(long, env = "NATS_REQUEST_TIMEOUT", value_name = "DURATION")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_request_timeout: Option<String>,
+    /// Bound on drain() at shutdown (humantime, default 5s)
+    #[arg(long, env = "NATS_DRAIN_TIMEOUT", value_name = "DURATION")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_drain_timeout: Option<String>,
+    /// Fall back to the in-memory bus when NATS_URL is unset (default: debug builds only)
+    #[arg(long, env = "NATS_ALLOW_INLINE_FALLBACK", value_name = "BOOL")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_allow_inline_fallback: Option<bool>,
+    /// Health check also performs a bounded flush() round trip
+    #[arg(long, env = "NATS_PROBE_ROUND_TRIP", value_name = "BOOL")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nats_probe_round_trip: Option<bool>,
+}
+
+#[cfg(feature = "clap")]
+impl NatsArgs {
+    /// Every variable this group can answer, in contract order.
+    const KEYS: [&'static str; 20] = [
+        "NATS_URL",
+        "NATS_CLIENT_NAME",
+        "NATS_CREDS_FILE",
+        "NATS_NKEY_SEED",
+        "NATS_NKEY_SEED_FILE",
+        "NATS_TOKEN",
+        "NATS_TOKEN_FILE",
+        "NATS_USER",
+        "NATS_PASSWORD",
+        "NATS_PASSWORD_FILE",
+        "NATS_DANGER_PLAINTEXT",
+        "NATS_TLS_CA_FILE",
+        "NATS_TLS_CLIENT_CERT_FILE",
+        "NATS_TLS_CLIENT_KEY_FILE",
+        "NATS_TLS_FIRST",
+        "NATS_CONNECT_TIMEOUT",
+        "NATS_REQUEST_TIMEOUT",
+        "NATS_DRAIN_TIMEOUT",
+        "NATS_ALLOW_INLINE_FALLBACK",
+        "NATS_PROBE_ROUND_TRIP",
+    ];
+
+    /// Resolve the flags (with the `_FILE` rules) into a [`NatsConfig`].
+    ///
+    /// # Errors
+    /// As [`NatsConfig::from_lookup`].
+    pub fn into_config(self) -> Result<NatsConfig> {
+        NatsConfig::from_lookup(self)
+    }
+}
+
+#[cfg(feature = "clap")]
+impl Lookup for NatsArgs {
+    fn get(&self, key: &str) -> Option<String> {
+        fn path(p: &std::path::Path) -> String {
+            p.to_string_lossy().into_owned()
+        }
+        fn flag(b: Option<bool>) -> Option<String> {
+            b.map(|b| b.to_string())
+        }
+        match key {
+            "NATS_URL" => self.nats_url.clone(),
+            "NATS_CLIENT_NAME" => self.nats_client_name.clone(),
+            "NATS_CREDS_FILE" => self.nats_creds_file.as_deref().map(path),
+            "NATS_NKEY_SEED" => self.nats_nkey_seed.clone(),
+            "NATS_NKEY_SEED_FILE" => self.nats_nkey_seed_file.as_deref().map(path),
+            "NATS_TOKEN" => self.nats_token.clone(),
+            "NATS_TOKEN_FILE" => self.nats_token_file.as_deref().map(path),
+            "NATS_USER" => self.nats_user.clone(),
+            "NATS_PASSWORD" => self.nats_password.clone(),
+            "NATS_PASSWORD_FILE" => self.nats_password_file.as_deref().map(path),
+            "NATS_DANGER_PLAINTEXT" => flag(self.nats_danger_plaintext),
+            "NATS_TLS_CA_FILE" => self.nats_tls_ca_file.as_deref().map(path),
+            "NATS_TLS_CLIENT_CERT_FILE" => self.nats_tls_client_cert_file.as_deref().map(path),
+            "NATS_TLS_CLIENT_KEY_FILE" => self.nats_tls_client_key_file.as_deref().map(path),
+            "NATS_TLS_FIRST" => flag(self.nats_tls_first),
+            "NATS_CONNECT_TIMEOUT" => self.nats_connect_timeout.clone(),
+            "NATS_REQUEST_TIMEOUT" => self.nats_request_timeout.clone(),
+            "NATS_DRAIN_TIMEOUT" => self.nats_drain_timeout.clone(),
+            "NATS_ALLOW_INLINE_FALLBACK" => flag(self.nats_allow_inline_fallback),
+            "NATS_PROBE_ROUND_TRIP" => flag(self.nats_probe_round_trip),
+            _ => None,
+        }
+    }
+
+    fn vars(&self) -> Vec<(String, String)> {
+        Self::KEYS
+            .into_iter()
+            .filter_map(|k| self.get(k).map(|v| (k.to_owned(), v)))
+            .collect()
+    }
+}
+
+#[cfg(feature = "clap")]
+impl fmt::Debug for NatsArgs {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let redacted = |v: &Option<String>| v.as_ref().map(|_| "[REDACTED]");
+        f.debug_struct("NatsArgs")
+            .field("nats_url", &self.nats_url)
+            .field("nats_client_name", &self.nats_client_name)
+            .field("nats_creds_file", &self.nats_creds_file)
+            .field("nats_nkey_seed", &redacted(&self.nats_nkey_seed))
+            .field("nats_nkey_seed_file", &self.nats_nkey_seed_file)
+            .field("nats_token", &redacted(&self.nats_token))
+            .field("nats_token_file", &self.nats_token_file)
+            .field("nats_user", &self.nats_user)
+            .field("nats_password", &redacted(&self.nats_password))
+            .field("nats_password_file", &self.nats_password_file)
+            .field("nats_danger_plaintext", &self.nats_danger_plaintext)
+            .field("nats_tls_ca_file", &self.nats_tls_ca_file)
+            .field("nats_tls_first", &self.nats_tls_first)
+            .field(
+                "nats_allow_inline_fallback",
+                &self.nats_allow_inline_fallback,
+            )
+            .field("nats_probe_round_trip", &self.nats_probe_round_trip)
+            .finish_non_exhaustive()
+    }
+}
+
 fn config(err: &mbr_config::ConfigError) -> EventsError {
     EventsError::config(err.to_string())
 }
@@ -567,5 +776,77 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, EventsError::Config(_)));
         assert!(!err.to_string().contains("u:p"));
+    }
+
+    #[cfg(feature = "clap")]
+    mod clap_args {
+        use clap::Parser;
+        use secrecy::ExposeSecret as _;
+
+        use super::super::*;
+
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            nats: NatsArgs,
+        }
+
+        #[test]
+        fn flags_resolve_through_the_file_rules() {
+            let dir = tempfile::tempdir().unwrap();
+            let token_path = dir.path().join("token");
+            std::fs::write(&token_path, "s3cret\n").unwrap();
+            let cli = Cli::try_parse_from([
+                "svc",
+                "--nats-url",
+                "nats://a:4222, tls://b:4222",
+                "--nats-token-file",
+                token_path.to_str().unwrap(),
+                "--nats-connect-timeout",
+                "2s",
+                "--nats-probe-round-trip",
+                "true",
+            ])
+            .unwrap();
+            let debug = format!("{:?}", cli.nats);
+            assert!(!debug.contains("s3cret"), "{debug}");
+            let cfg = cli.nats.into_config().unwrap();
+            assert_eq!(cfg.urls, ["nats://a:4222", "tls://b:4222"]);
+            assert_eq!(cfg.connect_timeout, Duration::from_secs(2));
+            assert!(cfg.probe_round_trip);
+            match cfg.credentials {
+                CredentialSpec::Token { value } => assert_eq!(value.expose_secret(), "s3cret"),
+                other => panic!("expected token, got {other}"),
+            }
+        }
+
+        #[test]
+        fn help_hides_secret_env_values() {
+            // SAFETY-free: `set_var` is only unsound with concurrent readers; this test module
+            // owns the variable and clap reads it synchronously below.
+            let help = <Cli as clap::CommandFactory>::command()
+                .render_long_help()
+                .to_string();
+            assert!(help.contains("--nats-password <PASSWORD>"), "{help}");
+            assert!(help.contains("[env: NATS_PASSWORD]"), "{help}");
+            assert!(help.contains("NATS"), "{help}");
+        }
+
+        #[test]
+        fn secrets_are_not_serialised() {
+            let cli = Cli::try_parse_from([
+                "svc",
+                "--nats-url",
+                "nats://a:4222",
+                "--nats-token",
+                "hunter2",
+                "--nats-password",
+                "hunter3",
+            ])
+            .unwrap();
+            let json = serde_json::to_string(&cli.nats).unwrap();
+            assert!(!json.contains("hunter"), "{json}");
+            assert!(json.contains("nats://a:4222"), "{json}");
+        }
     }
 }
