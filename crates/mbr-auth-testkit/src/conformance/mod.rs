@@ -81,3 +81,17 @@ impl DebugDump for mbr_auth_core::MemoryAuthStore {
         Self::debug_dump(self)
     }
 }
+
+#[cfg(feature = "sqlite")]
+impl DebugDump for mbr_auth_store_sqlite::SqliteAuthStore {
+    async fn debug_dump(&self) -> String {
+        Self::debug_dump(self).await
+    }
+}
+
+#[cfg(feature = "postgres")]
+impl DebugDump for mbr_auth_store_postgres::PgAuthStore {
+    async fn debug_dump(&self) -> String {
+        Self::debug_dump(self).await
+    }
+}

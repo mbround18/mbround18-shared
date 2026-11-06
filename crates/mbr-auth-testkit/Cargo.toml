@@ -18,6 +18,10 @@ wiremock = ["dep:wiremock"]
 passkeys = ["dep:crypto-glue", "dep:serde_cbor_2", "dep:webauthn-rs-proto"]
 ## `SessionJar`: a cookie-tracking client over `mbr-testkit-http`.
 http = ["dep:mbr-testkit-http", "dep:axum", "dep:http", "dep:bytes"]
+## `DebugDump` for `SqliteAuthStore`, so the SQLite crate can run the session conformance suite.
+sqlite = ["dep:mbr-auth-store-sqlite"]
+## `DebugDump` for `PgAuthStore`, so the Postgres crate can run the session conformance suite.
+postgres = ["dep:mbr-auth-store-postgres"]
 
 [dependencies]
 base64 = { workspace = true }
@@ -42,6 +46,8 @@ axum = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0", optional = true }
+mbr-auth-store-postgres = { path = "../mbr-auth-store-postgres", version = "0.1.0", optional = true }
+mbr-auth-store-sqlite = { path = "../mbr-auth-store-sqlite", version = "0.1.0", optional = true }
 crypto-glue = { workspace = true, optional = true }
 serde_cbor_2 = { workspace = true, optional = true }
 webauthn-rs-proto = { workspace = true, optional = true }
