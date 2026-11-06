@@ -1,0 +1,30 @@
+---
+source: crates/mbr-metrics-text/tests/render_snapshot.rs
+expression: populated().render()
+---
+# HELP http_requests_total HTTP requests
+# TYPE http_requests_total counter
+http_requests_total{method="GET",status="2xx"} 42
+http_requests_total{method="POST",status="5xx"} 1
+# HELP inflight_requests Requests being handled
+# TYPE inflight_requests gauge
+inflight_requests 2
+# HELP cache_hit_ratio Hits / lookups\nsecond line \\ ok
+# TYPE cache_hit_ratio gauge
+cache_hit_ratio 0.75
+# HELP http_request_duration_seconds Latency
+# TYPE http_request_duration_seconds histogram
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.005"} 0
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.01"} 0
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.025"} 1
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.05"} 1
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.1"} 1
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.25"} 1
+http_request_duration_seconds_bucket{route="/users/{id}",le="0.5"} 2
+http_request_duration_seconds_bucket{route="/users/{id}",le="1"} 2
+http_request_duration_seconds_bucket{route="/users/{id}",le="2.5"} 2
+http_request_duration_seconds_bucket{route="/users/{id}",le="5"} 2
+http_request_duration_seconds_bucket{route="/users/{id}",le="10"} 2
+http_request_duration_seconds_bucket{route="/users/{id}",le="+Inf"} 2
+http_request_duration_seconds_sum{route="/users/{id}"} 0.312
+http_request_duration_seconds_count{route="/users/{id}"} 2

@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 #[cfg(feature = "axum")]
 pub mod axum;
+#[cfg(feature = "metrics-text")]
+pub mod bridge;
 pub mod config;
 mod env;
 pub mod error;

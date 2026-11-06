@@ -76,7 +76,7 @@ mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0", optional =
 clap = { workspace = true }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
 opentelemetry = { workspace = true, features = ["trace"] }
-opentelemetry_sdk = { workspace = true, features = ["trace"] }
+opentelemetry_sdk = { workspace = true, features = ["trace", "metrics", "testing"] }
 insta = { workspace = true }
 mbr-testkit-http = { path = "../mbr-testkit-http" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

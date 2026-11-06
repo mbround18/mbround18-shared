@@ -1,4 +1,11 @@
 //! Build the OTLP exporters and SDK providers for the configured transport.
+//!
+//! With `otlp` but no transport feature (`metrics-text` or `testing` alone) only [`sampler`] and
+//! the fallback [`build_providers`] are live; the rest is kept compiled-out quietly.
+#![cfg_attr(
+    not(any(feature = "otlp-http", feature = "otlp-grpc")),
+    allow(dead_code, unused_imports)
+)]
 
 #[cfg(feature = "otlp-http")]
 use std::collections::HashMap;
@@ -7,6 +14,7 @@ use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::logs::SdkLoggerProvider;
 use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider};
 use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider};
+#[cfg(any(feature = "otlp-http", feature = "otlp-grpc"))]
 use secrecy::ExposeSecret as _;
 use url::Url;
 
@@ -121,6 +129,7 @@ fn metadata(config: &TelemetryConfig) -> Result<tonic::metadata::MetadataMap> {
     Ok(tonic::metadata::MetadataMap::from_headers(map))
 }
 
+#[cfg(any(feature = "otlp-http", feature = "otlp-grpc"))]
 struct Exporters {
     traces: Option<opentelemetry_otlp::SpanExporter>,
     metrics: Option<opentelemetry_otlp::MetricExporter>,
@@ -224,6 +233,7 @@ fn grpc_exporters(config: &TelemetryConfig) -> Result<Exporters> {
     })
 }
 
+#[cfg(any(feature = "otlp-http", feature = "otlp-grpc"))]
 fn exporters(config: &TelemetryConfig) -> Result<Exporters> {
     match config.protocol {
         #[cfg(feature = "otlp-http")]
@@ -248,6 +258,7 @@ fn exporters(config: &TelemetryConfig) -> Result<Exporters> {
 /// # Errors
 /// [`TelemetryError::FeatureNotCompiled`] when the configured protocol is not compiled in;
 /// [`TelemetryError::Exporter`] when an exporter cannot be built.
+#[cfg(any(feature = "otlp-http", feature = "otlp-grpc"))]
 pub(crate) fn build_providers(config: &TelemetryConfig, resource: &Resource) -> Result<Providers> {
     let Exporters {
         traces,
@@ -281,6 +292,24 @@ pub(crate) fn build_providers(config: &TelemetryConfig, resource: &Resource) -> 
         tracer,
         meter,
         logger,
+    })
+}
+
+/// No transport compiled: every protocol reports [`TelemetryError::FeatureNotCompiled`].
+#[cfg(not(any(feature = "otlp-http", feature = "otlp-grpc")))]
+pub(crate) const fn build_providers(
+    config: &TelemetryConfig,
+    _resource: &Resource,
+) -> Result<Providers> {
+    Err(match config.protocol {
+        Protocol::HttpProtobuf => TelemetryError::FeatureNotCompiled {
+            feature: "http/protobuf",
+            cargo_feature: "otlp-http",
+        },
+        Protocol::Grpc => TelemetryError::FeatureNotCompiled {
+            feature: "grpc",
+            cargo_feature: "otlp-grpc",
+        },
     })
 }
 

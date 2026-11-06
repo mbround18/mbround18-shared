@@ -124,19 +124,19 @@
 
 ### Tests for User Story 4
 
-- [ ] T031 [P] [US4] Write failing `crates/mbr-metrics-text/tests/render_snapshot.rs`: registry with one bounded counter (two series), one unlabelled gauge, one `GaugeF64`, one histogram with `Buckets::latency()` and two observations; `insta::assert_snapshot!(registry.render())`; `render_into` equals `render`; empty registry renders `""`; two renders are byte-identical
-- [ ] T032 [P] [US4] Write failing `crates/mbr-metrics-text/tests/bounded_labels.rs`: `UnknownLabel` with correct `metric/label/value`; `LabelArity`; `DuplicateName`; `InvalidName` for `9bad` and `__reserved`; `InvalidBuckets` for unsorted/NaN; `TypedCounter<Method>` eager zero series and infallible `with`; label value escaping (`a"b\n\\`); `Registry` is `Send + Sync` (static assert)
-- [ ] T033 [P] [US4] Write failing `crates/mbr-metrics-text/tests/metrics_router.rs` (feature `axum`, via `mbr_testkit_http::get_bytes`): status 200, `Content-Type: text/plain; version=0.0.4; charset=utf-8`, `Cache-Control: no-store`, body equals `registry.render()`; `POST /metrics` → 405
-- [ ] T034 [P] [US4] Write failing `crates/mbr-telemetry/tests/bridge.rs` (features `metrics-text`,`otlp-http`): registry counter incremented 3 times; `SdkMeterProvider` with `ManualReader`; `TextMetricsBridge::register`; `reader.collect()` shows `http_requests{method="GET",status="2xx"} == 3`; histogram appears as `_count`/`_sum`/`_bucket`
+- [x] T031 [P] [US4] Write failing `crates/mbr-metrics-text/tests/render_snapshot.rs`: registry with one bounded counter (two series), one unlabelled gauge, one `GaugeF64`, one histogram with `Buckets::latency()` and two observations; `insta::assert_snapshot!(registry.render())`; `render_into` equals `render`; empty registry renders `""`; two renders are byte-identical
+- [x] T032 [P] [US4] Write failing `crates/mbr-metrics-text/tests/bounded_labels.rs`: `UnknownLabel` with correct `metric/label/value`; `LabelArity`; `DuplicateName`; `InvalidName` for `9bad` and `__reserved`; `InvalidBuckets` for unsorted/NaN; `TypedCounter<Method>` eager zero series and infallible `with`; label value escaping (`a"b\n\\`); `Registry` is `Send + Sync` (static assert)
+- [x] T033 [P] [US4] Write failing `crates/mbr-metrics-text/tests/metrics_router.rs` (feature `axum`, via `mbr_testkit_http::get_bytes`): status 200, `Content-Type: text/plain; version=0.0.4; charset=utf-8`, `Cache-Control: no-store`, body equals `registry.render()`; `POST /metrics` → 405
+- [x] T034 [P] [US4] Write failing `crates/mbr-telemetry/tests/bridge.rs` (features `metrics-text`,`otlp-http`): registry counter incremented 3 times; `SdkMeterProvider` with `ManualReader`; `TextMetricsBridge::register`; `reader.collect()` shows `http_requests{method="GET",status="2xx"} == 3`; histogram appears as `_count`/`_sum`/`_bucket`
 
 ### Implementation for User Story 4
 
-- [ ] T035 [P] [US4] Implement `crates/mbr-metrics-text/src/error.rs` (`MetricsError`, `code()`, `Result`) and `crates/mbr-metrics-text/src/label.rs` (`LabelNames`, `Bounds`, `LabelValue`, `validate_name`, `escape_label`, `escape_help`)
-- [ ] T036 [P] [US4] Implement `crates/mbr-metrics-text/src/counter.rs`, `gauge.rs` (incl. `GaugeF64`), `histogram.rs` (`Buckets::{new,latency,linear,exponential}`, `HistogramCell`, `observe_duration`) with the `Typed*` wrappers; all implement `Collector`
-- [ ] T037 [US4] Implement `crates/mbr-metrics-text/src/registry.rs` (`Registry`, `Collector`, `Kind`, `Family`, `Sample`, `SampleValue`, convenience constructors, `snapshot`) and `crates/mbr-metrics-text/src/text.rs` (exposition writer per `contracts/metrics-text.md`); T031–T032 pass; accept the insta snapshot after eyeballing it against the contract example
-- [ ] T038 [P] [US4] Implement `crates/mbr-metrics-text/src/axum.rs` (`metrics_router`, `metrics_handler`, `CONTENT_TYPE`); T033 passes
-- [ ] T039 [US4] Implement `crates/mbr-telemetry/src/bridge.rs` (`TextMetricsBridge` per research R11); T034 passes
-- [ ] T040 [US4] Migration dry run: clone valheim-muninn `telemetry-core` call sites (read-only, `~/development/valheim*`), list every public item they use, and confirm each exists under the same name in `mbr-metrics-text`; add shim aliases (`pub use`) for any mismatch; record the diff in `crates/mbr-metrics-text/CHANGELOG.md` under Unreleased
+- [x] T035 [P] [US4] Implement `crates/mbr-metrics-text/src/error.rs` (`MetricsError`, `code()`, `Result`) and `crates/mbr-metrics-text/src/label.rs` (`LabelNames`, `Bounds`, `LabelValue`, `validate_name`, `escape_label`, `escape_help`)
+- [x] T036 [P] [US4] Implement `crates/mbr-metrics-text/src/counter.rs`, `gauge.rs` (incl. `GaugeF64`), `histogram.rs` (`Buckets::{new,latency,linear,exponential}`, `HistogramCell`, `observe_duration`) with the `Typed*` wrappers; all implement `Collector`
+- [x] T037 [US4] Implement `crates/mbr-metrics-text/src/registry.rs` (`Registry`, `Collector`, `Kind`, `Family`, `Sample`, `SampleValue`, convenience constructors, `snapshot`) and `crates/mbr-metrics-text/src/text.rs` (exposition writer per `contracts/metrics-text.md`); T031–T032 pass; accept the insta snapshot after eyeballing it against the contract example
+- [x] T038 [P] [US4] Implement `crates/mbr-metrics-text/src/axum.rs` (`metrics_router`, `metrics_handler`, `CONTENT_TYPE`); T033 passes
+- [x] T039 [US4] Implement `crates/mbr-telemetry/src/bridge.rs` (`TextMetricsBridge` per research R11); T034 passes
+- [x] T040 [US4] Migration dry run: clone valheim-muninn `telemetry-core` call sites (read-only, `~/development/valheim*`), list every public item they use, and confirm each exists under the same name in `mbr-metrics-text`; add shim aliases (`pub use`) for any mismatch; record the diff in `crates/mbr-metrics-text/CHANGELOG.md` under Unreleased
 
 **Checkpoint**: valheim.boop.ninja could switch dependency + `use` path only (SC-005)
 
