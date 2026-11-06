@@ -64,11 +64,9 @@ impl StdioClient {
     /// As [`spawn`](Self::spawn).
     pub fn spawn_command(mut command: Command) -> Result<Self> {
         let bin = Path::new(command.get_program()).to_path_buf();
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|source| Error::Spawn { bin, source })?;
+        command.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut child =
+            spawn_retrying_busy(&mut command).map_err(|source| Error::Spawn { bin, source })?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             let _ = child.kill();
             let _ = child.wait();
@@ -259,5 +257,27 @@ impl Drop for StdioClient {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// Spawns `command`, retrying while the executable is busy (`ETXTBSY`).
+///
+/// A test that writes a script and runs it races every other test thread that forks: the
+/// forked child briefly holds the script's write descriptor until it `exec`s, and `exec` of
+/// the script fails with "Text file busy" meanwhile. The window is a few microseconds, so a
+/// bounded retry is the standard fix (Go's `os/exec` and cargo do the same).
+fn spawn_retrying_busy(command: &mut Command) -> std::io::Result<std::process::Child> {
+    const ATTEMPTS: u32 = 50;
+    let mut attempt = 0;
+    loop {
+        match command.spawn() {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy && attempt + 1 < ATTEMPTS =>
+            {
+                attempt += 1;
+                thread::sleep(std::time::Duration::from_millis(10));
+            }
+            other => return other,
+        }
     }
 }

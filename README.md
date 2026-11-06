@@ -13,6 +13,7 @@ mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.
 ```
 
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
+Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
 
 ## Develop
 

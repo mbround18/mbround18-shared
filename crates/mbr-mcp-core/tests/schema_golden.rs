@@ -30,9 +30,13 @@ fn raw_dockerops_tools_compact_to_the_shipped_list() {
         "the raw fixture must differ, or this test proves nothing"
     );
     compact_value(&mut raw);
-    assert_eq!(
-        serde_json::to_string_pretty(&raw).unwrap(),
-        serde_json::to_string_pretty(&shipped).unwrap()
+    // Compare values, not pretty strings: the workspace unifies `serde_json/preserve_order`,
+    // so key order depends on the feature set the test is built with. Order is not part of
+    // the contract; content is.
+    assert!(
+        raw == shipped,
+        "compacted raw fixture differs from the shipped list:\n{}",
+        serde_json::to_string_pretty(&raw).unwrap()
     );
 }
 

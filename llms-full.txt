@@ -1335,6 +1335,392 @@ if !ks.is_ready() { events.warning(&obj_ref, "ConfigNotReady", "roanoke not reco
 `testkit::MockApiServer::new().list(items).watch(events).expect_patch(path, |body| ...).status(code).client()` returns a `kube::Client` and a `PatchLog`; each request kind has its own queue, PATCH bodies are merge-applied to the last-seen object, and watches stay open once their events are sent. `mock_client(|req| async { response })` answers every request from a closure. `PodEnv::from_lookup(&HashMap)` and `is_in_cluster_with(&lookup, &MemFs)` take the `mbr-config` seams, so no test touches the process environment or the filesystem. `LeaderElection::clock(Arc::new(FakeClock))` and the single-step `try_acquire_or_renew()` drive election without sleeping; `ControllerRun::gate_on(watch::Receiver<bool>)` flips leadership by hand. `Events::from_lookup` and `Events::with_instance` set the reporting instance without the process env.
 
 
+## mbr-mcp-core (0.1.0)
+
+### Purpose
+The shared bootstrap for stdio MCP servers on `rmcp` 3.x, so a server's `main.rs` is a CLI struct and one call.
+
+Bootstrap and identity:
+- `common_cli!(prefix = "NAME_MCP")` defines a `clap::Args` struct, `CommonCli` unless `name =` is given.
+  - It has `--log`, `--max-bytes` and `--read-only`, with env `NAME_MCP_LOG`, `NAME_MCP_MAX_BYTES` and `NAME_MCP_READ_ONLY`. The read-only env accepts `true/false/1/0`.
+  - It implements `CommonArgs`. The crate ships one with the `MCP` prefix as `mbr_mcp_core::CommonCli`.
+- `bootstrap::serve_stdio(server, &cli.common)` does the whole run:
+  - It installs a stderr-only, ANSI-free tracing subscriber once, and logs `starting <name>` with the version, `read_only` and `max_bytes`.
+  - It serves stdin/stdout until the client leaves or SIGINT/SIGTERM arrives. Any failure becomes `Error::Service`.
+- `server_info!(INSTRUCTIONS)` and `server_info!(name = "x", INSTRUCTIONS)` build the `ServerConfig`.
+  - It advertises tools only, with the crate name and version from the caller's `CARGO_PKG_*`.
+
+Results:
+- `result::failed(e)` is an `isError: true` text result.
+- `with_structured(text, &value)` adds `structuredContent`.
+- `respond(Result<impl Rendered, impl Display>)` maps `Err` to `failed`, never a JSON-RPC error. `internal(e)` is the protocol error for real bugs.
+
+Output shaping:
+- `schema::compact(router)` and `compact_value(&mut json)` strip schemars noise from input schemas: `$schema`, `null`/`false`/`[]` defaults, `uint*` formats, `minimum: 0`, and `[T,"null"]`.
+  - Descriptions and titles are kept.
+- `budget::Budget` is a per-response byte budget.
+  - `new`, `spend`, `try_spend`, `try_spend_str` (all-or-nothing), `note_skipped`.
+  - `footer()` gives `[N skipped: raise max_bytes or narrow the request]`.
+  - `Budget::resolve(Option<usize>, default)` treats `None`/`Some(0)` as the default and clamps to `MAX_MAX_BYTES` (400 000) with a `warn!`.
+- `text` (the dockerops goldens): `human`, `compact_count`, `plural`, `short_duration`, `elide`, `parse_size -> Result`.
+
+Guards and parameters:
+- `guard::ReadOnly(bool).ensure_writable(verb)` and `require_confirm(confirm, verb, effect, DEFAULT_CONFIRM_HINT)` refuse with fixed wording.
+- `guard::annotations::{read_only, destructive, idempotent}` are annotation presets; `annotations::set(&mut router, name, ann)` attaches one.
+- `params::{CwdParam, EngineParams}` add no schema descriptions and are meant to be `#[serde(flatten)]`ed in.
+- `params::resolve_cwd(Option<&str>)` expands `~` and returns `Error::NotADirectory` for a non-directory.
+
+Testing:
+- `testing::assert_all_tools_served(&server, &[&routers])` catches routes a handler does not serve.
+
+### When not to use
+- Do not use it for MCP over HTTP; mount with `mbr-mcp-http`. `serve_stdio` is stdio only.
+- Do not run subprocesses with it; it pulls in no runner. Use `mbr-mcp-runner`.
+- Do not write to stdout in a server using it; stdout carries JSON-RPC frames only.
+  - Log through `tracing`, which goes to stderr.
+  - `init_stderr_tracing` is idempotent if you need logs before `serve_stdio`.
+- Do not return `Err(ErrorData)` for a refused or failed operation. Use `respond`/`failed` so the model sees the message as a tool error.
+  - Reserve `internal` for invariants.
+- Do not expect `serve_stdio` to compact schemas; call `compact(router)` yourself. It is opt-in, and descriptions are never stripped.
+- Do not write `#[tool_handler]` without `router = self.router` when the server merges several `#[tool_router]`s.
+  - The bare form serves only `Self::tool_router()`, and the other routes vanish from `tools/list`.
+  - `assert_all_tools_served` is the test for this.
+- Do not use `#[tool(annotations = guard::annotations::read_only())]`; rmcp 3.8 accepts only the list form. Call `annotations::set` after building the router.
+
+### Features
+| Feature | Default | Adds |
+|---|---|---|
+| `server` | yes | `serve_stdio` also returns on `mbr-server`'s SIGTERM/SIGINT `shutdown_signal()` (otherwise Ctrl-C only) |
+| `telemetry` | no | the stderr subscriber comes from `mbr-telemetry` (`LogSink::Stderr`) instead of the built-in `fmt` one |
+
+### Environment
+- `<PREFIX>_LOG`, `<PREFIX>_MAX_BYTES` and `<PREFIX>_READ_ONLY` are read through `common_cli!(prefix = "<PREFIX>")`. The convention is `<NAME>_MCP`, for example `DOCKEROPS_MCP_*`.
+- The built-in `CommonCli` uses `MCP_*`.
+- `--log` defaults to `info` and takes an `EnvFilter` directive.
+- `HOME` is read by `resolve_cwd` for `~`.
+
+### Wiring example
+```rust
+use clap::Parser;
+use mbr_mcp_core::{
+    ServerDefaults, bootstrap::serve_stdio, guard::{ReadOnly, annotations, require_confirm, DEFAULT_CONFIRM_HINT},
+    params::EngineParams, result::respond, schema::compact, server_info,
+};
+use rmcp::{ServerHandler, handler::server::{router::tool::ToolRouter, wrapper::Parameters},
+           model::{CallToolResult, ErrorData, ServerConfig}, tool, tool_handler, tool_router};
+
+mbr_mcp_core::common_cli!(prefix = "HELLO_MCP");            // HELLO_MCP_LOG / _MAX_BYTES / _READ_ONLY
+const DEFAULTS: ServerDefaults = ServerDefaults::new(40_000);
+
+#[derive(Parser)] struct Cli { #[command(flatten)] common: CommonCli }
+
+#[derive(serde::Deserialize, schemars::JsonSchema, Default)] #[serde(default)]
+struct HelloParams { name: String, #[serde(flatten)] engine: EngineParams }
+#[derive(serde::Deserialize, schemars::JsonSchema, Default)] #[serde(default)]
+struct WipeParams { confirm: bool }
+
+#[derive(Clone)] struct Hello { router: ToolRouter<Self>, read_only: ReadOnly }
+
+#[tool_router]
+impl Hello {
+    #[tool(description = "Greets `name`.")]
+    fn hello(&self, Parameters(p): Parameters<HelloParams>) -> Result<CallToolResult, ErrorData> {
+        respond::<String, mbr_mcp_core::Error>(Ok(format!("hello, {}", p.name)))
+    }
+}
+#[tool_router(router = mutate_router)]
+impl Hello {
+    #[tool(description = "Forgets everyone.")]
+    fn wipe(&self, Parameters(p): Parameters<WipeParams>) -> Result<CallToolResult, ErrorData> {
+        respond(self.read_only.ensure_writable("wipe")
+            .and_then(|()| require_confirm(p.confirm, "wipe", "forgets everyone", DEFAULT_CONFIRM_HINT))
+            .map(|()| "wiped".to_owned()))
+    }
+}
+impl Hello {
+    fn new(common: &CommonCli) -> Self {
+        let mut router = compact(Self::tool_router() + Self::mutate_router());
+        annotations::set(&mut router, "hello", annotations::read_only());
+        annotations::set(&mut router, "wipe", annotations::destructive());
+        Self { router, read_only: ReadOnly(common.read_only) }
+    }
+}
+#[tool_handler(router = self.router)]                       // not bare #[tool_handler]: `wipe` would vanish
+impl ServerHandler for Hello { fn get_info(&self) -> ServerConfig { server_info!("Says hello.") } }
+
+#[tokio::main]
+async fn main() -> mbr_mcp_core::Result<()> {
+    let cli = Cli::parse();
+    serve_stdio(Hello::new(&cli.common), &cli.common).await
+}
+```
+
+Per-call budget:
+```rust
+let mut budget = Budget::new(Budget::resolve(p.engine.max_bytes, common.max_bytes_or(DEFAULTS)));
+```
+Then:
+- `try_spend_str` each item.
+- Append `budget.footer()`.
+- Validate the directory with `resolve_cwd(p.engine.cwd.as_deref())`.
+
+`examples/minimal-stdio` is this server, runnable (`cargo run -p mbr-mcp-core --example minimal-stdio`).
+
+### Test adapter
+In-process, without a child process:
+- `mbr_mcp_testkit::duplex_client(server).await?` returns an rmcp client.
+- Use `list_all_tools()` and `call_tool(CallToolRequestParams::new("hello").with_arguments(..))` on it.
+
+Other checks:
+- **Dropped routes:** `mbr_mcp_core::testing::assert_all_tools_served(&Hello::new(..), &[&Hello::tool_router(), &Hello::mutate_router()])` is synchronous and catches them.
+- **End to end:**
+  - `mbr_mcp_testkit::build_example("mbr-mcp-core", "minimal-stdio")` returns the binary.
+  - `StdioClient::spawn(..)` runs it.
+  - Assert with `assert_tools_advertised(&client, &["echo", "wipe"])`.
+- **Read-only:** set `<PREFIX>_READ_ONLY=1` in the spawn env.
+- **Goldens:**
+  - The crate's own goldens are `tests/{result,text,schema}_golden.rs`.
+  - The captured sibling fixtures are in `tests/fixtures/` (see its README).
+
+
+## mbr-mcp-http (0.1.0)
+
+### Purpose
+Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` app. `MountTable::new(HttpConfig)` maps paths to server factories (`.add("/mcp/a", || MyServer::new())?`, one `StreamableHttpService` with a `LocalSessionManager` per path); duplicate paths (after dropping a trailing `/`) fail with `Error::DuplicatePath` before anything binds. `.layers(Layers { auth, health, metadata, body_limit })` wraps only the MCP routes, and `.into_router()?` returns a router you `merge` into the app, leaving 005's `/healthz` and `/readyz` alone. Defaults are hardened: loopback `Host` values only, no browser origins, a 1 MiB body cap, and `Error::AuthRequired` unless an auth layer is set or `HttpConfig::allow_unauthenticated()` is called. `layers::bearer_auth(SecretString)` is a constant-time (`subtle`) bearer check that answers `401` with `WWW-Authenticate: Bearer realm="mcp"`. Inside a tool, `identity_from_context::<T>(&ctx)` reads whatever an auth layer put into the request extensions (006's `Identity`, a `BearerToken`), and the `Tokens` port (`FixedToken` for stdio, `BearerFromRequest` for HTTP) gives the caller's token.
+
+### When not to use
+- Do not use for stdio servers; that is `mbr-mcp-core::bootstrap::serve_stdio` and needs no axum.
+- Do not call `HttpConfig::allow_unauthenticated()` outside tests or a loopback-only dev server: anyone who reaches the port can call every tool.
+- Do not set `allowed_hosts([])`: an empty list disables `Host` validation (rmcp behaviour) and only logs a warning. Behind a reverse proxy, list the external `Host` instead.
+- Do not implement the OAuth authorisation flow here; 006 owns it. This crate only exposes the `metadata` route hook.
+- Do not bind address or port here; that is 002 `ListenArgs` (`--host 127.0.0.1`).
+
+### Features
+No cargo features. Everything is on by default: `MountTable`, `HttpConfig` (+ `DEFAULT_BODY_LIMIT`), `Layers`, `AuthLayer` (`tower::util::BoxCloneSyncServiceLayer` over axum's `Route`; box your own layer with `BoxCloneSyncServiceLayer::new`), `layers::bearer_auth`, `BearerToken`, `bearer_from_parts`, `identity_from_context`, `Tokens`, `FixedToken`, `BearerFromRequest`, `Error`, `Result`.
+
+### Environment
+The crate reads no environment variables. Resolve the bearer through 002 so the `_FILE` / `_BASE64` forms work:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `<PREFIX>_MCP_TOKEN` (`_FILE`, `_BASE64`) | required by convention | Shared bearer for `bearer_auth`, read with `mbr_config::env::secret` |
+| `HOST` / `PORT` | `0.0.0.0` / `8080` | 002 `ListenArgs`; pass `--host 127.0.0.1` unless a proxy fronts the service |
+
+### Wiring example
+```rust
+use mbr_mcp_http::{HttpConfig, Layers, MountTable, layers::bearer_auth, identity_from_context};
+
+async fn boot(listener: tokio::net::TcpListener) -> Result<(), mbr_config::StartError> {
+    let token = mbr_config::env::secret("MYAPP_MCP_TOKEN").map_err(mbr_config::StartError::other)?;
+    let mcp = MountTable::new(HttpConfig::default().allowed_hosts(["mcp.example.com"]))
+        .add("/mcp/docs", || DocsServer::new())
+        .and_then(|t| t.add("/mcp/ops", || OpsServer::new()))   // must be the same handler type S
+        .map_err(mbr_config::StartError::other)?
+        .layers(Layers { auth: Some(bearer_auth(token)), ..Layers::default() })
+        .into_router()
+        .map_err(mbr_config::StartError::other)?;
+    let app = axum::Router::new().route("/api/hello", axum::routing::get(|| async { "hi" })).merge(mcp);
+    let opts = mbr_server::ServeOptions::default()
+        .health(mbr_server::HealthRoutes::new(mbr_health::HealthChecks::new()));
+    mbr_server::serve_with(listener, app, mbr_server::shutdown_signal(), opts).await?;
+    Ok(())
+}
+
+// In a tool: the 006 identity, or the caller's bearer through the Tokens port.
+let who = identity_from_context::<mbr_auth_core::Identity>(&ctx);
+let token = self.tokens.token(&ctx); // Arc<dyn Tokens>: FixedToken (stdio) or BearerFromRequest (HTTP)
+```
+
+`examples/http-mount` is the runnable version (`EXAMPLE_MCP_TOKEN=... cargo run -p mbr-mcp-http --example http-mount -- --host 127.0.0.1`).
+
+### Test adapter
+No sockets: build the router and drive it with `mbr_testkit_http::oneshot` / `send_raw`. Send `Host: localhost` (rmcp rejects a request without one), `content-type: application/json` and `accept: application/json, text/event-stream`; responses are SSE, so read the `data:` line holding `result`. A tool call needs the session handshake: `initialize` → read `mcp-session-id` → `notifications/initialized` (202) → `tools/call` with `mcp-session-id` and `mcp-protocol-version`. Use `HttpConfig::default().allow_unauthenticated()` only in tests, or `bearer_auth` with a constant token. To fake 006, box an `axum::middleware::from_fn` that inserts your identity type as the `auth` layer and assert it with `identity_from_context`. For a real socket, `mbr_server::spawn_with(router, opts)` plus `reqwest`, as `tests/http_mount_example.rs` does.
+
+
+## mbr-mcp-install (0.1.0)
+
+### Purpose
+Registers an MCP server with assistant config files. `install(&Entry, Target)` sets `mcpServers[entry.name] = {"command", "args", "env"}` (`args` and `env` always written, possibly empty) in the target's JSON file; `uninstall(name, Target)` removes it. `Target::Claude` is `~/.claude.json`, `Target::Gemini` is `~/.gemini/settings.json`, `Target::Copilot` is `~/.github/copilot/mcp.json`; all three use a top-level `mcpServers` object. Other servers and unrelated keys keep their values and order (`serde_json/preserve_order`, `shift_remove` on uninstall), the indent is detected from the file (first indented line; spaces or tabs; default two spaces), and the trailing newline is kept (default: one), so install then uninstall gives back the original bytes of a `serde_json`-pretty file. A missing file is created with its parent directories; uninstall on a missing file does nothing. Invalid JSON, a non-object root or a non-object `mcpServers` is `Error::Config { path, reason }` and nothing is written. Writes go to `<dir>/.<file>.tmp-<pid>` (created `0600`), get the existing file's mode, are `fsync`ed and renamed over the target; a symlinked config is written through to its target. An equal entry returns `Changed::Unchanged` without touching the file (mtime unchanged); otherwise `Added`, `Updated` or `Removed`. Only the resolved file and its temp sibling are touched: no backups, no other files.
+
+### When not to use
+- Do not use it for a per-repo `.mcp.json`; that file is checked in and written by hand (see the guide).
+- Do not use it to edit anything outside `mcpServers` (permissions, `~/.claude/settings.json`, project settings).
+- Do not use it where the assistant's own CLI is the supported path and you need its extra fields (`claude mcp add --scope project`, `type`, headers): an `Updated` entry is replaced whole with `{command, args, env}`.
+- Do not call it from inside a server at runtime; it is an install-time tool.
+
+### Features
+- default: `Entry` (`new(name, command)`; pub `name`, `command`, `args`, `env: BTreeMap`), `Target` (`ALL`, `name()`, `default_path(home)`, `env_override()`, `resolve_path(&impl mbr_config::Lookup)`, `FromStr` for `claude|gemini|copilot`, `Display`), `Changed` (`Display`: `added`, `updated`, `unchanged`, `removed`), `install`, `install_at(entry, path)`, `uninstall`, `uninstall_at(name, path)`, `Error`, `Result`.
+- `cli`: the `mbr-mcp-install` binary. `mbr-mcp-install add <name> --command <cmd> [--args A]... [--env K=V]... [--targets claude|gemini|copilot]...` and `mbr-mcp-install remove <name> [--targets ..]...`; `--targets` defaults to `claude`, `--args` accepts values starting with `-`. Prints `<target>: <changed> <name> (<path>)` per target. Exit 0 on success, 1 if any target failed (the others are still attempted), 2 on a usage error such as `--env` without `=`.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOME` | required unless overridden | Base for the default paths; unset or empty with no override is `Error::NoHome` |
+| `CLAUDE_CONFIG_PATH` | `~/.claude.json` | Replaces the Claude config path |
+| `GEMINI_CONFIG_PATH` | `~/.gemini/settings.json` | Replaces the Gemini config path |
+| `COPILOT_CONFIG_PATH` | `~/.github/copilot/mcp.json` | Replaces the Copilot config path |
+
+`install`/`uninstall` read these from the process environment; `Target::resolve_path` takes any `mbr_config::Lookup` (a `HashMap<String, String>` in tests). An empty value counts as unset.
+
+### Wiring example
+```rust
+use mbr_mcp_install::{Changed, Entry, Target, install, uninstall};
+
+fn register() -> mbr_mcp_install::Result<()> {
+    let mut entry = Entry::new("dockerops", "dockerops-mcp");
+    entry.args.push("--read-only".into());
+    entry.env.insert("DOCKEROPS_MAX_BYTES".into(), "40000".into());
+    for target in [Target::Claude, Target::Gemini, Target::Copilot] {
+        match install(&entry, target) {
+            Ok(Changed::Unchanged) => println!("{target}: already registered"),
+            Ok(changed) => println!("{target}: {changed}"),
+            Err(mbr_mcp_install::Error::Config { path, reason }) => {
+                eprintln!("left {} alone: {reason}", path.display());   // file not written
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+// Reverse it.
+uninstall("dockerops", Target::Claude)?;
+```
+
+From a server repo, `include mk/mcp.mk` with `MCP_BIN := dockerops-mcp` and run `make install MCP_TARGETS="claude gemini"`.
+
+### Test adapter
+No fake is needed: point the functions at a tempdir. `install_at(&entry, &tmp.path().join("claude.json"))` and `uninstall_at("x", &path)` take explicit paths; `Target::Claude.resolve_path(&HashMap::from([("HOME".into(), tmp_path)]))` tests path resolution without touching the process environment. Compare file bytes against fixtures (`tests/fixtures/*.before.json` / `*.after.json` here show the expected format) and check `fs::metadata(..).modified()` to assert an `Unchanged` run did not write. For the binary, set `HOME` and all three `*_CONFIG_PATH` variables on the child `Command` to tempdir paths so it can never reach a real config.
+
+
+## mbr-mcp-runner (0.1.0)
+
+### Purpose
+Bounded subprocesses for MCP servers. A tool builds a `tokio::process::Command` (program, args, `current_dir`, `env`) and hands it to a `CommandRunner` with a timeout and optional stdin; it gets back `CommandOutput { status: Option<i32>, stdout, stderr, timed_out }`. `SystemRunner` pipes and concurrently drains stdout and stderr (lossy UTF-8; stdout is never inherited because it is the MCP channel), writes stdin then closes it (`None` means `/dev/null`, so `-i` commands see EOF at once), sets `kill_on_drop(true)`, and on deadline calls `start_kill()`, awaits exit and returns `timed_out: true, status: None` with whatever was drained. `Err` is only `Error::Spawn { program, source }` (the program could not start) or `Error::Io` (waiting failed); a non-zero exit or a timeout is `Ok`. `DEFAULT_TIMEOUT` is 30 s. `CommandOutput::ok()` is status 0 and not timed out; `value()` is trimmed stdout when ok and non-empty; `stdout_lines()` skips blank lines; `failure()` is `"timed out"` or the last non-empty stderr line (else first stdout line, else `"no output"`) without `Error response from daemon: `, `Error: ` or `error: `. Tracing: span `mcp.runner.run{program}`, `debug!` with argv on spawn, `warn!("deadline reached, killing")`.
+
+### When not to use
+- Do not depend on it from a server that runs no external commands; `mbr-mcp-core` deliberately does not pull it in.
+- Do not use it for long-lived children you talk to over stdio (an MCP client, a language server); it runs one command to completion. Use `mbr-mcp-testkit::StdioClient` in tests or your own `tokio::process` handling.
+- Do not expect it to set environment for you; `SystemRunner` sets nothing. Put `DOCKER_CLI_HINTS=false`, `NO_COLOR=1` and the like on the `Command`.
+- Do not stream output to the client; the whole output is buffered. Truncate it with `mbr-mcp-core`'s `Budget` afterwards.
+
+### Features
+- default: `CommandRunner` (RPITIT, `Send` future), `SystemRunner` (`Default, Clone, Copy`), `DynRunner::new(runner)` (cheap `Clone`, implements `CommandRunner`), `CommandOutput` (`Serialize`), `DEFAULT_TIMEOUT`, `Error`, `Result`.
+- `testing`: `ScriptedRunner` and `ArgvMatcher::{Prefix, Exact}` (`From<&[&str]>`, `From<&[&str; N]>`, `From<Vec<String>>` are `Prefix`).
+
+### Environment
+None. The runner reads no variables; the child inherits the server's environment plus whatever the caller sets on the `Command`.
+
+### Wiring example
+```rust
+use std::time::Duration;
+use mbr_mcp_runner::{CommandRunner, DEFAULT_TIMEOUT, DynRunner, SystemRunner};
+use tokio::process::Command;
+
+// Generic over the port: tests pass a ScriptedRunner.
+async fn names<R: CommandRunner>(runner: &R, cwd: &std::path::Path) -> Result<Vec<String>, String> {
+    let mut cmd = Command::new("docker");
+    cmd.args(["ps", "--format", "{{.Names}}"])
+        .current_dir(cwd)
+        .env("DOCKER_CLI_HINTS", "false");
+    let out = runner.run(cmd, DEFAULT_TIMEOUT, None).await.map_err(|e| e.to_string())?;
+    if !out.ok() {
+        return Err(out.failure());                  // "timed out" or the daemon's last line
+    }
+    Ok(out.stdout_lines().map(str::to_owned).collect())
+}
+
+// A non-generic server struct keeps a DynRunner.
+struct Server { runner: DynRunner }
+let server = Server { runner: DynRunner::new(SystemRunner) };
+
+// stdin is written then closed; the per-call timeout usually comes from the tool's params.
+let out = server.runner.run(Command::new("docker"), Duration::from_secs(5), Some(b"{}")).await?;
+```
+
+### Test adapter
+`ScriptedRunner` (feature `testing`): `ScriptedRunner::new().ok(&["docker", "ps"], "web\n").failing(&["docker", "rm"], 1, "Error: No such container: web\n").timing_out(&["docker", "logs"])`, or `.expect(ArgvMatcher::Exact(argv), CommandOutput { .. })` for anything else. The first registered matcher that fits `[program, args..]` wins. An unmatched argv returns `status: Some(127)` with stderr ``scripted runner has no reply for `docker images -q` ``, so a test that builds the wrong command fails by naming it. `calls()` lists every argv in order (matched or not), `cwds()` each `current_dir`, `stdins()` each stdin. The timeout argument is ignored. Wrap it in `DynRunner::new` when the code under test stores a `DynRunner`. For end-to-end tests of a whole server binary, use `mbr-mcp-testkit::FakeBin` instead.
+
+
+## mbr-mcp-testkit (0.1.0)
+
+### Purpose
+Test helpers for MCP servers, independent of `mbr-mcp-core`.
+
+- **`StdioClient`**: a synchronous, hand-rolled JSON-RPC client over a child's stdin/stdout.
+  - `spawn(bin, cwd, env)` and `spawn_command(Command)` run the child; stderr is inherited unless you pipe it and `take_stderr()`. Both do the `initialize` handshake at `PROTOCOL_VERSION` (`2025-06-18`) plus `notifications/initialized`.
+  - Requests: `request(method, params)` and `notify(method, params)`. `tools()` follows `nextCursor`. `call(name, args) -> CallToolResult`.
+  - Accessors: `server_info()`, `initialize_result()`, `pid()`, `notifications()`.
+  - Every request waits at most 10 s. Server notifications are buffered rather than mistaken for replies. Drop kills and reaps the child.
+- **`duplex_client(server).await`**: an rmcp `RunningService<RoleClient, ()>` wired to `server` over an in-memory duplex, plus the server's `JoinHandle`.
+- **`FakeBin::new("docker")`** (unix): a bash stub in a tempdir.
+  - `.reply_on(&["ps"], stdout, status)?` and `.reply_stderr(..)` script it. The first word-boundary prefix match wins; an empty prefix matches everything.
+  - An unscripted call prints `unscripted: <argv>` and exits 127.
+  - `calls()` returns each argv. `path_env()` puts the stub first on `PATH`; `assert_resolves(path)` checks that it wins.
+- **Assertions:**
+  - `assert_tools_advertised(&client, &[..])` panics with `tools not advertised: [..] (advertised: [..])`.
+  - `assert_tools_match_snapshot(&client, path)` and `assert_tool_list_matches_snapshot(&tools, path)` compare against a committed JSON file and print a unified diff.
+  - `snapshot_json(&tools)` is the canonical form: pretty JSON, keys sorted recursively, tools by name, trailing newline.
+- **`build_example(package, example)`**: runs `cargo build --example` once per process and returns the executable path.
+
+### When not to use
+- Do not use `StdioClient` from async code that must not block. It is synchronous with a reader thread; inside tokio, call it from `spawn_blocking` or use `duplex_client`.
+- Do not use it as a production MCP client; it speaks just enough JSON-RPC to test a server.
+- Do not use `FakeBin` on Windows (it is `#[cfg(unix)]` and needs `bash`), or to fake a binary the server resolves by absolute path.
+  - Point the server's own override at `fake.bin()` instead, for example `DOCKEROPS_MCP_DOCKER_BIN`.
+- Do not hand-write snapshot files. Run once with `MBR_UPDATE_SNAPSHOTS=1` and review the diff.
+- Do not depend on it outside `[dev-dependencies]`.
+
+### Features
+None. `duplex_client` needs a tokio runtime (`#[tokio::test]`). `FakeBin` is compiled on unix only.
+
+### Environment
+- `MBR_UPDATE_SNAPSHOTS=1` (`UPDATE_SNAPSHOTS_ENV`) makes the snapshot assertions write the file instead of comparing.
+  - A missing snapshot without it panics, naming the command that creates it.
+- `CARGO` (set by cargo) is what `build_example` invokes.
+- The child gets the test's environment plus the `env` pairs passed to `spawn`.
+
+### Wiring example
+```rust
+use mbr_mcp_testkit::{FakeBin, StdioClient, assert_tools_advertised, assert_tools_match_snapshot, build_example};
+use serde_json::json;
+
+#[test]
+fn every_tool_is_advertised() {
+    let bin = build_example("mbr-mcp-core", "minimal-stdio").unwrap();   // or env!("CARGO_BIN_EXE_my-mcp")
+    let client = StdioClient::spawn(&bin, std::env::temp_dir(), &[]).unwrap();
+    assert_tools_advertised(&client, &["echo", "wipe"]);
+    assert_tools_match_snapshot(&client, concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tools.json"));
+}
+
+#[test]
+fn ps_through_a_fake_docker() {
+    let docker = FakeBin::new("docker").unwrap()
+        .reply_on(&["ps"], "{\"Names\":\"web\"}\n", 0).unwrap();
+    let path = docker.path_env();
+    let client = StdioClient::spawn(env!("CARGO_BIN_EXE_dockerops-mcp"), ".", &[("PATH", path.as_str())]).unwrap();
+    let result = client.call("ps", json!({})).unwrap();
+    assert_ne!(result.is_error, Some(true));
+    assert_eq!(docker.calls().unwrap()[0][0], "ps");
+}
+
+#[tokio::test]
+async fn in_process() {
+    let (client, server) = mbr_mcp_testkit::duplex_client(MyServer::new()).await.unwrap();
+    let tools = client.list_all_tools().await.unwrap();
+    assert!(tools.iter().any(|t| t.name == "echo"));
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}
+```
+
+### Test adapter
+This crate is the test adapter. Its own tests are the reference uses:
+- `tests/stdio_framing.rs` runs bash fake servers for framing and error paths.
+- `tests/stdio_client.rs` runs the real `minimal-stdio` example.
+- `tests/duplex.rs`, `tests/fakebin.rs` and `tests/protocol_version.rs` cover the rest. `protocol_version.rs` pins `PROTOCOL_VERSION` to a version rmcp still knows.
+
+
 ## mbr-metrics-text (0.1.0)
 
 ### Purpose
