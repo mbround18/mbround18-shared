@@ -13,28 +13,35 @@ categories = ["development-tools::testing", "authentication"]
 [features]
 default = []
 ## `FakeProvider::serve()` on a wiremock issuer with discovery and JWKS endpoints.
-wiremock = ["dep:wiremock", "dep:tokio"]
+wiremock = ["dep:wiremock"]
 ## `SoftPasskey`: a software authenticator for passkey ceremonies.
 passkeys = ["dep:webauthn-authenticator-rs", "dep:webauthn-rs-proto"]
 ## `SessionJar`: a cookie-tracking client over `mbr-testkit-http`.
-http = ["dep:mbr-testkit-http", "dep:axum", "dep:http"]
+http = ["dep:mbr-testkit-http", "dep:axum", "dep:http", "dep:bytes"]
 
 [dependencies]
+base64 = { workspace = true }
+futures = { workspace = true }
 jsonwebtoken = { workspace = true }
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", features = ["mem"] }
 mbr-auth-jwt = { path = "../mbr-auth-jwt", version = "0.1.0", default-features = false }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros", "sync"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["registry"] }
 url = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
 
 axum = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0", optional = true }
-tokio = { workspace = true, optional = true, features = ["rt", "macros"] }
 webauthn-authenticator-rs = { workspace = true, optional = true }
 webauthn-rs-proto = { workspace = true, optional = true }
 wiremock = { workspace = true, optional = true }

@@ -4,3 +4,9 @@
 //! See `specs/006-auth/data-model.md` §2 and `contracts/verifiers.md`.
 
 #![forbid(unsafe_code)]
+
+mod error;
+mod fetch;
+
+pub use error::JwtError;
+pub use fetch::JwksFetch;

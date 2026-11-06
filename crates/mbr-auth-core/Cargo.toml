@@ -19,6 +19,7 @@ mem = []
 base64 = { workspace = true }
 http = { workspace = true }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 secrecy = { workspace = true }
 serde = { workspace = true }
@@ -33,6 +34,7 @@ url = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+mbr-auth-testkit = { path = "../mbr-auth-testkit" }
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
 
 

@@ -46,7 +46,9 @@ impl MemoryAuthStore {
     /// Every stored byte rendered with `Debug`, for the `no_plaintext_token` conformance check.
     #[must_use]
     pub fn debug_dump(&self) -> String {
-        format!("{:?}", *self.lock())
+        let state = self.lock();
+        let hashes: Vec<&str> = state.sessions.keys().map(TokenHash::as_str).collect();
+        format!("session_hashes: {hashes:?}\n{:?}", *state)
     }
 }
 
@@ -188,5 +190,15 @@ impl ChallengeStore for MemoryAuthStore {
         let before = s.challenges.len();
         s.challenges.retain(|_, c| c.expires_at > now);
         Ok((before - s.challenges.len()) as u64)
+    }
+}
+
+impl mbr_health::HealthCheck for MemoryAuthStore {
+    fn name(&self) -> &'static str {
+        "auth-store-memory"
+    }
+
+    async fn check(&self) -> mbr_health::Status {
+        mbr_health::Status::Up
     }
 }
