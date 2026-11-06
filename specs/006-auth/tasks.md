@@ -259,19 +259,19 @@ description: "Task list for 006-auth: authentication & authorization crates"
 
 **Purpose**: Documentation fragments, hygiene, final gates
 
-- [ ] T083 [P] Write `crates/mbr-auth-core/llms.md` (six H2 sections: Purpose, When not to use, Features, Environment, Wiring example, Test adapter)
-- [ ] T084 [P] Write `crates/mbr-auth-jwt/llms.md`
-- [ ] T085 [P] Write `crates/mbr-auth-oidc/llms.md` (Environment lists every `OIDC_*` variable)
-- [ ] T086 [P] Write `crates/mbr-auth-oauth/llms.md` (`GITHUB_*`, `DISCORD_*`)
-- [ ] T087 [P] Write `crates/mbr-auth-store-postgres/llms.md` and `crates/mbr-auth-store-sqlite/llms.md` (migrations, `DATABASE_URL`, compat migration opt-in)
-- [ ] T088 [P] Write `crates/mbr-auth-axum/llms.md` (features table, routes table, extractor table, 401/403 bodies)
-- [ ] T089 [P] Write `crates/mbr-auth-passkeys/llms.md` (`PASSKEY_*`, UV policy, `danger_user_verification_preferred`)
-- [ ] T090 [P] Write `crates/mbr-auth-webhooks/llms.md`, `crates/mbr-github-app/llms.md` (`GITHUB_APP_*`), `crates/mbr-k8s-auth/llms.md`
-- [ ] T091 [P] Write `crates/mbr-auth-testkit/llms.md` (macro usage from contracts/testkit.md, `FakeProvider`, `SoftAuthenticator`, `SessionJar`)
-- [ ] T092 Write `docs/guides/auth.md` adoption guide (choose provider, choose store, cookies/CSRF for SPAs, passkeys and recovery, bearer resource servers, operator runbook for ending sessions, security defaults and every `danger_*` opt-out with its consequence)
-- [ ] T093 Run `make llms-check`, `make doc` (deny `rustdoc::broken_intra_doc_links`), `cargo deny`/`cargo audit` from 001 gates; ensure no `openssl`/`aws-lc-rs`/`ring` duplicate crypto stacks appear in `cargo tree -d` beyond what `rustls` needs
-- [ ] T094 Security review pass against FR list: grep for `unwrap(`/`expect(` outside `#[cfg(test)]`, `Debug` derives on secret-bearing types, `println!`, any `SameSite=None`, any `HS` alg string; record results in `specs/006-auth/checklists/security.md`
-- [ ] T095 Run the full batch-end gate once: `make check` (fmt, lint, test, doc, llms-check) plus `cargo test -p mbr-auth-store-postgres --features integration`; confirm SC-001 (every conformance invocation green, no `#[ignore]` outside `integration`), SC-003 (forgery suite < 5 s), SC-004 (zero JWKS fetches on cached kid) and update `specs/006-auth/spec.md` status line
+- [x] T083 [P] Write `crates/mbr-auth-core/llms.md` (six H2 sections: Purpose, When not to use, Features, Environment, Wiring example, Test adapter)
+- [x] T084 [P] Write `crates/mbr-auth-jwt/llms.md`
+- [x] T085 [P] Write `crates/mbr-auth-oidc/llms.md` (Environment lists every `OIDC_*` variable)
+- [x] T086 [P] Write `crates/mbr-auth-oauth/llms.md` (`GITHUB_*`, `DISCORD_*`)
+- [x] T087 [P] Write `crates/mbr-auth-store-postgres/llms.md` and `crates/mbr-auth-store-sqlite/llms.md` (migrations, `DATABASE_URL`, compat migration opt-in)
+- [x] T088 [P] Write `crates/mbr-auth-axum/llms.md` (features table, routes table, extractor table, 401/403 bodies)
+- [x] T089 [P] Write `crates/mbr-auth-passkeys/llms.md` (`PASSKEY_*`, UV policy, `danger_user_verification_preferred`)
+- [x] T090 [P] Write `crates/mbr-auth-webhooks/llms.md`, `crates/mbr-github-app/llms.md` (`GITHUB_APP_*`), `crates/mbr-k8s-auth/llms.md`
+- [x] T091 [P] Write `crates/mbr-auth-testkit/llms.md` (macro usage from contracts/testkit.md, `FakeProvider`, `SoftAuthenticator`, `SessionJar`)
+- [x] T092 Write `docs/guides/auth.md` adoption guide (choose provider, choose store, cookies/CSRF for SPAs, passkeys and recovery, bearer resource servers, operator runbook for ending sessions, security defaults and every `danger_*` opt-out with its consequence)
+- [x] T093 Run `make llms-check`, `make doc` (deny `rustdoc::broken_intra_doc_links`), `cargo deny`/`cargo audit` from 001 gates; ensure no `openssl`/`aws-lc-rs`/`ring` duplicate crypto stacks appear in `cargo tree -d` beyond what `rustls` needs
+- [x] T094 Security review pass against FR list: grep for `unwrap(`/`expect(` outside `#[cfg(test)]`, `Debug` derives on secret-bearing types, `println!`, any `SameSite=None`, any `HS` alg string; record results in `specs/006-auth/checklists/security.md`
+- [x] T095 Run the full batch-end gate once: `make check` (fmt, lint, test, doc, llms-check) plus `cargo test -p mbr-auth-store-postgres --features integration`; confirm SC-001 (every conformance invocation green, no `#[ignore]` outside `integration`), SC-003 (forgery suite < 5 s), SC-004 (zero JWKS fetches on cached kid) and update `specs/006-auth/spec.md` status line
 
 ---
 

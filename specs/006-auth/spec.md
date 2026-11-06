@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-05
 
-**Status**: Draft
+**Status**: Implemented (2026-11-06; see `checklists/security.md` and `tasks.md` for deviations)
 
 **Input**: User description: "OIDC/OAuth identity providers, JWT verification, opaque sessions with Postgres/SQLite/memory stores, cookies and CSRF, Axum extractors and layers, webhook HMAC, GitHub App tokens, Kubernetes service-account auth, and a testkit with a fake IdP and conformance drivers"
 

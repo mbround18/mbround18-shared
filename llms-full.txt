@@ -1,5 +1,519 @@
 # mbround18-shared — full reference
 
+## mbr-auth-axum (0.1.0)
+
+### Purpose
+Everything an axum service needs to log users in and tell who is calling: `AuthState` (provider + store + cookie/CSRF config + session sweeper), `routes(auth)` for `/login`, `/callback`, `/logout`, `/me` and the passkey/recovery routes, `__Host-` cookies with `SameSite=Lax` plus a `Strict` CSRF cookie, `CsrfLayer` (origin / `Sec-Fetch-Site` / `x-csrf-token` rules from `mbr-auth-core`), `PrincipalLayer` + `CurrentPrincipal` (session, API key or bearer, never rejecting), the extractors `SessionUser` / `ManagementUser` / `OptionalUser` / `Credential` / `BearerClaims` with `AuthRejection` problem bodies in the `mbr-errors` shape, `BearerLayer` for OAuth resource servers (RFC 6750 / 9728 challenges) and, behind features, `WebhookVerifyLayer` and a `tower-sessions` shim.
+
+### When not to use
+- Do not write login handlers or cookie parsing yourself; `routes(auth)` plus one layer stack is the whole surface, and the cookie names, flags and CSRF are the hardened part.
+- Do not run it without a `PUBLIC_ORIGIN` that is `https://` outside loopback; `CookieConfig::from_public_origin` refuses an insecure origin.
+- Do not use `MemoryAuthStore` (`.in_memory()`) behind more than one replica; pick `mbr-auth-store-postgres` or `-sqlite`.
+- Do not take `OptionalUser` where the route must be protected; it never rejects. Use `SessionUser` (full scope only) or `ManagementUser` (any scope).
+- Do not protect a GraphQL or JSON API from a browser without `CsrfLayer`; the session cookie alone is not proof of intent.
+
+### Features
+| Feature | Default | Adds |
+|---|---|---|
+| `oidc` | yes | `mbr-auth-oidc` re-export for `OidcProvider` |
+| `oauth-github`, `oauth-discord` | no | `mbr-auth-oauth` providers |
+| `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}` |
+| `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
+| `tower-sessions` | no | `SessionStoreAdapter<S>`: `tower_sessions::SessionStore` over a core store |
+| `webhooks` | no | `WebhookVerifyLayer`, `WebhookVerifyService`, `VerifiedWebhook` |
+
+### Environment
+None read by the crate; the service composes `PUBLIC_ORIGIN`, `OIDC_*` / `GITHUB_*` / `DISCORD_*`, `PASSKEY_*`, `DATABASE_URL` and `BEARER_*` as `apps/example-service/src/auth.rs` does.
+
+### Wiring example
+```rust
+use axum::{Router, routing::get};
+use mbr_auth_axum::{AuthState, CurrentPrincipal, RoutePaths, SessionUser, routes};
+use mbr_auth_core::IdentityProvider;
+use mbr_auth_store_postgres::PgAuthStore;
+use url::Url;
+
+async fn whoami(SessionUser(session): SessionUser) -> String {
+    format!("{} ({:?})", session.user_id, session.identity.roles)
+}
+
+fn app(origin: Url, provider: impl IdentityProvider, store: PgAuthStore) -> Result<Router, mbr_auth_core::AuthError> {
+    let auth = AuthState::builder(origin)
+        .provider(provider)
+        .store_with_passkeys(store)             // or .store(..) / .in_memory()
+        .routes(RoutePaths::new("/auth").post_logout_redirect("/"))
+        .finish()?;                             // starts the sweeper inside a runtime
+    Ok(Router::new()
+        .route("/api/whoami", get(whoami))
+        .layer(auth.csrf_layer())               // mutations need Origin/Sec-Fetch-Site or x-csrf-token
+        .layer(auth.principal_layer())          // CurrentPrincipal on every request
+        .nest("/auth", routes(auth)))
+}
+```
+
+| Route | Behaviour |
+|---|---|
+| `GET /auth/login?return_to=/path` | 303 to the IdP (PKCE, state, nonce); same-origin `return_to` only |
+| `GET /auth/callback` | exchanges the code, issues a session, sets cookies, 303 to `return_to`; IdP errors → 403 `login_denied` / `not_a_member` |
+| `POST /auth/logout` | CSRF-checked; ends the session, clears cookies, 303 to `post_logout_redirect` or the IdP end-session URL |
+| `GET /auth/me` | `{identity, userId, provider, scope, csrfToken, createdAt, expiresAt, idleExpiresAt}`; `Cache-Control: no-store` |
+| `POST /auth/passkeys/{register,login}/{start,finish}`, `GET /auth/passkeys`, `PATCH\|DELETE /auth/passkeys/{id}`, `POST /auth/recovery[/regenerate]` | feature `passkeys`; sign-in routes are anonymous and rate-limited by the service |
+
+| Extractor | Rejects with |
+|---|---|
+| `SessionUser(Arc<Session>)` | 401 `unauthenticated` `{code, message, loginUrl}` (cookie cleared); 403 `insufficient_scope` for a credential-management session |
+| `ManagementUser` | 401 `unauthenticated` only |
+| `OptionalUser(Option<..>)` | never |
+| `Credential` | bearer API key via `ApiKeyResolver` or session; 401 without `loginUrl` for an unknown key |
+| `BearerClaims(Arc<AccessClaims>)` | 401 `invalid_token` / 403 `insufficient_scope` with `WWW-Authenticate: Bearer …` |
+
+Operator procedures (`auth.sessions.end_all`, `auth.bump_authz_epoch`) are in the README; `auth.subscribe()` streams `SessionEvent`s.
+
+### Test adapter
+`AuthState::builder(origin).provider(FakeProvider::new(issuer, clock)).in_memory().finish()` with `mbr_auth_testkit::SessionJar` (feature `http`) drives the full login → `/auth/me` → logout flow against a `Router` without a socket (`tests/login_flow.rs`, `tests/keel_parity.rs`). `FakeClock` advances idle and absolute expiry; `capture_spans` asserts the `auth.login` / `auth.session_ended` events. `SoftAuthenticator` (feature `passkeys`) answers the WebAuthn ceremonies in-process.
+
+
+## mbr-auth-core (0.1.0)
+
+### Purpose
+Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` ports, `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
+
+### When not to use
+- Do not depend on it from an axum handler directly; `mbr-auth-axum` owns cookies, extractors and routes. Depend on the core from adapters, domain code and tests.
+- Do not store the raw session token anywhere; only `TokenHash::of(&SecretString)` is persisted, and the store conformance suite fails on a plaintext token.
+- Do not use `MemoryAuthStore` behind more than one replica; sessions live in the process. Use `mbr-auth-store-postgres` or `-sqlite`.
+- Do not implement your own role hierarchy: `has_role` is a plain set test and `primary_role()` is the most privileged role (owner, admin, user).
+
+### Features
+- `mem` (default): `MemoryAuthStore` (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`), `debug_dump()` for tests.
+
+### Environment
+None. The core reads no environment; `ClaimsConfig`, `SessionPolicy` and `CsrfConfig` are built by the adapters (`OidcConfig::from_env` maps `OIDC_ROLES_CLAIM`, `OIDC_ROLE_OWNER/ADMIN/USER/REQUIRED`, `OIDC_CLAIMS_PRESET`).
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_core::{
+    ClaimsConfig, EndReason, Identity, MemoryAuthStore, Role, SessionManager, SessionPolicy, UserId,
+};
+use mbr_auth_core::SessionScope;
+use mbr_testkit::{Clock, FakeClock, OsRandom};
+use secrecy::SecretString;
+
+async fn demo(identity: Identity) -> mbr_auth_core::Result<()> {
+    let clock: Arc<dyn Clock> = Arc::new(FakeClock::new(std::time::SystemTime::now()));
+    let store = MemoryAuthStore::new();
+    let sessions = SessionManager::new(store.clone(), SessionPolicy::default(), clock.clone(), Arc::new(OsRandom));
+
+    // Issue: the caller gets the only copy of the token; the store keeps its hash.
+    let (token, session): (SecretString, _) =
+        sessions.issue_identity(identity, None, "oidc", SessionScope::Full).await?;
+    let resolved = sessions.resolve(&token).await?.expect("live");
+    assert_eq!(resolved.user_id, session.user_id);
+    assert!(resolved.identity.has_role(Role::User));
+
+    // Roles changed upstream: end every session issued before now on its next use.
+    sessions.bump_authz_epoch(&session.user_id).await?;
+    assert!(sessions.resolve(&token).await?.is_none());
+
+    // Lost device: delete everything and publish `Ended { reason: Revoked }`.
+    let user: UserId = "https://idp.example/realms/p#2f1c".parse().unwrap();
+    sessions.end_all(&user, EndReason::Revoked).await?;
+    let _ = ClaimsConfig::keycloak(); // realm_access.roles → owner/admin/user
+    Ok(())
+}
+```
+`map_identity(&claims, issuer, &cfg)` turns provider claims into an `Identity`; `csrf::check_mutation(&RequestParts, session_csrf, &CsrfConfig)` is the rule `mbr-auth-axum`'s `CsrfLayer` applies.
+
+### Test adapter
+`MemoryAuthStore::new()` is the adapter for unit tests; `mbr_auth_testkit::session_store_conformance!(name, async { MemoryAuthStore::new() })` and `passkey_store_conformance!` run the port contracts against any store. `FakeClock` drives expiry, `FakeProvider` (mbr-auth-testkit) stands in for an `IdentityProvider`. `tests/csrf_table.rs` and `tests/claims_mapping.rs` are the reference tables for the CSRF and role rules.
+
+
+## mbr-auth-jwt (0.1.0)
+
+### Purpose
+JWT verification for ID tokens and OAuth access tokens against a JWKS with cached rotation: `JwksCache` (one fetch per unknown `kid`, refresh when a key is older than `soft_age` 15 min, at most one fruitless fetch per minute, 64 KiB cap, `JwksHealth` for `/readyz`), `IdTokenVerifier` (iss, aud/azp, exp/iat/nbf with bounded leeway, nonce), `AccessTokenVerifier` + `AccessClaims` (RFC 9068 `aud` = resource, `scope`, RFC 6750 `WWW-Authenticate` challenges with `resource_metadata`), and `ALLOWED_ALGS` = RS256 and ES256 only. `alg=none`, HS*, unknown kid, wrong key, wrong audience and expired tokens map to `JwtError` codes.
+
+### When not to use
+- Do not use for session cookies; sessions are opaque tokens in `mbr-auth-core`. JWTs are for identity providers and resource servers.
+- Do not mint tokens here except in tests (`sign` module); `mbr-github-app` mints GitHub App JWTs.
+- Do not raise `MAX_LEEWAY` (5 min) or add algorithms; the allow-list is the forgery defence.
+- Do not call the verifier on every request without the cache in an `Arc`; the cache is the fetch budget.
+
+### Features
+- `reqwest` (default): `ReqwestFetch`, an HTTPS `JwksFetch` over the workspace `reqwest` (rustls).
+
+### Environment
+None read by the crate. Resource servers conventionally use `BEARER_ISSUER`, `BEARER_JWKS_URL`, `BEARER_RESOURCE` (defaults to `PUBLIC_ORIGIN`) and `BEARER_REQUIRED_SCOPES` as in `apps/example-service/src/auth.rs`.
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_jwt::{AccessTokenConfig, AccessTokenVerifier, JwksCache, JwksConfig, ReqwestFetch};
+use mbr_testkit::{Clock, SystemClock};
+use url::Url;
+
+fn verifier(issuer: Url, jwks: Url, resource: Url) -> mbr_auth_jwt::Result<AccessTokenVerifier<ReqwestFetch>> {
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let cache = Arc::new(JwksCache::new(
+        JwksConfig::new(jwks, issuer.as_str()),
+        ReqwestFetch::new()?,
+        clock.clone(),
+    ));
+    AccessTokenVerifier::new(
+        AccessTokenConfig::new(issuer, resource).required_scopes(["mcp"]),
+        cache,
+        clock,
+    )
+}
+// Per request: verifier.verify(bearer).await → AccessClaims { sub, scope, .. } or JwtError;
+// on failure answer 401/403 with `WWW-Authenticate: ` + verifier.challenge(Some(&err)).
+// Register `JwksHealth::new(cache)` as a soft health check; `cache.stats()` for metrics.
+```
+`mbr_auth_axum::BearerLayer::new(Arc::new(verifier))` does the per-request part and exposes `BearerClaims`.
+
+### Test adapter
+`FakeProvider` (mbr-auth-testkit) implements `JwksFetch` with zero latency and counts fetches (`fetch_count()`), mints ID tokens for staged claims and `forge(claims, Forgery::{AlgNone, WrongKey, UnknownKid, WrongAudience, Expired, ..})`. `rsa_test_key()` / `ec_test_key()` are the fixed signing keys; `rotate_keys()` adds `rsa-2`. `tests/jwks_cache.rs` asserts SC-004: zero fetches on a cached kid.
+
+
+## mbr-auth-oauth (0.1.0)
+
+### Purpose
+OAuth 2.0 social-login `IdentityProvider`s for `mbr-auth-core`: `GitHub` (`/user`, `/user/emails`, primary verified email, optional `ALLOWED_ORGS` membership gate) and `Discord` (`/users/@me`, optional `REQUIRED_GUILD`, optional guild roles exposed as the `guild_roles` claim for role mapping). Both use PKCE + state, an origin-locked `OAuthClient`, and map profiles onto `Identity` with issuer `GITHUB_ISSUER` / `DISCORD_ISSUER`.
+
+### When not to use
+- Do not use when the provider offers OIDC (Keycloak, rauthy, Google, Entra); `mbr-auth-oidc` verifies an ID token instead of trusting a profile call.
+- Do not expect refresh from GitHub; GitHub OAuth apps issue non-expiring tokens and `refresh` is always `Rejected`, so the session policy, not the provider, bounds lifetime.
+- Do not call the GitHub or Discord API with the stored access token from your own code; the token is kept only for refresh/logout and is not exposed.
+
+### Features
+- `github` (default): `GitHub`, `GitHubConfig`, `DEFAULT_GITHUB_SCOPES` (`read:user user:email`).
+- `discord` (default): `Discord`, `DiscordConfig`, `DEFAULT_DISCORD_SCOPES` (`identify email`), `GUILD_ROLES_CLAIM`.
+
+### Environment
+Prefix `GITHUB_` or `DISCORD_` (`from_env_prefixed` for another prefix).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `<P>_CLIENT_ID` | required | OAuth app client id |
+| `<P>_CLIENT_SECRET` (`_FILE`, `_BASE64`) | required | Client secret |
+| `<P>_REDIRECT_URL` | `<PUBLIC_ORIGIN>/auth/callback` | Registered callback |
+| `<P>_SCOPES` | provider default | Comma/space-separated |
+| `<P>_ROLES_CLAIM`, `<P>_ROLE_OWNER`, `<P>_ROLE_ADMIN`, `<P>_ROLE_USER`, `<P>_ROLE_REQUIRED` | generic | Same role mapping as `OIDC_*` |
+| `GITHUB_ALLOWED_ORGS` | unset | Logins must belong to one of these orgs (403 `not_a_member`) |
+| `GITHUB_OAUTH_URL`, `GITHUB_API_URL` | github.com | GitHub Enterprise endpoints |
+| `DISCORD_REQUIRED_GUILD` | unset | Guild id the user must be in |
+| `DISCORD_GUILD_ROLES` | `false` | Fetch guild member roles into the `guild_roles` claim (needs `guilds.members.read`) |
+| `DISCORD_BASE_URL` | discord.com | API base |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_oauth::{Discord, DiscordConfig, GitHub, GitHubConfig};
+use mbr_testkit::{Clock, SystemClock};
+use url::Url;
+
+fn providers(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<(GitHub, Discord), mbr_auth_oauth::OAuthError> {
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let github = GitHub::new(GitHubConfig::from_env(lookup, origin)?)?;
+    let mut discord_cfg = DiscordConfig::from_env(lookup, origin)?;
+    discord_cfg.claims.roles.claim = mbr_auth_oauth::GUILD_ROLES_CLAIM.into(); // map guild roles
+    let discord = Discord::new(discord_cfg)?;
+    let _ = clock;
+    Ok((github, discord))
+}
+// AuthState::builder(origin).provider(github) ...; one provider per AuthState, mount two
+// states under different prefixes (`RoutePaths::new("/auth/github")`) for both.
+```
+
+### Test adapter
+`mbr_auth_testkit::start_oauth(&fake, Flavor::GitHub | Flavor::Discord)` (feature `wiremock`) serves token, profile, emails and guild endpoints shaped like the real APIs over a `FakeProvider`; `provider_conformance!` runs twice (`tests/conformance.rs`). Stage a login with `fake.stage_code(code, ClaimsBuilder::new("12345").email(..).build())`.
+
+
+## mbr-auth-oidc (0.1.0)
+
+### Purpose
+OpenID Connect `IdentityProvider` for `mbr-auth-core`: discovery (or manual endpoints), authorization-code + PKCE S256 + state + nonce, ID-token verification through `mbr-auth-jwt`, refresh (ID token or UserInfo), RP-initiated logout, over an `OriginLockedClient` that refuses any URL outside the issuer's origin (1 MiB bodies, 10 s timeout). `OidcConfig::from_env` reads the `OIDC_*` table below; `ClaimsConfig` presets map Keycloak realm or client roles to owner/admin/user.
+
+### When not to use
+- Do not use for GitHub or Discord; they are OAuth 2.0 without ID tokens (`mbr-auth-oauth`).
+- Do not use for bearer-token resource servers; verify access tokens with `mbr-auth-jwt` directly.
+- Do not turn `origin_locked` off outside tests; a discovery document pointing at another host is then followed.
+- Do not pass `OIDC_CLIENT_SECRET` to a browser-only client; public clients omit it and rely on PKCE.
+
+### Features
+- `origin-locked` (default): `OidcConfig::origin_locked` defaults to `true`.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `OIDC_ISSUER` | required | Issuer URL; discovery at `/.well-known/openid-configuration` |
+| `OIDC_CLIENT_ID` | required | Client id |
+| `OIDC_CLIENT_SECRET` (`_FILE`, `_BASE64`) | unset | Confidential client secret |
+| `OIDC_REDIRECT_URL` | `<PUBLIC_ORIGIN>/auth/callback` | Registered callback |
+| `OIDC_SCOPES` | `openid profile email` | Space- or comma-separated |
+| `OIDC_CA_FILE` | unset | Extra PEM root for a private issuer |
+| `OIDC_CLAIMS_PRESET` | `generic` | `generic` (`roles`), `keycloak` (`realm_access.roles`), `keycloak-client` (`resource_access[<client_id>].roles`) |
+| `OIDC_ROLES_CLAIM` | preset | Dotted / indexed path to the roles claim |
+| `OIDC_ROLE_OWNER`, `OIDC_ROLE_ADMIN`, `OIDC_ROLE_USER` | `owner`, `admin`, empty | Claim values per role; empty `USER` = every member is a user |
+| `OIDC_ROLE_REQUIRED` | empty | Values at least one of which must be present, else 403 `not_a_member` |
+| `OIDC_SILENT_REAUTH` | `true` | Try `prompt=none` when a session's refresh fails |
+| `OIDC_ORIGIN_LOCKED` | feature default | Set `false` only in tests |
+| `OIDC_LEEWAY_SECS` | `60` | Clock skew, capped at 300 |
+| `OIDC_AUTHORIZATION_URL`, `OIDC_TOKEN_URL`, `OIDC_JWKS_URL`, `OIDC_END_SESSION_URL`, `OIDC_USERINFO_URL` | unset | Skip discovery; the first three together |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_oidc::{OidcConfig, OidcProvider};
+use mbr_testkit::{Clock, SystemClock};
+use url::Url;
+
+async fn provider(lookup: &impl mbr_config::Lookup, public_origin: &Url) -> Result<OidcProvider, mbr_auth_oidc::OidcError> {
+    let cfg = OidcConfig::from_env(lookup, public_origin)?;
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    OidcProvider::discover(cfg, clock).await
+}
+// let auth = AuthState::builder(public_origin).provider(provider).store(store).finish()?;
+```
+Builder form: `OidcConfig::builder(issuer, "client").client_secret(secret).redirect_url(url).claims(ClaimsConfig::keycloak()).finish()?`; `.manual_endpoints(authorization, token, jwks)` skips discovery.
+
+### Test adapter
+`mbr_auth_testkit::wiremock_issuer::start(&fake)` (feature `wiremock`) serves discovery, JWKS, authorize, token, userinfo and logout for a `FakeProvider`; `provider_conformance!(oidc, factory)` runs the provider contract against it, `tests/forgery.rs` runs every `Forgery` through `OidcProvider::verifier()`. For route tests skip HTTP entirely and pass the `FakeProvider` itself as the provider.
+
+
+## mbr-auth-passkeys (0.1.0)
+
+### Purpose
+WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports: `Ceremonies::{register_start, register_finish, login_start, login_finish, list, rename, delete, regenerate_recovery_codes, consume_recovery_code}` with user verification **required**, resident keys required, sign-counter regression → `credential_cloned` flag, challenges with a 5 min TTL in a `ChallengeStore`, the last credential undeletable, and ten single-use recovery codes stored hashed. `PasskeyConfig::from_env` reads the `PASSKEY_*` table; `mbr-auth-axum` (feature `passkeys`) exposes the ceremonies as routes.
+
+### When not to use
+- Do not use as the only factor when the deployment has no account-recovery story; recovery codes are generated at first registration and must be shown once.
+- Do not call `webauthn-rs` directly beside it; the `Ceremonies` type owns the challenge, store and counter rules the conformance suite checks.
+- Do not set `rp_id` to a public suffix or a different registrable domain from `rp_origin`; the builder rejects it.
+- Do not reach for `danger_user_verification_preferred` for convenience; see Environment.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `PASSKEY_RP_ID` | host of `PUBLIC_ORIGIN` | Relying-party id; must be the origin host or a registrable parent |
+| `PASSKEY_RP_NAME` | host of `PUBLIC_ORIGIN` | Name shown by the authenticator |
+| `PASSKEY_CHALLENGE_TTL_SECS` | `300` | Lifetime of start→finish challenges |
+| `PASSKEY_DANGER_UV_PREFERRED` | `false` | Downgrades user verification from `required` to `preferred`: a stolen passkey on an unlocked security key signs in without PIN or biometric. Only for kiosks that cannot verify users. |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_core::MemoryAuthStore;
+use mbr_auth_passkeys::{Ceremonies, PasskeyConfig};
+use mbr_testkit::{Clock, OsRandom, SystemClock};
+use url::Url;
+
+fn ceremonies(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<Ceremonies, mbr_auth_passkeys::PasskeyError> {
+    let cfg = PasskeyConfig::from_env(lookup, origin)?;     // or PasskeyConfig::builder(origin).rp_name("Fathom").finish()?
+    let store = Arc::new(MemoryAuthStore::new());            // PasskeyStore + ChallengeStore + RecoveryCodeStore
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    Ok(Ceremonies::new(cfg, store, clock, Arc::new(OsRandom)))
+}
+// axum: AuthState::builder(origin).provider(p).store_with_passkeys(store).passkeys(cfg).finish()?
+// then POST /auth/passkeys/register/start → navigator.credentials.create(options) → .../finish
+```
+`RegistrationOutcome` carries the fresh `RecoveryCodes` on a user's first credential only; `LoginOutcome` is the `Identity` to issue a session for; `login_start(true)` returns conditional-UI options for autofill.
+
+### Test adapter
+`mbr_auth_testkit::SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(7))` (feature `passkeys`) is a software P-256 authenticator: `register(&rp_origin, &creation_challenge)` / `authenticate(&rp_origin, &request_challenge)` answer the ceremonies, `clone_authenticator()` replays a cloned counter, and the options `user_verification: false` / `counter: false` produce an unverified assertion or a counter-less key. `passkey_store_conformance!(name, factory)` checks any `PasskeyStore` + `RecoveryCodeStore`; `tests/ceremonies.rs` is the reference for the clone and last-credential rules.
+
+
+## mbr-auth-store-postgres (0.1.0)
+
+### Purpose
+PostgreSQL implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations (`auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys`, `auth_recovery_codes`), `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
+
+### When not to use
+- Do not use for a single-binary desktop or edge deployment; `mbr-auth-store-sqlite` needs no server.
+- Do not share the pool's role with application tables that need stricter grants; `OWNER_DATABASE_URL` runs the migrations, `DATABASE_URL` runs the queries.
+- Do not run `migrate_from_fathom_keel` from a service that is not fathom; it expects keel's `users` and `sessions` tables.
+
+### Features
+- `integration`: `testing::{container, fresh_config, fresh_store}` over testcontainers (Postgres 17) and the Dockerised conformance tests (`cargo test -p mbr-auth-store-postgres --features integration`).
+
+### Environment
+Read through `mbr_config::DatabaseConfig` (`DatabaseArgs`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` (`_FILE`, `_BASE64`) | required | `postgres://` DSN for queries |
+| `OWNER_DATABASE_URL` (`_FILE`, `_BASE64`) | unset | DSN with DDL rights; migrations run here when set |
+| `DATABASE_APP_ROLE` | unset | `SET ROLE` after connecting |
+| `DATABASE_MAX_CONNECTIONS`, `DATABASE_ACQUIRE_TIMEOUT`, … | mbr-config defaults | Pool bounds |
+
+### Wiring example
+```rust
+use mbr_auth_axum::AuthState;
+use mbr_auth_store_postgres::PgAuthStore;
+use mbr_config::types::DatabaseConfig;
+use url::Url;
+
+async fn auth(cfg: &DatabaseConfig, origin: Url, provider: impl mbr_auth_core::IdentityProvider)
+    -> Result<AuthState, Box<dyn std::error::Error>> {
+    let store = PgAuthStore::connect(cfg).await?;      // runs ./migrations (owner URL if set)
+    // store.migrate_from_fathom_keel().await?;        // fathom only, idempotent
+    Ok(AuthState::builder(origin)
+        .provider(provider)
+        .store_with_passkeys(store.clone())           // sessions, users, challenges, passkeys, recovery
+        .finish()?)
+}
+// store.check() is an mbr-health check; register it as hard.
+```
+`connect_skip_migrations` when a migration job owns the schema; `MIGRATOR` is the embedded `sqlx::migrate!` for `sqlx migrate run`-style tooling; `FATHOM_KEEL_COMPAT_SQL` is the compat script as text.
+
+### Test adapter
+With `--features integration`, `testing::fresh_store()` returns a store on a fresh database in a shared Postgres container; `tests/conformance.rs` invokes `session_store_conformance!` and `passkey_store_conformance!` against it and `tests/keel_compat.rs` exercises the compat migration. Without Docker, test your code against `MemoryAuthStore` or `SqliteAuthStore::connect_memory()`; the port contracts are identical.
+
+
+## mbr-auth-store-sqlite (0.1.0)
+
+### Purpose
+SQLite implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check. Same schema shape and conformance suite as the Postgres store.
+
+### When not to use
+- Do not use behind more than one replica or on a network filesystem; SQLite is single-writer and file-local. Use `mbr-auth-store-postgres`.
+- Do not rely on `connect_memory()` outside tests; the database vanishes with the pool.
+- Do not open the same file from two processes with migrations racing; let one process own startup.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` (`_FILE`, `_BASE64`) | required | `sqlite://path/to/auth.db` or `sqlite::memory:` (via `mbr_config::DatabaseConfig`) |
+
+### Wiring example
+```rust
+use mbr_auth_axum::AuthState;
+use mbr_auth_store_sqlite::SqliteAuthStore;
+use mbr_config::types::DatabaseConfig;
+use url::Url;
+
+async fn auth(cfg: &DatabaseConfig, origin: Url, provider: impl mbr_auth_core::IdentityProvider)
+    -> Result<AuthState, Box<dyn std::error::Error>> {
+    let store = SqliteAuthStore::connect(cfg).await?;  // creates the file, runs ./migrations
+    Ok(AuthState::builder(origin)
+        .provider(provider)
+        .store_with_passkeys(store)
+        .finish()?)
+}
+```
+`connect_skip_migrations` when a tool owns the schema; `migrate()` to run them later; `MIGRATOR` for external tooling.
+
+### Test adapter
+`SqliteAuthStore::connect_memory().await` and `connect_temp_file().await` (four connections, file removed on drop) back `tests/conformance.rs`: `session_store_conformance!(sqlite_memory, ..)`, `session_store_conformance!(sqlite_file, ..)`, `passkey_store_conformance!(sqlite_passkeys, ..)`. They run without Docker, so prefer them when a test needs a real SQL store.
+
+
+## mbr-auth-testkit (0.1.0)
+
+### Purpose
+Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` (an `IdentityProvider` + `JwksFetch` that mints real RS256/ES256 ID tokens for staged claims, stages refresh and error outcomes, rotates keys and forges invalid tokens), `ClaimsBuilder`, fixed `TestKey`s, `capture_spans`, and the macros `session_store_conformance!`, `passkey_store_conformance!`, `provider_conformance!` that any store or provider adapter must pass. Behind features: `SessionJar` (cookie-tracking in-process HTTP client), `SoftAuthenticator` (software passkey), `wiremock_issuer::start` and `start_oauth` (HTTP mocks shaped like an OIDC issuer, GitHub and Discord). Re-exports `mbr_testkit::*` (`FakeClock`, `SystemClock`, `Clock`).
+
+### When not to use
+- Do not ship it in a non-dev dependency; keys here are public fixtures.
+- Do not stand up Keycloak or Docker for provider or route tests; `FakeProvider` is the issuer. Docker is only for the Postgres store (`--features integration`).
+- Do not write your own store tests from scratch; invoke the conformance macro and add only adapter-specific cases.
+
+### Features
+- `wiremock`: `wiremock_issuer::start(&fake) -> MockIssuer`, `start_oauth(&fake, Flavor::{GitHub, Discord})`, `TokenRequest` inspection.
+- `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`.
+- `http`: `SessionJar` (`get`, `post_json`, `send` returning `http::Response<Bytes>`, cookies carried automatically, `csrf()` for the header; with `wiremock` also `login(app, &issuer, claims, "/auth/login")`).
+- `sqlite`, `postgres`: `DebugDump` impls so those stores can run `session_store_conformance!`.
+
+### Environment
+None.
+
+### Wiring example
+```rust
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+use std::sync::Arc;
+use mbr_auth_core::MemoryAuthStore;
+use mbr_auth_testkit::{ClaimsBuilder, FakeClock, FakeProvider, Forgery, SessionJar};
+use mbr_auth_testkit::{passkey_store_conformance, session_store_conformance};
+use url::Url;
+
+// Every store adapter: the whole port contract (hash-only storage, idle/absolute expiry, epochs, sweep …).
+session_store_conformance!(memory, async { MemoryAuthStore::new() });
+passkey_store_conformance!(memory_passkeys, async { MemoryAuthStore::new() });
+
+#[tokio::test]
+async fn login_then_me() {
+    let clock = Arc::new(FakeClock::new(std::time::SystemTime::now()));
+    let fake = FakeProvider::new(Url::parse("https://idp.test").unwrap(), clock.clone());
+    let auth = mbr_auth_axum::AuthState::builder(Url::parse("https://app.test").unwrap())
+        .provider(fake.clone()).in_memory().finish().unwrap();
+    let app = axum::Router::new().nest("/auth", mbr_auth_axum::routes(auth));
+
+    let mut jar = SessionJar::new();
+    let redirect = jar.get(&app, "/auth/login").await;                 // 303 to fake authorize URL
+    let state = /* read `state` from the Location header */ String::new();
+    fake.stage_code("code-1", ClaimsBuilder::new("alice").email("a@x.test").roles("roles", ["admin"]).build());
+    jar.get(&app, &format!("/auth/callback?code=code-1&state={state}")).await;
+    let me = jar.get(&app, "/auth/me").await;
+    assert_eq!(me.status(), 200);
+    let _bad = fake.forge(ClaimsBuilder::new("alice").build(), Forgery::AlgNone); // must be rejected
+    let _ = redirect;
+}
+```
+`provider_conformance!(name, |fake: &FakeProvider, clock: Arc<dyn Clock>| async move { build_provider(fake.clone(), clock).await })` runs the login/refresh/logout contract for a new `IdentityProvider` built over the fake issuer; `conformance::{claims_config(), staged_fake(clock), pending(..)}` are the fixtures it uses.
+
+### Test adapter
+This crate is the adapter. For HTTP-level tests of your own OIDC client use `wiremock_issuer::start(&fake)` and point `OidcConfig::builder(issuer.url(), ..)` at it; for GitHub/Discord use `start_oauth`. `capture_spans(|| …)` returns `Captured` events for asserting `auth.*` tracing without a subscriber of your own.
+
+
+## mbr-auth-webhooks (0.1.0)
+
+### Purpose
+Constant-time HMAC-SHA256 webhook verification: `Scheme::{GitHubSha256, ForgejoGitea, GenericHeader(name)}` name the signature and delivery-id headers, `Secrets::new(current).with_previous(old, valid_until)` accepts the old secret through a rotation window, `verify(scheme, headers, body, &secrets, now)` returns `WebhookError::{MissingSignature, MalformedSignature, SignatureMismatch}`, and `DeliveryDedupe` + `MemoryDedupe` (10 000 ids, 24 h) drop redeliveries. Nothing here logs a body, a signature or a secret.
+
+### When not to use
+- Do not use for OAuth, OIDC or bearer tokens; those are asymmetric and live in `mbr-auth-jwt`.
+- Do not compare signatures yourself with `==`; `verify` uses `mbr_auth_core::ct_eq`.
+- Do not keep `MemoryDedupe` as the only replay guard behind several replicas; implement `DeliveryDedupe` over Postgres or NATS KV so every replica shares the seen set.
+- Do not read the body as a string before verifying; the HMAC is over the raw bytes exactly as received.
+
+### Features
+None.
+
+### Environment
+None. Load secrets with `mbr_config::env::secret(lookup, "GITHUB_WEBHOOK_SECRET")` (supports `_FILE` / `_BASE64`) and hand them to `Secrets::new`.
+
+### Wiring example
+```rust
+use std::time::{Duration, SystemTime};
+use http::HeaderMap;
+use mbr_auth_webhooks::{MemoryDedupe, Scheme, Secrets, delivery_id, verify, DeliveryDedupe};
+use secrecy::SecretString;
+
+async fn on_delivery(headers: &HeaderMap, body: &[u8], secrets: &Secrets, dedupe: &MemoryDedupe) -> Result<bool, mbr_auth_webhooks::WebhookError> {
+    let now = SystemTime::now();
+    verify(&Scheme::GitHubSha256, headers, body, secrets, now)?;              // 401 on Err
+    if let Some(id) = delivery_id(&Scheme::GitHubSha256, headers) {
+        if dedupe.seen(id, now).await? { return Ok(false); }                  // redelivery: 202, skip
+    }
+    Ok(true)
+}
+
+fn rotate(new: SecretString, old: SecretString) -> Secrets {
+    Secrets::new(new).with_previous(old, SystemTime::now() + Duration::from_hours(1))
+}
+```
+In axum use `mbr_auth_axum::WebhookVerifyLayer::new(scheme, secrets).dedupe(MemoryDedupe::new())` (feature `webhooks`) and the `VerifiedWebhook { scheme, delivery_id, body }` extractor; `layer.rotate(secrets)` swaps secrets without a restart.
+
+### Test adapter
+Sign fixtures with `hmac::Hmac<sha2::Sha256>` over the body and put `sha256=<hex>` in the scheme's header; `tests/verify.rs` holds the GitHub, Forgejo and generic vectors plus the rotation-window table. `MemoryDedupe::with(capacity, ttl)` and an injected `now` make expiry deterministic.
+
+
 ## mbr-config (0.1.0)
 
 ### Purpose
@@ -128,6 +642,50 @@ Deep code converts causes with `.map_err(ApiError::internal)?`; the client sees 
 None needed: `ApiError::render()` returns a `Rendered { status, content_type, body, request_id }` you can assert on without HTTP. For end-to-end assertions use `mbr_testkit_http::{oneshot, get_json}` against the router and `mbr_testkit_http::capture_logs()` to prove the cause was logged once (`logs.assert_once(Level::ERROR, "disk on fire")`) and never rendered (`logs.assert_absent` is the inverse).
 
 
+## mbr-github-app (0.1.0)
+
+### Purpose
+GitHub App credentials for services that act as an app rather than a user: `GitHubAppConfig` (app id, RS256 private key as `SecretBox<Vec<u8>>`, API URL, optional default installation), `AppJwt::mint` (10 min app JWT, 60 s skew), and `InstallationTokens::token(installation_id)` which exchanges the JWT for an installation access token, caches it per installation, refreshes `REFRESH_MARGIN` (5 min) before expiry and single-flights concurrent refreshes. `GitHubAppError` codes: `invalid_config`, `upstream_rejected`, `upstream_unavailable`.
+
+### When not to use
+- Do not use for "Sign in with GitHub"; that is `mbr-auth-oauth`'s `GitHub` provider.
+- Do not use a personal access token where an app fits; installation tokens expire hourly and are scoped to the installation's repositories.
+- Do not mint one JWT per request; `InstallationTokens` is the cache, keep one per process in an `Arc`.
+- Do not log the token or pass it to another host; `token()` returns a `SecretString` and the client is pinned to `GITHUB_API_URL`.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `GITHUB_APP_ID` | required | Numeric app id (`iss`) |
+| `GITHUB_APP_PRIVATE_KEY` (`_FILE`, `_BASE64`) | required | PEM RSA key from the app settings page |
+| `GITHUB_APP_INSTALLATION_ID` | unset | Default installation for `default_token()` |
+| `GITHUB_API_URL` | `https://api.github.com` | GitHub Enterprise API base |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_github_app::{GitHubAppConfig, InstallationTokens};
+use mbr_testkit::{Clock, SystemClock};
+use secrecy::ExposeSecret;
+
+async fn list_repos(lookup: &impl mbr_config::Lookup) -> Result<(), mbr_github_app::GitHubAppError> {
+    let cfg = GitHubAppConfig::from_env(lookup)?;
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let tokens = Arc::new(InstallationTokens::new(cfg, clock)?);
+    let token = tokens.default_token().await?;               // or tokens.token(installation_id)
+    let _bearer = format!("Bearer {}", token.expose_secret()); // for octocrab / reqwest to GITHUB_API_URL
+    // On a 401 from GitHub: tokens.invalidate(installation_id) and retry once.
+    Ok(())
+}
+```
+
+### Test adapter
+`mbr_auth_testkit::github_app_test_key()` is a fixed RSA key; `InstallationTokens::with_client(cfg, clock, reqwest_client)` plus a `wiremock::MockServer` standing in for `GITHUB_API_URL` (`tests/installation.rs`) covers mint, cache hit, refresh at the margin, 401 → `upstream_rejected`, 503 → `upstream_unavailable`. `AppJwt::mint_once(&cfg, &clock)` produces a JWT to decode in assertions.
+
+
 ## mbr-health (0.1.0)
 
 ### Purpose
@@ -165,6 +723,52 @@ Implementing a check: `impl HealthCheck for PgHealth { fn name(&self) -> &str { 
 
 ### Test adapter
 `StaticCheck::new("db", Status::down("db unreachable"))` is a check with a fixed answer; `Readiness::flags(&["synced"])` flips at runtime via `set`. Every adapter's test suite calls `mbr_health::testkit::assert_check_contract(&check).await`, which asserts a stable non-empty name, resolution within 5 s, idempotence and `Status` round-tripping. Aggregation is tested without HTTP through `HealthChecks::run().await` (`report.overall`, `report.text()`, `report.json()`); use `.now_fn(|| fixed)` to pin the JSON `timestamp` and `#[tokio::test(start_paused = true)]` for timeouts.
+
+
+## mbr-k8s-auth (0.1.0)
+
+### Purpose
+Kubernetes-side credentials for services that run in a pod: `TokenCell` / `ServiceAccountToken` re-read the projected service-account token at `/var/run/secrets/kubernetes.io/serviceaccount/token` every 60 s without a restart (`bearer()` for `Authorization`), `ImpersonationLayer` adds `Impersonate-User` / `Impersonate-Group` headers to API-server requests from an `mbr-auth-core` `Identity` (`ImpersonationConfig { user_from, group_prefix, extra_groups }`) or fails closed when no identity is present, and `get_secret_key(lookup, "NAME")` loads a 32-byte key from `NAME` (hex) or `NAME_FILE` (raw or hex, mode must be 0600 or stricter).
+
+### When not to use
+- Do not use for user login or sessions; this crate holds the identity the service presents *to* Kubernetes, not the one users present to the service.
+- Do not read the SA token once at startup with `std::fs::read`; bound projected tokens rotate and the old one expires.
+- Do not grant the service's ServiceAccount broad RBAC and skip impersonation; the point of `ImpersonationLayer` is that the API server authorises the *user's* identity.
+- Do not depend on `kube` from here; the crate exposes a tower layer so any kube-rs version plugs in.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `<NAME>`, `<NAME>_FILE` | required by `get_secret_key` | 64 hex chars, or a file of raw 32 bytes / 64 hex chars; group/world access is refused |
+| `KUBERNETES_SERVICE_HOST` | set by the kubelet | Not read here; `kube::Config::infer()` uses it |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_auth_core::Identity;
+use mbr_k8s_auth::{ImpersonationConfig, ImpersonationLayer, ServiceAccountToken};
+use mbr_testkit::{Clock, SystemClock};
+
+fn k8s_for(identity: &Identity) -> Result<ImpersonationLayer, mbr_k8s_auth::K8sAuthError> {
+    let cfg = ImpersonationConfig { group_prefix: "mbr:".into(), ..Default::default() };
+    ImpersonationLayer::for_identity(&cfg, Some(identity))   // Impersonate-User: issuer#subject, Impersonate-Group: mbr:admin …
+}
+
+fn sa_token() -> Result<ServiceAccountToken, mbr_k8s_auth::K8sAuthError> {
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let token = ServiceAccountToken::projected(clock)?;       // Io{NotFound} outside a pod: token.is_missing()
+    let _header = token.bearer()?;                            // fresh value every call, re-read every 60 s
+    Ok(token)
+}
+// kube-rs: ClientBuilder::try_from(config)?.with_layer(&layer).build()
+```
+`ImpersonationLayer::fail_closed()` rejects every request that carries no `Impersonation` extension, so a missing identity never degrades to the controller's own permissions.
+
+### Test adapter
+`TokenCell::new(path, interval, FakeClock)` over a `tempfile` lets `tests/token_cell.rs` rewrite the file and advance the clock to prove the re-read; `secret_key_from_file` tests set modes with `std::os::unix::fs::PermissionsExt`. `ImpersonationLayer` is tested with `tower::service_fn` capturing the outgoing `http::Request` headers; no cluster is needed.
 
 
 ## mbr-metrics-text (0.1.0)
@@ -505,7 +1109,7 @@ This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `e
 ## example-service (0.1.0)
 
 ### Purpose
-Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ### When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -523,7 +1127,14 @@ None.
 | `APP_CONFIG` | unset | TOML settings file; must exist if set. |
 | `APP_*__*` | | Any `Settings` key, e.g. `APP_LISTEN__PORT=9000`, `APP_DRAIN_TIMEOUT_SECS=30`. |
 | `OTEL_*`, `APP_LOG`, `APP_LOG_FORMAT` | | Telemetry (`mbr-telemetry`). |
-| `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Optional database; see mbr-config. |
+| `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Auth session store: `postgres://` → `PgAuthStore`, `sqlite://path` → `SqliteAuthStore`, unset → in-memory (lost on restart). Migrations run at startup (`OWNER_DATABASE_URL` for Postgres DDL if the app role cannot). Registered as the hard health check `auth-store`. |
+| `OIDC_ISSUER` | unset | Turns OIDC login on. Discovery runs at startup; an unreachable issuer is exit 3. |
+| `PASSKEYS_ENABLED` | unset | `1`/`true` turns passkey registration and sign-in on (`/auth/passkeys/*`, `/auth/recovery*`). Without `OIDC_ISSUER` the service is passkey-only: `/auth/login` is 503 and 401 bodies point at `/auth/passkeys/login/start`. |
+| `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` or `PASSKEYS_ENABLED` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI, CSRF origin and the passkey relying-party origin. |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (`_FILE`), `OIDC_SCOPES`, ... | see mbr-auth-oidc | Client registration (`OidcConfig::from_env`). |
+| `BEARER_ISSUER`, `BEARER_JWKS_URL` | unset | Turns `/api/admin` on for machine clients: access tokens from this issuer (`JwksCache` over `ReqwestFetch`, keys fetched on first use) with the `admin` scope; 401 carries a `WWW-Authenticate` challenge, 403 `insufficient_scope` names the scope. Registered as the soft health check `auth-jwks`. |
+| `BEARER_RESOURCE` | `PUBLIC_ORIGIN` | Audience access tokens must carry; one of the two is required with `BEARER_ISSUER`. |
+| `PASSKEY_RP_ID`, `PASSKEY_RP_NAME`, `PASSKEY_CHALLENGE_TTL_SECS`, `PASSKEY_DANGER_UV_PREFERRED` | see mbr-auth-passkeys | Relying party (`PasskeyConfig::from_env`); defaults derive from `PUBLIC_ORIGIN`. |
 
 ### Wiring example
 ```rust
@@ -531,7 +1142,11 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
     let settings: Settings = loader.load()?;                          // defaults < APP_CONFIG < APP_* < flags
     let guard = mbr_telemetry::init(settings::telemetry_config(&settings.otel));
     let readiness = Readiness::flags(&["synced"]);
-    let mut router = Hardening::from_env()?.apply(example_service::api());
+    let (auth, store) = example_service::auth::from_env(&ProcessEnv, database.as_ref()).await?.unzip(); // None without OIDC_ISSUER/PASSKEYS_ENABLED
+    let api = auth.as_ref().map_or_else(example_service::api, |auth| {
+        example_service::auth::with_auth(example_service::api(), auth)  // /auth/*, CsrfLayer, /api/me
+    });
+    let mut router = Hardening::from_env()?.apply(api);               // hardening stays outermost
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
         router = router.fallback_service(site.into_service());
     }
@@ -542,6 +1157,10 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
         .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))
         .health(HealthRoutes::new(example_service::checks(readiness)))
         .telemetry(guard);
+    let opts = match &auth {                                          // stop the session sweeper
+        Some(auth) => { let auth = auth.clone(); opts.on_shutdown(move || auth.shutdown()) }
+        None => opts,
+    };
     match settings.tls {
         None => serve_with(listener, router, shutdown_signal(), opts).await?,
         Some(tls) => {
@@ -554,5 +1173,5 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 ```
 
 ### Test adapter
-None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
+None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
 
