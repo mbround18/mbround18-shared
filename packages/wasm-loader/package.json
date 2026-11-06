@@ -1,0 +1,27 @@
+{
+  "name": "@mbround18/wasm-loader",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vite-plugin-wasm": "^3.6.0"
+  },
+  "peerDependencies": {
+    "vite": "^8.3.6"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6"
+  }
+}

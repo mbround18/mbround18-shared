@@ -11,3 +11,8 @@
 *.tsbuildinfo
 /test-results
 /playwright-report
+apps/example-web/dist
+apps/example-web/test-results
+apps/example-web/playwright-report
+packages/*/coverage
+**/pkg/

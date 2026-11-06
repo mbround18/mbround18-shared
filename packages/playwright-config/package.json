@@ -1,0 +1,27 @@
+{
+  "name": "@mbround18/playwright-config",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.9"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.65.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@mbround18/vite-config",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "vite": "^8.3.6",
+    "@vitejs/plugin-react": "^6.2.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6",
+    "@vitejs/plugin-react": "^6.2.1"
+  }
+}

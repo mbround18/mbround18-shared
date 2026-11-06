@@ -1,0 +1,36 @@
+{
+  "name": "@mbround18/api-client",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "graphql": "^17.1.0",
+    "@graphql-typed-document-node/core": "^3.2.0",
+    "@mbround18/contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "urql": "^5.0.4",
+    "@urql/core": "^6.0.3",
+    "@urql/exchange-graphcache": "^9.0.2",
+    "wonka": "^6.3.6"
+  },
+  "devDependencies": {
+    "urql": "^5.0.4",
+    "@urql/core": "^6.0.3",
+    "@urql/exchange-graphcache": "^9.0.2",
+    "wonka": "^6.3.6",
+    "react": "^19.3.1"
+  }
+}

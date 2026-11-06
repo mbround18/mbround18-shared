@@ -2,11 +2,23 @@
   "name": "mbround18-shared",
   "private": true,
   "packageManager": "pnpm@12.4.2",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "check": "pnpm -r --if-present run check",
     "lint": "pnpm -r --if-present run lint",
     "test": "pnpm -r --if-present run test",
-    "build": "pnpm -r --if-present run build"
+    "build": "pnpm -r --if-present run build",
+    "codegen": "pnpm --filter @mbround18/contracts codegen && pnpm --filter @mbround18/contracts contract-hash",
+    "e2e": "pnpm --filter @mbround18/example-web build && pnpm --filter @mbround18/example-web exec playwright test"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0",
+    "eslint": "^10.14.0",
+    "typescript-eslint": "^8.72.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24"
   }
 }
