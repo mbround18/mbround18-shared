@@ -3542,6 +3542,7 @@ dependencies = [
  "mbr-health",
  "mbr-store-testkit",
  "mbr-testkit",
+ "mbr-testkit-http",
  "redis",
  "secrecy",
  "serde",

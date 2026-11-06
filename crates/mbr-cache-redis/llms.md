@@ -8,7 +8,7 @@ Cache port plus Redis adapter. `KeyNamespace::new(service)` makes every physical
 - Do not hold a `LockGuard` across an `await` longer than its TTL; release it explicitly and check the `bool` (false means the lock had already expired and someone else may hold it).
 
 ## Features
-- `redis`: `RedisCache` over one `redis::aio::ConnectionManager` (TLS required outside loopback, degraded health on reconnect).
+- `redis`: `RedisCache`/`RedisCacheBuilder`/`RedisConfig` over one `redis::aio::ConnectionManager` (TLS required outside loopback, `SET NX EX` locks, `LPUSH`/`BRPOP` queues, `HealthCheck` named `redis`), plus `classify` for `redis::RedisError`.
 - `mem`: `MemoryCache<C: Clock>` with the same semantics for tests and local development.
 - `errors`: `From<CacheError> for mbr_errors::ApiError`.
 - `integration`: Testcontainers-backed Redis tests (run with `make test-integration`).
@@ -18,15 +18,18 @@ Cache port plus Redis adapter. `KeyNamespace::new(service)` makes every physical
 |---|---|---|
 | `REDIS_URL` | required by the `redis` adapter | `rediss://` or loopback `redis://`; read through `mbr-config` as a secret |
 | `REDIS_DANGER_PLAINTEXT` | `false` | Allow `redis://` to a non-loopback host |
+| `REDIS_DEGRADE_ON_ERROR` | `false` | `get`/`set`/`delete` log a warning and answer `None`/`()`/`false` on transport errors instead of `Unavailable`; locks and queues never degrade |
 
 ## Wiring example
 ```rust
 use std::time::Duration;
-use mbr_cache_redis::{Cache, MemoryCache};
-use mbr_testkit::SystemClock;
+use mbr_cache_redis::{Cache, RedisCache, RedisConfig};
 
 async fn demo() -> mbr_cache_redis::Result<()> {
-    let cache = MemoryCache::new("billing", SystemClock)?;          // RedisCache::connect(&cfg).await? in production
+    let cache = RedisCache::builder("billing")                       // keys: billing:<area>:<id>
+        .degrade_on_error(true)                                      // misses instead of errors while Redis is away
+        .connect(RedisConfig::from_env()?)                           // REDIS_URL, rediss:// off loopback
+        .await?;                                                     // register `cache.clone()` as a *soft* health check
     let ttl = Duration::from_secs(60);
     let plan: String = cache
         .get_or_compute("plan", "customer-42", ttl, || async { Ok::<_, mbr_cache_redis::CacheError>("pro".to_owned()) })
@@ -44,4 +47,4 @@ async fn demo() -> mbr_cache_redis::Result<()> {
 ```
 
 ## Test adapter
-`MemoryCache::new(service, FakeClock)` (feature `mem`) expires values and locks against the fake clock and exposes `raw`/`set_raw`/`lock_held` to plant poisoned values or inspect locks. `mbr_store_testkit::cache_conformance!(|| async { (cache, clock) })` runs 11 rows: round-trip, miss, TTL, delete, single-flight under 10 tasks, error propagation releasing the lock, exclusive locks, compare-and-delete release, FIFO queue with timeout, poisoned value, key validation.
+`MemoryCache::new(service, FakeClock)` (feature `mem`; `MemoryCache::new("billing", SystemClock)` also serves single-replica development) expires values and locks against the fake clock and exposes `raw`/`set_raw`/`lock_held` to plant poisoned values or inspect locks. `mbr_store_testkit::cache_conformance!(|| async { (cache, clock) })` runs 11 rows: round-trip, miss, TTL, delete, single-flight under 10 tasks, error propagation releasing the lock, exclusive locks, compare-and-delete release, FIFO queue with timeout, poisoned value, key validation. Against a real server, `mbr_store_testkit::containers::redis()` (feature `integration`) starts Redis 7 and `RedisCache::builder("t-1").connect(RedisConfig::new(redis.url.clone()))` runs the same rows; give every factory call its own service name so concurrent tests do not share keys.

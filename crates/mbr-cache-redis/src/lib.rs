@@ -7,6 +7,8 @@ mod core;
 mod error;
 #[cfg(feature = "mem")]
 mod mem;
+#[cfg(feature = "redis")]
+pub mod redis;
 
 pub use core::{
     COMPUTE_LOCK_TTL, COMPUTE_POLL, Cache, KeyNamespace, LockBackend, LockGuard, MAX_ID_BYTES,
@@ -15,3 +17,5 @@ pub use core::{
 pub use error::{BoxError, CacheError, Result};
 #[cfg(feature = "mem")]
 pub use mem::MemoryCache;
+#[cfg(feature = "redis")]
+pub use redis::{DEFAULT_RESPONSE_TIMEOUT, RedisCache, RedisCacheBuilder, RedisConfig, classify};

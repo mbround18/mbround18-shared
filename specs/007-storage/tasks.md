@@ -156,14 +156,14 @@
 
 ### Tests for User Story 5 (Redis)
 
-- [ ] T062 [P] [US5] Write `crates/mbr-cache-redis/tests/redis_integration.rs` (features `integration`, `redis`; `#[ignore]`): `cache_conformance!(.., ignore)`; `one_connection_manager_per_process` (`CLIENT LIST` count before/after creating one cache and cloning it 5 times); `degraded_health_and_get_none_when_down` (pause container via `testcontainers` `pause`/`stop`); `rediss_required_for_non_loopback` (URL `redis://cache.internal:6379` → `Config` without connecting); `stale_lock_guard_cannot_delete_newer_lock`
-- [ ] T063 [P] [US5] Write `crates/mbr-cache-redis/tests/classify.rs`: `RedisError` kinds → `CacheError` per `contracts/error-classification.md`, including `is_retryable()` and `ApiError` status
+- [x] T062 [P] [US5] Write `crates/mbr-cache-redis/tests/redis_integration.rs` (features `integration`, `redis`; `#[ignore]`): `cache_conformance!(.., ignore)`; `one_connection_manager_per_process` (`CLIENT LIST` count before/after creating one cache and cloning it 5 times); `degraded_health_and_get_none_when_down` (pause container via `testcontainers` `pause`/`stop`); `rediss_required_for_non_loopback` (URL `redis://cache.internal:6379` → `Config` without connecting); `stale_lock_guard_cannot_delete_newer_lock`
+- [x] T063 [P] [US5] Write `crates/mbr-cache-redis/tests/classify.rs`: `RedisError` kinds → `CacheError` per `contracts/error-classification.md`, including `is_retryable()` and `ApiError` status
 
 ### Implementation for User Story 5 (Redis)
 
-- [ ] T064 [US5] Implement `crates/mbr-cache-redis/src/redis/mod.rs` (`RedisConfig` from `REDIS_URL[_FILE|_BASE64]` via `mbr-config`, TLS rule, `RedisCacheBuilder`, `RedisCache` with one `ConnectionManager` + a dedicated blocking connection for `BRPOP`, `Cache` impl, `degrade_on_error`, spans), `src/redis/scripts.rs` (compare-and-delete `Script`), `src/redis/health.rs` (`PING` 1 s → `Up`/`Degraded`); classify fn passes T063
-- [ ] T065 [US5] Run T062 against the container, fix until green
-- [ ] T066 [US5] Write `crates/mbr-cache-redis/README.md` + `llms.md` (features `redis`, `mem`, `errors`; env `REDIS_URL`; "register as soft health check"; viki migration note: replace per-request `Client::open`)
+- [x] T064 [US5] Implement `crates/mbr-cache-redis/src/redis/mod.rs` (`RedisConfig` from `REDIS_URL[_FILE|_BASE64]` via `mbr-config`, TLS rule, `RedisCacheBuilder`, `RedisCache` with one `ConnectionManager` + a dedicated blocking connection for `BRPOP`, `Cache` impl, `degrade_on_error`, spans), `src/redis/scripts.rs` (compare-and-delete `Script`), `src/redis/health.rs` (`PING` 1 s → `Up`/`Degraded`); classify fn passes T063
+- [x] T065 [US5] Run T062 against the container, fix until green
+- [x] T066 [US5] Write `crates/mbr-cache-redis/README.md` + `llms.md` (features `redis`, `mem`, `errors`; env `REDIS_URL`; "register as soft health check"; viki migration note: replace per-request `Client::open`)
 
 ---
 

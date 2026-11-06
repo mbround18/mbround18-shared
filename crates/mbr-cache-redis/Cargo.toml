@@ -42,7 +42,8 @@ url = { workspace = true }
 
 [dev-dependencies]
 mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0" }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]
