@@ -12,27 +12,26 @@ categories = ["cryptography"]
 
 [features]
 default = []
-## Decrypt the pre-MS1 finops, fathom and viki formats during migration.
+## Read-only decryptors for the pre-MS1 finops (`0x01||nonce||ct`) and fathom (`KS1`) formats.
 legacy = []
-## `seal_unbound` / `open_unbound` for values that have no row binding (discouraged).
+## `Legacy::viki_v1` / `Sealer::open_viki_v1`: the viki `v1:<b64>:<b64>` format with no AAD (migration only).
 unbound-aad = []
-## `FakeKeyring` and deterministic nonces for tests.
-testkit = []
 
 [dependencies]
 base64 = { workspace = true }
-chacha20poly1305 = { workspace = true }
+chacha20poly1305 = { workspace = true, features = ["zeroize"] }
 hex = { workspace = true }
 mbr-config = { path = "../mbr-config", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
-secrecy = { workspace = true }
-serde = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0" }
+serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 tempfile = { workspace = true }
 
 [package.metadata.docs.rs]

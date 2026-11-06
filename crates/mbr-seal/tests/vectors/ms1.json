@@ -1,0 +1,113 @@
+[
+  {
+    "name": "empty",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": null,
+      "schema_version": 1
+    },
+    "key_version": 1,
+    "plaintext_hex": "",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55bcb65e5e1abd6d0f78b1c1d9f069d8258ade5abea069bb41a7975378db740e206b717e602f2534b923382122846870c0f55d06f5eec5ccdd"
+  },
+  {
+    "name": "one-byte",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": null,
+      "schema_version": 1
+    },
+    "key_version": 1,
+    "plaintext_hex": "41",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55bcb65e5e1abd6d0f78b1c1d9f069d8258ade5abea069bb41a7975378db740e206b717e602f2534b9d5b02a5dc3b7dbfb62070e28b191f1c55f"
+  },
+  {
+    "name": "tenant",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": "acme",
+      "schema_version": 1
+    },
+    "key_version": 1,
+    "plaintext_hex": "68656c6c6f2c2074656e616e74",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55c874f096b6b9508aae27275de5268fdd8ade5abea069bb41a7975378db740e206b717e602f2534b9fcd939abd7d9f5a478a78ba0e306604a243011f852c0fa91dec2f47c0f"
+  },
+  {
+    "name": "tenant-empty",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": "",
+      "schema_version": 1
+    },
+    "key_version": 1,
+    "plaintext_hex": "68656c6c6f2c2074656e616e74",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c553623ae9f1c98067c2ef65440949c027b8ade5abea069bb41a7975378db740e206b717e602f2534b9fcd939abd7d9f5a478a78ba0e355cfea84a2af7fb8af3d4d4577b087bb"
+  },
+  {
+    "name": "schema-0",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": null,
+      "schema_version": 0
+    },
+    "key_version": 1,
+    "plaintext_hex": "7a65726f",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55fd1334e6ee8dd6d5d6cabb067283c9948ade5abea069bb41a7975378db740e206b717e602f2534b9eed927a850d10661ab35a0bc50ff1ba1ed818835"
+  },
+  {
+    "name": "schema-max",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": null,
+      "schema_version": 4294967295
+    },
+    "key_version": 1,
+    "plaintext_hex": "6d6178",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55f9a6a7792d181f673dedbbfdb33694818ade5abea069bb41a7975378db740e206b717e602f2534b9f9dd2dfbbc071746d65d7698648ff2c16a4c08"
+  },
+  {
+    "name": "key-65535",
+    "binding": {
+      "table": "users",
+      "id": "1",
+      "tenant": null,
+      "schema_version": 1
+    },
+    "key_version": 65535,
+    "plaintext_hex": "6c6173742076657273696f6e",
+    "blob_hex": "4d5331ffffb621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c55dd7f8a3639d15e0fffce2638ad1b8d338ade5abea069bb41a7975378db740e206b717e602f2534b9f8dd26b39883b0a26ea085a07d7bd7f13eba25a0bc183b971b1aec8b"
+  },
+  {
+    "name": "utf8-fields",
+    "binding": {
+      "table": "ünïcödé",
+      "id": "ид-1",
+      "tenant": "租户",
+      "schema_version": 2
+    },
+    "key_version": 1,
+    "plaintext_hex": "75746638",
+    "blob_hex": "4d53310001b621629ead61c245e06bb0bc4f577df3d2f49798ab0deb2c2cfc84628fc4b49a6b8415cfad66017cb1c9eb1f9bff1ba483ff734fcb229c557882812a372a8efcc886b6f1f9699f338ade5abea069bb41a7975378db740e206b717e602f2534b9e1c833ffc16d316a9b92173b6701a09cd376e8a1"
+  },
+  {
+    "name": "one-mib",
+    "binding": {
+      "table": "blobs",
+      "id": "big",
+      "tenant": null,
+      "schema_version": 1
+    },
+    "key_version": 1,
+    "plaintext_fill": {
+      "byte": 165,
+      "len": 1048576
+    },
+    "blob_sha256": "d4823847cc00fb8f2a90a7e8b60860ca3471214bb449e049f0a92588eb516e98"
+  }
+]

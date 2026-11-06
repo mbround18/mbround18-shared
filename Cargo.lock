@@ -1035,6 +1035,7 @@ dependencies = [
  "cipher",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -1047,6 +1048,7 @@ dependencies = [
  "chacha20",
  "cipher",
  "poly1305",
+ "zeroize",
 ]
 
 [[package]]
@@ -1988,6 +1990,7 @@ dependencies = [
  "mbr-config",
  "mbr-errors",
  "mbr-health",
+ "mbr-seal",
  "mbr-server",
  "mbr-server-layers",
  "mbr-spa",
@@ -3664,9 +3667,10 @@ dependencies = [
  "hex",
  "mbr-config",
  "mbr-testkit",
- "secrecy",
+ "mbr-testkit-http",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",

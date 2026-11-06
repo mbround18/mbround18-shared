@@ -43,6 +43,49 @@ async fn open_blobs(
         .map_err(|e| StartError::dependency(format!("blob dir {}", dir.display()), e))
 }
 
+/// `--master-key-file` / `MASTER_KEY_FILE`: build the `Sealer` and prove it with one round trip
+/// on a demo binding, so a wrong or unreadable key fails startup instead of the first write.
+fn open_sealer(path: Option<&std::path::Path>) -> Result<Option<mbr_seal::Sealer>, StartError> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let key = mbr_seal::MasterKey::from_file(path, false).map_err(StartError::other)?;
+    let sealer = mbr_seal::Sealer::builder(mbr_seal::KeyRing::new(1, key)).build();
+    let binding = mbr_seal::RecordBinding {
+        table: "startup_self_test",
+        id: "0",
+        tenant: None,
+        schema_version: 1,
+    };
+    let blob = sealer
+        .seal(&binding, b"self-test")
+        .map_err(StartError::other)?;
+    let back = sealer.open(&binding, &blob).map_err(StartError::other)?;
+    if back.as_slice() != b"self-test" {
+        return Err(StartError::other(mbr_seal::SealError::Tampered));
+    }
+    Ok(Some(sealer))
+}
+
+const fn database_label(has_pg: bool, configured: bool) -> &'static str {
+    if has_pg {
+        "postgres"
+    } else if configured {
+        "configured"
+    } else {
+        "none"
+    }
+}
+
+fn auth_label(auth: Option<&mbr_auth_axum::AuthState>) -> &'static str {
+    match auth {
+        Some(a) if a.provider.is_some() && a.has_passkeys() => "oidc+passkeys",
+        Some(a) if a.has_passkeys() => "passkeys",
+        Some(_) => "oidc",
+        None => "off",
+    }
+}
+
 async fn run(cli: Cli, loader: Loader) -> StartResult {
     let settings: Settings = loader.load()?;
     // Telemetry never blocks startup: a bad or unreachable collector degrades to console logs.
@@ -78,6 +121,8 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     };
     // `--blob-dir` / `BLOB_DIR`: an `FsBlobStore` (0700/0600, atomic writes) as a hard check.
     let blobs = open_blobs(cli.blob_dir.as_deref()).await?;
+    // `--master-key-file` / `MASTER_KEY_FILE`: a `Sealer` for column encryption, self-tested.
+    let sealer = open_sealer(cli.master_key_file.as_deref())?;
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
@@ -92,27 +137,20 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .map_err(|e| StartError::dependency("listener address", e))?;
     // `database` is the auth store's URL; `db` is the application store (Postgres only).
     println!(
-        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {}, seal {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
-        if db.is_some() {
-            "postgres"
-        } else if database.is_some() {
-            "configured"
-        } else {
-            "none"
-        },
-        match &auth {
-            Some(a) if a.provider.is_some() && a.has_passkeys() => "oidc+passkeys",
-            Some(a) if a.has_passkeys() => "passkeys",
-            Some(_) => "oidc",
-            None => "off",
-        },
+        database_label(db.is_some(), database.is_some()),
+        auth_label(auth.as_ref()),
         store
             .as_ref()
             .map_or("none", example_service::auth::AuthStore::kind),
         if bearer.is_some() { "on" } else { "off" },
+        sealer.as_ref().map_or_else(
+            || "off".to_owned(),
+            |s| format!("v{}", s.ring().primary_version())
+        ),
     );
 
     // The auth store is a hard check: a service that cannot read sessions is not ready.

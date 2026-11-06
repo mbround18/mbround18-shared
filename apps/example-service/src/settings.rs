@@ -27,6 +27,11 @@ pub(crate) struct Cli {
     #[arg(long, env = "BLOB_DIR", value_name = "DIR")]
     #[serde(skip)]
     pub(crate) blob_dir: Option<std::path::PathBuf>,
+    /// File holding the 32-byte master key for `mbr-seal` (mode 0600 or stricter); unset
+    /// disables sealing.
+    #[arg(long, env = "MASTER_KEY_FILE", value_name = "FILE")]
+    #[serde(skip)]
+    pub(crate) master_key_file: Option<std::path::PathBuf>,
     #[command(subcommand)]
     #[serde(skip)]
     pub(crate) command: Option<Command>,
