@@ -24,6 +24,8 @@ integration = []
 [dependencies]
 arc-swap = { workspace = true }
 async-nats = { workspace = true }
+# Already in the tree through async-nats; used only to install `ring` as the process provider.
+rustls = { workspace = true }
 bytes = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true, optional = true }

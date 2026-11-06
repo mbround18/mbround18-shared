@@ -3677,6 +3677,7 @@ dependencies = [
  "nkeys",
  "opentelemetry",
  "opentelemetry_sdk",
+ "rustls",
  "secrecy",
  "serde",
  "serde_json",

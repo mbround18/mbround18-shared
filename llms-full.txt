@@ -843,6 +843,196 @@ Deep code converts causes with `.map_err(ApiError::internal)?`; the client sees 
 None needed: `ApiError::render()` returns a `Rendered { status, content_type, body, request_id }` you can assert on without HTTP. For end-to-end assertions use `mbr_testkit_http::{oneshot, get_json}` against the router and `mbr_testkit_http::capture_logs()` to prove the cause was logged once (`logs.assert_once(Level::ERROR, "disk on fire")`) and never rendered (`logs.assert_absent` is the inverse).
 
 
+## mbr-events-core (0.1.0)
+
+### Purpose
+Transport-agnostic events contract. `Event` (`SUBJECT`, `VERSION`) on your serde type; `Envelope<T>::new(&clock, payload)` fills `id` (UUID v7), `subject`, `occurred_at`, `correlation_id`, `schema_version`; `RawEnvelope` is the undecoded form and `Published { subject, headers, body, envelope }` the wire shape (`headers::{NATS_MSG_ID, CONTENT_TYPE, MBR_SCHEMA_VERSION, MBR_CORRELATION_ID, MBR_ERROR, MBR_ERROR_DETAIL, MBR_ATTEMPTS, MBR_ORIGINAL_SUBJECT, MBR_DEAD_LETTERED_AT, TRACEPARENT, TRACESTATE}`). Ports: `Publisher::{publish_raw, publish(&Envelope)}`, `Subscriber::subscribe_raw(SubscribeSpec)`, erased as `DynPublisher`/`DynBus` via `boxed_publisher`/`boxed_bus`. `ConsumerSpec::builder(stream, durable).filter/max_deliver/ack_wait/backoff/batch_size/expires/concurrency/dead_letter/drain_timeout/from_env/from_env_prefixed(prefix).finish()?` describes one durable consumer; `ConsumerLoop::builder().bus(b).spec(s).handler(h).readiness(r).clock(c).finish().run(shutdown)` runs it: decode → `Handler<T>` (`async fn(Envelope<T>, HandlerContext { attempt, stream_sequence, headers }) -> Result<Outcome, HandlerError>`; closures qualify) → `Outcome::{Ack, Retry(Option<Duration>), Term}` or `HandlerError::{Retry, Permanent}`; retries follow the attempt-indexed `Backoff`, exhausted or permanent failures are dead-lettered to `<subject>.dead` with `Mbr-*` headers, undecodable bodies dead-letter immediately, shutdown drains in-flight work within `drain_timeout`, and the readiness flag `consumer:<durable>` flips once the subscription is live. `EventsError::{Config, Serialize, Deserialize, Unavailable, Timeout, StreamConflict, Other}`.
+
+### When not to use
+- Do not use for request/reply; this is at-least-once pub/sub with durable consumers.
+- Do not depend on it for a broker; pick `mbr-events-nats` (or `Memory` for tests).
+- Do not build `Envelope` by hand or use `Utc::now()`; `Envelope::new` takes the injected `Clock`.
+- Do not rely on exactly-once delivery; `id` is the idempotency key your handler must honour (see the dedupe caveat in `docs/guides/events.md`).
+
+### Features
+- `mem`: `Memory::new(clock)` bus for tests and local development: records `published()`, `published_matching(subject)`, `acks()`, `dead_letters()`; redelivers only when told (`redeliver_all`, `redeliver_due`); `set_failing`/`fail_next` inject publish failures; late subscribers see earlier messages only with `SubscribeSpec::replay_from_start`.
+
+### Environment
+None read directly. `ConsumerSpec::from_env()` reads the `NATS_CONSUMER_*` overlay through `mbr_config::Lookup` (`MAX_DELIVER` 5, `ACK_WAIT` 30s, `BACKOFF` `1s,5s,30m,2m,10m`, `BATCH_SIZE` 32, `EXPIRES` 5s, `CONCURRENCY` 1, `DEAD_LETTER` true, `DRAIN_TIMEOUT` 5s); `from_env_prefixed("NATS_CONSUMER_MAILER")` scopes it per consumer. Full table: `specs/008-events/contracts/nats-config.md`.
+
+### Wiring example
+```rust
+#[derive(Serialize, Deserialize)]
+struct OrderPlaced { order_id: String, total_cents: u64 }
+impl Event for OrderPlaced { const SUBJECT: &'static str = "orders.placed"; }
+
+let readiness = Readiness::flags(&["consumer:mailer"]);
+let spec = ConsumerSpec::builder("ORDERS", "mailer").filter("orders.placed").max_deliver(5).from_env().finish()?;
+let worker = ConsumerLoop::builder()
+    .bus(bus.clone())                                         // anything implementing Publisher + Subscriber
+    .spec(spec)
+    .handler(|env: Envelope<OrderPlaced>, ctx: HandlerContext| async move {
+        if env.payload.total_cents == 0 { return Err(HandlerError::Permanent("zero total".into())); } // → orders.placed.dead
+        send_mail(&env.payload).await.map_err(|e| HandlerError::Retry(e.into()))?;                   // → nak with Backoff[ctx.attempt]
+        Ok(Outcome::Ack)
+    })
+    .readiness(readiness.clone())
+    .clock(clock.clone())
+    .finish();
+tokio::spawn(worker.run(shutdown.cancelled()));
+
+bus.publish(&Envelope::new(clock.as_ref(), OrderPlaced { order_id: "o-1".into(), total_cents: 1200 })).await?;
+```
+
+### Test adapter
+`Memory::new(FakeClock::epoch())` (feature `mem`): publish, run a `ConsumerLoop`, assert `bus.acks()`; `redeliver_all()` drives the retry path without sleeping; `dead_letters()` lists `<subject>.dead` publishes; `clear()` between cases. Conformance suites live in `mbr-events-testkit`.
+
+
+## mbr-events-nats (0.1.0)
+
+### Purpose
+NATS JetStream adapter for `mbr-events-core`. `NatsConfig::from_env()` (or `NatsArgs` with `clap`) reads `NATS_*`, requires exactly one credential family (`CredentialSpec::{Creds, NKey, Token, UserPass}`) and TLS unless `NATS_DANGER_PLAINTEXT`; `ConnectionManager::connect(&cfg)` opens one hardened `async_nats` client, tracks `ConnState` and implements `mbr_health::HealthCheck` named `nats` (`Up` only when connected). `NatsBus::{connect, connect_with_clock, from_manager}` implements `Publisher` (headers `Nats-Msg-Id` = envelope id, `Content-Type`, `Mbr-*`, `PubAck` within `request_timeout`) and `Subscriber` (durable pull consumers; a durable deleted on the server is recreated); `ensure_stream(&StreamSpec::new(name, subjects).max_age/retention/storage/replicas/description/without_dead_letter)` creates or widens a stream and returns `EventsError::StreamConflict { name, field }` for anything it will not change. `Bus::from_env(clock)` → `Bus::Nats` with `NATS_URL`, `Bus::Memory` otherwise where `NATS_ALLOW_INLINE_FALLBACK` permits (debug default), with `into_dyn()` for `Arc<dyn DynBus>`. KV: `Kv` trait (`create/get/put/update(rev)/delete(rev)/entries/watch_all`) implemented by `JetStreamKv` (`nats.kv(bucket)`, `nats.ensure_kv(bucket, max_age)`) and `MemoryKv`; `Lease::acquire(kv, key, ttl, clock)` gives one holder per key with `renew`/`release`, expiry judged from the stored `expires_at` by the caller's `Clock`; `Switches::watch(&kv)` keeps a live snapshot of boolean flags (`is_enabled`, `set`). Re-exports `async_nats` and the `ConsumerLoop*` types.
+
+### When not to use
+- Do not call `async_nats::connect(url)` yourself; you lose TLS enforcement, credential loading, state tracking, the health check and the drain bound.
+- Do not create streams from a consumer; one service owns each stream and calls `ensure_stream` at startup.
+- Do not set `NATS_DANGER_PLAINTEXT` outside tests and local Compose; `check-config` reports it.
+- Do not use `Lease` for sub-second contention or as a lock inside a request; it is a coarse leader/once-only guard with TTL semantics.
+- Do not treat `Switches` as authorisation; it is a feature switch, not a policy store.
+
+### Features
+- `clap`: `NatsArgs`, a flattenable `clap::Args` group over the `NATS_*` variables (secrets hidden from `--help` and `Debug`).
+- `mem`: `Bus::Memory` fallback and `MemoryKv` (re-exports `mbr-events-core/mem`).
+- `otel`: W3C `traceparent`/`tracestate` propagation on publish and receive via `tracing-opentelemetry`.
+- `integration`: Docker-backed tests (`make integration-events`); containers come from `mbr-events-testkit/integration`.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `NATS_URL` | unset | Comma-separated server URLs (`nats://`, `tls://`, `ws://`); userinfo in the URL is a `Config` error. Unset → `Memory` only when `NATS_ALLOW_INLINE_FALLBACK`. |
+| `NATS_CLIENT_NAME` | service name | `ConnectOptions::name` |
+| `NATS_CONNECT_TIMEOUT`, `NATS_REQUEST_TIMEOUT`, `NATS_DRAIN_TIMEOUT` | `5s`, `10s`, `5s` | humantime durations |
+| `NATS_ALLOW_INLINE_FALLBACK` | `true` debug / `false` release | `Bus::from_env` falls back to `Memory` with one warning |
+| `NATS_PROBE_ROUND_TRIP` | `false` | health check also performs a 2 s `flush()` |
+| `NATS_CREDS_FILE` \| `NATS_NKEY_SEED(_FILE)` \| `NATS_TOKEN(_FILE)` \| `NATS_USER`+`NATS_PASSWORD(_FILE)` | none | exactly one family; two set → `Config` at startup |
+| `NATS_DANGER_PLAINTEXT` | `false` | `false` → `require_tls(true)`; `true` → one `warn!` at connect |
+| `NATS_TLS_CA_FILE` | unset | extra root certificate (PEM) |
+| `NATS_TLS_CLIENT_CERT_FILE`, `NATS_TLS_CLIENT_KEY_FILE` | unset | mTLS; both or neither |
+| `NATS_TLS_FIRST` | `false` | `tls_first()` for `handshake_first` servers |
+| `NATS_CONSUMER_{MAX_DELIVER,ACK_WAIT,BACKOFF,BATCH_SIZE,EXPIRES,CONCURRENCY,DEAD_LETTER,DRAIN_TIMEOUT}` | `5`, `30s`, `1s,5s,30s,2m,10m`, `32`, `5s`, `1`, `true`, `5s` | `ConsumerSpec::from_env()` overlay; `from_env_prefixed` scopes per consumer |
+
+### Wiring example
+```rust
+let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+let bus = Bus::from_env(clock.clone()).await?;                // NATS_URL → NatsBus; unset in debug → Memory + warn
+if let Bus::Nats(nats) = &bus {
+    nats.ensure_stream(&StreamSpec::new("ORDERS", ["orders.>"]).max_age(Duration::from_secs(7 * 86_400))).await?;
+    checks = checks.hard("nats", nats.connection().clone());  // ConnectionManager: HealthCheck "nats"
+    let kv = nats.ensure_kv("LEASES", Duration::from_secs(120)).await?;
+    if let Some(mut lease) = Lease::acquire(kv.clone(), "nightly-reindex", Duration::from_secs(60), clock.clone()).await? {
+        reindex().await?; lease.renew().await?; lease.release().await?;
+    }
+}
+let publisher: Arc<dyn DynPublisher> = boxed_publisher(bus.clone());
+publisher.publish(&Envelope::new(clock.as_ref(), OrderPlaced { order_id: "o-1".into(), total_cents: 1200 })).await?;
+// consumers: ConsumerLoop::builder().bus(bus.clone())…  (see mbr-events-core)
+// shutdown: cancel consumers, then `nats.drain().await?`
+```
+
+### Test adapter
+`Bus::Memory(Memory::new(FakeClock::epoch()))` and `MemoryKv::new()` (feature `mem`) replace the broker offline; `mbr_events_testkit::containers::nats()` (with `with_auth` and `restartable` variants) starts `nats:2-alpine` for `--features integration` tests, which set `NATS_DANGER_PLAINTEXT` because the container has no certificate.
+
+
+## mbr-events-outbox (0.1.0)
+
+### Purpose
+Transactional outbox on `mbr-store-postgres`. `Outbox::enqueue(&mut tx, &envelope)` writes the encoded envelope into `mbr_outbox` inside the caller's `sqlx` transaction so the event commits with the data or not at all. `spawn_relay(pool, publisher: Arc<dyn DynPublisher>, RelayConfig, clock, CancellationToken) -> (JoinHandle<()>, RelayWaker)` claims rows with `FOR UPDATE SKIP LOCKED` (`batch_size`), publishes each within `publish_timeout`, marks it sent, and on failure reschedules it by the attempt-indexed `Backoff`, marking `failed` after `max_attempts`; `RelayWaker::wake()` after `tx.commit()` skips the poll interval. `relay_once(pool, publisher, cfg, clock) -> RelayReport` is the single pass for tests and cron-style callers. `OutboxHealth::new(pool, backlog_threshold)` is a soft `HealthCheck` named `outbox` (`Degraded` above the threshold or when the table is missing: `MISSING_TABLE`). `MIGRATOR` embeds `migrations/0001_mbr_outbox.sql`; `OutboxRow`/`OutboxState` expose the row shape. Delivery is at-least-once: consumers must treat the envelope `id` as their idempotency key.
+
+### When not to use
+- Do not use when losing an event on crash is acceptable; publish straight to the bus.
+- Do not run `MIGRATOR` next to your own migrator; copy the SQL into your chain (both share `_sqlx_migrations`).
+- Do not share one `mbr_outbox` table across services; each service owns its outbox and relay.
+- Do not call `Outbox::enqueue` outside the business transaction; that is exactly the race the outbox exists to remove.
+
+### Features
+- `integration`: Docker-backed Postgres tests (`make integration-events`); containers come from `mbr-store-testkit/integration`.
+
+### Environment
+`RelayConfig::from_env()` through `mbr_config::Lookup`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OUTBOX_BATCH_SIZE` | `100` | rows claimed per pass |
+| `OUTBOX_POLL_INTERVAL` | `1s` | idle sleep between passes (`wake()` cuts it short) |
+| `OUTBOX_BACKOFF` | `1s,5s,30s,2m,10m` | reschedule table by attempt |
+| `OUTBOX_MAX_ATTEMPTS` | `10` | then the row is marked `failed` |
+| `OUTBOX_BACKLOG_THRESHOLD` | `1000` | pending rows above which `OutboxHealth` reports `Degraded` |
+| `OUTBOX_PUBLISH_TIMEOUT` | `5s` | bound on each publish |
+
+### Wiring example
+```rust
+// migrations/0002_mbr_outbox.sql is a copy of crates/mbr-events-outbox/migrations/0001_mbr_outbox.sql
+let cfg = RelayConfig::from_env()?;
+let (relay, waker) = spawn_relay(db.pool().clone(), boxed_publisher(bus.clone()), cfg.clone(), clock.clone(), shutdown.child_token());
+checks = checks.soft("outbox", OutboxHealth::new(db.pool().clone(), cfg.backlog_threshold));
+
+// in the handler
+let mut tx = db.begin().await?;
+sqlx::query("INSERT INTO orders (id, total_cents) VALUES ($1, $2)").bind(&id).bind(total).execute(&mut *tx).await.classify()?;
+Outbox::enqueue(&mut tx, &Envelope::new(clock.as_ref(), OrderPlaced { order_id: id.clone(), total_cents: total })).await?;
+tx.commit().await.classify()?;
+waker.wake();
+
+// shutdown: cancel the token, then `relay.await`
+```
+
+### Test adapter
+`mbr_events_testkit::outbox_suite(&driver, &Memory::new(clock.clone()), &clock)` (an `OutboxDriver` over your pool) runs the conformance cases against a `mbr_store_testkit::containers::postgres()` database; `relay_once` with a `Memory` bus and `set_failing(true)` exercises the backoff path deterministically.
+
+
+## mbr-events-testkit (0.1.0)
+
+### Purpose
+Conformance suites and deterministic helpers for every `mbr-events` adapter. `publisher_suite(&bus, &clock, &inspector)`, `subscriber_suite(&bus, &clock, &redeliver)`, `consumer_loop_suite(&bus, &clock, &inspector, &redeliver)` and `outbox_suite(&driver, &memory_bus, &clock)` assert the behaviour the ports promise (headers, subject validation, redelivery order, dead-letter headers, drain, outbox claim/retry/fail) so `Memory` and `NatsBus` stay interchangeable. `events::{STREAM, SUBJECTS, Ping, OrderPlaced}` are fixture events on `tests.>`; `ScriptedHandler`/`Step` answer a sequence of `Ack`/`Retry`/`Permanent` outcomes; `AckRecorder` captures what the loop decided; `ReplayLog::from_published` reconstructs ordering from a bus; `Redeliver` abstracts "force redelivery now" over `Memory` and NATS; `tracing_capture` collects spans/events for assertions; `util::{unique_token, unique_durable}` keep parallel tests apart. With `integration`, `containers::{nats, with_auth, restartable}` start `nats:2-alpine` (token, user/password, NKey and operator-mode creds variants, and a server that can be stopped and restarted on a pinned port).
+
+### When not to use
+- Do not depend on it outside `[dev-dependencies]`.
+- Do not use the containers in unit tests; keep them behind `#[ignore = "needs Docker"]` and `--features integration`.
+- Do not assert on wall-clock timing; drive time with `FakeClock` and redelivery with `Redeliver`.
+
+### Features
+- `integration`: `containers::nats()` and the `NatsContainer` auth variants (needs Docker).
+
+### Environment
+None. Container tests set `NATS_DANGER_PLAINTEXT` on the config they build because the test server has no certificate.
+
+### Wiring example
+```rust
+#[tokio::test]
+async fn memory_conforms() {
+    let clock = FakeClock::epoch();
+    let bus = Memory::new(clock.clone());
+    publisher_suite(&bus, &clock, &bus).await;            // Memory is its own PublishedInspector and Redeliver
+    subscriber_suite(&bus, &clock, &bus).await;
+    consumer_loop_suite(&bus, &clock, &bus, &bus).await;
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn nats_conforms() {
+    let server = containers::nats().await.unwrap();
+    let clock = FakeClock::epoch();
+    let bus = NatsBus::connect_with_clock(&server.config(), Arc::new(clock.clone())).await.unwrap();
+    bus.ensure_stream(&StreamSpec::new(STREAM, SUBJECTS)).await.unwrap();
+    publisher_suite(&bus, &clock, &bus).await;
+    consumer_loop_suite(&bus, &clock, &bus, &bus).await;
+}
+```
+
+### Test adapter
+This crate is the test adapter; it has none of its own.
+
+
 ## mbr-github-app (0.1.0)
 
 ### Purpose
@@ -1587,7 +1777,7 @@ This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `e
 ## example-service (0.1.0)
 
 ### Purpose
-Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope `db.rs` (optional `mbr-store-postgres` `PgStore` with the embedded `./migrations`, hard health check `postgres`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope `db.rs` (optional `mbr-store-postgres` `PgStore` with the embedded `./migrations`, hard health check `postgres`), `events.rs` (`mbr-events-nats` `Bus::from_env`, the `ORDERS` stream, `POST /orders` publishing `OrderPlaced` directly or through the `mbr-events-outbox` relay when Postgres is configured, the `mailer` `ConsumerLoop` with readiness flag `consumer:mailer`, health checks `nats` and `outbox`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ### When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -1606,6 +1796,9 @@ None.
 | `APP_*__*` | | Any `Settings` key, e.g. `APP_LISTEN__PORT=9000`, `APP_DRAIN_TIMEOUT_SECS=30`. |
 | `OTEL_*`, `APP_LOG`, `APP_LOG_FORMAT` | | Telemetry (`mbr-telemetry`). |
 | `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Auth session store: `postgres://` → `PgAuthStore`, `sqlite://path` → `SqliteAuthStore`, unset → in-memory (lost on restart). Migrations run at startup (`OWNER_DATABASE_URL` for Postgres DDL if the app role cannot). Registered as the hard health check `auth-store`. A `postgres://` URL also opens the application `PgStore` (`db.rs`): `./migrations` run as `OWNER_DATABASE_URL` (or the app URL) at startup, pooled connections `SET ROLE` to `DATABASE_APP_ROLE`, non-loopback hosts need TLS; hard health check `postgres`. |
+| `NATS_URL`, `NATS_CREDS_FILE` / `NATS_TOKEN` / …, `NATS_TLS_CA_FILE`, `NATS_DANGER_PLAINTEXT` | unset | JetStream (`mbr-events-nats`, TLS required). Unset in a debug build → in-memory bus with one warning; unset in release → exit 2 unless `NATS_ALLOW_INLINE_FALLBACK=true`. Hard health check `nats`; `/readyz` waits on `consumer:mailer`. |
+| `NATS_CONSUMER_*` | see `docs/guides/events.md` | Mailer consumer tuning (`ConsumerSpec::from_env`). |
+| `OUTBOX_*` | see `docs/guides/events.md` | Outbox relay (`mbr-events-outbox`) when `DATABASE_URL` is `postgres://`; soft health check `outbox`. |
 | `OIDC_ISSUER` | unset | Turns OIDC login on. Discovery runs at startup; an unreachable issuer is exit 3. |
 | `PASSKEYS_ENABLED` | unset | `1`/`true` turns passkey registration and sign-in on (`/auth/passkeys/*`, `/auth/recovery*`). Without `OIDC_ISSUER` the service is passkey-only: `/auth/login` is 503 and 401 bodies point at `/auth/passkeys/login/start`. |
 | `PUBLIC_ORIGIN` | required with `OIDC_ISSUER` or `PASSKEYS_ENABLED` | Browser-facing origin (`https://app.example`); cookie scope, redirect URI, CSRF origin and the passkey relying-party origin. |

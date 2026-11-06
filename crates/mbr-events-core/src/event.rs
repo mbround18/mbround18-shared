@@ -309,8 +309,11 @@ mod tests {
         let id = v["id"].as_str().unwrap();
         assert_eq!(id, id.to_lowercase());
         assert_eq!(Uuid::parse_str(id).unwrap().get_version_num(), 7);
+        // Sorted: `serde_json/preserve_order` may be unified in by another crate in the tree.
+        let mut keys = v.as_object().unwrap().keys().collect::<Vec<_>>();
+        keys.sort_unstable();
         assert_eq!(
-            v.as_object().unwrap().keys().collect::<Vec<_>>(),
+            keys,
             [
                 "correlation_id",
                 "id",

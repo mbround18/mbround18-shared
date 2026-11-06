@@ -42,6 +42,10 @@ getrandom = "0.4"
 # Optional integrations for mbr-errors `From` impls; all default-features off.
 async-graphql = { version = "7", default-features = false }
 sqlx = { version = "0.9", default-features = false }
+# reqwest 0.13 `rustls` means aws-lc-rs, and opentelemetry-otlp's `reqwest-rustls` forces it anyway, so
+# trees with mbr-server/`tls` or async-nats carry two providers. Every TLS entry point in this
+# workspace therefore installs `ring` explicitly before the first handshake (mbr-server `serve`,
+# mbr-events-nats `ConnectionManager::connect`).
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 # Telemetry (004). The opentelemetry* crates move as one set; tracing-opentelemetry 0.34 targets 0.33.
 opentelemetry = { version = "0.33", default-features = false }

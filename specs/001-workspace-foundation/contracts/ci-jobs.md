@@ -7,6 +7,8 @@
 | `fmt` | checkout, toolchain, `make fmt-check` |
 | `clippy` | checkout, toolchain, rust-cache, `make lint` |
 | `test` | checkout, toolchain, rust-cache, `make test` |
+| `integration` | checkout, toolchain, rust-cache, `make integration` (Postgres auth store, Docker) |
+| `integration-events` | checkout, toolchain, rust-cache, `make integration-events` (NATS + Postgres containers, Docker) |
 | `deny` | checkout, cargo-deny-action |
 | `llms` | checkout, toolchain, rust-cache, `make llms-check` |
 | `web` | checkout, pnpm/action-setup, setup-node (cache pnpm), `make web-install web-check` |

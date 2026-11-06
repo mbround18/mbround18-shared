@@ -70,6 +70,10 @@ impl ConnectionManager {
     /// answered within `connect_timeout`, `Unavailable` for other transport failures.
     pub async fn connect(cfg: &NatsConfig) -> Result<Self> {
         cfg.validate()?;
+        // Trees that also carry reqwest/aws-lc-rs have two rustls providers; without an
+        // explicit choice the first handshake panics. `install_default` fails only when a
+        // provider is already installed, which is fine.
+        drop(rustls::crypto::ring::default_provider().install_default());
         if cfg.urls.is_empty() {
             return Err(EventsError::config("NATS_URL is not set"));
         }

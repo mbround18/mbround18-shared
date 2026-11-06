@@ -14,7 +14,7 @@ CARGO_FLAGS    ?= --workspace --locked
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration test-integration \
+.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration integration-events test-integration \
         web-install web-check docker templates-check deps-check
 
 help: ## List targets
@@ -29,6 +29,9 @@ test: ## Run all tests
 
 integration: ## Postgres store tests against a Dockerised database (needs Docker)
 	cargo test -p mbr-auth-store-postgres --locked --features integration
+
+integration-events: ## NATS JetStream, KV and outbox tests against Docker containers (needs Docker)
+	cargo test --locked -p mbr-events-nats -p mbr-events-outbox -p mbr-events-testkit --all-features -- --ignored --test-threads=2
 
 test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
 	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4
