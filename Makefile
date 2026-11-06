@@ -9,12 +9,13 @@ GC_DOCKER_KEEP ?= 40GB
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
+CLEAN_HOUSE ?= ./scripts/clean-house.sh
 
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration integration-events test-integration \
+.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
         web-install web-check docker templates-check deps-check
 
 help: ## List targets
@@ -24,17 +25,18 @@ help: ## List targets
 build: gc ## Build every crate (runs gc first)
 	cargo build $(CARGO_FLAGS)
 
-test: ## Run all tests
-	cargo test $(CARGO_FLAGS) --all-features
+test: ## Run all tests (removes this repo's test containers afterwards)
+	cargo test $(CARGO_FLAGS) --all-features; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration: ## Postgres store tests against a Dockerised database (needs Docker)
-	cargo test -p mbr-auth-store-postgres --locked --features integration
+	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration-events: ## NATS JetStream, KV and outbox tests against Docker containers (needs Docker)
-	cargo test --locked -p mbr-events-nats -p mbr-events-outbox -p mbr-events-testkit --all-features -- --ignored --test-threads=2
+	cargo test --locked -p mbr-events-nats -p mbr-events-outbox -p mbr-events-testkit --all-features -- --ignored --test-threads=2; \
+		rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
-	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4
+	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 lint: ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings
@@ -83,6 +85,10 @@ check-features: ## Compile the mbr-telemetry feature matrix (every transport alo
 	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
 	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --no-default-features
 	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --features axum
+
+clean-house: ## Remove this repo's test containers, then gc (safe while other projects run)
+	@$(CLEAN_HOUSE)
+	@$(MAKE) --no-print-directory gc
 
 gc: ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \

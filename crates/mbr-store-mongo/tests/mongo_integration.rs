@@ -216,6 +216,7 @@ async fn kv_expired_entries_are_hidden_and_ttl_index_present() {
 async fn health_down_after_stop() {
     let container: ContainerAsync<MongoImage> = MongoImage::default()
         .with_tag("7")
+        .with_label("org.mbround18.shared", "test")
         .start()
         .await
         .expect("start mongo");

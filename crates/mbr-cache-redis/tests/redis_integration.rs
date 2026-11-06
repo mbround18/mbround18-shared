@@ -114,6 +114,7 @@ mbr_store_testkit::cache_conformance!(|| async { (shared().await, FakeClock::epo
 async fn own_container() -> (ContainerAsync<RedisImage>, SecretString) {
     let container = RedisImage::default()
         .with_tag("7-alpine")
+        .with_label("org.mbround18.shared", "test")
         .start()
         .await
         .expect("start redis");

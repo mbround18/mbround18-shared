@@ -201,7 +201,8 @@ pub async fn postgres() -> Result<Arc<Postgres>, ContainerError> {
             .with_user(PG_USER)
             .with_password(PG_PASSWORD)
             .with_init_sql(PG_INIT_SQL.as_bytes().to_vec())
-            .with_tag(POSTGRES_TAG);
+            .with_tag(POSTGRES_TAG)
+            .with_label("org.mbround18.shared", "test");
         let container = image.start().await.map_err(fail("postgres"))?;
         let host = container
             .get_host()
@@ -246,6 +247,7 @@ pub async fn mongo() -> Result<Arc<Mongo>, ContainerError> {
     shared(&MONGO, || async {
         let container = MongoImage::default()
             .with_tag(MONGO_TAG)
+            .with_label("org.mbround18.shared", "test")
             .start()
             .await
             .map_err(fail("mongo"))?;
@@ -288,6 +290,7 @@ pub async fn redis() -> Result<Arc<Redis>, ContainerError> {
     shared(&REDIS, || async {
         let container = RedisImage::default()
             .with_tag(REDIS_TAG)
+            .with_label("org.mbround18.shared", "test")
             .start()
             .await
             .map_err(fail("redis"))?;
@@ -344,6 +347,7 @@ pub async fn minio() -> Result<Arc<Minio>, ContainerError> {
             .with_env_var("RUSTFS_ACCESS_KEY", S3_ACCESS_KEY)
             .with_env_var("RUSTFS_SECRET_KEY", S3_SECRET_KEY)
             .with_cmd(["/data"])
+            .with_label("org.mbround18.shared", "test")
             .start()
             .await
             .map_err(fail("s3"))?;

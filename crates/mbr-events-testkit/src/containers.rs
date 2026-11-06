@@ -188,7 +188,8 @@ async fn start(
     let mut request = GenericImage::new(name, tag)
         .with_exposed_port(ContainerPort::Tcp(NATS_PORT))
         .with_wait_for(WaitFor::message_on_stderr(READY))
-        .with_startup_timeout(STARTUP_TIMEOUT);
+        .with_startup_timeout(STARTUP_TIMEOUT)
+        .with_label("org.mbround18.shared", "test");
     if let Some(p) = host_port {
         request = request.with_mapped_port(p, ContainerPort::Tcp(NATS_PORT));
     }

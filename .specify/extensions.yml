@@ -1,0 +1,9 @@
+# Spec Kit extension hooks. /speckit-implement reads hooks.<event> and runs every enabled,
+# non-optional entry automatically (dots in `command` become hyphens: /speckit-housekeeping).
+hooks:
+  after_implement:
+    - extension: housekeeping
+      command: speckit.housekeeping
+      enabled: true
+      optional: false
+      description: Remove this repo's Docker test containers and prune stale build output

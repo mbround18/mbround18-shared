@@ -19,6 +19,8 @@ const IMAGE_TAG: &str = "17-alpine";
 const ADMIN_USER: &str = "postgres";
 const ADMIN_PASSWORD: &str = "postgres";
 
+// A `static` is never dropped, so this container outlives the test process. It carries the
+// repo's test label and `scripts/clean-house.sh` (run by the Makefile test targets) removes it.
 static CONTAINER: OnceCell<Server> = OnceCell::const_new();
 static DATABASES: AtomicU32 = AtomicU32::new(0);
 
@@ -63,7 +65,11 @@ impl Server {
 pub async fn container() -> Result<&'static Server, TestingError> {
     CONTAINER
         .get_or_try_init(|| async {
-            let container = Postgres::default().with_tag(IMAGE_TAG).start().await?;
+            let container = Postgres::default()
+                .with_tag(IMAGE_TAG)
+                .with_label("org.mbround18.shared", "test")
+                .start()
+                .await?;
             let host = container.get_host().await?.to_string();
             let port = container.get_host_port_ipv4(5432).await?;
             Ok(Server {

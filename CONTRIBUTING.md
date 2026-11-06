@@ -41,7 +41,11 @@
 
 ## Hygiene
 
-`make build` runs `make gc` first: `cargo sweep --time $(GC_DAYS)` (default 14 days) and `docker builder prune --max-used-space $(GC_DOCKER_KEEP)` (default 40GB). Both are best-effort and never fail the build. Volumes, containers and images are never pruned by this repo.
+`make build` runs `make gc` first: `cargo sweep --time $(GC_DAYS)` (default 14 days) and `docker builder prune --max-used-space $(GC_DOCKER_KEEP)` (default 40GB). Both are best-effort and never fail the build.
+
+Test containers are cleaned as we go. Every container a testkit helper or integration test starts carries the label `org.mbround18.shared=test`, and `scripts/clean-house.sh` removes exactly those, with their anonymous volumes. `make test`, `make integration`, `make integration-events` and `make test-integration` run it after the tests, whether they pass or fail. `make clean-house` runs it by hand and then `make gc`. Spec Kit runs the same target after `/speckit-implement` through the `after_implement` hook in `.specify/extensions.yml`.
+
+When you add a container to a test, add `.with_label("org.mbround18.shared", "test")` to it. The script never touches unlabelled containers, named volumes or images, so other projects and Compose stacks on the same machine are safe. If a test binary from this checkout is still running, it skips and says so. `--dry-run` previews and `--force` overrides the running-test guard.
 
 ## Commits and releases
 
