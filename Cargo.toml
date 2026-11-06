@@ -27,7 +27,22 @@ ipnet = { version = "2", features = ["serde"] }
 dotenvy = "0.15"
 humantime = "2"
 tempfile = "3"
-tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "registry"] }
+# HTTP stack (003+). axum/tower pins are shared by every server-side crate.
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+tower = { version = "0.5", features = ["util"] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+futures = "0.3"
+# Test kit randomness: rand_core 0.10 line (rand_chacha 0.10 depends on it).
+rand_core = "0.10"
+rand_chacha = "0.10"
+getrandom = "0.4"
+# Optional integrations for mbr-errors `From` impls; all default-features off.
+async-graphql = { version = "7", default-features = false }
+sqlx = { version = "0.9", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }

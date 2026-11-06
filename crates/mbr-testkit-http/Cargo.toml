@@ -1,0 +1,31 @@
+[package]
+name = "mbr-testkit-http"
+description = "In-memory axum request helpers, real-port spawn and tracing log capture for tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["testing", "axum", "http", "tracing"]
+categories = ["development-tools::testing"]
+
+[dependencies]
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+
+axum = { workspace = true }
+bytes = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["net", "rt", "sync", "macros"] }
+tower = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

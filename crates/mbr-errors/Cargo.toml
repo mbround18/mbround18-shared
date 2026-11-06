@@ -1,0 +1,49 @@
+[package]
+name = "mbr-errors"
+description = "One ApiError type with a stable JSON body (simple or RFC 9457 problem), request-id correlation and From impls for the usual integrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["error", "axum", "problem-details", "api"]
+categories = ["web-programming", "rust-patterns"]
+
+[features]
+default = []
+## `IntoResponse` for `ApiError` and the `RequestId` response extension.
+axum = ["dep:axum"]
+## `From<sqlx::Error>`: unique violation → 409, row-not-found → 404, everything else → 500.
+sqlx = ["dep:sqlx"]
+## `From<reqwest::Error>`: upstream timeouts → 504-style internal, everything else → 500.
+reqwest = ["dep:reqwest"]
+## `ErrorExtensions` for async-graphql with `extensions.code` and `classify`.
+graphql = ["dep:async-graphql"]
+
+[dependencies]
+http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }
+
+async-graphql = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true }
+
+[dev-dependencies]
+mbr-testkit-http = { path = "../mbr-testkit-http" }
+axum = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread"] }
+sqlx = { workspace = true, features = ["runtime-tokio"] }
+reqwest = { workspace = true }
+async-graphql = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

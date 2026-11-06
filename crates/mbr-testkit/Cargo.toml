@@ -1,0 +1,19 @@
+[package]
+name = "mbr-testkit"
+description = "Deterministic Clock and RandomSource fakes for tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["testing", "clock", "random", "deterministic"]
+categories = ["development-tools::testing"]
+
+[dependencies]
+getrandom = { workspace = true }
+rand_chacha = { workspace = true }
+rand_core = { workspace = true }
+
+[lints]
+workspace = true
