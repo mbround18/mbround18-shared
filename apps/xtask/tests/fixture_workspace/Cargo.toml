@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*"]
+# pnpm apps: not crates.
+exclude = ["apps/web", "apps/silent-web"]
 
 [workspace.package]
 version = "0.3.0"

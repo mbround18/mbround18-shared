@@ -1,0 +1,16 @@
+Filter.ctrl: String = "\u0001\u007Fé"
+Filter.neg: Int = -3
+Filter.ratio: Float = 1.5
+Filter.tags: [String!] = ["x", "y\tz"]
+Filter.where: Where = {a: {c: true, d: null}, b: 2}
+Filter.whole: Float = 2.0
+Inner.c: Boolean
+Inner.d: String
+Query.find(filter: Filter = {tags: []}, limit: Int = 5): [String!]!
+Where.a: Inner
+Where.b: Int
+input Filter
+input Inner
+input Where
+schema.query = Query
+type Query

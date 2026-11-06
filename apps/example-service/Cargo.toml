@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 async-graphql = { workspace = true }
+example-contracts = { path = "contracts", features = ["graphql"] }
 futures = { workspace = true }
 mbr-flags = { path = "../../crates/mbr-flags", features = ["axum", "watch"] }
 mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags"] }

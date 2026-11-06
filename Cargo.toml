@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*"]
+members = ["apps/*", "crates/*", "apps/example-service/contracts"]
+# `apps/example-web` is a pnpm app (012), not a crate.
+exclude = ["apps/example-web"]
 
 [workspace.package]
 version = "0.1.0"
@@ -126,6 +128,11 @@ assert_cmd = "2"
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }
 similar = "3.2"
+# 012 contract kit: ts-rs (`ts`), tsify + wasm-bindgen (`wasm`).
+ts-rs = { version = "12", default-features = false, features = ["serde-compat"] }
+tsify = { version = "0.5", default-features = false, features = ["js"] }
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

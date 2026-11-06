@@ -8,7 +8,16 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./canonical": {
+      "types": "./src/canonical.ts",
+      "default": "./src/canonical.ts"
+    },
+    "./codegen": {
+      "types": "./codegen.ts",
+      "default": "./codegen.ts"
+    },
+    "./schema.graphql": "./schema.graphql"
   },
   "scripts": {
     "check": "tsc --noEmit",

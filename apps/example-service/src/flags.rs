@@ -48,6 +48,8 @@ pub async fn store(
 
 /// `GET /api/flags`: the request's snapshot (set by `FlagsLayer`).
 #[allow(clippy::unused_async, reason = "axum handlers are async")]
-pub async fn handler(flags: FlagsSnapshot<ExampleFlags>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({ "new_checkout": flags.new_checkout }))
+pub async fn handler(flags: FlagsSnapshot<ExampleFlags>) -> Json<example_contracts::PublicFlags> {
+    Json(example_contracts::PublicFlags {
+        new_checkout: flags.new_checkout,
+    })
 }

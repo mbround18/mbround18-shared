@@ -1,0 +1,57 @@
+[package]
+name = "mbr-contract-kit"
+description = "Dual-target schema-crate convention: ts-rs export with a barrel and constants, the canonical GraphQL SDL hash, tsify/wasm-bindgen re-exports and the bindings Make include"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["typescript", "ts-rs", "wasm", "graphql", "contract"]
+categories = ["development-tools::build-utils", "wasm"]
+
+[features]
+default = []
+## `canonical_sdl`, `sdl_hash_str` and the 010 `assert_sdl_matches` / `bless_or_assert`
+## re-exports (no axum; builds for wasm32).
+graphql = ["dep:mbr-graphql-axum"]
+## `export_ts`: ts-rs output with `number` for 64-bit integers, a clean out dir, an `index.ts`
+## barrel, `constants.ts` and required-name / `bigint` assertions.
+ts = ["dep:ts-rs", "dep:serde_json"]
+## `Tsify` / `wasm_bindgen` re-exports and `json_serializer()`; on wasm32 also turns on
+## `uuid/js` and `getrandom/wasm_js`.
+wasm = ["dep:tsify", "dep:wasm-bindgen", "dep:serde-wasm-bindgen", "dep:uuid", "dep:getrandom"]
+
+[dependencies]
+thiserror = { workspace = true }
+mbr-graphql-axum = { path = "../mbr-graphql-axum", version = "0.1.0", default-features = false, features = ["contract"], optional = true }
+serde_json = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
+tsify = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+serde-wasm-bindgen = { workspace = true, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { workspace = true, optional = true, features = ["js"] }
+getrandom = { workspace = true, optional = true, features = ["wasm_js"] }
+
+[dev-dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+ts-rs = { workspace = true }
+
+[[test]]
+name = "export_ts"
+required-features = ["ts"]
+
+[[test]]
+name = "canonical"
+required-features = ["graphql"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

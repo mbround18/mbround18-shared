@@ -798,6 +798,62 @@ fn run(cli: &Cli, loader: Loader) -> StartResult {
 `HashMap<String, String>` implements `Lookup` and `MemFs::new().with(path, contents)` implements `FileReader`. Build `Resolver::from_lookup(&map).with_fs(&fs)` to test secret resolution, or `Loader::new("APP").lookup(map).file("tests/fixtures/x.toml").env().cli(&cli).load::<Settings>()` to test the full merge without touching the process environment. `check_config::check::<Settings, _>(loader)` returns the redacted TOML as a `String`.
 
 
+## mbr-contract-kit (0.1.0)
+
+### Purpose
+Build-time kit for a service's schema crate, the crate (like `example-contracts`) holding the Rust types shared with the frontend, exported to TypeScript and checked against the committed GraphQL contract. `export_ts::<Bindings>(out_dir, &ExportConfig::new().required(&[..]).constant(NAME, value))` writes one ts-rs file per type, an `index.ts` barrel and a `constants.ts`, with 64-bit integers as `number`; it removes stale `*.ts` first and fails on a missing required type, two Rust types sharing one file, or any `bigint`. `canonical_sdl` / `sdl_hash_str` are 010's canonical SDL (the value of `CONTRACT_SDL_HASH` and `X-Contract-Hash`), shared byte for byte with `@mbround18/contracts`' `canonicalSdl`. `mk/bindings.mk` adds `make bindings`, `bindings-check` and `wasm-check`.
+
+### When not to use
+- Do not call it from server code; a server reaches it only through its schema crate's `graphql` feature. The server takes the hash from 010's `mbr_graphql_axum::build::sdl_hash` in `build.rs`.
+- Do not use `#[ts(export)]` or `TS::export_all`: they write files during every `cargo test` and keep process-wide state; call `export_ts` from one test instead.
+- Do not hand-edit `packages/contracts/src/generated*` or `src/contract-hash.ts`; run `make bindings`.
+- Do not add `cdylib` to a schema crate unless its `wasm` feature is really built with wasm-bindgen; keep `crate-type = ["rlib"]` otherwise.
+
+### Features
+- `graphql`: `canonical_sdl`, `sdl_hash_str`, and re-exports of 010's `sdl_hash` (build scripts), `CanonicalSdl`, `ContractError`, `assert_sdl_matches` and `bless_or_assert`. No axum; builds for wasm32.
+- `ts`: `export_ts`, `ExportConfig` (`new()`, `.required(&[..])`, `.constant(name, value)`), `Report { files, types }`. Errors: `Error::MissingRequired`, `FileCollision`, `BigIntEmitted`, `Ts`, `Io`.
+- `wasm`: re-exports `Tsify` and `wasm_bindgen`, plus `json_serializer()` (`serde_wasm_bindgen::Serializer::json_compatible()`: maps as objects, no `BigInt`). Turns on `uuid/js` and `getrandom/wasm_js` on wasm32.
+
+### Environment
+None. `make bindings` reads `BINDINGS_CRATES` (default `example-contracts`), `WASM_CRATES` (default `mbr-contract-kit example-contracts`; `WASM_FEATURES_<crate>` adds `--features`), `CONTRACTS_PKG` (default `packages/contracts`), `CONTRACTS_NAME` and `BINDINGS_PATHS`, all Make variables.
+
+### Wiring example
+```toml
+# schema crate: apps/<svc>/contracts/Cargo.toml
+[features]
+graphql = ["mbr-contract-kit/graphql", "dep:async-graphql"]
+ts = ["mbr-contract-kit/ts", "dep:ts-rs"]
+wasm = ["mbr-contract-kit/wasm", "dep:tsify", "dep:wasm-bindgen"]
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+```
+
+```rust
+// types: #[cfg_attr(feature = "ts", derive(ts_rs::TS))] plus serde; then
+#[cfg(feature = "ts")]
+pub type Bindings = (Me, Note, PublicFlags);
+
+// tests/export_bindings.rs
+use mbr_contract_kit::{ExportConfig, export_ts};
+let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packages/contracts/src/generated-ts");
+let cfg = ExportConfig::new()
+    .required(&["Me", "Note", "PublicFlags"])
+    .constant("MAX_PAGE_SIZE", MAX_PAGE_SIZE);
+export_ts::<Bindings>(&out, &cfg).unwrap();
+```
+
+```make
+# root Makefile
+include crates/mbr-contract-kit/mk/bindings.mk
+check: ... bindings-check wasm-check
+```
+
+### Test adapter
+`export_ts` takes any directory, so tests write to a `tempfile::tempdir()` and read the files back; it keeps no global state and can run many times per process. `tests/fixtures/contract-hash/*.graphql` with `.canonical.txt` and `.sha256` goldens are shared with the TypeScript `canonicalSdl` tests.
+
+
 ## mbr-errors (0.1.0)
 
 ### Purpose
@@ -2331,6 +2387,270 @@ An empty response body deserialises as JSON `null`, so `get_json::<Value>` works
 
 ### Test adapter
 This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `events()` are `CapturedEvent { level, target, message, fields }`; `assert_once(Level::ERROR, "disk on fire")` proves a cause was logged exactly once and `assert_absent("disk on fire")` that it was not. Clock and randomness fakes come from the `mbr_testkit` re-export (`FakeClock`, `FakeRandom`).
+
+
+## @mbround18/api-client (0.1.0)
+
+### Purpose
+GraphQL client for mbround18 React apps, built on urql over the 006 cookie session. `createApiClient({ events })` returns a urql `Client` with graphcache, an error exchange and `fetchExchange`. Its transport, `createRequest`, is hardened: it always sends POST with `credentials: "same-origin"`, the `X-Requested-With: @mbround18/api-client` marker, an `X-Request-Id` and an optional `x-csrf-token`. It reports 401, 403 and 503 once to `AccessEvents` and then throws `AccessError`. Any other non-2xx throws `HttpError`, which carries the parsed problem body. If the server's `X-Contract-Hash` differs from `request.contractHash`, it calls `onContractMismatch`. `request(doc, vars)` is a one-shot client with no urql for scripts. `document<R, V>(source)` parses a typed document.
+
+### When not to use
+- Do not use for sign-in, sign-out or passkeys; those are in `@mbround18/auth-client`, which also supplies `accessEventsFor(store)`.
+- Do not use for cross-origin APIs. The transport always sends `credentials: "same-origin"` and expects the BFF cookie.
+- Do not store tokens in the browser or attach `Authorization` headers; the session is an HttpOnly cookie.
+- Do not use for subscriptions or `@defer`. `Accept` is `application/graphql-response+json, application/json`, without multipart or SSE.
+
+### Features
+No feature flags. Exports:
+- `createApiClient`, `apiClientOptions`, `errorExchange` and `hasUnauthenticatedGraphQLError`.
+- `createRequest`, `noopEvents`, `request` and `document`.
+- `AccessError`, `HttpError` and `GraphQLError`.
+- Header and code constants, `isUnauthenticatedCode` and `isSameOriginPath`.
+
+`./internal` exposes `transport` (GET/PATCH/DELETE) for `@mbround18/auth-client` only.
+
+### Environment
+None. The client reads no env vars. The GraphQL URL defaults to `/graphql`, and the login URL falls back to `/auth/login`.
+
+### Wiring example
+```ts
+import { createApiClient, request, document } from "@mbround18/api-client";
+import { accessEventsFor, createUnauthenticatedStore } from "@mbround18/auth-client";
+import { CONTRACT_SDL_HASH } from "@mbround18/contracts";
+
+const store = createUnauthenticatedStore();
+export const client = createApiClient({
+  events: accessEventsFor(store),
+  request: { contractHash: CONTRACT_SDL_HASH, csrfToken: () => sessionStorage.getItem("csrf") ?? undefined },
+});
+
+// scripts: no urql, no cache
+const Ping = document<{ ping: string }>("query Ping { ping }");
+const { ping } = await request(Ping, {});
+```
+
+### Test adapter
+Tests inject a `fetch` and never touch the network:
+- `createApiClient({ fetch })`
+- `createRequest(events, fetchImpl, { requestId: () => "fixed" })`
+- `request(doc, vars, signal, { fetch })`
+
+Use `vi.fn<FetchLike>()` returning `new Response(...)`. Record `AccessEvents` with `vi.fn()` handlers, or pass `noopEvents`. In Vitest, a consuming repo needs `server.deps.inline: [/@mbround18\//]`.
+
+
+## @mbround18/auth-client (0.1.0)
+
+### Purpose
+React glue for the 006 auth BFF. It does no PKCE and keeps no tokens in the browser, because the session is an HttpOnly cookie.
+- `createUnauthenticatedStore()` collects "not signed in" signals.
+- `accessEventsFor(store)` plugs the store into `createApiClient`. `urqlAuthExchange(store)` does the same for custom exchange lists.
+- `<AuthGate store>` navigates once per page load to `signInHref(loginUrl, location)`, which is `/auth/login?return_to=<path+query+hash>`.
+- `useMe()` reads GraphQL `me`. `signOut()` POSTs `/auth/logout`.
+- `signedInBefore()` is a `localStorage` UI hint only.
+- `@mbround18/auth-client/passkeys` wraps the 006 passkey and recovery routes with `@simplewebauthn/browser`.
+
+### When not to use
+- Do not use for authorisation decisions. `signedInBefore()` is only a hint, and the server decides access.
+- Do not use against an IdP directly. All sign-in goes through the BFF's `/auth/login`, and there is no PKCE or token handling here.
+- Do not use outside React for the gate and hooks. Scripts should call `@mbround18/api-client` `request()` and handle `AccessError`.
+- Do not log `recoveryCodes` or `csrfToken`.
+
+### Features
+No feature flags.
+- `.`: `AuthGate`, `createUnauthenticatedStore`, `accessEventsFor`, `urqlAuthExchange`, `signInHref`, `useMe` with `MeDocument`, `signOut`, and `signedInBefore` / `markSignedInBefore` / `clearSignedInBefore`.
+- `./passkeys`: `registerPasskey`, `loginWithPasskey({ conditional })`, `listPasskeys`, `renamePasskey`, `deletePasskey`, `recoverWithCode`, `regenerateRecoveryCodes`, `fetchSession` and `browserSupportsWebAuthn`. Each takes `{ fetch?, prefix?, csrfToken? }`, and the prefix defaults to `/auth`.
+
+### Environment
+None. The client reads no env vars. The route prefix is `/auth` and the hint key is `mbr:signedInBefore`.
+
+### Wiring example
+```tsx
+import { Provider } from "urql";
+import { createApiClient } from "@mbround18/api-client";
+import { AuthGate, accessEventsFor, createUnauthenticatedStore, useMe } from "@mbround18/auth-client";
+import { loginWithPasskey } from "@mbround18/auth-client/passkeys";
+
+const store = createUnauthenticatedStore();
+const client = createApiClient({ events: accessEventsFor(store) });
+
+export const Root = () => (
+  <Provider value={client}>
+    <AuthGate store={store} fallback={<p>Signing you in…</p>}><App /></AuthGate>
+  </Provider>
+);
+
+function App() {
+  const { me } = useMe();
+  return me ? <p>Hi {me.displayName}</p> : <button onClick={() => void loginWithPasskey()}>Passkey</button>;
+}
+```
+
+### Test adapter
+- **Gate:** mount `<AuthGate assign={vi.fn()}>` under the jsdom pragma, then call `resetAuthGateForTests()` between tests. Drive it with `store.signal("/auth/login")`.
+- **`useMe`:** wrap it in urql's `<Provider>` with a client of `{ executeQuery: () => concat([fromValue(result), never]), suspense: false }`. The source must stay open, as a real client's does.
+- **Passkeys and `signOut`:** they take `{ fetch }` or a `FetchLike`. Mock `@simplewebauthn/browser` with `vi.mock`.
+- **Hint:** `vi.stubGlobal("localStorage", ...)` drives the hint.
+
+
+## @mbround18/contracts (0.1.0)
+
+### Purpose
+The one TypeScript view of a service's contract, generated by `make bindings` and committed. The root entry exports the GraphQL schema types (`src/generated/schema.ts`: `Query`, `Mutation`, `Subscription`, `Note`, `MutationSetNoteArgs`, scalar aliases), one typed `<Op>Document` per operation found in `apps/example-web/src/**/*.graphql` (`src/generated/graphql.ts`), the Rust types exported by `mbr-contract-kit` from `example-contracts` (`Me`, `Note`, `PublicFlags`), the Rust constants (`MAX_PAGE_SIZE`, `SESSION_COOKIE_NAME`), and `CONTRACT_SDL_HASH` (the hash the server sends as `X-Contract-Hash`). When a name exists on both sides (`Note`), the GraphQL type wins.
+
+### When not to use
+- Do not edit `src/generated*/` or `src/contract-hash.ts`; change the Rust types or the schema and run `make bindings` (`make schema-bless` first if the SDL changed).
+- Do not import `./canonical` in browser code paths that do not need it; it pulls in `graphql`'s parser.
+- Do not compare contract hashes yourself; pass `CONTRACT_SDL_HASH` to `@mbround18/api-client` as the `contractHash` request option.
+
+### Features
+None. Subpath exports: `./canonical` (`canonicalSdl(sdl): string`, `sdlHash(sdl): Promise<string>`, byte-identical to Rust `mbr_contract_kit::canonical_sdl` / `sdl_hash_str`), `./codegen` (`defineCodegen({ schema, documents, out })` returning the fixed two-output `CodegenConfig`), `./schema.graphql`.
+
+### Environment
+None. Scripts: `codegen` (graphql-codegen with `codegen.ts`), `contract-hash` (writes `src/contract-hash.ts` from `schema.graphql`).
+
+### Wiring example
+```ts
+import { CONTRACT_SDL_HASH, MAX_PAGE_SIZE, type Me, type PublicFlags } from "@mbround18/contracts";
+
+const me = (await (await fetch("/api/me")).json()) as Me;
+const flags = (await (await fetch("/api/flags")).json()) as PublicFlags;
+const request = { contractHash: CONTRACT_SDL_HASH };   // @mbround18/api-client `RequestOptions`
+```
+
+```ts
+// a sibling repo's codegen.ts
+import { defineCodegen } from "@mbround18/contracts/codegen";
+export default defineCodegen({ schema: "schema.graphql", documents: ["src/**/*.graphql"], out: "src/generated" });
+```
+
+### Test adapter
+None needed: everything is plain types and constants. `src/canonical.test.ts` checks `canonicalSdl` against the Rust golden fixtures in `crates/mbr-contract-kit/tests/fixtures/contract-hash` and 010's frozen hash; `src/generated.test.ts` asserts no `bigint` and no `any` in generated code.
+
+
+## @mbround18/playwright-config (0.1.0)
+
+### Purpose
+Playwright suites split by feature area, from one call. `definePlaywrightConfig(opts)` loads `.e2e-env/${E2E_PROJECT ?? "default"}.env` first and then computes `baseURL`. It returns a `PlaywrightTestConfig` with one project per feature area (`testDir: <testRoot>/<area>`, `@serial` tests excluded) and a `serial` project (`grep: /@serial/`, `workers: 1`, which depends on every feature project). Its `webServer` runs `<command> --strictPort --port <port>` with `reuseExistingServer: false`. `defineProjects` and `loadE2eEnv` are exported on their own.
+
+### When not to use
+- Do not use for unit or component tests. Those belong in Vitest.
+- Do not point it at a server you started by hand. `reuseExistingServer` is fixed `false`, so a busy port fails the run on purpose.
+- Do not put secrets in a committed `.e2e-env/*.env`. Commit only non-secret defaults (`BASE_URL`, `PORT`) and inject credentials through the CI environment, which the file never overrides.
+
+### Features
+- `definePlaywrightConfig({ featureAreas, port, command, strictPortFlag?, cwd?, baseURL?, envDir?, testRoot?, browsers?, gpu?, globalSetup?, globalTeardown? })`. Its fields: `fullyParallel: true`, `forbidOnly` and `retries: 1` under `CI`, reporters `github` + `html` (`open: "never"`) in CI and `list` locally, `trace: "retain-on-failure"`, `screenshot: "only-on-failure"`. `strictPortFlag: false` drops `--strictPort`, for servers such as the Rust services, which reject unknown flags and fail on a busy port anyway. `cwd` sets `webServer.cwd`.
+- `defineProjects(featureAreas, { testRoot = "tests/e2e", browsers = ["chromium"], gpu = "none" })`. With several browsers, projects are named `<area>-<browser>`, and `serial` runs on the first browser. `gpu: "angle"` adds `GPU_ANGLE_ARGS` (`--use-angle=swiftshader --enable-unsafe-swiftshader`) to Chromium only. `[]` gives `serial` alone, with `dependencies: []`.
+- `loadE2eEnv(project?, dir = ".e2e-env", env = process.env)` returns `{ path, loaded }`. It uses dotenv with `override: false` and `quiet: true`. It throws `E2E env file not found: <path>` only when a project is named and its file is missing. Names must match `[A-Za-z0-9_-][A-Za-z0-9._-]*`, so a name cannot escape `dir`.
+- Types: `PresetProject`, `PlaywrightPresetOptions`, `ProjectsOptions`, `Browser`, `E2eEnvResult`.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `E2E_PROJECT` | unset (`default`) | Picks `.e2e-env/<name>.env`; a named file that is missing is an error |
+| `BASE_URL` | `http://localhost:<port>` | `use.baseURL` unless `opts.baseURL` is given; may come from the env file |
+| `CI` | unset | Truthy enables `forbidOnly`, one retry and CI reporters |
+| `PORT` | none | Read by the app's own config (`port: Number(process.env.PORT ?? 8080)`), not by the package |
+
+### Wiring example
+```ts
+// apps/example-web/playwright.config.ts
+import { definePlaywrightConfig } from "@mbround18/playwright-config";
+
+export default definePlaywrightConfig({
+  featureAreas: ["smoke", "auth", "api", "wasm"],
+  port: Number(process.env.PORT ?? 8080),
+  command: "cargo run -q -p example-service -- --static-dir apps/example-web/dist",
+  strictPortFlag: false, // example-service has --port/PORT but no --strictPort
+  cwd: "../..",          // so the --static-dir path resolves from the repo root
+});
+// .e2e-env/default.env: BASE_URL=http://localhost:8080, PORT=8080
+// pnpm exec playwright test --project smoke
+```
+
+### Test adapter
+`loadE2eEnv(project, tmpDir, envObject)` writes into the object you pass, so tests never touch `process.env`. For `definePlaywrightConfig`, pass `envDir: tmpDir`, and stub `CI`, `E2E_PROJECT`, `BASE_URL` and `PORT` with `vi.stubEnv(key, undefined)` before each test so that `vi.unstubAllEnvs()` also removes the keys dotenv wrote. Nothing launches a browser or a server at config time.
+
+
+## @mbround18/vite-config (0.1.0)
+
+### Purpose
+The shared Vite 8 (Rolldown) config for mbround18 React apps. `vitePreset(opts)` returns a `UserConfig` with `@vitejs/plugin-react`. `/graphql` and `/auth` are proxied to `apiOrigin` with `ws: true` (set `proxyPaths` to replace the list). Vendor chunks go through `build.rolldownOptions.output.codeSplitting.groups`: `vendor-react` and `vendor-urql`, plus `vendor-d3` and `vendor-<name>` on request. Output is hardened: `assetsInlineLimit: 0`, `chunkSizeWarningLimit: 250`, sourcemaps, `es2022`, strict ports. `brotliPlugin` writes `.br` siblings at build time. `cspCheckPlugin` fails the build when the emitted HTML would need `unsafe-inline` or `data:`.
+
+### When not to use
+- Do not use for apps that are not React. The preset always registers `@vitejs/plugin-react`.
+- Do not set `build.assetsInlineLimit` above `0` to save requests. Inlined assets become `data:` URLs, which the CSP forbids, and the CSP check fails the build.
+- Do not embed `dist/` in a Rust binary. Serve it with `--static-dir` / `STATIC_DIR`.
+- Do not use for library builds (`build.lib`). The vendor groups and the HTML check assume an app.
+
+### Features
+- `vitePreset({ apiOrigin, proxyPaths?, codeSplitting?: { d3?, extra? }, csp?: { check? }, warmup?, command? })` returns a `UserConfig`. Pass `command` from `defineConfig((env) => …)`. Brotli is registered only for `"build"`.
+- `VENDOR_GROUPS` (`react`, `urql`, `d3` package lists) and `packagesToRegex(pkgs)`. `@scope/*` and `name-*` are wildcards. Matches work under pnpm and with Windows separators.
+- `brotliPlugin({ minSize = 1024, quality = 11 })` (`apply: "build"`). In `closeBundle` it writes `<file>.br` for `.js .mjs .css .html .svg .json .wasm` files strictly larger than `minSize`. Originals are kept. It logs `brotli: n files, x KiB → y KiB` and is skipped when the build failed. `brotliDir(dir, opts)` is the same step as a plain function, returning `{ files, bytesIn, bytesOut }`.
+- `cspCheckPlugin()` (`enforce: "post"`, `generateBundle` with `order: "post"`). It fails with `CSP check failed in <file>: <reasons>` for an inline `<script>`, an `on*=` handler, `javascript:` or `data:` in `src`/`href`, or a `style=` attribute. It also fails if `assetsInlineLimit !== 0`. `findCspViolations(html)` returns the reasons as an array.
+
+### Environment
+None read by the package. Apps conventionally pass `process.env.API_ORIGIN ?? "http://localhost:8080"` as `apiOrigin`.
+
+### Wiring example
+```ts
+// vite.config.ts
+import { defineConfig, mergeConfig } from "vite";
+import { vitePreset } from "@mbround18/vite-config";
+
+export default defineConfig(({ command }) =>
+  mergeConfig(
+    vitePreset({ apiOrigin: process.env.API_ORIGIN ?? "http://localhost:8080", csp: { check: true }, command }),
+    { build: { manifest: true } },
+  ),
+);
+
+// src/main.tsx: one lazy chunk per route, under one <Suspense>
+const Home = lazy(() => import("./pages/Home"));
+```
+
+### Test adapter
+No runtime test helpers; the preset is plain data, so assert on the returned `UserConfig` directly. `findCspViolations(html)` and `brotliDir(tmpDir, { minSize })` test the two plugins' logic without Vite. To drive a plugin hook, call `plugin.configResolved` with a stub `{ root, build: { outDir, assetsInlineLimit }, logger: { info } }`, then `closeBundle` / `generateBundle.handler` with `this = { error }`. Consumers outside the workspace need Vitest `server.deps.inline: [/@mbround18\//]` because the package ships TypeScript source.
+
+
+## @mbround18/wasm-loader (0.1.0)
+
+### Purpose
+Lazy loading for wasm-pack (`--target web`) packages, plus a Vite plugin that keeps the app building before the WASM exists. `createLazyWasm(load, wasmUrl?)` returns a getter. Concurrent callers share one `import()` and one `init`. A failed import or init clears the cache, so the next call retries. `viteWasmAlias(name, pkgPath, stubPath)` (subpath `./vite`) checks for `pkgPath/package.json`. If it is missing, the plugin aliases `name` to a typed stub and warns once. If it is present, `vite-plugin-wasm` is registered.
+
+### When not to use
+- Do not use it to share types between Rust and TS. Plain shapes come from `@mbround18/contracts` (ts-rs) and need no `.wasm` download. Use WASM only when behaviour, such as validators or parsers, has to run in the browser.
+- Do not call `init` yourself in addition to `createLazyWasm`. It already runs `default()` exactly once.
+- Do not ship the stub to production unknowingly: CI jobs that build the real app must produce `pkg/` first, and the build warning names the stub path.
+- Do not use for `--target bundler` or `nodejs` output; those have no `init` default export.
+
+### Features
+- `createLazyWasm<M>(load: () => Promise<WasmModule<M>>, wasmUrl?: string | URL): () => Promise<M>`. With `wasmUrl` it calls `default({ module_or_path: wasmUrl })`, which is wasm-bindgen's non-deprecated form. Without it, it calls `default()`. A module with no `default` is returned without init.
+- Types: `InitFn`, `InitInput`, `WasmModule<M>`.
+- `@mbround18/wasm-loader/vite`: `viteWasmAlias(name, pkgPath, stubPath, { root? }): Plugin[]`. Paths resolve against `root`, which defaults to `process.cwd()`. The check runs when the function is called, so spread the result into `plugins`.
+
+### Environment
+None. Adopters build the WASM with `wasm-pack build --target web --profile wasm-release`. This repo's CI does not run wasm-pack; its gate is `make wasm-check`.
+
+### Wiring example
+```ts
+// vite.config.ts
+import { viteWasmAlias } from "@mbround18/wasm-loader/vite";
+export default defineConfig({
+  plugins: [...viteWasmAlias("@mbround18/example-wasm", "../../packages/example-wasm/pkg", "src/wasm-stub.ts")],
+});
+
+// src/pages/Wasm.tsx
+import { createLazyWasm } from "@mbround18/wasm-loader";
+const loadWasm = createLazyWasm(() => import("@mbround18/example-wasm"));
+const { validate } = await loadWasm();
+
+// src/wasm-stub.ts: same exports as the generated module
+export default async function init(): Promise<void> {}
+export function validate(_input: string): boolean { return false; }
+```
+
+### Test adapter
+No helpers are exported. Pass a fake `load` such as `() => Promise.resolve(Object.assign(mod, { default: vi.fn() }))` to count calls to `load` and `init`. Use `mockRejectedValueOnce` to exercise the retry. For the Vite plugin, give `viteWasmAlias` a temp-dir `root`, call the returned plugin's `config()` hook directly, and spy on `console.warn`.
 
 
 ## example-service (0.1.0)

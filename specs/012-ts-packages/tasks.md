@@ -38,13 +38,13 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T006 Create `crates/mbr-contract-kit/Cargo.toml` (workspace-inherited package fields and lints, `[features] default = []`, `graphql = ["dep:mbr-graphql-axum", "mbr-graphql-axum/contract", "dep:async-graphql-parser", "dep:sha2"]`, `ts = ["dep:ts-rs"]`, `wasm = ["dep:tsify-next", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]`, `[target.'cfg(target_arch = "wasm32")'.dependencies] uuid = { features = ["js"] }, getrandom = { features = ["wasm_js"] }` gated under `wasm`) and `src/lib.rs` with `#![forbid(unsafe_code)]`, crate docs describing the feature convention and the manifest block, `mod error; pub use error::{Error, Result};`
-- [ ] T007 [P] Create `crates/mbr-contract-kit/src/error.rs` (`#[non_exhaustive] thiserror::Error` enum `Io`, `MissingRequired(Vec<String>)`, `BigIntEmitted { file }`, `FileCollision { file, types }`, `Ts(String)`, `Sdl(String)`; `pub type Result<T>`)
-- [ ] T008 [P] Create `crates/mbr-contract-kit/mk/bindings.mk` implementing `contracts/contracts-package.md` (`BINDINGS_CRATES`, `WASM_CRATES`, `CONTRACTS_PKG`, `BINDINGS_PATHS` variables; targets `bindings`, `bindings-check`, `wasm-check` with `## ` help annotations); add `include crates/mbr-contract-kit/mk/bindings.mk` to the root `Makefile`, extend `check: ... bindings-check wasm-check`, add `e2e` target (`pnpm e2e`), and update `specs/001-workspace-foundation/contracts/makefile-targets.md` table with the three new targets
-- [ ] T009 Create `apps/example-service/contracts/Cargo.toml` (`name = "example-contracts"`, `publish = false`, `crate-type = ["rlib"]`, `[features] default = []`, `graphql = ["mbr-contract-kit/graphql", "dep:async-graphql"]`, `ts = ["mbr-contract-kit/ts", "dep:ts-rs"]`, `wasm = ["mbr-contract-kit/wasm"]`) and `src/lib.rs` moving the 010 example schema's data types (`Me { id: Uuid, display_name: String, signed_in_at: DateTime }`, `Item`, `Flag`) here with `#[derive(Serialize, Deserialize)]`, `#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]`, `#[cfg_attr(feature = "graphql", derive(async_graphql::SimpleObject))]`; `src/constants.rs` with `pub const MAX_PAGE_SIZE: u32 = 100;` and `pub const SESSION_COOKIE_NAME`; add the crate to the workspace `members` and as a dependency of `example-service` (`graphql` feature); `cargo check -p example-contracts --target wasm32-unknown-unknown --no-default-features` passes
-- [ ] T010 [P] Create `packages/contracts/schema.graphql` by running `cargo run -q -p example-service -- export-schema --out packages/contracts/schema.graphql` (010 FR-007); create `apps/example-service/build.rs` using 010 `sdl_hash("../../packages/contracts/schema.graphql")` if 010 did not already, and `apps/example-service/src/main.rs` adds `SetResponseHeaderLayer::overriding(HeaderName::from_static("x-contract-hash"), HeaderValue::from_static(env!("CONTRACT_SDL_HASH")))` on the `/graphql` router
-- [ ] T011 Extend `.github/workflows/ci.yml` and `templates/ci.yml` (keep them diff-identical per 001 `templates-check`): `web` job runs `make web-install web-check`; new `bindings` job runs `make bindings-check wasm-check` (needs toolchain, rust-cache, pnpm, node, wasm32 target); new `e2e` job (needs `web`, `test`) installs Playwright chromium (`pnpm exec playwright install --with-deps chromium`), runs `make e2e`, uploads `apps/example-web/playwright-report` on failure; update `specs/001-workspace-foundation/contracts/ci-jobs.md`
-- [ ] T012 [P] Verify `apps/xtask` (001) enumerates `packages/*/package.json` and `apps/example-web/llms.md`; if it keys on `Cargo.toml` only, extend `apps/xtask/src/llms.rs` to read `name` from `package.json` and add a fixture package to `apps/xtask/tests/fixture_workspace/packages/demo/`; failing test first in `apps/xtask/tests/llms.rs`
+- [x] T006 Create `crates/mbr-contract-kit/Cargo.toml` (workspace-inherited package fields and lints, `[features] default = []`, `graphql = ["dep:mbr-graphql-axum", "mbr-graphql-axum/contract", "dep:async-graphql-parser", "dep:sha2"]`, `ts = ["dep:ts-rs"]`, `wasm = ["dep:tsify-next", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]`, `[target.'cfg(target_arch = "wasm32")'.dependencies] uuid = { features = ["js"] }, getrandom = { features = ["wasm_js"] }` gated under `wasm`) and `src/lib.rs` with `#![forbid(unsafe_code)]`, crate docs describing the feature convention and the manifest block, `mod error; pub use error::{Error, Result};`
+- [x] T007 [P] Create `crates/mbr-contract-kit/src/error.rs` (`#[non_exhaustive] thiserror::Error` enum `Io`, `MissingRequired(Vec<String>)`, `BigIntEmitted { file }`, `FileCollision { file, types }`, `Ts(String)`, `Sdl(String)`; `pub type Result<T>`)
+- [x] T008 [P] Create `crates/mbr-contract-kit/mk/bindings.mk` implementing `contracts/contracts-package.md` (`BINDINGS_CRATES`, `WASM_CRATES`, `CONTRACTS_PKG`, `BINDINGS_PATHS` variables; targets `bindings`, `bindings-check`, `wasm-check` with `## ` help annotations); add `include crates/mbr-contract-kit/mk/bindings.mk` to the root `Makefile`, extend `check: ... bindings-check wasm-check`, add `e2e` target (`pnpm e2e`), and update `specs/001-workspace-foundation/contracts/makefile-targets.md` table with the three new targets
+- [x] T009 Create `apps/example-service/contracts/Cargo.toml` (`name = "example-contracts"`, `publish = false`, `crate-type = ["rlib"]`, `[features] default = []`, `graphql = ["mbr-contract-kit/graphql", "dep:async-graphql"]`, `ts = ["mbr-contract-kit/ts", "dep:ts-rs"]`, `wasm = ["mbr-contract-kit/wasm"]`) and `src/lib.rs` moving the 010 example schema's data types (`Me { id: Uuid, display_name: String, signed_in_at: DateTime }`, `Item`, `Flag`) here with `#[derive(Serialize, Deserialize)]`, `#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]`, `#[cfg_attr(feature = "graphql", derive(async_graphql::SimpleObject))]`; `src/constants.rs` with `pub const MAX_PAGE_SIZE: u32 = 100;` and `pub const SESSION_COOKIE_NAME`; add the crate to the workspace `members` and as a dependency of `example-service` (`graphql` feature); `cargo check -p example-contracts --target wasm32-unknown-unknown --no-default-features` passes
+- [x] T010 [P] Create `packages/contracts/schema.graphql` by running `cargo run -q -p example-service -- export-schema --out packages/contracts/schema.graphql` (010 FR-007); create `apps/example-service/build.rs` using 010 `sdl_hash("../../packages/contracts/schema.graphql")` if 010 did not already, and `apps/example-service/src/main.rs` adds `SetResponseHeaderLayer::overriding(HeaderName::from_static("x-contract-hash"), HeaderValue::from_static(env!("CONTRACT_SDL_HASH")))` on the `/graphql` router
+- [x] T011 Extend `.github/workflows/ci.yml` and `templates/ci.yml` (keep them diff-identical per 001 `templates-check`): `web` job runs `make web-install web-check`; new `bindings` job runs `make bindings-check wasm-check` (needs toolchain, rust-cache, pnpm, node, wasm32 target); new `e2e` job (needs `web`, `test`) installs Playwright chromium (`pnpm exec playwright install --with-deps chromium`), runs `make e2e`, uploads `apps/example-web/playwright-report` on failure; update `specs/001-workspace-foundation/contracts/ci-jobs.md`
+- [x] T012 [P] Verify `apps/xtask` (001) enumerates `packages/*/package.json` and `apps/example-web/llms.md`; if it keys on `Cargo.toml` only, extend `apps/xtask/src/llms.rs` to read `name` from `package.json` and add a fixture package to `apps/xtask/tests/fixture_workspace/packages/demo/`; failing test first in `apps/xtask/tests/llms.rs`
 
 **Checkpoint**: `cargo check --workspace`, `make wasm-check`, `pnpm -r check` all green; `schema.graphql` committed; CI jobs defined.
 
@@ -60,21 +60,21 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 > Write these first; confirm they fail before T019–T025
 
-- [ ] T013 [P] [US1] Write `crates/mbr-contract-kit/tests/export_ts.rs` with fixture types (`#[derive(Serialize, TS)] struct Big { n: u64 }`, `Nested`, two types that both `#[ts(rename = "Dup")]`): cases — out dir pre-seeded with `stale.ts` is cleaned; `index.ts` lists `export type * from "./Big";` sorted; `constants.ts` renders `export const X = 1 as const;`; `required: ["Missing"]` → `Error::MissingRequired(["Missing"])`; `bigint` never appears in any file; the `Dup` pair → `Error::FileCollision`; `Report.files` sorted and complete (`--features ts`)
-- [ ] T014 [P] [US1] Create golden fixtures `crates/mbr-contract-kit/tests/fixtures/contract-hash/{basic,reordered,described,extended}.graphql` (reordered = basic with fields/types shuffled; described = basic plus descriptions and `@deprecated`; extended = basic split with `extend type`) and write `crates/mbr-contract-kit/tests/canonical.rs` asserting `canonical_sdl` output equals `*.canonical.graphql` and `sdl_hash_str` equals `*.sha256`, with `reordered`/`described`/`extended` hashes equal to `basic` (`--features graphql`); compute the `.sha256` values once by hand from the canonical text with `sha256sum` and commit them
-- [ ] T015 [P] [US1] Write `packages/contracts/src/canonical.test.ts` loading the same fixtures via `../../../crates/mbr-contract-kit/tests/fixtures/contract-hash/` and asserting `canonicalSdl()` and `sdlHash()` match the `.canonical.graphql` / `.sha256` files
-- [ ] T016 [P] [US1] Write `packages/contracts/src/generated.test.ts`: scans `src/generated-ts/**` and `src/generated/**` for the tokens `bigint` and `: any` / `<any>` (zero hits), asserts `CONTRACT_SDL_HASH` matches `/^[0-9a-f]{64}$/` and equals `sdlHash(readFileSync("schema.graphql"))`, asserts `generated-ts/index.ts` exports `Me`, `Item`, and `constants.ts` exports `MAX_PAGE_SIZE`
-- [ ] T017 [P] [US1] Write `apps/example-service/contracts/tests/export_bindings.rs`: `export_ts::<example_contracts::Bindings>(Path::new("../../../packages/contracts/src/generated-ts"), ExportConfig { required: &["Me", "Item", "Flag"], constants: vec![("MAX_PAGE_SIZE", json!(MAX_PAGE_SIZE)), ("SESSION_COOKIE_NAME", json!(SESSION_COOKIE_NAME))] })` succeeds and the report lists at least 5 files (`--features ts`)
+- [x] T013 [P] [US1] Write `crates/mbr-contract-kit/tests/export_ts.rs` with fixture types (`#[derive(Serialize, TS)] struct Big { n: u64 }`, `Nested`, two types that both `#[ts(rename = "Dup")]`): cases — out dir pre-seeded with `stale.ts` is cleaned; `index.ts` lists `export type * from "./Big";` sorted; `constants.ts` renders `export const X = 1 as const;`; `required: ["Missing"]` → `Error::MissingRequired(["Missing"])`; `bigint` never appears in any file; the `Dup` pair → `Error::FileCollision`; `Report.files` sorted and complete (`--features ts`)
+- [x] T014 [P] [US1] Create golden fixtures `crates/mbr-contract-kit/tests/fixtures/contract-hash/{basic,reordered,described,extended}.graphql` (reordered = basic with fields/types shuffled; described = basic plus descriptions and `@deprecated`; extended = basic split with `extend type`) and write `crates/mbr-contract-kit/tests/canonical.rs` asserting `canonical_sdl` output equals `*.canonical.graphql` and `sdl_hash_str` equals `*.sha256`, with `reordered`/`described`/`extended` hashes equal to `basic` (`--features graphql`); compute the `.sha256` values once by hand from the canonical text with `sha256sum` and commit them
+- [x] T015 [P] [US1] Write `packages/contracts/src/canonical.test.ts` loading the same fixtures via `../../../crates/mbr-contract-kit/tests/fixtures/contract-hash/` and asserting `canonicalSdl()` and `sdlHash()` match the `.canonical.graphql` / `.sha256` files
+- [x] T016 [P] [US1] Write `packages/contracts/src/generated.test.ts`: scans `src/generated-ts/**` and `src/generated/**` for the tokens `bigint` and `: any` / `<any>` (zero hits), asserts `CONTRACT_SDL_HASH` matches `/^[0-9a-f]{64}$/` and equals `sdlHash(readFileSync("schema.graphql"))`, asserts `generated-ts/index.ts` exports `Me`, `Item`, and `constants.ts` exports `MAX_PAGE_SIZE`
+- [x] T017 [P] [US1] Write `apps/example-service/contracts/tests/export_bindings.rs`: `export_ts::<example_contracts::Bindings>(Path::new("../../../packages/contracts/src/generated-ts"), ExportConfig { required: &["Me", "Item", "Flag"], constants: vec![("MAX_PAGE_SIZE", json!(MAX_PAGE_SIZE)), ("SESSION_COOKIE_NAME", json!(SESSION_COOKIE_NAME))] })` succeeds and the report lists at least 5 files (`--features ts`)
 - [ ] T018 [P] [US1] Write `crates/mbr-contract-kit/tests/bindings_mk.rs` (or a shell test `crates/mbr-contract-kit/mk/bindings_test.sh` invoked from `make test-mk`): in a temp git checkout, `make bindings-check` passes clean, exits 1 after `echo // >> packages/contracts/src/contract-hash.ts`, and `make wasm-check WASM_CRATES=example-contracts` passes
 
 ### Implementation for User Story 1
 
-- [ ] T019 [US1] Implement `crates/mbr-contract-kit/src/export_ts.rs` (`ExportConfig`, `Report`, `export_ts`): remove `*.ts` in `out_dir`, `ts_rs::Config::new().with_large_int("number").with_out_dir(out_dir)` + `export_all_into`, detect collisions by tracking `(file, type path)` before writing, write `index.ts` and `constants.ts`, scan outputs for `bigint`, check `required`; T013 and T017 pass
-- [ ] T020 [P] [US1] Implement `crates/mbr-contract-kit/src/contract.rs`: re-export 010's `assert_sdl_matches`, `bless_or_assert`; implement `canonical_sdl` on `async_graphql_parser` AST and `sdl_hash_str` exactly per `contracts/contracts-package.md` §Canonical SDL; T014 passes; coordinate with 010 so `mbr-graphql-axum::build::sdl_hash` calls `canonical_sdl` (one implementation on the Rust side)
-- [ ] T021 [P] [US1] Implement `crates/mbr-contract-kit/src/wasm.rs` (`Tsify`/`wasm_bindgen` re-exports, `json_serializer()`), and the `example-contracts` `wasm` feature path (`cfg(target_arch = "wasm32")` `uuid/js`); `cargo check -p example-contracts --features wasm --target wasm32-unknown-unknown` passes
-- [ ] T022 [US1] Implement `packages/contracts/src/canonical.ts` (`canonicalSdl(sdl): string`, `sdlHash(sdl): string` with `graphql` `parse` + hand printer + `node:crypto` SHA-256) and `packages/contracts/scripts/contract-hash.ts` writing `src/contract-hash.ts` (`export const CONTRACT_SDL_HASH = "<hex>";\n`, LF, deterministic); package script `contract-hash: node --experimental-strip-types scripts/contract-hash.ts` (Node 24 strips types natively); T015 passes
+- [x] T019 [US1] Implement `crates/mbr-contract-kit/src/export_ts.rs` (`ExportConfig`, `Report`, `export_ts`): remove `*.ts` in `out_dir`, `ts_rs::Config::new().with_large_int("number").with_out_dir(out_dir)` + `export_all_into`, detect collisions by tracking `(file, type path)` before writing, write `index.ts` and `constants.ts`, scan outputs for `bigint`, check `required`; T013 and T017 pass
+- [x] T020 [P] [US1] Implement `crates/mbr-contract-kit/src/contract.rs`: re-export 010's `assert_sdl_matches`, `bless_or_assert`; implement `canonical_sdl` on `async_graphql_parser` AST and `sdl_hash_str` exactly per `contracts/contracts-package.md` §Canonical SDL; T014 passes; coordinate with 010 so `mbr-graphql-axum::build::sdl_hash` calls `canonical_sdl` (one implementation on the Rust side)
+- [x] T021 [P] [US1] Implement `crates/mbr-contract-kit/src/wasm.rs` (`Tsify`/`wasm_bindgen` re-exports, `json_serializer()`), and the `example-contracts` `wasm` feature path (`cfg(target_arch = "wasm32")` `uuid/js`); `cargo check -p example-contracts --features wasm --target wasm32-unknown-unknown` passes
+- [x] T022 [US1] Implement `packages/contracts/src/canonical.ts` (`canonicalSdl(sdl): string`, `sdlHash(sdl): string` with `graphql` `parse` + hand printer + `node:crypto` SHA-256) and `packages/contracts/scripts/contract-hash.ts` writing `src/contract-hash.ts` (`export const CONTRACT_SDL_HASH = "<hex>";\n`, LF, deterministic); package script `contract-hash: node --experimental-strip-types scripts/contract-hash.ts` (Node 24 strips types natively); T015 passes
 - [ ] T023 [US1] Implement `packages/contracts/codegen.ts` (`defineCodegen({ schema, documents, out })` with the FR-005 options, two `generates` entries) and default export for this repo (`schema: "./schema.graphql"`, `documents: ["../../apps/example-web/src/**/*.graphql"]`, `out: "./src/generated"`); add `@graphql-codegen/cli@^6`, `@graphql-codegen/typescript`, `@graphql-codegen/typescript-operations`, `@graphql-codegen/typed-document-node`, `graphql@^16` to the package; script `codegen: graphql-codegen --config codegen.ts`; create `apps/example-web/src/queries/me.graphql` (`query Me { me { id displayName signedInAt } }`) so codegen has one document
-- [ ] T024 [US1] Create `packages/contracts/src/bridge.ts` (`export type * from "./generated-ts"; export * from "./generated-ts/constants";`) and `src/index.ts` (re-exports per data-model.md); run `make bindings`; commit `src/generated-ts/`, `src/generated/`, `src/contract-hash.ts`; T016 passes; `pnpm --filter @mbround18/contracts check lint test` green
+- [x] T024 [US1] Create `packages/contracts/src/bridge.ts` (`export type * from "./generated-ts"; export * from "./generated-ts/constants";`) and `src/index.ts` (re-exports per data-model.md); run `make bindings`; commit `src/generated-ts/`, `src/generated/`, `src/contract-hash.ts`; T016 passes; `pnpm --filter @mbround18/contracts check lint test` green
 - [ ] T025 [US1] Run `make bindings-check` and `make wasm-check` clean; T018 passes; write `crates/mbr-contract-kit/README.md` with the schema-crate manifest block (FR-001: `crate-type = ["cdylib", "rlib"]` only under `wasm`), feature table, `export_bindings.rs` snippet and the `bindings.mk` include line
 
 **Checkpoint**: Contract bundle regenerates deterministically; stale artefacts fail `make check`.
@@ -89,17 +89,17 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 ### Tests for User Story 2
 
-- [ ] T026 [P] [US2] Write `packages/api-client/src/request.test.ts` (mock `fetch` via `vi.fn()`; stub `crypto.randomUUID` to a fixed value): forces `POST`, `credentials: "same-origin"`, `Content-Type`, `X-Requested-With: @mbround18/api-client`, `X-Request-Id`; `markerHeader` override; `csrfToken` adds `x-csrf-token` only when defined; an `init` with `method: "GET"` and `credentials: "include"` is overwritten; 401/403/503 dispatch exactly once each and throw `AccessError` with `status`, `body`, `requestId`; non-JSON 403 body → `{ error: "403" }`; 500 → `HttpError{bodyText}`; 2xx with mismatched `X-Contract-Hash` → `onContractMismatch(serverHash)` and the response is returned; matching hash → no event
-- [ ] T027 [P] [US2] Write `packages/api-client/src/lite.test.ts`: `request(doc, vars, signal)` posts `{query, variables}`, forwards `signal`, returns typed `data`, throws `GraphQLError{errors, extensions}` on 200 with `errors`; a static test asserts `src/lite.ts` has no `urql` import (read file, regex)
-- [ ] T028 [P] [US2] Write `packages/api-client/src/document.test.ts` (`document<R,V>("query Q($a: Int!) { q(a: $a) }")` yields a `TypedDocumentNode` whose `R`/`V` infer in `request` without a cast — `expectTypeOf`; invalid source throws at call time) and `packages/api-client/src/urql.test.ts` (`createApiClient` exchanges order `[cache, error, fetch]`, `preferGetMethod: false`, `url` default `/graphql`; `errorExchange` calls `onUnauthenticated` once for `extensions.code: "UNAUTHENTICATED"` and not again when `networkError` is already an `AccessError`)
+- [x] T026 [P] [US2] Write `packages/api-client/src/request.test.ts` (mock `fetch` via `vi.fn()`; stub `crypto.randomUUID` to a fixed value): forces `POST`, `credentials: "same-origin"`, `Content-Type`, `X-Requested-With: @mbround18/api-client`, `X-Request-Id`; `markerHeader` override; `csrfToken` adds `x-csrf-token` only when defined; an `init` with `method: "GET"` and `credentials: "include"` is overwritten; 401/403/503 dispatch exactly once each and throw `AccessError` with `status`, `body`, `requestId`; non-JSON 403 body → `{ error: "403" }`; 500 → `HttpError{bodyText}`; 2xx with mismatched `X-Contract-Hash` → `onContractMismatch(serverHash)` and the response is returned; matching hash → no event
+- [x] T027 [P] [US2] Write `packages/api-client/src/lite.test.ts`: `request(doc, vars, signal)` posts `{query, variables}`, forwards `signal`, returns typed `data`, throws `GraphQLError{errors, extensions}` on 200 with `errors`; a static test asserts `src/lite.ts` has no `urql` import (read file, regex)
+- [x] T028 [P] [US2] Write `packages/api-client/src/document.test.ts` (`document<R,V>("query Q($a: Int!) { q(a: $a) }")` yields a `TypedDocumentNode` whose `R`/`V` infer in `request` without a cast — `expectTypeOf`; invalid source throws at call time) and `packages/api-client/src/urql.test.ts` (`createApiClient` exchanges order `[cache, error, fetch]`, `preferGetMethod: false`, `url` default `/graphql`; `errorExchange` calls `onUnauthenticated` once for `extensions.code: "UNAUTHENTICATED"` and not again when `networkError` is already an `AccessError`)
 
 ### Implementation for User Story 2
 
-- [ ] T029 [P] [US2] Implement `packages/api-client/src/constants.ts` and `src/errors.ts` per data-model.md
-- [ ] T030 [US2] Implement `packages/api-client/src/request.ts` (`createRequest`) per `contracts/api-client.md`; T026 passes
-- [ ] T031 [P] [US2] Implement `packages/api-client/src/document.ts` and `src/lite.ts` (`request`); T027 and the document half of T028 pass
-- [ ] T032 [US2] Implement `packages/api-client/src/urql.ts` (`createApiClient`, `errorExchange` using `@urql/core` `mapExchange`, `@urql/exchange-graphcache` `cacheExchange({})`), `src/index.ts`; add `peerDependencies` `urql@^5`, `@urql/core`, `@urql/exchange-graphcache`, `graphql@^16` (+ as devDependencies); T028 passes; `check lint test` green
-- [ ] T033 [US2] Write `packages/api-client/README.md` (three-line adoption: `const client = createApiClient({ events: accessEventsFor(store), request: { contractHash: CONTRACT_SDL_HASH } })`, `request()` for scripts, Vitest `server.deps.inline` note from research R10)
+- [x] T029 [P] [US2] Implement `packages/api-client/src/constants.ts` and `src/errors.ts` per data-model.md
+- [x] T030 [US2] Implement `packages/api-client/src/request.ts` (`createRequest`) per `contracts/api-client.md`; T026 passes
+- [x] T031 [P] [US2] Implement `packages/api-client/src/document.ts` and `src/lite.ts` (`request`); T027 and the document half of T028 pass
+- [x] T032 [US2] Implement `packages/api-client/src/urql.ts` (`createApiClient`, `errorExchange` using `@urql/core` `mapExchange`, `@urql/exchange-graphcache` `cacheExchange({})`), `src/index.ts`; add `peerDependencies` `urql@^5`, `@urql/core`, `@urql/exchange-graphcache`, `graphql@^16` (+ as devDependencies); T028 passes; `check lint test` green
+- [x] T033 [US2] Write `packages/api-client/README.md` (three-line adoption: `const client = createApiClient({ events: accessEventsFor(store), request: { contractHash: CONTRACT_SDL_HASH } })`, `request()` for scripts, Vitest `server.deps.inline` note from research R10)
 
 **Checkpoint**: US1 and US2 together give a typed, hardened `/graphql` call; MVP complete.
 
@@ -113,20 +113,20 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 ### Tests for User Story 3
 
-- [ ] T034 [P] [US3] Write `packages/auth-client/src/sign-in-href.test.ts`: the spec example; `loginUrl` with existing query appends with `&`; existing `return_to` → unchanged; off-origin `location` throws `RangeError`; encoding happens once
-- [ ] T035 [P] [US3] Write `packages/auth-client/src/store.test.ts` (`signal` increments `count`, subscribers receive `loginUrl`, unsubscribe works, synchronous dispatch) and `src/urql-exchange.test.ts` (fake operation results: `extensions.code: "UNAUTHENTICATED"` → `signal("/auth/login")`; `networkError: AccessError{code:"unauthenticated", body.loginUrl:"/x"}` → `signal("/x")`; other errors → no signal; `accessEventsFor(store).onUnauthenticated` → `signal`)
-- [ ] T036 [P] [US3] Write `packages/auth-client/src/auth-gate.test.tsx` (`// @vitest-environment jsdom`, `@testing-library/react`): mounted gate + two signals → `assign` called once with `signInHref` result and `fallback` rendered; `resetAuthGateForTests()` re-arms; already on login path → no assign; children render when no signal
-- [ ] T037 [P] [US3] Write `packages/auth-client/src/use-me.test.tsx` (jsdom; urql `Provider` with a mocked client via `fromValue`): resolved `me` → `{ me, loading: false }` and `localStorage["mbr:signedInBefore"] === "1"`; `UNAUTHENTICATED` error → key removed; and `src/signed-in-before.test.ts` (`localStorage` throwing → `signedInBefore() === false`, setters do not throw)
-- [ ] T038 [P] [US3] Write `packages/auth-client/src/passkeys.test.ts` (mock `fetch` and `vi.mock("@simplewebauthn/browser")`): `registerPasskey("laptop")` calls `POST /auth/passkeys/register/start`, passes `optionsJSON` to `startRegistration`, posts the result plus `nickname` to `/auth/passkeys/register/finish`, returns `recoveryCodes` when present; `loginWithPasskey()` uses `/auth/passkeys/login/start|finish`; `listPasskeys` GET, `renamePasskey` PATCH, `deletePasskey` DELETE, `recoverWithCode` POST `/auth/recovery`; every call carries the marker header and `credentials: "same-origin"`; a 403 `credential_cloned` surfaces as `AccessError` (`src/sign-out.test.ts`: `signOut()` POSTs `/auth/logout`)
+- [x] T034 [P] [US3] Write `packages/auth-client/src/sign-in-href.test.ts`: the spec example; `loginUrl` with existing query appends with `&`; existing `return_to` → unchanged; off-origin `location` throws `RangeError`; encoding happens once
+- [x] T035 [P] [US3] Write `packages/auth-client/src/store.test.ts` (`signal` increments `count`, subscribers receive `loginUrl`, unsubscribe works, synchronous dispatch) and `src/urql-exchange.test.ts` (fake operation results: `extensions.code: "UNAUTHENTICATED"` → `signal("/auth/login")`; `networkError: AccessError{code:"unauthenticated", body.loginUrl:"/x"}` → `signal("/x")`; other errors → no signal; `accessEventsFor(store).onUnauthenticated` → `signal`)
+- [x] T036 [P] [US3] Write `packages/auth-client/src/auth-gate.test.tsx` (`// @vitest-environment jsdom`, `@testing-library/react`): mounted gate + two signals → `assign` called once with `signInHref` result and `fallback` rendered; `resetAuthGateForTests()` re-arms; already on login path → no assign; children render when no signal
+- [x] T037 [P] [US3] Write `packages/auth-client/src/use-me.test.tsx` (jsdom; urql `Provider` with a mocked client via `fromValue`): resolved `me` → `{ me, loading: false }` and `localStorage["mbr:signedInBefore"] === "1"`; `UNAUTHENTICATED` error → key removed; and `src/signed-in-before.test.ts` (`localStorage` throwing → `signedInBefore() === false`, setters do not throw)
+- [x] T038 [P] [US3] Write `packages/auth-client/src/passkeys.test.ts` (mock `fetch` and `vi.mock("@simplewebauthn/browser")`): `registerPasskey("laptop")` calls `POST /auth/passkeys/register/start`, passes `optionsJSON` to `startRegistration`, posts the result plus `nickname` to `/auth/passkeys/register/finish`, returns `recoveryCodes` when present; `loginWithPasskey()` uses `/auth/passkeys/login/start|finish`; `listPasskeys` GET, `renamePasskey` PATCH, `deletePasskey` DELETE, `recoverWithCode` POST `/auth/recovery`; every call carries the marker header and `credentials: "same-origin"`; a 403 `credential_cloned` surfaces as `AccessError` (`src/sign-out.test.ts`: `signOut()` POSTs `/auth/logout`)
 
 ### Implementation for User Story 3
 
-- [ ] T039 [P] [US3] Implement `packages/auth-client/src/constants.ts`, `src/sign-in-href.ts`; T034 passes
-- [ ] T040 [P] [US3] Implement `packages/auth-client/src/store.ts`, `src/urql-exchange.ts` (`urqlAuthExchange`, `accessEventsFor`); T035 passes
-- [ ] T041 [US3] Implement `packages/auth-client/src/auth-gate.tsx` (module-level `redirected` flag, `useEffect` subscribe, `useSyncExternalStore` for count, `assign` prop default `window.location.assign`); T036 passes
-- [ ] T042 [US3] Implement `packages/auth-client/src/signed-in-before.ts` and `src/use-me.ts` (urql `useQuery` with `MeDocument` from `@mbround18/contracts` as default; maintains the hint); T037 passes
-- [ ] T043 [P] [US3] Implement `packages/auth-client/src/sign-out.ts` (`signOut` via `createRequest`) and `src/passkeys.ts` (subpath export `"./passkeys"` in `package.json`; `@simplewebauthn/browser@^13` as a regular dependency of the subpath, `react@^19`, `urql@^5` as peers); T038 passes
-- [ ] T044 [US3] Write `packages/auth-client/src/index.ts`, `README.md` (states "no PKCE, no tokens in the browser; all sign-in via the 006 BFF" with a link to `specs/006-auth/spec.md`; `<AuthGate>` + `createApiClient` wiring snippet; passkeys subpath snippet); `check lint test` green
+- [x] T039 [P] [US3] Implement `packages/auth-client/src/constants.ts`, `src/sign-in-href.ts`; T034 passes
+- [x] T040 [P] [US3] Implement `packages/auth-client/src/store.ts`, `src/urql-exchange.ts` (`urqlAuthExchange`, `accessEventsFor`); T035 passes
+- [x] T041 [US3] Implement `packages/auth-client/src/auth-gate.tsx` (module-level `redirected` flag, `useEffect` subscribe, `useSyncExternalStore` for count, `assign` prop default `window.location.assign`); T036 passes
+- [x] T042 [US3] Implement `packages/auth-client/src/signed-in-before.ts` and `src/use-me.ts` (urql `useQuery` with `MeDocument` from `@mbround18/contracts` as default; maintains the hint); T037 passes
+- [x] T043 [P] [US3] Implement `packages/auth-client/src/sign-out.ts` (`signOut` via `createRequest`) and `src/passkeys.ts` (subpath export `"./passkeys"` in `package.json`; `@simplewebauthn/browser@^13` as a regular dependency of the subpath, `react@^19`, `urql@^5` as peers); T038 passes
+- [x] T044 [US3] Write `packages/auth-client/src/index.ts`, `README.md` (states "no PKCE, no tokens in the browser; all sign-in via the 006 BFF" with a link to `specs/006-auth/spec.md`; `<AuthGate>` + `createApiClient` wiring snippet; passkeys subpath snippet); `check lint test` green
 
 **Checkpoint**: A 401 storm in the example app yields one redirect (verified end-to-end in Phase 9).
 
@@ -140,14 +140,14 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 ### Tests for User Story 4
 
-- [ ] T045 [P] [US4] Write `packages/vite-config/src/preset.test.ts`: proxy entries `/graphql` and `/auth` with `target`, `changeOrigin: true`, `ws: true`; extra `proxyPaths`; `assetsInlineLimit === 0`; `chunkSizeWarningLimit === 250`; groups `vendor-react`, `vendor-urql` present, `vendor-d3` only with `d3: true`, `extra` groups named `vendor-<name>`; `brotliPlugin` present only when `command === "build"`; `cspCheckPlugin` only with `csp.check`; `server.warmup.clientFiles`
-- [ ] T046 [P] [US4] Write `packages/vite-config/src/brotli.test.ts` (temp dir with `a.js` 2 KiB, `tiny.js` 10 B, `b.css`; run plugin `closeBundle` with a fake `config.build.outDir`; `.br` exists for `a.js` and `b.css`, not `tiny.js`; originals untouched; decompresses to the same bytes) and `src/csp-check.test.ts` (fake `generateBundle` bundle with inline `<script>`, `onclick=`, `data:` href, and a clean file; `this.error` called naming the offending file and reason; clean passes)
+- [x] T045 [P] [US4] Write `packages/vite-config/src/preset.test.ts`: proxy entries `/graphql` and `/auth` with `target`, `changeOrigin: true`, `ws: true`; extra `proxyPaths`; `assetsInlineLimit === 0`; `chunkSizeWarningLimit === 250`; groups `vendor-react`, `vendor-urql` present, `vendor-d3` only with `d3: true`, `extra` groups named `vendor-<name>`; `brotliPlugin` present only when `command === "build"`; `cspCheckPlugin` only with `csp.check`; `server.warmup.clientFiles`
+- [x] T046 [P] [US4] Write `packages/vite-config/src/brotli.test.ts` (temp dir with `a.js` 2 KiB, `tiny.js` 10 B, `b.css`; run plugin `closeBundle` with a fake `config.build.outDir`; `.br` exists for `a.js` and `b.css`, not `tiny.js`; originals untouched; decompresses to the same bytes) and `src/csp-check.test.ts` (fake `generateBundle` bundle with inline `<script>`, `onclick=`, `data:` href, and a clean file; `this.error` called naming the offending file and reason; clean passes)
 
 ### Implementation for User Story 4
 
-- [ ] T047 [P] [US4] Implement `packages/vite-config/src/brotli.ts` and `src/csp-check.ts`; T046 passes
-- [ ] T048 [US4] Implement `packages/vite-config/src/index.ts` (`vitePreset`, `VENDOR_GROUPS`) per `contracts/vite-config.md`; peers `vite@^8`, `@vitejs/plugin-react@^5`; T045 passes; `check lint test` green
-- [ ] T049 [US4] Write `packages/vite-config/README.md`: the three-line `vite.config.ts`, `React.lazy` route convention, `--static-dir dist` serving note, how to override a field
+- [x] T047 [P] [US4] Implement `packages/vite-config/src/brotli.ts` and `src/csp-check.ts`; T046 passes
+- [x] T048 [US4] Implement `packages/vite-config/src/index.ts` (`vitePreset`, `VENDOR_GROUPS`) per `contracts/vite-config.md`; peers `vite@^8`, `@vitejs/plugin-react@^5`; T045 passes; `check lint test` green
+- [x] T049 [US4] Write `packages/vite-config/README.md`: the three-line `vite.config.ts`, `React.lazy` route convention, `--static-dir dist` serving note, how to override a field
 
 **Checkpoint**: Preset unit-verified; build verification happens with the example app in Phase 9.
 
@@ -161,14 +161,14 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 ### Tests for User Story 5
 
-- [ ] T050 [P] [US5] Write `packages/playwright-config/src/projects.test.ts`: `defineProjects(["auth","dashboard"])` → names, `testDir`, `grepInvert`, `serial` with `grep`, `workers: 1`, `dependencies`; `[]` → `serial` only with `dependencies: []`; `gpu: "angle"` args present, otherwise absent; multiple browsers naming
-- [ ] T051 [P] [US5] Write `packages/playwright-config/src/env.test.ts` (temp `.e2e-env/` dir; `E2E_PROJECT=staging` with file → vars loaded before `baseURL`; without file → error naming the path; unset + `default.env` present → loaded; unset + absent → no-op) and `src/config.test.ts` (`webServer.command === "<cmd> --strictPort --port 4173"`, `reuseExistingServer === false`, `fullyParallel`, `forbidOnly` follows `CI`, `baseURL` from `BASE_URL` set by the env file, `globalSetup`/`globalTeardown` passthrough)
+- [x] T050 [P] [US5] Write `packages/playwright-config/src/projects.test.ts`: `defineProjects(["auth","dashboard"])` → names, `testDir`, `grepInvert`, `serial` with `grep`, `workers: 1`, `dependencies`; `[]` → `serial` only with `dependencies: []`; `gpu: "angle"` args present, otherwise absent; multiple browsers naming
+- [x] T051 [P] [US5] Write `packages/playwright-config/src/env.test.ts` (temp `.e2e-env/` dir; `E2E_PROJECT=staging` with file → vars loaded before `baseURL`; without file → error naming the path; unset + `default.env` present → loaded; unset + absent → no-op) and `src/config.test.ts` (`webServer.command === "<cmd> --strictPort --port 4173"`, `reuseExistingServer === false`, `fullyParallel`, `forbidOnly` follows `CI`, `baseURL` from `BASE_URL` set by the env file, `globalSetup`/`globalTeardown` passthrough)
 
 ### Implementation for User Story 5
 
-- [ ] T052 [P] [US5] Implement `packages/playwright-config/src/env.ts` (`loadE2eEnv` with `dotenv`); env half of T051 passes
-- [ ] T053 [US5] Implement `packages/playwright-config/src/index.ts` (`defineProjects`, `definePlaywrightConfig`) per `contracts/playwright-config.md`; peer `@playwright/test@^1.50`, dep `dotenv@^16`; T050 and T051 pass; `check lint test` green
-- [ ] T054 [US5] Write `packages/playwright-config/README.md`: `playwright.config.ts` snippet, `.e2e-env/<project>.env` convention, `--project <area>` usage, `@serial` tagging
+- [x] T052 [P] [US5] Implement `packages/playwright-config/src/env.ts` (`loadE2eEnv` with `dotenv`); env half of T051 passes
+- [x] T053 [US5] Implement `packages/playwright-config/src/index.ts` (`defineProjects`, `definePlaywrightConfig`) per `contracts/playwright-config.md`; peer `@playwright/test@^1.50`, dep `dotenv@^16`; T050 and T051 pass; `check lint test` green
+- [x] T054 [US5] Write `packages/playwright-config/README.md`: `playwright.config.ts` snippet, `.e2e-env/<project>.env` convention, `--project <area>` usage, `@serial` tagging
 
 **Checkpoint**: Config shape verified; real run happens in Phase 9.
 
@@ -182,14 +182,14 @@ Rust library: `crates/mbr-contract-kit/`; reference schema crate: `apps/example-
 
 ### Tests for User Story 6
 
-- [ ] T055 [P] [US6] Write `packages/wasm-loader/src/lazy.test.ts`: three concurrent calls → one `load()` and one `default(wasmUrl)` call, same module instance; `load()` rejects once then resolves → second call succeeds and `load` was called twice; module without `default` → no init call; `wasmUrl` forwarded
-- [ ] T056 [P] [US6] Write `packages/wasm-loader/src/vite.test.ts` (temp dir; `pkgPath/package.json` absent → plugin `config()` returns alias `name → stubPath` and `console.warn` called once with both paths; present → no alias and `vite-plugin-wasm` plugin registered)
+- [x] T055 [P] [US6] Write `packages/wasm-loader/src/lazy.test.ts`: three concurrent calls → one `load()` and one `default(wasmUrl)` call, same module instance; `load()` rejects once then resolves → second call succeeds and `load` was called twice; module without `default` → no init call; `wasmUrl` forwarded
+- [x] T056 [P] [US6] Write `packages/wasm-loader/src/vite.test.ts` (temp dir; `pkgPath/package.json` absent → plugin `config()` returns alias `name → stubPath` and `console.warn` called once with both paths; present → no alias and `vite-plugin-wasm` plugin registered)
 
 ### Implementation for User Story 6
 
-- [ ] T057 [P] [US6] Implement `packages/wasm-loader/src/lazy.ts` (`createLazyWasm`) per research R5; T055 passes
-- [ ] T058 [US6] Implement `packages/wasm-loader/src/vite.ts` (`viteWasmAlias`, subpath export `"./vite"`, peer `vite@^8`, dep `vite-plugin-wasm`), `src/index.ts`; T056 passes; `check lint test` green
-- [ ] T059 [US6] Write `packages/wasm-loader/README.md`: `wasm-pack build --target web --profile wasm-release` for adopters, `createLazyWasm` + `viteWasmAlias` snippet, stub file convention
+- [x] T057 [P] [US6] Implement `packages/wasm-loader/src/lazy.ts` (`createLazyWasm`) per research R5; T055 passes
+- [x] T058 [US6] Implement `packages/wasm-loader/src/vite.ts` (`viteWasmAlias`, subpath export `"./vite"`, peer `vite@^8`, dep `vite-plugin-wasm`), `src/index.ts`; T056 passes; `check lint test` green
+- [x] T059 [US6] Write `packages/wasm-loader/README.md`: `wasm-pack build --target web --profile wasm-release` for adopters, `createLazyWasm` + `viteWasmAlias` snippet, stub file convention
 
 **Checkpoint**: All six packages unit-tested independently.
 
@@ -314,3 +314,118 @@ After Phase 2: Developer A takes US1 then US3; Developer B takes US2 then US4; D
 
 - **Phase 1 versions:** the latest majors on the registry on 2026-11-06 are used instead of the ones the plan named, following "prefer what's current". TypeScript is `~6.0.3`, not 5.9 and not 7.0, because `typescript-eslint` 8.72 requires `<6.1`. Vitest is 5, ESLint 10, `graphql` 17, `@urql/core` 6 (urql 5's peer), `@simplewebauthn/browser` 14, `dotenv` 18, `@vitejs/plugin-react` 6, `@graphql-codegen/cli` 7, `react-router` 8 and `@types/node` 24 (Node 24 LTS floor; the box runs Node 26 and pnpm 12.4.2, the root `packageManager`).
 - **T003:** each package's `tsconfig.json` sets `jsx: react-jsx` and `types: ["node"]`; the 001 `tsconfig.base.json` is unchanged. `apps/example-web/package.json` and `tsconfig.json` are created in Phase 1 with every dependency the app needs, so a single `pnpm install` and lockfile cover all the parallel work.
+
+## Deviations (CI)
+
+- **T011:** the 010 `wasm` job became `bindings` (`make web-install bindings-check wasm-check`) rather than a second job running `wasm-check` twice. Node is 26 (the current active LTS, matching local) in `web`, `bindings` and `e2e`, not 24. `upload-artifact` is pinned to v7.0.1 by SHA.
+
+## Deviations (presets)
+
+- **Vite 8.3 / Rolldown 1.2 chunk API (T048):** the types confirm `build.rolldownOptions.output.codeSplitting.groups` (`Rolldown.CodeSplittingGroup`, `test: RegExp`), as R8 says. `build.rollupOptions` and `output.advancedChunks` are deprecated aliases, and Rolldown ignores `manualChunks` when `codeSplitting` is set. A real `vite build` in a temp dir emits `vendor-react-*.js` and `vendor-urql-*.js`, and the manifest names them. Group regexes come from the `VENDOR_GROUPS` package lists through `packagesToRegex`. In those lists `@scope/*` and `name-*` are wildcards, so `@urql/*` and `d3-*` replace the contract's hand-written regexes. The extra `packagesToRegex` export is additive.
+- **Relative imports carry `.ts` (all three presets):** `vite.config.ts` and `playwright.config.ts` load these packages, and Vite 8 warns that extensionless relative imports are unsupported by `configLoader: 'native'`, which will become the default. Each package's `tsconfig.json` adds `allowImportingTsExtensions: true` (all of them are `noEmit`). A real build passes with both `--configLoader native` and the default bundle loader, without warnings.
+- **brotliPlugin (T047):** compresses files *strictly larger* than `minSize` (1024). In the real build, small route chunks such as a 90 B `page-*.js` get no `.br`. T064's check "a `.br` for every `.js`/`.css`" must therefore be limited to files over 1 KiB. Files are walked with `readdir({ recursive: true })`. Compression uses async `zlib.brotliCompress` with `BROTLI_PARAM_SIZE_HINT`. `closeBundle(error)` returns early when the build failed. Before this change it logged `0 files` after a failed build. `brotliDir()` is exported for tests.
+- **cspCheckPlugin (T047):** `enforce: "post"` plus `generateBundle.order: "post"`, so it runs after Vite's HTML plugin has emitted `index.html`. A real build with `onclick=` fails with `CSP check failed in index.html: inline event handler (on*=)`. All reasons found in a file are joined with `; `, and the error is raised once, for the first offending file. A function-valued `assetsInlineLimit` also fails the check. `findCspViolations()` is exported.
+- **Peers (T048/T053/T058):** the peer and dependency ranges are the Phase 1 ones: `vite ^8.3.6`, `@vitejs/plugin-react ^6.2.1`, `@playwright/test ^1.65.0`, `dotenv ^18.0.9`, `vite-plugin-wasm ^3.6.0`. The ranges the tasks named (`^5`, `^1.50`, `^16`) are not used. No dependency lists changed. `@mbround18/wasm-loader` gains the `"./vite"` subpath export.
+- **dotenv 18 (T052):** published as CJS only. Named ESM imports of `config` work on Node 26. `quiet: true` is passed, because dotenv 17 and later log a line on every load. `loadE2eEnv` takes a third `env` argument (default `process.env`, passed through to dotenv's `processEnv`), so tests never mutate the process environment. It rejects project names outside `[A-Za-z0-9_-][A-Za-z0-9._-]*` (no `../`, no separators, no leading dot), and an empty `E2E_PROJECT` counts as unset.
+- **definePlaywrightConfig (T053):** example-service (`mbr-config` `ListenArgs`/`StaticDirArgs`) accepts `--port`/`PORT` and `--static-dir`/`STATIC_DIR`, but it has **no `--strictPort`**, and clap rejects unknown flags. The contract's `"<command> --strictPort --port <port>"` would therefore fail T063. Three new options handle this. `strictPortFlag?: boolean` defaults to `true`, and `false` emits `<command> --port <port>`; the Rust bind already fails on a busy port. `cwd?: string` maps to `webServer.cwd`. Playwright runs the command from the config directory, so `--static-dir apps/example-web/dist` needs `cwd: "../.."`, or else `--static-dir dist`. `envDir?: string` defaults to `.e2e-env`. `webServer` also sets `stdout`/`stderr: "pipe"`, as the contract specifies. For T063 the example-web config should be `{ featureAreas, port, command: "cargo run -q -p example-service -- --static-dir apps/example-web/dist", strictPortFlag: false, cwd: "../.." }`.
+- **defineProjects (T053):** `gpu: "angle"` args go to Chromium projects only, because Firefox and WebKit reject Chromium flags. Other browsers get `launchOptions.args: []`. An empty `browsers` list counts as `["chromium"]`. A Playwright 1.65 `--list` run confirms that the `@serial` routing works.
+- **wasm-loader (T057/T058):** `createLazyWasm` calls `init({ module_or_path: wasmUrl })` instead of R5's positional `init(wasmUrl)`, which current wasm-bindgen marks deprecated and warns about. With no `wasmUrl` it calls `init()`. The cache resets only when the *current* attempt fails (`loading === attempt`). Vite 8 runs `sortUserPlugins` before `runConfigHook`, so a plugin returned from `config()` is ignored. For that reason `viteWasmAlias(name, pkgPath, stubPath, { root? })` decides when it is **called** and returns **`Plugin[]`**, not the data model's `Plugin`. If `pkg/package.json` exists it returns `[vite-plugin-wasm]`; otherwise it returns `[mbround18:wasm-alias]`, whose `config()` sets the alias and warns once. Spread the result: `plugins: [...viteWasmAlias(...)]` (`mergeConfig` also accepts the array). Relative paths resolve against `process.cwd()`. `vite-plugin-wasm` 3.6 types `wasm()` as `any`, so the result is cast to `Plugin`.
+- **T070 (presets part):** `packages/{vite-config,playwright-config,wasm-loader}/llms.md` are written with the six sections. They were validated against the `xtask` fragment rules with an equivalent script, because `cargo run -p xtask` currently fails on the in-progress `mbr-contract-kit` manifest (`tests/zz_gen.rs` missing). The root `llms.txt` and `llms-full.txt` must be regenerated (`make llms`) once that is fixed. T070 stays open for the other packages.
+
+## Deviations (api/auth clients)
+
+The 006 server (`crates/mbr-auth-*`) is the source of truth. Where the spec and the server disagree, the clients follow the server.
+
+### Mismatches between the spec and the server
+
+| Topic | Spec | Server (what the clients follow) |
+|---|---|---|
+| Error body | `{"error":"unauthenticated","loginUrl"}` | `{ error: <message>, code, requestId?, loginUrl? }`, or RFC 9457 `{ type, title, status, code, detail }` |
+| GraphQL `extensions.code` | `UNAUTHENTICATED` | the ApiError code in lowercase (`unauthenticated`) |
+| Removing the last credential | 403 | 409 `last_credential` |
+| Rename a passkey | `{id, nickname}` sent to `/passkeys` | `PATCH /auth/passkeys/{credentialId}` with `{nickname}` |
+| Delete a passkey | `{id}` sent to `/passkeys` | `DELETE /auth/passkeys/{credentialId}` |
+| `PasskeySummary` | `id`, nullable `nickname` | `credentialId`, `nickname: string`, `lastUsedAt`, `transports`, `backupEligible`, `backupState`, `counterSupported`, `cloned`, `aaguid` |
+| `POST /auth/logout` | JSON response | 303 to the IdP end-session URL |
+| `/auth/recovery/regenerate` | not in the spec | exists |
+| `X-Requested-With` | — | not checked; CSRF is Origin, plus an optional `x-csrf-token` |
+
+How the clients handle each one:
+- **Error body:** `ProblemBody` has a normalised `code` field. It comes from `code`, else `error`, else the HTTP status. The legacy `{error: code}` form is still accepted.
+- **GraphQL code:** both spellings are accepted (`isUnauthenticatedCode`).
+- **Last credential:** this surfaces as `HttpError`, with `body.code` set to `last_credential`.
+- **Logout:** `signOut` sends `redirect: "manual"` and treats the opaque redirect as success, so the IdP end-session redirect is not followed. A 401 also counts as success.
+- **Recovery codes:** `regenerateRecoveryCodes()` was added for the regenerate route.
+- **Marker header:** it is still sent, to force a preflight.
+
+### api-client additions
+- `HttpError.body` holds the parsed problem body.
+- `apiClientOptions()` is exported.
+- `DEFAULT_LOGIN_URL`, `isSameOriginPath`, `isUnauthenticatedCode` and `GRAPHQL_UNAUTHENTICATED_CODE` are exported.
+- `./internal` exports `transport`, for auth-client's GET, PATCH and DELETE routes.
+
+### api-client behaviour
+- **Login URL:** a 401 `loginUrl` is sanitised to a same-origin path. Anything else becomes `/auth/login`.
+- **`request()` request id:** `GraphQLError.requestId` comes from the response's `X-Request-Id`, or `""`.
+- **Contract hash:** a missing `X-Contract-Hash` triggers no event.
+- **Opaque redirects:** a 2xx or `opaqueredirect` response is returned unchanged.
+- **`Accept` header:** it is `application/graphql-response+json, application/json`, with no multipart or SSE.
+
+### auth-client
+- **Store:** it has `lastLoginUrl`, so a gate that mounts after a signal still redirects. `signal()` clears the `signedInBefore` hint.
+- **`<AuthGate>`:** it skips the redirect when `location.pathname` is already the login path.
+- **`signInHref`:** it throws `RangeError` for a `loginUrl` that is not a same-origin path, as well as for an off-origin `location`.
+- **Passkeys:** they use `noopEvents`, so a 401 `invalid_credential` or `invalid_recovery_code` never triggers the sign-in redirect.
+- **`fetchSession()`:** `./passkeys` adds this (`GET /auth/me`) as the REST alternative to `useMe`. `useMe` itself takes a typed document only.
+- **`useMe` default document:** the local `MeDocument` is `query Me { me { id displayName signedInAt } }`, with `// TODO(012): switch to @mbround18/contracts MeDocument`. When this was written, `@mbround18/contracts` exported no `MeDocument` and `schema.graphql` had no `me` field.
+- **READMEs:** they reference `CONTRACT_SDL_HASH` from `@mbround18/contracts`, as T033 requires. That export is not there yet.
+
+### Versions
+- `@simplewebauthn/browser` 14: the API is unchanged from 13 (`startRegistration({ optionsJSON })` and `startAuthentication({ optionsJSON, useBrowserAutofill })`). The server unwraps `publicKey`, so the inner options go to `optionsJSON` directly.
+- graphql 17, `@urql/core` 6, urql 5 and graphcache 9 work with no changes.
+- Test note: the mock urql client for `useMe` must keep its source open (`concat([fromValue(r), never])`). If the source ends, urql clears `error`.
+- Test note: Node 26 logs an `ExperimentalWarning` that `localStorage` is unavailable in node-env tests that call `store.signal`. It is harmless, because hint access is wrapped in try/catch.
+
+## Deviations (kit/contracts)
+
+- **Workspace:** root `Cargo.toml` gained `exclude = ["apps/example-web"]`. The `apps/*` glob matched the pnpm app, so every cargo command failed with "failed to read apps/example-web/Cargo.toml". `apps/example-service/contracts` is listed in `members` explicitly.
+- **T006 dependencies:**
+  - `tsify` 0.5 (the `js` feature) replaces `tsify-next`, which has merged back upstream.
+  - `ts-rs` is 12.
+  - The `graphql` feature reuses 010's `mbr-graphql-axum/contract`, so it needs no direct `async-graphql-parser` or `sha2` dependency.
+- **T009 types:**
+  - `example-contracts` holds `Me`, `Note` and `PublicFlags`, not `Me`/`Item`/`Flag`. The SDL must stay byte-identical, and it has no `me`, `Item` or `Flag`.
+  - `Me` mirrors the REST `/api/me` JSON (`userId`, `email`, `displayName`, `roles`). `PublicFlags` mirrors `/api/flags`.
+  - `Note` moved here as a `SimpleObject` with identical docs. `make schema-check` passes, and `schema.graphql` is unchanged.
+  - The `/api/me` and `/api/flags` handlers now return these types, and the JSON shape is unchanged.
+  - The required list is `["Me", "Note", "PublicFlags"]`.
+  - No `#[ts(export)]` (see T019).
+- **T010:** done by 010. `build.rs` `sdl_hash`, `/graphql/schema-hash` and `X-Contract-Hash` (`.schema_hash(env!("CONTRACT_SDL_HASH"))`) already existed. Nothing was duplicated, and `schema.graphql` was not regenerated.
+- **T019 (`export_ts`):** it does not call `export_all_into`. ts-rs keeps a process-wide `EXPORT_PATHS` set, which silently skips a second export to the same path and merges same-name types into one file. Instead, `export_ts` walks the `TypeVisitor` graph itself and calls `export_to_string`. It detects collisions by `type_name` (including against `index.ts` and `constants.ts`). It keeps no global state. `ExportConfig` is a builder (`new().required(..).constant(..)`) and is taken by reference. `Report` also lists `types`.
+- **T020/T014 (canonical form):**
+  - One Rust implementation: 010's fact-line `CanonicalSdl` (specs/010-graphql-flags/contracts/schema-export.md). The printed form in contracts-package.md §Canonical SDL is not used.
+  - The golden files are `*.canonical.txt` (fact lines) plus `.sha256`.
+  - A fifth fixture, `values.graphql`, covers default-value literals.
+  - `described.graphql` has no description on the `schema` block, because `async_graphql_parser` rejects one.
+  - `mbr-graphql-axum::build::sdl_hash` is unchanged, and the kit re-exports it.
+  - The frozen hash `154a…aacf9b` belongs to 010's `crates/mbr-graphql-axum/tests/fixtures/base.graphql`, not to `schema.graphql`. `schema.graphql` hashes to `6b444ed9…85e41b`.
+  - The TS test asserts both. `example-contracts/tests/contract_hash.rs` asserts that the TS-written `contract-hash.ts` equals the Rust hash.
+- **T022:**
+  - `sdlHash` is async and uses WebCrypto (`crypto.subtle`), not `node:crypto`, so it also runs in browsers. It is exported from the `./canonical` subpath, not the root entry.
+  - The script runs as `node scripts/contract-hash.ts`, because Node 26 strips types without a flag.
+  - Float defaults match Rust only for plain decimals: Rust prints through serde_json/ryu, so exponent forms such as `1e21` can differ. No such default exists in the schema.
+- **T023:**
+  - Codegen uses `ignoreNoDocuments: true`.
+  - `apps/example-web/src/queries/me.graphql` was not created. The schema has no `me` field, so the document would fail validation, and the file belongs to the example-web agent. As a result there is **no `MeDocument`** yet. To unblock it, add a `me: Me` query with the session in the GraphQL context in example-service, then run `make schema-bless && make bindings`. Left unchecked.
+  - The packages were already installed (cli 7, graphql 17).
+  - `defineCodegen` is exported from the `./codegen` subpath.
+- **T024:** `index.ts` re-exports `Note` explicitly from `generated/schema`, because both sides define it. GraphQL wins on a name clash, and the ts-rs type stays reachable via `./generated-ts`. The generated files are left for the caller to commit.
+- **T008:**
+  - 010's `wasm-check` was folded into `bindings.mk`'s single `wasm-check`. The root sets `WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags`, and the new `WASM_FEATURES_<crate>` hook supplies `--features` (`wasm`, `wasm`, `contract`, none). It runs `cargo check` instead of 010's `cargo build`.
+  - `BINDINGS_PATHS` includes `schema.graphql` (data-model.md).
+  - `CONTRACTS_NAME` was added.
+- **T012:** `xtask llms` already discovered `packages/*`. It now also discovers pnpm apps (`apps/*/package.json` with `llms.md` and no `Cargo.toml`) as Apps. The fixtures are `apps/web` (listed) and `apps/silent-web` (no fragment, skipped).
+- **Deferred:**
+  - T018 (the temp-checkout `bindings_mk` test) was not written. Instead, `make bindings` was run twice with byte-identical output, and `make bindings-check` correctly exits 1 while the generated files are untracked.
+  - T025 stays open until the generated files are committed (then `bindings-check` is clean) and T018 exists. The README is written.
+  - T070: only the `contracts` and kit `llms.md` files were done.

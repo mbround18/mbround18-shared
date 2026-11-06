@@ -258,13 +258,19 @@ pub fn with_auth(api: Router, auth: &AuthState) -> Router {
         .layer(RateLimitLayer::new(SIGN_IN_RATE).with_key(SignInKey))
 }
 
-async fn me(SessionUser(session): SessionUser) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "userId": session.user_id,
-        "email": session.identity.email,
-        "displayName": session.identity.display_name,
-        "roles": session.identity.roles,
-    }))
+async fn me(SessionUser(session): SessionUser) -> Json<example_contracts::Me> {
+    let roles = session
+        .identity
+        .roles
+        .iter()
+        .map(|r| r.as_str().to_owned())
+        .collect();
+    Json(example_contracts::Me {
+        user_id: session.user_id.to_string(),
+        email: session.identity.email.clone(),
+        display_name: session.identity.display_name.clone(),
+        roles,
+    })
 }
 
 /// The verifier behind `/api/admin`; `None` without [`BEARER_ISSUER`].

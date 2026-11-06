@@ -1,0 +1,45 @@
+[package]
+name = "example-contracts"
+description = "The example service's wire types: serde-only by default, GraphQL, ts-rs and wasm behind features (the mbr-contract-kit schema-crate convention)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+# An adopter compiling the crate with wasm-pack adds "cdylib" here, under its `wasm` build only.
+crate-type = ["rlib"]
+
+[features]
+default = []
+## `async_graphql::SimpleObject` on the GraphQL types (`Note`).
+graphql = ["mbr-contract-kit/graphql", "dep:async-graphql"]
+## `ts_rs::TS` on every type; `tests/export_bindings.rs` writes `packages/contracts/src/generated-ts`.
+ts = ["mbr-contract-kit/ts", "dep:ts-rs"]
+## `Tsify` on every type for wasm-bindgen consumers.
+wasm = ["mbr-contract-kit/wasm", "dep:tsify", "dep:wasm-bindgen"]
+
+[dependencies]
+mbr-contract-kit = { path = "../../../crates/mbr-contract-kit" }
+serde = { workspace = true }
+async-graphql = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
+tsify = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[lints]
+workspace = true
+
+[[test]]
+name = "contract_hash"
+required-features = ["graphql"]

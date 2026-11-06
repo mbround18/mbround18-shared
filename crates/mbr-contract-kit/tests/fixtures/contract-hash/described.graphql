@@ -1,0 +1,51 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"An ISO-8601 instant."
+scalar DateTime @specifiedBy(url: "https://example.com/datetime")
+
+directive @tag(name: String!) repeatable on FIELD_DEFINITION | OBJECT
+
+"Lifecycle."
+enum Status {
+  "Still open."
+  OPEN
+  CLOSED @deprecated(reason: "use OPEN")
+}
+
+interface Node {
+  "Identifier."
+  id: ID!
+}
+
+"""
+A thing.
+"""
+type Item implements Node @tag(name: "item") {
+  id: ID!
+  title: String! @tag(name: "t")
+  status: Status!
+  createdAt: DateTime @deprecated
+}
+
+input ItemFilter {
+  "Which status."
+  status: Status = OPEN
+  limit: Int = 10
+  search: String = "a\"b"
+}
+
+union Searchable = Item
+
+type Query {
+  "One item."
+  item("Its id." id: ID!): Item
+  items(filter: ItemFilter, after: String): [Item!]!
+  search(text: String!): [Searchable!]!
+}
+
+type Mutation {
+  setTitle(id: ID!, title: String!): Item!
+}

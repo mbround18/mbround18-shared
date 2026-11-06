@@ -55,9 +55,7 @@ fn renders_index_in_sorted_groups_and_excludes_unpublished() {
         "publish = false members are excluded"
     );
     assert!(index.contains("## Packages\n- [@mbround18/contracts](packages/contracts/llms.md): Contracts exposes generated TypeScript types.\n"));
-    assert!(index.contains(
-        "## Apps (reference wiring)\n- [demo](apps/demo/llms.md): Demo wires alpha into a binary.\n"
-    ));
+    assert!(index.contains("- [demo](apps/demo/llms.md): Demo wires alpha into a binary.\n"));
     assert!(index.contains("## Full reference\n- [llms-full.txt](llms-full.txt)\n"));
 }
 
@@ -167,4 +165,23 @@ fn unmentioned_cargo_feature_is_a_warning_not_an_error() {
     assert!(out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("warning") && err.contains("redis"), "{err}");
+}
+
+#[test]
+fn pnpm_apps_with_a_fragment_are_listed_under_apps() {
+    let dir = scratch();
+    let out = xtask(dir.path(), &[]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let index = fs::read_to_string(dir.path().join("llms.txt")).unwrap();
+    assert!(index.contains(
+        "## Apps (reference wiring)\n- [@mbround18/web-demo](apps/web/llms.md): Web demo wires the packages into a Vite app.\n- [demo](apps/demo/llms.md): Demo wires alpha into a binary.\n"
+    ), "{index}");
+    assert!(
+        !index.contains("silent-web"),
+        "apps without llms.md are skipped"
+    );
 }

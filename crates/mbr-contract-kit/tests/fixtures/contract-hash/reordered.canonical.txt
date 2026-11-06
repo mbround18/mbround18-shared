@@ -1,0 +1,25 @@
+Item.createdAt: DateTime
+Item.id: ID!
+Item.status: Status!
+Item.title: String!
+ItemFilter.limit: Int = 10
+ItemFilter.search: String = "a\"b"
+ItemFilter.status: Status = OPEN
+Mutation.setTitle(id: ID!, title: String!): Item!
+Node.id: ID!
+Query.item(id: ID!): Item
+Query.items(after: String, filter: ItemFilter): [Item!]!
+Query.search(text: String!): [Searchable!]!
+enum Status
+enum Status.CLOSED
+enum Status.OPEN
+input ItemFilter
+interface Node
+scalar DateTime
+schema.mutation = Mutation
+schema.query = Query
+type Item
+type Item implements Node
+type Mutation
+type Query
+union Searchable = Item

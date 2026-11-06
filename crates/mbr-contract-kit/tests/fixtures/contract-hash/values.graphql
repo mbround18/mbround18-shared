@@ -1,0 +1,22 @@
+input Filter {
+  tags: [String!] = ["x", "y\tz"]
+  where: Where = {b: 2, a: {d: null, c: true}}
+  ratio: Float = 1.5
+  whole: Float = 2.0
+  ctrl: String = "\u0001\u007fé"
+  neg: Int = -3
+}
+
+input Where {
+  a: Inner
+  b: Int
+}
+
+input Inner {
+  c: Boolean
+  d: String
+}
+
+type Query {
+  find(filter: Filter = {tags: []}, limit: Int = 5): [String!]!
+}

@@ -97,7 +97,9 @@ fn verify(root: &Path, rendered: &Rendered) -> Result<()> {
 /// Fails when a publishable member has no valid fragment.
 pub(crate) fn discover(root: &Path) -> Result<Vec<Member>> {
     let mut members = discover_crates(root)?;
-    members.extend(discover_packages(root)?);
+    members.extend(discover_packages(root, "packages", Kind::Package)?);
+    // pnpm apps (no Cargo.toml) opt in with a fragment, like Cargo apps.
+    members.extend(discover_packages(root, "apps", Kind::App)?);
     members.sort_by(|a, b| (a.kind, &a.name).cmp(&(b.kind, &b.name)));
     Ok(members)
 }
@@ -149,8 +151,10 @@ fn discover_crates(root: &Path) -> Result<Vec<Member>> {
     Ok(out)
 }
 
-fn discover_packages(root: &Path) -> Result<Vec<Member>> {
-    let packages_dir = root.join("packages");
+/// `package.json` members with an `llms.md` under `root/<group>`; directories that are also
+/// Cargo packages are left to [`discover_crates`].
+fn discover_packages(root: &Path, group: &str, kind: Kind) -> Result<Vec<Member>> {
+    let packages_dir = root.join(group);
     let Ok(entries) = fs::read_dir(&packages_dir) else {
         return Ok(Vec::new());
     };
@@ -159,7 +163,7 @@ fn discover_packages(root: &Path) -> Result<Vec<Member>> {
         let dir = entry?.path();
         let manifest = dir.join("package.json");
         let fragment_path = dir.join("llms.md");
-        if !manifest.exists() || !fragment_path.exists() {
+        if !manifest.exists() || !fragment_path.exists() || dir.join("Cargo.toml").exists() {
             continue;
         }
         let json: serde_json::Value = serde_json::from_str(&fs::read_to_string(&manifest)?)
@@ -172,7 +176,7 @@ fn discover_packages(root: &Path) -> Result<Vec<Member>> {
         let fragment = load_fragment(&name, &fragment_path)?;
         out.push(Member {
             name,
-            kind: Kind::Package,
+            kind,
             rel_dir: relative(root, &dir)?,
             version,
             features: Vec::new(),

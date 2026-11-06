@@ -1,0 +1,40 @@
+type Mutation {
+  setTitle(title: String!, id: ID!): Item!
+}
+
+type Query {
+  search(text: String!): [Searchable!]!
+  items(after: String, filter: ItemFilter): [Item!]!
+  item(id: ID!): Item
+}
+
+union Searchable = Item
+
+input ItemFilter {
+  search: String = "a\"b"
+  limit: Int = 10
+  status: Status = OPEN
+}
+
+type Item implements Node {
+  createdAt: DateTime
+  status: Status!
+  title: String!
+  id: ID!
+}
+
+interface Node {
+  id: ID!
+}
+
+enum Status {
+  CLOSED
+  OPEN
+}
+
+scalar DateTime
+
+schema {
+  mutation: Mutation
+  query: Query
+}

@@ -11,11 +11,19 @@ IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 CLEAN_HOUSE ?= ./scripts/clean-house.sh
 
+# 012 contract kit: `bindings`, `bindings-check`, `wasm-check` (crates/mbr-contract-kit/mk/bindings.mk).
+# wasm-check also covers 010's contract module and the mbr-flags core.
+WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags
+WASM_FEATURES_mbr-contract-kit  := wasm
+WASM_FEATURES_example-contracts := wasm
+WASM_FEATURES_mbr-graphql-axum  := contract
+include crates/mbr-contract-kit/mk/bindings.mk
+
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: schema-check schema-bless wasm-check help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
+.PHONY: schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
         web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -136,11 +144,7 @@ schema-check: ## Fail if packages/contracts/schema.graphql drifted from the exam
 schema-bless: ## Rewrite packages/contracts/schema.graphql from the schema (refused when CI is set)
 	EXAMPLE_SCHEMA_BLESS=1 cargo test -p example-service --test schema_contract --locked
 
-wasm-check: ## The GraphQL contract module and mbr-flags core build for wasm32-unknown-unknown
-	cargo build --locked --target wasm32-unknown-unknown -p mbr-graphql-axum --no-default-features --features contract
-	cargo build --locked --target wasm32-unknown-unknown -p mbr-flags --no-default-features
-
-check: fmt-check lint test deny llms-check templates-check deps-check wasm-check ## Everything CI runs for Rust
+check: fmt-check lint test deny llms-check templates-check deps-check bindings-check wasm-check ## Everything CI runs for Rust
 
 check-features: ## Compile the mbr-telemetry feature matrix (every transport alone and together)
 	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features
@@ -171,6 +175,9 @@ web-install: ## pnpm install (frozen lockfile)
 
 web-check: ## Typecheck, lint and test every package
 	pnpm run check && pnpm run lint && pnpm run test
+
+e2e: ## Playwright suites (apps/example-web against the built example service)
+	pnpm e2e
 
 docker: ## Build the container for BIN (default example-service)
 	docker build -f templates/Dockerfile --build-arg BIN=$(BIN) -t $(IMAGE) .

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use async_graphql::{Context, Object, Schema, SchemaBuilder, SimpleObject, Subscription};
+use async_graphql::{Context, Object, Schema, SchemaBuilder, Subscription};
 use futures::Stream;
 use mbr_flags::FlagStore;
 use mbr_flags::axum::FlagsSnapshot;
@@ -24,14 +24,8 @@ impl Query {
     }
 }
 
-/// A note, echoed back by `setNote`.
-#[derive(SimpleObject)]
-pub struct Note {
-    /// The note's text.
-    pub text: String,
-    /// Whether it is pinned.
-    pub pinned: bool,
-}
+/// A note, echoed back by `setNote` (defined in `example-contracts`, exported to TypeScript).
+pub use example_contracts::Note;
 
 /// Mutation root.
 pub struct Mutation;
