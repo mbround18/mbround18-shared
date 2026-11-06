@@ -120,7 +120,10 @@ pub fn render(set: &TemplateSet, spec: &ProjectSpec) -> Result<Vec<Rendered>> {
         }
         check_dest(&file.src, &dest)?;
         if !seen.insert(dest.clone()) {
-            return Err(Error::template(&file.src, format!("duplicate destination {dest}")));
+            return Err(Error::template(
+                &file.src,
+                format!("duplicate destination {dest}"),
+            ));
         }
         let raw = set.read(&file.src)?;
         let bytes = if file.is_template() {

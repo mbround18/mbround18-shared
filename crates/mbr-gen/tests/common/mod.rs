@@ -25,3 +25,14 @@ pub fn spec(kind: Kind, with: &[Capability]) -> ProjectSpec {
     .validate()
     .expect("valid spec")
 }
+
+/// Generate `spec` into `dir` with the embedded set, as `mbr new` does; returns the saved manifest.
+pub fn generate(dir: &std::path::Path, spec: &ProjectSpec) -> mbr_gen::Manifest {
+    let set = mbr_gen::TemplateSet::embedded().expect("embedded set");
+    let rendered = mbr_gen::render(&set, spec).expect("render");
+    let plan = mbr_gen::plan_new(dir, &rendered, false).expect("plan");
+    let mut manifest = mbr_gen::Manifest::new(spec, set.revision);
+    mbr_gen::apply(dir, &plan, &rendered, &[], &mut manifest).expect("apply");
+    manifest.save(dir).expect("save");
+    manifest
+}

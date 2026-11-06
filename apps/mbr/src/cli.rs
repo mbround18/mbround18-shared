@@ -18,6 +18,12 @@ pub(crate) struct Cli {
 pub(crate) enum Cmd {
     /// Generate a new project.
     New(NewArgs),
+    /// Turn on a capability in an existing project.
+    Add(AddArgs),
+    /// Compare the project with what `mbr` renders today; `--apply` writes the safe changes.
+    Sync(SyncArgs),
+    /// Move the project to the system's toolchain versions and this `mbr`'s crates.
+    Upgrade(UpgradeArgs),
     /// Serve or register `mbr` as an MCP server.
     #[command(subcommand)]
     Mcp(McpArgs),
@@ -77,6 +83,57 @@ pub(crate) struct NewArgs {
     /// The generation date (`YYYY-MM-DD`), for reproducible output; defaults to today.
     #[arg(long)]
     pub(crate) date: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub(crate) struct AddArgs {
+    /// The capability to turn on.
+    #[arg(value_enum)]
+    pub(crate) capability: Capability,
+    /// The project directory.
+    #[arg(long, default_value = ".")]
+    pub(crate) dir: PathBuf,
+    /// Print the plan; write nothing.
+    #[arg(long)]
+    pub(crate) dry_run: bool,
+    /// Use only the release cache and the embedded snapshot; no network.
+    #[arg(long)]
+    pub(crate) offline: bool,
+}
+
+#[derive(Clone, Debug, Args)]
+pub(crate) struct SyncArgs {
+    /// The project directory.
+    #[arg(long, default_value = ".")]
+    pub(crate) dir: PathBuf,
+    /// Write `update` and `new` files (and any named with `--take`).
+    #[arg(long)]
+    pub(crate) apply: bool,
+    /// Overwrite this `conflict` or `user` file with the render (repeatable; needs `--apply`).
+    #[arg(long, value_name = "PATH")]
+    pub(crate) take: Vec<String>,
+    /// Record the files on disk as `mbr`'s own and write only `mbr.toml`.
+    #[arg(long, conflicts_with_all = ["apply", "take"])]
+    pub(crate) adopt: bool,
+    /// Render from a template directory instead of the built-in set.
+    #[arg(long)]
+    pub(crate) templates: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub(crate) struct UpgradeArgs {
+    /// The project directory.
+    #[arg(long, default_value = ".")]
+    pub(crate) dir: PathBuf,
+    /// Write the changes; without it only the diffs are printed.
+    #[arg(long)]
+    pub(crate) apply: bool,
+    /// Target the newest LTS line when the system's tool is not LTS.
+    #[arg(long)]
+    pub(crate) prefer_lts: bool,
+    /// Use only the release cache and the embedded snapshot; no network.
+    #[arg(long)]
+    pub(crate) offline: bool,
 }
 
 /// The MCP bridge with each tool's annotations.

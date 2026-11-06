@@ -22,7 +22,10 @@ const GIT_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) async fn run(args: NewArgs, out: &mut Output) -> HandlerResult {
     validate_name(&args.name)?;
-    let dir = args.dir.clone().unwrap_or_else(|| PathBuf::from(&args.name));
+    let dir = args
+        .dir
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(&args.name));
     let date = match &args.date {
         Some(text) => Date::parse(text, format_description!("[year]-[month]-[day]"))
             .map_err(|e| format!("--date {text}: {e} (expected YYYY-MM-DD)"))?,

@@ -18,9 +18,11 @@ mbr-mcp-clap = { path = "../../crates/mbr-mcp-clap" }
 mbr-mcp-runner = { path = "../../crates/mbr-mcp-runner" }
 mbr-toolchain = { path = "../../crates/mbr-toolchain", features = ["fetch"] }
 serde_json = { workspace = true }
+similar = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true, features = ["macros", "parsing"] }
 tokio = { workspace = true }
+toml_edit = { workspace = true }
 
 [features]
 ## `tests/generated.rs`: generate every kind and build it (slow; `#[ignore]`d).

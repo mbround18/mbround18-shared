@@ -63,7 +63,10 @@ fn apply_writes_and_hashes_generator_files_only() {
     let mut manifest = Manifest::new(&common::spec(Kind::Lib, &[]), 1);
     let written = apply(tmp.path(), &plan, &files, &[], &mut manifest).unwrap();
     assert_eq!(written.len(), 3);
-    assert_eq!(std::fs::read(tmp.path().join("src/lib.rs")).unwrap(), b"xxxxxxxxxx");
+    assert_eq!(
+        std::fs::read(tmp.path().join("src/lib.rs")).unwrap(),
+        b"xxxxxxxxxx"
+    );
     let keys: Vec<_> = manifest.files.keys().map(String::as_str).collect();
     assert_eq!(keys, ["Cargo.toml", "src/lib.rs"]);
     assert!(manifest.files.values().all(|h| h.starts_with("sha256:")));

@@ -77,7 +77,13 @@ pub struct PlannedFile {
 
 impl fmt::Display for PlannedFile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}  {}  {}", self.action.as_str(), self.path, human(self.size))
+        write!(
+            f,
+            "{}  {}  {}",
+            self.action.as_str(),
+            self.path,
+            human(self.size)
+        )
     }
 }
 
@@ -174,7 +180,8 @@ fn is_empty_dir(dir: &Path) -> Result<bool> {
 
 fn should_write(f: &PlannedFile, take: &[String]) -> bool {
     f.action.writes()
-        || (matches!(f.action, Action::Conflict | Action::User) && take.iter().any(|t| t == &f.path))
+        || (matches!(f.action, Action::Conflict | Action::User)
+            && take.iter().any(|t| t == &f.path))
 }
 
 /// Write the files `plan` marks for writing (plus conflicts named in `take`), and record the

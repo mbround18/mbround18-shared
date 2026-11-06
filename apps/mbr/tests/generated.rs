@@ -14,7 +14,10 @@ fn run(dir: &Path, program: &str, args: &[&str]) -> bool {
     let status = Command::new(program)
         .args(args)
         .current_dir(dir)
-        .env("CARGO_TARGET_DIR", Path::new(REPO).join("target/mbr-gen-it"))
+        .env(
+            "CARGO_TARGET_DIR",
+            Path::new(REPO).join("target/mbr-gen-it"),
+        )
         .status()
         .unwrap_or_else(|e| panic!("{program}: {e}"));
     status.success()
@@ -48,17 +51,37 @@ fn generate(label: &str, args: &[&str]) -> (tempfile::TempDir, PathBuf) {
 
 fn build(label: &str, args: &[&str]) {
     let (_tmp, dir) = generate(label, args);
-    assert!(run(&dir, "cargo", &["generate-lockfile", "--offline", "-q"]), "{label}: lockfile");
     assert!(
-        run(&dir, "cargo", &["clippy", "--offline", "--all-targets", "-q", "--", "-D", "warnings"]),
+        run(&dir, "cargo", &["generate-lockfile", "--offline", "-q"]),
+        "{label}: lockfile"
+    );
+    assert!(
+        run(
+            &dir,
+            "cargo",
+            &[
+                "clippy",
+                "--offline",
+                "--all-targets",
+                "-q",
+                "--",
+                "-D",
+                "warnings"
+            ]
+        ),
         "{label}: clippy"
     );
-    assert!(run(&dir, "cargo", &["test", "--offline", "-q"]), "{label}: test");
+    assert!(
+        run(&dir, "cargo", &["test", "--offline", "-q"]),
+        "{label}: test"
+    );
     if dir.join("package.json").exists() {
         if run(&dir, "pnpm", &["install", "--offline", "--ignore-scripts"]) {
             assert!(run(&dir, "pnpm", &["-r", "build"]), "{label}: pnpm build");
         } else {
-            eprintln!("{label}: skipping the web build, `pnpm install --offline` failed (cold store?)");
+            eprintln!(
+                "{label}: skipping the web build, `pnpm install --offline` failed (cold store?)"
+            );
         }
     }
 }

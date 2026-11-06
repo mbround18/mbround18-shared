@@ -3785,10 +3785,12 @@ dependencies = [
  "mbr-mcp-testkit",
  "mbr-toolchain",
  "serde_json",
+ "similar 3.2.1",
  "tempfile",
  "thiserror 2.0.21",
  "time",
  "tokio",
+ "toml_edit 0.25.18+spec-1.1.0",
 ]
 
 [[package]]

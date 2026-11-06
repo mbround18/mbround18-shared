@@ -7,7 +7,16 @@ use mbr_gen::{Capability, Error, Kind, MbrSource};
 
 #[test]
 fn bad_names_are_rejected() {
-    for name in ["Roanoke", "9lives", "a b", "", "fn", "core", "trailing-", "-lead"] {
+    for name in [
+        "Roanoke",
+        "9lives",
+        "a b",
+        "",
+        "fn",
+        "core",
+        "trailing-",
+        "-lead",
+    ] {
         let mut spec = common::spec(Kind::Lib, &[]);
         spec.name = name.to_owned();
         assert!(
@@ -62,7 +71,10 @@ fn web_kind_adds_web() {
 
 #[test]
 fn mbr_source_parses() {
-    assert_eq!("crates-io".parse::<MbrSource>().unwrap(), MbrSource::CratesIo);
+    assert_eq!(
+        "crates-io".parse::<MbrSource>().unwrap(),
+        MbrSource::CratesIo
+    );
     assert_eq!("git".parse::<MbrSource>().unwrap(), MbrSource::default());
     assert_eq!(
         "path=/x".parse::<MbrSource>().unwrap(),

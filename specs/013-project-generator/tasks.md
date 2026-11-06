@@ -393,13 +393,13 @@
 
 ### Tests for User Story 4
 
-- [ ] T048 [P] [US4] Write `crates/mbr-gen/tests/sync.rs` (failing). The classification table from data-model.md:
+- [x] T048 [P] [US4] Write `crates/mbr-gen/tests/sync.rs` (failing). The classification table from data-model.md:
   - **unchanged:** the same render, or a record-mismatch where disk equals the render (the record is refreshed);
   - **update**, **conflict**, **new** and **user**.
   - `apply` with `--apply` writes only `update`/`new`; `take` writes the named `conflict`/`user`.
   - Running `plan_sync` on an untouched project → zero changes (SC-004).
   - `adopt` writes `mbr.toml` only.
-- [ ] T049 [P] [US4] Write `crates/mbr-gen/tests/add.rs` (failing):
+- [x] T049 [P] [US4] Write `crates/mbr-gen/tests/add.rs` (failing):
   - `add(Capability::Nats)` on a generated service:
     - adds `mbr-events-nats` to `[workspace.dependencies]` and the app's deps with `toml_edit`, keeping the comments and order of the existing `Cargo.toml`;
     - renders the cap/nats files;
@@ -407,16 +407,16 @@
     - updates `mbr.toml` `with`.
   - `add` of an already-present capability → no change.
   - `add postgres` on `lib` → `Incompatible`.
-- [ ] T050 [P] [US4] Write `apps/mbr/tests/maintain.rs` (failing):
+- [x] T050 [P] [US4] Write `apps/mbr/tests/maintain.rs` (failing):
   - `sync` on a fresh project prints `0 changes`.
   - `upgrade` with fake node 26 and the project at `engines.node: ">=24"` proposes `>=26` and pnpm from `PATH`, shown as a unified diff (`similar`); `--apply` writes it (scenario 3).
   - `sync --templates <fixture N+1>` prints `conflict  Makefile`.
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] Implement `plan_sync(dir, &Manifest, &[Rendered])` and `adopt` in `crates/mbr-gen/src/sync.rs`. T048 passes.
-- [ ] T052 [US4] Implement `add(dir, &Manifest, Capability, &TemplateSet)` in `crates/mbr-gen/src/edit.rs`, with `toml_edit` edits of root and app `Cargo.toml` and compose merging (append the service block if absent). T049 passes.
-- [ ] T053 [US4] Implement `apps/mbr/src/commands/{sync.rs,add.rs,upgrade.rs}`:
+- [x] T051 [US4] Implement `plan_sync(dir, &Manifest, &[Rendered])` and `adopt` in `crates/mbr-gen/src/sync.rs`. T048 passes.
+- [x] T052 [US4] Implement `add(dir, &Manifest, Capability, &TemplateSet)` in `crates/mbr-gen/src/edit.rs`, with `toml_edit` edits of root and app `Cargo.toml` and compose merging (append the service block if absent). T049 passes.
+- [x] T053 [US4] Implement `apps/mbr/src/commands/{sync.rs,add.rs,upgrade.rs}`:
   - `upgrade` edits `rust-version`, `engines.node`, `packageManager` and the `mbr-*` tag or version with `toml_edit` / `serde_json` (`preserve_order`), and prints diffs.
   - T050 passes.
 
@@ -542,3 +542,6 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T046:** node and pnpm are detected only when `web` is on. `--strict` maps to exit 3 by downcasting `mbr_toolchain::Error::Strict`. `--date YYYY-MM-DD` pins the generation date (tests, reproducible renders). `--git` commits through the runner with no signing flags; a failed commit prints a hint and leaves the files.
   - **T047:** every kind and the capability matrix pass `generate-lockfile` + `clippy --all-targets -D warnings` + `test`, all `--offline`, sharing `target/mbr-gen-it`. Wall times with a warm shared target: lib 2 s, cli 21 s, mcp 8 s, operator 31 s, service 9 s, web 13 s (cargo) and the full service 49 s; single-capability services 11–30 s. The first cold build is several minutes. `web` + postgres,auth,graphql also passes `pnpm install --offline --ignore-scripts && pnpm -r build` (vite 8, 221 kB main chunk).
   - **Licence default:** generated projects default to MIT (`--license`), per spec, even though this repository is Apache-2.0.
+  - **T048/T051:** `plan_sync` returns `Result<FilePlan>` (it reads disk). A user-owned file that was deleted is `new`. `FilePlan::changes()` counts `update`, `new` and `conflict`; `user` lines are listed but not counted. `--take` also accepts `user` files (`should_write` writes a `conflict` or `user` file named in `take`). `adopt` records the disk hash of every existing generator-owned file and also moves `template_set` to the current revision.
+  - **T049/T052:** a new `Action::Edit` (`edit`) marks a user-owned file `add` rewrites. `add` plans only the files whose render changes with the capability. A file still as last rendered is replaced by the new render (`update` or `edit`). A locally edited `Cargo.toml` is merged with `toml_edit`: missing keys are inserted, and a value is replaced only where disk still holds the old render's value. A locally edited `compose.yaml` is merged as text: missing two-space `services`/`volumes` entries are appended at the section end, so local comments and formatting stay. Any other locally edited file is `conflict`/`user` and left alone, with a hint. `add web` resolves node and pnpm first when `mbr.toml` has none.
+  - **T053:** `upgrade` edits only user-owned pins: root `Cargo.toml` (`rust-version`, the `mbr-*` `tag` for the default git source or `version` for crates-io; a path or custom git source is left alone) and `mbr.toml`. In `package.json` it replaces only the `engines.node` and `packageManager` value text rather than re-serialising with `serde_json` `preserve_order`, so the file's formatting is kept exactly. Generator-owned files that carry versions (`Dockerfile`, `ci.yml`, `rust-toolchain.toml`) are moved by the follow-up `mbr sync --apply`, which the output prints as `next:`. `upgrade` has no `--strict` (not in the contract); warnings are printed. `sync --adopt` conflicts with `--apply`/`--take`. The N+1 fixture in `tests/maintain.rs` copies the embedded templates and bumps `revision` 1 → 2.

@@ -118,17 +118,27 @@ fn conventions_hold_in_every_render() {
         assert!(cargo.contains("rust-version = \"1.99.1\""), "{case}");
         assert!(!f.contains_key("rust-toolchain.toml"), "{case}");
         assert!(
-            f["Makefile"].lines().any(|l| l.starts_with("build:") && l.contains("gc")),
+            f["Makefile"]
+                .lines()
+                .any(|l| l.starts_with("build:") && l.contains("gc")),
             "{case}: build must depend on gc"
         );
         if let Some(compose) = f.get("compose.yaml") {
             let images = compose.matches("image:").count();
             let restarts = compose.matches("restart: ${RESTART_POLICY:-no}").count();
-            assert_eq!(images, restarts, "{case}: every service needs the restart policy");
-            let restart_lines: Vec<_> =
-                compose.lines().map(str::trim).filter(|l| l.starts_with("restart:")).collect();
+            assert_eq!(
+                images, restarts,
+                "{case}: every service needs the restart policy"
+            );
+            let restart_lines: Vec<_> = compose
+                .lines()
+                .map(str::trim)
+                .filter(|l| l.starts_with("restart:"))
+                .collect();
             assert!(
-                restart_lines.iter().all(|l| *l == "restart: ${RESTART_POLICY:-no}"),
+                restart_lines
+                    .iter()
+                    .all(|l| *l == "restart: ${RESTART_POLICY:-no}"),
                 "{case}: {restart_lines:?}"
             );
         }
@@ -138,7 +148,10 @@ fn conventions_hold_in_every_render() {
             assert!(!docker.contains("rust-embed"), "{case}");
         }
         if let Some(pkg) = f.get("package.json") {
-            assert!(pkg.contains("\"packageManager\": \"pnpm@12.4.2\""), "{case}");
+            assert!(
+                pkg.contains("\"packageManager\": \"pnpm@12.4.2\""),
+                "{case}"
+            );
             assert!(pkg.contains("\"node\": \">=26\""), "{case}");
         }
     }

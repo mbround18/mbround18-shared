@@ -128,7 +128,10 @@ impl TemplateSet {
                 }
             } else {
                 if read(&source, &entry.src).is_err() {
-                    return Err(Error::template(&entry.src, "listed in set.toml but missing"));
+                    return Err(Error::template(
+                        &entry.src,
+                        "listed in set.toml but missing",
+                    ));
                 }
                 files.push(entry);
             }
@@ -163,9 +166,7 @@ impl TemplateFile {
     /// Whether the file is rendered (`.j2`) rather than copied.
     #[must_use]
     pub fn is_template(&self) -> bool {
-        Path::new(&self.src)
-            .extension()
-            .is_some_and(|e| e == "j2")
+        Path::new(&self.src).extension().is_some_and(|e| e == "j2")
     }
 }
 
