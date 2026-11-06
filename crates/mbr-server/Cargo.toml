@@ -39,6 +39,7 @@ rustls-pki-types = { workspace = true, optional = true }
 tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
+bytes = { workspace = true }
 mbr-health = { path = "../mbr-health", features = ["axum"] }
 mbr-testkit-http = { path = "../mbr-testkit-http" }
 rcgen = { workspace = true }

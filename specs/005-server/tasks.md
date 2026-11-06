@@ -84,13 +84,13 @@
 **Goal**: `TlsAcceptorConfig`, `TlsListener` (Accept impl), PROXY v2, `RedirectListener`; `tls` compiles out.
 **Independent test**: `cargo test -p mbr-server --features tls`; `cargo tree` grep for rustls without the feature prints 0.
 
-- [ ] T040 [US4] Write failing unit tests `crates/mbr-server/tests/proxy_v2.rs` (byte vectors: IPv4, IPv6, LOCAL, TLV header, v1 text → `V1NotSupported`, bad signature, truncated → `Incomplete { need }`, oversize) 
-- [ ] T041 [P] [US4] Write failing test `crates/mbr-server/tests/tls_listener.rs` (rcgen cert; TLS 1.3 200; TLS 1.2 fails; h2 via ALPN; handshake timeout with paused clock; `max_concurrent_handshakes(1)` queues) per `contracts/tls-listener.md` obligations 1-3
-- [ ] T042 [P] [US4] Write failing integration cases in `crates/mbr-server/tests/proxy_v2.rs` (trusted CIDR + v2 header → `ConnectInfo` = header source; untrusted → closed; trusted without header → closed) and `tests/redirect.rs` (308 table, Host port dropped, 400 without Host)
-- [ ] T043 [US4] Implement `crates/mbr-server/src/tls/proxy.rs` (`parse_v2`, `ProxyHeader`, `Parsed`, `ProxyError`, `read_proxy_header`, safe `PrefixedIo<S>`)
-- [ ] T044 [P] [US4] Implement `crates/mbr-server/src/tls/config.rs` (`TlsAcceptorConfig`: PEM via `rustls_pki_types::pem`, `from_config(&TlsConfig)`, `build()` → TLS 1.3 only, ring, ALPN, `max_early_data_size = 0`; `TlsError`)
-- [ ] T045 [US4] Implement `crates/mbr-server/src/tls/mod.rs` (`TlsListener::new/bind`, `impl Accept`: semaphore → trusted-peer check → PROXY read → handshake under one timeout; `debug!` on failure and continue) and `src/tls/redirect.rs` (`RedirectListener`)
-- [ ] T046 [US4] Make T040-T042 pass; add CI step to `.github/workflows/ci.yml` and `templates/ci.yml`: `cargo tree -p mbr-server -e normal --no-default-features --features health,telemetry | grep -c rustls` must be `0` (SC-005); `cargo test -p mbr-server --all-features`
+- [x] T040 [US4] Write failing unit tests `crates/mbr-server/tests/proxy_v2.rs` (byte vectors: IPv4, IPv6, LOCAL, TLV header, v1 text → `V1NotSupported`, bad signature, truncated → `Incomplete { need }`, oversize) 
+- [x] T041 [P] [US4] Write failing test `crates/mbr-server/tests/tls_listener.rs` (rcgen cert; TLS 1.3 200; TLS 1.2 fails; h2 via ALPN; handshake timeout with paused clock; `max_concurrent_handshakes(1)` queues) per `contracts/tls-listener.md` obligations 1-3
+- [x] T042 [P] [US4] Write failing integration cases in `crates/mbr-server/tests/proxy_v2.rs` (trusted CIDR + v2 header → `ConnectInfo` = header source; untrusted → closed; trusted without header → closed) and `tests/redirect.rs` (308 table, Host port dropped, 400 without Host)
+- [x] T043 [US4] Implement `crates/mbr-server/src/tls/proxy.rs` (`parse_v2`, `ProxyHeader`, `Parsed`, `ProxyError`, `read_proxy_header`, safe `PrefixedIo<S>`)
+- [x] T044 [P] [US4] Implement `crates/mbr-server/src/tls/config.rs` (`TlsAcceptorConfig`: PEM via `rustls_pki_types::pem`, `from_config(&TlsConfig)`, `build()` → TLS 1.3 only, ring, ALPN, `max_early_data_size = 0`; `TlsError`)
+- [x] T045 [US4] Implement `crates/mbr-server/src/tls/mod.rs` (`TlsListener::new/bind`, `impl Accept`: semaphore → trusted-peer check → PROXY read → handshake under one timeout; `debug!` on failure and continue) and `src/tls/redirect.rs` (`RedirectListener`)
+- [x] T046 [US4] Make T040-T042 pass; add CI step to `.github/workflows/ci.yml` and `templates/ci.yml`: `cargo tree -p mbr-server -e normal --no-default-features --features health,telemetry | grep -c rustls` must be `0` (SC-005); `cargo test -p mbr-server --all-features`
 
 **Checkpoint**: US4 complete.
 

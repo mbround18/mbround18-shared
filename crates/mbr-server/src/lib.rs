@@ -10,6 +10,8 @@ mod io;
 mod serve;
 mod signal;
 mod spec;
+#[cfg(feature = "tls")]
+pub mod tls;
 
 pub use accept::Accept;
 pub use crypto::install_crypto_provider;
@@ -19,3 +21,5 @@ pub use signal::shutdown_signal;
 #[cfg(feature = "health")]
 pub use spec::{HealthRoutes, SERVING_FLAG};
 pub use spec::{SHUTDOWN_DRAIN_TIMEOUT, ServeOptions};
+#[cfg(feature = "tls")]
+pub use tls::TlsError;
