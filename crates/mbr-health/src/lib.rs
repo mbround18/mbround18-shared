@@ -16,6 +16,27 @@
 //! # });
 //! ```
 //!
+//! With feature `axum`, [`health_router`] serves the four probe routes:
+//!
+//! ```
+//! # #[cfg(feature = "axum")] {
+//! use axum::Router;
+//! use mbr_health::{HealthChecks, HealthFormat, Readiness, StaticCheck, health_router};
+//!
+//! fn app(readiness: Readiness) -> Router {
+//!     let checks = HealthChecks::new()
+//!         .hard("readiness", readiness)
+//!         .soft("cache", StaticCheck::up("cache"))
+//!         .format(HealthFormat::Json)
+//!         .finish();
+//!     Router::new().merge(health_router(checks))
+//! }
+//! let readiness = Readiness::flags(&["synced"]);
+//! let _app = app(readiness.clone());
+//! readiness.set("synced", true); // /readyz flips 503 -> 200
+//! # }
+//! ```
+//!
 //! Adapters prove their `HealthCheck` implementation with the conformance helper:
 //!
 //! ```

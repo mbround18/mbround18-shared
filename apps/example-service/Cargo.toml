@@ -10,9 +10,18 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+axum = { workspace = true }
 clap = { workspace = true }
 mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
+mbr-errors = { path = "../../crates/mbr-errors", features = ["axum"] }
+mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
 serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
+tokio = { workspace = true, features = ["macros", "rt"] }
+tracing = { workspace = true }
 
 [lints]
 workspace = true

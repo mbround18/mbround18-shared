@@ -27,6 +27,7 @@ axum = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 
 [dev-dependencies]
+axum = { workspace = true }
 mbr-testkit-http = { path = "../mbr-testkit-http" }
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 

@@ -5,6 +5,26 @@
 //! This is a **dev-dependency crate**. It re-exports everything in [`mbr_testkit`] so tests need
 //! a single import.
 //!
+//! ```
+//! use axum::{Json, Router, routing::post};
+//! use mbr_testkit_http::{send_json, spawn};
+//! use serde_json::{Value, json};
+//!
+//! async fn echo(Json(v): Json<Value>) -> Json<Value> { Json(v) }
+//!
+//! # tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+//! let app = Router::new().route("/echo", post(echo));
+//! let (status, body): (http::StatusCode, Value) =
+//!     send_json(&app, "POST", "/echo", &json!({"a": 1})).await;
+//! assert_eq!(status, 200);
+//! assert_eq!(body["a"], 1);
+//!
+//! let server = spawn(app).await;               // 127.0.0.1:<random>, for real clients
+//! assert!(server.url("/echo").starts_with("http://127.0.0.1:"));
+//! server.shutdown().await;
+//! # });
+//! ```
+//!
 //! Ergonomic `unwrap`/`expect`/`panic!` are allowed here on purpose: a test helper that fails
 //! must fail loudly with a readable message (`specs/003-errors-health-testkit/contracts/testkit-api.md`).
 #![forbid(unsafe_code)]

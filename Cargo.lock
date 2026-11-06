@@ -692,9 +692,16 @@ dependencies = [
 name = "example-service"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "clap",
  "mbr-config",
+ "mbr-errors",
+ "mbr-health",
+ "mbr-testkit-http",
  "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

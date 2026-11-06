@@ -82,10 +82,177 @@ fn run(cli: &Cli, loader: Loader) -> StartResult {
 `HashMap<String, String>` implements `Lookup` and `MemFs::new().with(path, contents)` implements `FileReader`. Build `Resolver::from_lookup(&map).with_fs(&fs)` to test secret resolution, or `Loader::new("APP").lookup(map).file("tests/fixtures/x.toml").env().cli(&cli).load::<Settings>()` to test the full merge without touching the process environment. `check_config::check::<Settings, _>(loader)` returns the redacted TOML as a `String`.
 
 
+## mbr-errors (0.1.0)
+
+### Purpose
+One `ApiError` for HTTP and GraphQL services: a status, a stable snake_case `code`, a user-safe message, an optional request id and an optional logged-but-hidden cause. It renders to `{"error","code","requestId"}` or RFC 9457 problem details, logs itself exactly once (`ERROR` for 5xx with a cause, `WARN` for other causes, `DEBUG` otherwise) with `error.kind`, and converts from the usual integration errors with `?`. The core has no HTTP framework dependency; features add `IntoResponse` and the `From` impls.
+
+### When not to use
+- Do not use for domain errors inside a library crate; define your own enum there and add one `From<MyError> for ApiError` at the service boundary.
+- Do not put secrets, SQL or stack traces in the message; they go to the client verbatim. Put them in the cause via `ApiError::internal(cause)` or `.with_cause(cause)`.
+- Do not call `set_default_format` from a library; only the binary decides the wire format.
+
+### Features
+- `axum`: `impl IntoResponse for ApiError` (inserts `RequestId` into response extensions) and `From` for `JsonRejection` (400 `invalid_json` / 415 `unsupported_media_type`), `PathRejection` (400 `invalid_path`), `QueryRejection` (400 `invalid_query`).
+- `sqlx`: `From<sqlx::Error>`: `RowNotFound` → 404 `not_found`, anything else → 500 `internal` with the cause logged.
+- `reqwest`: `From<reqwest::Error>`: timeout → 504 `upstream_timeout`, connect → 502 `upstream_unavailable`, else 500 `internal`.
+- `graphql`: `impl async_graphql::ErrorExtensions for ApiError` (`extensions.code/status/requestId`) and `graphql::classify(Response)` that rewrites unclassified errors to `internal server error` and logs the original once.
+
+`From<serde_json::Error>` (400 `invalid_json`) is always available.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| none | | Format and problem types are set in code at startup (`set_default_format`, `set_problem_types`). |
+
+### Wiring example
+```rust
+use axum::{Json, Router, routing::get};
+use mbr_errors::{ApiError, ErrorFormat};
+
+async fn parse(body: String) -> Result<Json<serde_json::Value>, ApiError> {
+    let value: serde_json::Value = serde_json::from_str(&body)?;   // 400 invalid_json
+    if value.is_null() { return Err(ApiError::not_found("user_not_found", "no such user")); }
+    Ok(Json(value))
+}
+
+fn app() -> Router {
+    let _ = mbr_errors::set_default_format(ErrorFormat::Problem); // once, in main
+    Router::new().route("/parse", get(parse))
+}
+```
+Deep code converts causes with `.map_err(ApiError::internal)?`; the client sees `{"error":"internal server error","code":"internal","requestId":".."}` and the log line carries the cause. Inside `mbr_errors::request_id::scope(RequestId::from("4f1c"), fut)` (installed by the 005 request-id layer) every rendered error picks the id up automatically.
+
+### Test adapter
+None needed: `ApiError::render()` returns a `Rendered { status, content_type, body, request_id }` you can assert on without HTTP. For end-to-end assertions use `mbr_testkit_http::{oneshot, get_json}` against the router and `mbr_testkit_http::capture_logs()` to prove the cause was logged once (`logs.assert_once(Level::ERROR, "disk on fire")`) and never rendered (`logs.assert_absent` is the inverse).
+
+
+## mbr-health (0.1.0)
+
+### Purpose
+Health checks for services: a `HealthCheck` trait every adapter implements once, a `HealthChecks` registry that classifies checks as hard (a `Down` fails readiness with 503) or soft (a `Down` only degrades), runs them concurrently with a per-check timeout and panic isolation, and renders a `Report` as text or JSON. `Readiness` is a set of named flags for background syncs, usable as a check. Feature `axum` adds `health_router` serving `/healthz`, `/health/live` (constant `200 ok`, never runs checks) and `/readyz`, `/health/ready`.
+
+### When not to use
+- Do not add your own timeout inside a check; the registry applies one (default 5 s, `.timeout(..)`).
+- Do not make a check do heavy work; `/readyz` runs every check on every probe (every 10 s per replica in fluxified). Run heavy work in a background task and expose a `Readiness` flag.
+- Do not register the same name twice; `.hard`/`.soft` panic on duplicates at startup.
+
+### Features
+- `axum`: `health_router<S>(checks) -> axum::Router<S>` with the four routes and `Cache-Control: no-store`. The core (`HealthChecks::run()`, `Report::{status_code,text,json}`) has no HTTP dependency, so a CLI `readyz` subcommand or an MCP tool can reuse it.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| none | | Timeout, format and timestamp source are set in code on the builder. |
+
+### Wiring example
+```rust
+use axum::Router;
+use mbr_health::{HealthChecks, HealthFormat, Readiness, StaticCheck, health_router};
+
+fn app(readiness: Readiness) -> Router {
+    let checks = HealthChecks::new()
+        .hard("readiness", readiness)                 // Down → 503 "readiness: not synced"
+        .soft("cache", StaticCheck::up("cache"))      // Down → 200 degraded
+        .format(HealthFormat::Json)
+        .finish();
+    Router::new().merge(health_router(checks))
+}
+// background task: readiness.set("synced", true); readiness.last_cycle(Instant::now());
+```
+Implementing a check: `impl HealthCheck for PgHealth { fn name(&self) -> &str { "db" } fn check(&self) -> impl Future<Output = Status> + Send { async { match sqlx::query("SELECT 1").execute(&self.pool).await { Ok(_) => Status::Up, Err(e) => Status::down(e.to_string()) } } } }`. Reasons are one line and user-safe; they appear in the 503 body.
+
+### Test adapter
+`StaticCheck::new("db", Status::down("db unreachable"))` is a check with a fixed answer; `Readiness::flags(&["synced"])` flips at runtime via `set`. Every adapter's test suite calls `mbr_health::testkit::assert_check_contract(&check).await`, which asserts a stable non-empty name, resolution within 5 s, idempotence and `Status` round-tripping. Aggregation is tested without HTTP through `HealthChecks::run().await` (`report.overall`, `report.text()`, `report.json()`); use `.now_fn(|| fixed)` to pin the JSON `timestamp` and `#[tokio::test(start_paused = true)]` for timeouts.
+
+
+## mbr-testkit (0.1.0)
+
+### Purpose
+Deterministic fakes for the two things production code must never reach for directly: time (`Clock`: `now() -> SystemTime`, `instant() -> Instant`) and randomness (`RandomSource`: `fill_bytes`, plus `RandomSourceExt::{u64, bytes::<N>}`). `SystemClock` and `OsRandom` are the production implementations; `FakeClock` (`epoch()`, `new(t)`, `advance(d)`, `set(t)`; clones share state) and `FakeRandom::from_seed(u64)` (ChaCha12, reproducible) are the test doubles. No async runtime dependency, so it works from any test including `wasm32` contract crates.
+
+### When not to use
+- Do not add it under `[dependencies]`; it is a `[dev-dependencies]` crate. Production code depends only on the `Clock`/`RandomSource` traits through the crate that defines its ports, or takes `impl Clock` generically.
+- Do not use `FakeRandom` to generate real keys or tokens; its output is public by construction.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| none | | Fakes are configured in code. |
+
+### Wiring example
+```rust
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use mbr_testkit::{Clock, FakeClock};
+
+struct TokenIssuer<C: Clock> { clock: C, ttl: Duration }
+impl<C: Clock> TokenIssuer<C> {
+    fn expires_at(&self) -> SystemTime { self.clock.now() + self.ttl }
+}
+
+let clock = FakeClock::epoch();
+let issuer = TokenIssuer { clock: clock.clone(), ttl: Duration::from_secs(60) };
+assert_eq!(issuer.expires_at(), UNIX_EPOCH + Duration::from_secs(60));
+clock.advance(Duration::from_secs(30));                 // no sleep, no wall clock
+assert_eq!(issuer.expires_at(), UNIX_EPOCH + Duration::from_secs(90));
+```
+At wiring time the service passes `SystemClock` / `OsRandom`; `Arc<dyn Clock>` and `Box<dyn RandomSource>` implement the traits too.
+
+### Test adapter
+This crate is the test adapter. `FakeClock::epoch()` starts at the Unix epoch; `advance` moves both `now()` and `instant()`, `set` moves only `now()` (instants stay monotonic). `FakeRandom::from_seed(7)` yields the same byte stream on every platform (`RandomSourceExt::bytes::<8>()` → `[190, 251, 168, 106, 233, 224, 194, 7]`).
+
+
+## mbr-testkit-http (0.1.0)
+
+### Purpose
+HTTP test helpers for axum services, re-exporting everything in `mbr-testkit`: `oneshot(&app, req)` drives a `Router` in memory and collects the body (16 MiB cap), `send::<T>` / `send_json(&app, "POST", path, &body)` / `get_json::<T>` / `get_bytes` deserialise it, `request(method, path).json(&b)` / `.empty()` / `.bearer(token)` build requests, `spawn(app)` serves on `127.0.0.1:<random>` for real clients and shuts down gracefully, and `capture_logs()` records `tracing` events for `assert_once(Level, needle)` / `assert_absent(needle)`.
+
+### When not to use
+- Do not add it under `[dependencies]`; it is a `[dev-dependencies]` crate.
+- Do not use `spawn` when `oneshot` suffices; a socket is only needed for clients that insist on one (OIDC discovery, webhooks, browsers).
+- Do not use `capture_logs` across threads: it installs a thread-scoped subscriber, so run under `#[tokio::test]` (current-thread) or wrap spawned tasks with `tracing::subscriber::with_default`.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| none | | `spawn` always binds `127.0.0.1:0`; pass your own listener to `spawn_with`. |
+
+### Wiring example
+```rust
+use axum::{Json, Router, routing::post};
+use mbr_testkit_http::{send_json, spawn};
+use serde_json::{Value, json};
+
+async fn echo(Json(v): Json<Value>) -> Json<Value> { Json(v) }
+
+#[tokio::test]
+async fn echoes() {
+    let app = Router::new().route("/echo", post(echo));
+    let (status, body): (http::StatusCode, Value) = send_json(&app, "POST", "/echo", &json!({"a": 1})).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["a"], 1);
+
+    let server = spawn(app).await;
+    let _url = server.url("/echo");          // "http://127.0.0.1:PORT/echo"
+    server.shutdown().await;
+}
+```
+An empty response body deserialises as JSON `null`, so `get_json::<Value>` works on 204/405 answers too.
+
+### Test adapter
+This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `events()` are `CapturedEvent { level, target, message, fields }`; `assert_once(Level::ERROR, "disk on fire")` proves a cause was logged exactly once and `assert_absent("disk on fire")` that it was not. Clock and randomness fakes come from the `mbr_testkit` re-export (`FakeClock`, `FakeRandom`).
+
+
 ## example-service (0.1.0)
 
 ### Purpose
-Reference wiring of the mbround18-shared crates into one axum service. Read its `main.rs` to see how config, telemetry, health, auth and storage are stitched together; copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service. Read its `main.rs` (config, exit codes) and `lib.rs` (the axum `Router` with `health_router` and an `ApiError` route) to see how config, errors, health, telemetry, auth and storage are stitched together; copy what you need.
 
 ### When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -111,8 +278,17 @@ fn main() -> Exit {
     }
     run(cli, loader).into()                                   // StartResult → exit 0 / 1 / 2 / 3
 }
+
+pub fn app(readiness: Readiness) -> Router {                  // lib.rs; bound to a port in 005
+    let checks = HealthChecks::new()
+        .hard("readiness", readiness)
+        .soft("static", StaticCheck::up("static"))
+        .format(HealthFormat::Json)
+        .finish();
+    Router::new().route("/api/boom", get(boom)).merge(health_router(checks))
+}
 ```
 
 ### Test adapter
-None. `tests/check_config.rs` drives the built binary with `env_clear()` and `APP_CONFIG` fixtures; see `templates/Dockerfile` and CI for the image.
+None. `tests/check_config.rs` drives the built binary with `env_clear()` and `APP_CONFIG` fixtures; `tests/http.rs` drives `app()` in memory with `mbr_testkit_http` (`/healthz`, `/readyz` flipping 503 → 200, `/api/boom` logging its cause once); see `templates/Dockerfile` and CI for the image.
 

@@ -1,6 +1,7 @@
 //! Reference service. Grows one crate at a time as features 002–010 land. Today it shows the
 //! `mbr-config` wiring: clap arg groups → `Loader` (defaults < TOML < env < CLI) → validated
-//! `Settings`, a `check-config` subcommand and exit codes via `Exit`.
+//! `Settings`, a `check-config` subcommand and exit codes via `Exit`. The HTTP router
+//! (`mbr-health` probes, an `mbr-errors` route) lives in `lib.rs`; serving arrives with 005.
 
 use clap::Parser;
 use mbr_config::args::{DatabaseArgs, ListenArgs, OtelArgs, StaticDirArgs, TlsArgs};

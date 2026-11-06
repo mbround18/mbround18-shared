@@ -21,7 +21,24 @@
 //! ```
 //!
 //! With feature `axum`, `ApiError` implements `IntoResponse`, so handlers return
-//! `Result<T, ApiError>` and use `?` on `serde_json`, `sqlx`, `reqwest` and axum rejection errors.
+//! `Result<T, ApiError>` and use `?` on `serde_json`, `sqlx`, `reqwest` and axum rejection errors:
+//!
+//! ```rust
+//! # #[cfg(feature = "axum")] {
+//! use axum::{Json, Router, routing::get};
+//! use mbr_errors::ApiError;
+//!
+//! async fn parse(body: String) -> Result<Json<serde_json::Value>, ApiError> {
+//!     let value: serde_json::Value = serde_json::from_str(&body)?; // 400 invalid_json
+//!     if value.is_null() {
+//!         return Err(ApiError::not_found("user_not_found", "no such user"));
+//!     }
+//!     Ok(Json(value))
+//! }
+//!
+//! let _app: Router = Router::new().route("/parse", get(parse));
+//! # }
+//! ```
 #![forbid(unsafe_code)]
 
 mod convert;

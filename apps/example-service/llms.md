@@ -1,5 +1,5 @@
 ## Purpose
-Reference wiring of the mbround18-shared crates into one axum service. Read its `main.rs` to see how config, telemetry, health, auth and storage are stitched together; copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service. Read its `main.rs` (config, exit codes) and `lib.rs` (the axum `Router` with `health_router` and an `ApiError` route) to see how config, errors, health, telemetry, auth and storage are stitched together; copy what you need.
 
 ## When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -25,7 +25,16 @@ fn main() -> Exit {
     }
     run(cli, loader).into()                                   // StartResult → exit 0 / 1 / 2 / 3
 }
+
+pub fn app(readiness: Readiness) -> Router {                  // lib.rs; bound to a port in 005
+    let checks = HealthChecks::new()
+        .hard("readiness", readiness)
+        .soft("static", StaticCheck::up("static"))
+        .format(HealthFormat::Json)
+        .finish();
+    Router::new().route("/api/boom", get(boom)).merge(health_router(checks))
+}
 ```
 
 ## Test adapter
-None. `tests/check_config.rs` drives the built binary with `env_clear()` and `APP_CONFIG` fixtures; see `templates/Dockerfile` and CI for the image.
+None. `tests/check_config.rs` drives the built binary with `env_clear()` and `APP_CONFIG` fixtures; `tests/http.rs` drives `app()` in memory with `mbr_testkit_http` (`/healthz`, `/readyz` flipping 503 → 200, `/api/boom` logging its cause once); see `templates/Dockerfile` and CI for the image.
