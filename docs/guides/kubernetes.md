@@ -83,3 +83,73 @@ treat a missing identity as normal, not as an error.
   its caches have synced.
 
 See [health.md](health.md) for hard and soft checks and the route aliases.
+
+## Writing a controller
+
+Enable `mbr-kube` with the `controller` feature. The complete program is
+[`crates/mbr-kube/examples/controller.rs`](../../crates/mbr-kube/examples/controller.rs).
+
+### Running the controller
+
+`run_controller(controller, reconcile, error_policy, ctx)` drives a `kube::runtime::Controller`
+until SIGTERM. Use `ControllerRun::new(c).shutdown_on(fut)` to supply a different shutdown
+future. On shutdown:
+
+- reconciles already in flight finish;
+- no new reconcile starts;
+- the call returns `Ok(())`.
+
+`ControllerRun` also returns immediately if the shutdown signal arrives before the cache's
+first sync. Plain kube would wait forever in that case.
+
+Each reconcile runs in a `mbr_kube.reconcile` span with three fields:
+
+- `k8s.namespace.name`
+- `k8s.object.kind`
+- `k8s.object.name`
+
+A failed reconcile logs one `warn` (`reconcile failed`), sets `otel.status_code = ERROR` on the
+span, and is passed to `error_policy`.
+
+`default_error_policy(after)` requeues every failure after `after`. Use 60 s for operators and
+5 s for controllers that converge quickly.
+
+Return errors from reconcile. Never panic: a panicking reconcile is not caught.
+
+### Finalizers
+
+Use a finalizer when deleting the object must also clean up something outside the cluster or
+in another namespace. Name the finalizer after the single controller that owns it, for
+example `meilisearch.mbround18.dev/cleanup`.
+
+`finalizer::reconcile_with(api, obj, FINALIZER, apply, cleanup)` handles the four cases:
+
+| Object state | What happens |
+|---|---|
+| finalizer missing, not deleting | the finalizer is added; the change triggers the next reconcile |
+| finalizer present, not deleting | `apply(obj)` runs |
+| deleting, finalizer present | `cleanup(obj)` runs, then the finalizer is removed. If cleanup fails, the finalizer stays and cleanup is retried. |
+| deleting, finalizer gone | nothing; the reconcile waits for the next change |
+
+`finalizer::ensure` and `finalizer::remove` do the same patching by hand:
+
+- They are idempotent.
+- They never touch other controllers' finalizers.
+- They send the observed `resourceVersion`, so a concurrent edit gets a 409 rather than
+  silently losing a finalizer.
+- `ensure` does nothing on an object that is already being deleted.
+
+### Gating readiness on the cache
+
+1. Declare one readiness flag per watched kind:
+   `let readiness = Readiness::flags(&["configmaps"]);`
+2. Add it to the probe routes with `HealthChecks` and `ReadinessCheck::new("sync", readiness.clone())`.
+3. Call `watch::reflect_into(api, cfg, &readiness, "configmaps")`. Keep polling the returned
+   stream: the store fills only while the stream is polled.
+
+`/readyz` returns 503 with `not configmaps` until the first full list completes. It stays 200
+through later re-lists. Listing errors are retried with kube's default backoff, and each
+attempt logs one `warn` (`watch failed`). An RBAC denial therefore shows up as a pod that never
+becomes ready plus a steady stream of 403 warnings.
+
+Dropping the stream stops the background task that waits for the sync.

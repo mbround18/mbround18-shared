@@ -9,13 +9,13 @@ Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `ku
 
 ## Features
 - `client` (default): `client()`, `is_in_cluster()`, `is_in_cluster_with()`, and the `Error::Kube` variant. Without it the crate is `PodEnv` plus `Error`.
-- `controller`: watch-backed readiness and controller runner over `kube::runtime` (in progress).
+- `controller`: `watch::reflect_into` (a reflector that sets a 003 `Readiness` flag after its first full list), `controller::run_controller` / `ControllerRun` (reconcile span, one `warn` per failure, graceful shutdown on SIGTERM), `default_error_policy`, and `finalizer::{ensure, remove, reconcile_with}`.
 - `crd`: CRD YAML output and a `--print-crds` clap group (in progress).
 - `flux`: typed `Kustomization` / `HelmRelease` views (in progress).
 - `leader`: Lease-based leader election (in progress).
 - `events`: Kubernetes Event recorder (in progress).
 - `testkit`: `mock_client(handler)` and `MockApiServer` with a `PatchLog`.
-- `integration`: tests against a real cluster (`make test-integration`).
+- `integration`: tests against a throwaway kind cluster (`make kind-integration`).
 
 ## Environment
 | Variable | Default | Meaning |
@@ -38,6 +38,21 @@ async fn boot() -> mbr_kube::Result<()> {
     }
     let _version = kube.apiserver_version().await?;
     Ok(())
+}
+
+// feature "controller": readiness waits for the cache; finalizer guards cleanup.
+async fn operate(api: kube::Api<ConfigMap>) -> mbr_kube::Result<()> {
+    let readiness = mbr_health::Readiness::flags(&["configmaps"]);   // mount via HealthRoutes
+    let w = mbr_kube::watch::reflect_into(api.clone(), watcher::Config::default(), &readiness, "configmaps");
+    tokio::spawn(w.stream.for_each(|_| async {}));               // keep polling or it never syncs
+    let reconcile = |cm: Arc<ConfigMap>, api: Arc<kube::Api<ConfigMap>>| async move {
+        mbr_kube::finalizer::reconcile_with(&api, cm, "demo.mbround18.dev/cleanup",
+            |_| async { Ok::<_, MyError>(Action::requeue(Duration::from_secs(300))) },
+            |_| async { Ok(Action::await_change()) }).await
+    };
+    let ctrl = Controller::new(api.clone(), watcher::Config::default());
+    mbr_kube::controller::run_controller(ctrl, reconcile,
+        mbr_kube::controller::default_error_policy(Duration::from_secs(60)), Arc::new(api)).await
 }
 ```
 

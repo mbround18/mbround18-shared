@@ -16,7 +16,7 @@ default = ["client"]
 ## `PodEnv` plus `Error`, with no Kubernetes dependencies at all.
 client = ["dep:kube", "dep:k8s-openapi", "dep:rustls", "dep:tokio"]
 ## `reflect_into` watch-backed readiness and `ControllerRun` over `kube::runtime`.
-controller = ["client", "kube/runtime", "dep:futures", "dep:mbr-health", "dep:mbr-server"]
+controller = ["client", "kube/runtime", "dep:futures", "dep:mbr-health", "dep:mbr-server", "dep:serde"]
 ## `crd::print_yaml` / `write_all` and a `CrdArgs` clap group for `--print-crds`.
 crd = ["client", "kube/derive", "dep:clap", "dep:serde-saphyr", "dep:schemars"]
 ## Typed `Kustomization` / `HelmRelease` views and `FluxStatus`.
@@ -28,7 +28,7 @@ events = ["client", "kube/runtime"]
 ## `mock_client` and `MockApiServer`: an offline, scripted API server.
 testkit = ["client", "dep:tower", "dep:http", "dep:http-body-util", "dep:serde"]
 ## Tests against a throwaway kind cluster (run with `make kind-integration`).
-integration = ["client", "kube/runtime"]
+integration = ["controller"]
 
 [dependencies]
 mbr-config = { path = "../mbr-config", version = "0.1.0" }
@@ -54,10 +54,20 @@ tokio = { workspace = true, features = ["sync", "time", "rt", "macros"], optiona
 tower = { workspace = true, optional = true }
 
 [dev-dependencies]
+thiserror = { workspace = true }
+futures = { workspace = true }
+mbr-health = { path = "../mbr-health" }
+mbr-testkit-http = { path = "../mbr-testkit-http" }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["fmt"] }
 k8s-openapi = { workspace = true, features = ["v1_33"] }
 serde = { workspace = true }
 serde-saphyr = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+
+[[example]]
+name = "controller"
+required-features = ["controller"]
 
 [package.metadata.docs.rs]
 all-features = true

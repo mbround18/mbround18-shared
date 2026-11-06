@@ -112,3 +112,82 @@ async fn template_deploys_example_service() {
     let route = routes.get("example-service-route").await.unwrap();
     assert_eq!(route.data["spec"]["hostnames"][0], "example.boop.ninja");
 }
+
+const IT_NS: &str = "mbr-kube-it";
+const IT_FINALIZER: &str = "it.mbround18.dev/cleanup";
+
+async fn it_namespace(client: &Client) {
+    apply(
+        client,
+        &json!({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": IT_NS}}),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "needs a kind cluster: make kind-integration"]
+async fn cr_lifecycle_adds_and_removes_finalizer() {
+    use k8s_openapi::api::core::v1::ConfigMap;
+    use kube::api::{DeleteParams, PostParams};
+    use mbr_kube::finalizer::{ensure, remove};
+
+    let Some(client) = kind_client().await else {
+        return;
+    };
+    it_namespace(&client).await;
+    let api: Api<ConfigMap> = Api::namespaced(client, IT_NS);
+    let name = "lifecycle";
+    drop(api.delete(name, &DeleteParams::default()).await);
+    let cm: ConfigMap = serde_json::from_value(json!({"metadata": {"name": name}})).unwrap();
+    api.create(&PostParams::default(), &cm).await.unwrap();
+
+    assert!(ensure(&api, name, IT_FINALIZER).await.unwrap());
+    assert!(!ensure(&api, name, IT_FINALIZER).await.unwrap());
+    api.delete(name, &DeleteParams::default()).await.unwrap();
+    // Held by the finalizer: still readable, now terminating.
+    let held = api.get(name).await.unwrap();
+    assert!(held.metadata.deletion_timestamp.is_some());
+    assert!(!ensure(&api, name, IT_FINALIZER).await.unwrap());
+
+    assert!(remove(&api, name, IT_FINALIZER).await.unwrap());
+    let gone = tokio::time::timeout(
+        Duration::from_secs(30),
+        await_condition(
+            api,
+            name,
+            conditions::is_deleted(&held.metadata.uid.unwrap()),
+        ),
+    )
+    .await;
+    assert!(matches!(gone, Ok(Ok(_))), "object not deleted: {gone:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs a kind cluster: make kind-integration"]
+async fn readiness_flips_after_sync() {
+    use futures::StreamExt;
+    use k8s_openapi::api::core::v1::ConfigMap;
+    use mbr_health::Readiness;
+
+    let Some(client) = kind_client().await else {
+        return;
+    };
+    it_namespace(&client).await;
+    let readiness = Readiness::flags(&["configmaps"]);
+    let mut w = mbr_kube::watch::reflect_into(
+        Api::<ConfigMap>::namespaced(client, IT_NS),
+        kube::runtime::watcher::Config::default(),
+        &readiness,
+        "configmaps",
+    );
+    assert!(!readiness.get("configmaps"));
+    let poll = tokio::spawn(async move { while w.stream.next().await.is_some() {} });
+    let synced = tokio::time::timeout(Duration::from_secs(30), async {
+        while !readiness.get("configmaps") {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    poll.abort();
+    assert!(synced.is_ok(), "readiness never flipped");
+}

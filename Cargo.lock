@@ -4119,6 +4119,7 @@ dependencies = [
  "mbr-health",
  "mbr-server",
  "mbr-testkit",
+ "mbr-testkit-http",
  "rustls",
  "schemars 1.2.3",
  "serde",
@@ -4128,6 +4129,7 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
