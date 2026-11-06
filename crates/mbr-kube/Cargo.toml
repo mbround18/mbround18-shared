@@ -28,7 +28,7 @@ events = ["client", "kube/runtime"]
 ## `mock_client` and `MockApiServer`: an offline, scripted API server.
 testkit = ["client", "dep:tower", "dep:http", "dep:http-body-util", "dep:serde"]
 ## Tests against a throwaway kind cluster (run with `make kind-integration`).
-integration = ["controller"]
+integration = ["controller", "leader"]
 
 [dependencies]
 mbr-config = { path = "../mbr-config", version = "0.1.0" }

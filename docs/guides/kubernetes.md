@@ -224,6 +224,46 @@ becomes ready plus a steady stream of 403 warnings.
 
 Dropping the stream stops the background task that waits for the sync.
 
+## When to enable leader election
+
+The norm for a controller is `replicas: 1` with `strategy: {type: Recreate}`: Kubernetes never
+runs two copies, so there is nothing to elect. Turn on the `leader` feature only when two pods
+can overlap, for example with `RollingUpdate` (zero-downtime rollouts) or more than one
+replica for faster failover.
+
+```rust
+use mbr_kube::{PodEnv, controller::ControllerRun, lease::LeaderElection};
+
+let election = LeaderElection::new(client.clone(), "example-controller", PodEnv::from_env()?);
+let run = ControllerRun::new(controller)
+    .when_leader(&election)
+    .run(reconcile, error_policy, ctx);
+tokio::select! {
+    lost = election.run() => lost?,  // Err(LeaseLost): exit and let the pod restart
+    done = run => done?,
+}
+```
+
+- The algorithm is client-go's, with its defaults: `lease_duration` 15 s, `renew_deadline` 10 s,
+  `retry_period` 2 s. A failover takes up to `lease_duration` plus one `retry_period`.
+- Expiry is measured on the candidate's own clock, from when it first saw the current Lease
+  record. The holder's `renewTime` is never compared with the local clock, so node clock skew
+  does not cause two leaders.
+- `when_leader` keeps the watch running, so a new leader starts with a warm cache. It only holds
+  back reconciles. One already running when leadership is lost finishes.
+- A replica that loses the Lease returns `Err(LeaseLost)` from `run()`. Exit rather than
+  campaigning again, so the restarted pod starts clean.
+- The Lease is not released on shutdown, so a rollout waits up to `lease_duration` for the
+  next leader.
+
+RBAC for the service account, in the pod's namespace:
+
+```yaml
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "create", "update"]
+```
+
 ## Reading Flux state
 
 The `flux` feature adds read-only views of Flux's `Kustomization`

@@ -193,3 +193,63 @@ async fn readiness_flips_after_sync() {
     poll.abort();
     assert!(synced.is_ok(), "readiness never flipped");
 }
+
+#[tokio::test]
+#[ignore = "needs a kind cluster: make kind-integration"]
+async fn two_replicas_one_leader_handover() {
+    use mbr_kube::PodEnv;
+    use mbr_kube::lease::LeaderElection;
+
+    let Some(client) = kind_client().await else {
+        return;
+    };
+    it_namespace(&client).await;
+    let lease = format!("it-leader-{}", std::process::id());
+    let elect = |who: &str| {
+        let pod = PodEnv {
+            pod_name: who.into(),
+            pod_namespace: IT_NS.into(),
+            node_name: None,
+        };
+        LeaderElection::new(client.clone(), lease.clone(), pod)
+            .lease_duration(Duration::from_secs(4))
+            .renew_deadline(Duration::from_secs(3))
+            .retry_period(Duration::from_millis(500))
+    };
+    let (a, b) = (elect("replica-a"), elect("replica-b"));
+
+    let run_a = tokio::spawn({
+        let a = a.clone();
+        async move { a.run().await }
+    });
+    a.changes().wait_for(|l| *l).await.unwrap();
+    let run_b = tokio::spawn({
+        let b = b.clone();
+        async move { b.run().await }
+    });
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(a.is_leader() && !b.is_leader(), "exactly one leader");
+
+    run_a.abort(); // replica-a dies without releasing
+    let took = std::time::Instant::now();
+    tokio::time::timeout(Duration::from_secs(10), b.changes().wait_for(|l| *l))
+        .await
+        .expect("replica-b never took over")
+        .unwrap();
+    assert!(
+        took.elapsed() <= Duration::from_secs(4) + Duration::from_secs(2),
+        "handover took {:?}",
+        took.elapsed()
+    );
+    run_b.abort();
+    let leases: Api<k8s_openapi::api::coordination::v1::Lease> = Api::namespaced(client, IT_NS);
+    let held = leases.get(&lease).await.unwrap();
+    let spec = held.spec.unwrap();
+    assert_eq!(spec.holder_identity.as_deref(), Some("replica-b"));
+    assert_eq!(spec.lease_transitions, Some(1));
+    drop(
+        leases
+            .delete(&lease, &kube::api::DeleteParams::default())
+            .await,
+    );
+}

@@ -61,6 +61,7 @@ where
     controller: Controller<K>,
     dyntype: K::DynamicType,
     shutdown: Option<Shutdown>,
+    gate: Option<tokio::sync::watch::Receiver<bool>>,
 }
 
 impl<K> ControllerRun<K>
@@ -84,6 +85,7 @@ where
             controller,
             dyntype,
             shutdown: None,
+            gate: None,
         }
     }
 
@@ -93,6 +95,25 @@ where
     pub fn shutdown_on(mut self, fut: impl Future<Output = ()> + Send + 'static) -> Self {
         self.shutdown = Some(Box::pin(fut));
         self
+    }
+
+    /// Reconcile only while `gate` reads `true`.
+    ///
+    /// The watch keeps running, so the cache stays warm. A reconcile that starts while the gate
+    /// is closed waits for it to open; one already running finishes. A shutdown while waiting
+    /// skips the reconcile. A gate whose sender is dropped stays closed.
+    #[must_use]
+    pub fn gate_on(mut self, gate: tokio::sync::watch::Receiver<bool>) -> Self {
+        self.gate = Some(gate);
+        self
+    }
+
+    /// Reconcile only while `election` holds the Lease ([`Self::gate_on`] its
+    /// [`changes`](crate::lease::LeaderElection::changes)). Run the election alongside.
+    #[cfg(feature = "leader")]
+    #[must_use]
+    pub fn when_leader(self, election: &crate::lease::LeaderElection) -> Self {
+        self.gate_on(election.changes())
     }
 
     /// Drive the controller until shutdown.
@@ -136,6 +157,8 @@ where
         let store = self.controller.store();
         let kind = K::kind(&self.dyntype).to_lowercase();
         let dyntype = self.dyntype;
+        let gate = self.gate;
+        let gate_stop = rx.clone();
 
         let wrapped = move |obj: Arc<K>, ctx: Arc<Ctx>| {
             let oref = ObjectRef::from_obj_with(obj.as_ref(), dyntype.clone());
@@ -148,7 +171,23 @@ where
             );
             let fut = reconcile(obj, ctx);
             let inner = span.clone();
+            let gate = gate.clone();
+            let mut stop = gate_stop.clone();
             async move {
+                if let Some(mut gate) = gate {
+                    let opened = async {
+                        if gate.wait_for(|open| *open).await.is_err() {
+                            std::future::pending::<()>().await;
+                        }
+                    };
+                    tokio::select! {
+                        () = opened => {}
+                        _ = stop.wait_for(|stop| *stop) => {
+                            tracing::debug!(object = %oref, "shutdown while not leading; skipped");
+                            return Ok(Action::await_change());
+                        }
+                    }
+                }
                 let out = fut.await;
                 match &out {
                     Ok(action) => tracing::debug!(object = %oref, requeue = ?action, "reconciled"),
@@ -206,6 +245,7 @@ where
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ControllerRun")
             .field("custom_shutdown", &self.shutdown.is_some())
+            .field("gated", &self.gate.is_some())
             .finish_non_exhaustive()
     }
 }

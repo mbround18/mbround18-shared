@@ -22,6 +22,8 @@ mbr-kube = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.
   `NODE_NAME` (optional), as set by `templates/k8s/deployment.yaml`.
 - `flux` feature: `Kustomization` / `HelmRelease` views with `is_ready()`.
 - `events` feature: `Events` recorder; failed publishes never reach the caller.
+- `leader` feature: `LeaderElection` over a Lease and `ControllerRun::when_leader`; off by
+  default because `replicas: 1` + `Recreate` needs no election.
 - `testkit` feature: `MockApiServer` and `mock_client` for offline tests.
 
 `default-features = false` leaves only `PodEnv` and `Error`, with no Kubernetes dependencies.
