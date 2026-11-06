@@ -180,7 +180,12 @@ pub trait SessionStore: Send + Sync + 'static {
     fn authz_epoch(&self, user: &UserId) -> impl Future<Output = Result<u64, StoreError>> + Send;      // 0 when unknown
     fn bump_authz_epoch(&self, user: &UserId) -> impl Future<Output = Result<u64, StoreError>> + Send; // returns new epoch
 }
-pub trait DynSessionStore { /* boxed mirror */ }  pub type SharedSessionStore = Arc<dyn DynSessionStore>;
+pub trait DynSessionStore { /* boxed mirror */ }
+/// Newtype (not an alias): `Arc<dyn DynSessionStore>` wrapped so it can implement `SessionStore`
+/// again without the "not general enough" lifetime error inside `async` extractor futures.
+#[derive(Clone)] pub struct SharedSessionStore(Arc<dyn DynSessionStore>);   // ::new(store) / ::from_arc / From<Arc<S>>
+#[derive(Clone)] pub struct SharedUserDirectory(Arc<dyn DynUserDirectory>);  // same shape; implements UserDirectory
+#[derive(Clone)] pub struct SharedChallengeStore(Arc<dyn DynChallengeStore>); // same shape; implements ChallengeStore
 
 pub trait UserDirectory: Send + Sync + 'static {
     fn upsert(&self, identity: &Identity) -> impl Future<Output = Result<(), StoreError>> + Send;

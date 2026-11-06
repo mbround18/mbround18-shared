@@ -1,0 +1,378 @@
+//! `AuthState`: everything the extractors, layers and routes share, built once at startup.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use mbr_auth_core::{
+    AuthError, ChallengeStore, CsrfConfig, DynIdentityProvider, IdentityProvider, SessionManager,
+    SessionPolicy, SessionStore, SharedChallengeStore, SharedProvider, SharedSessionStore,
+    SharedUserDirectory, UserDirectory,
+};
+use mbr_testkit::{Clock, OsRandom, RandomSource, SystemClock};
+use url::Url;
+
+use crate::cookie::{CookieConfig, SameSite};
+
+/// Where the routes are mounted and where logout lands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoutePaths {
+    /// Path the router returned by [`crate::routes`] is nested under. Default `/auth`.
+    pub prefix: String,
+    /// Same-origin path (or absolute URL) to send the browser to after logout. Default `/`.
+    pub post_logout_redirect: String,
+    /// Include raw provider claims in `GET /auth/me`. Default `false` (claims may carry PII).
+    pub expose_claims: bool,
+}
+
+impl Default for RoutePaths {
+    fn default() -> Self {
+        Self {
+            prefix: "/auth".to_owned(),
+            post_logout_redirect: "/".to_owned(),
+            expose_claims: false,
+        }
+    }
+}
+
+impl RoutePaths {
+    /// Routes nested under `prefix`.
+    #[must_use]
+    pub fn new(prefix: &str) -> Self {
+        Self {
+            prefix: prefix.trim_end_matches('/').to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// Set the post-logout redirect.
+    #[must_use]
+    pub fn post_logout_redirect(mut self, target: &str) -> Self {
+        target.clone_into(&mut self.post_logout_redirect);
+        self
+    }
+
+    /// Include raw claims in `/auth/me`.
+    #[must_use]
+    pub const fn expose_claims(mut self, yes: bool) -> Self {
+        self.expose_claims = yes;
+        self
+    }
+
+    /// `<prefix>/login`: the `loginUrl` hint on 401 bodies.
+    #[must_use]
+    pub fn login_url(&self) -> String {
+        format!("{}/login", self.prefix)
+    }
+}
+
+struct Sweeper(Mutex<Option<tokio::task::AbortHandle>>);
+
+impl Drop for Sweeper {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.0.lock()
+            && let Some(handle) = guard.take()
+        {
+            handle.abort();
+        }
+    }
+}
+
+/// Shared authentication state. Cheap to clone; every clone shares the stores and the sweeper.
+#[derive(Clone)]
+pub struct AuthState {
+    /// The browser login provider, when one is configured.
+    pub provider: Option<SharedProvider>,
+    /// Session lifecycle.
+    pub sessions: Arc<SessionManager<SharedSessionStore>>,
+    /// Known users.
+    pub users: SharedUserDirectory,
+    /// Pending logins and ceremonies.
+    pub challenges: SharedChallengeStore,
+    /// Cookie names and attributes.
+    pub cookies: CookieConfig,
+    /// CSRF decision inputs.
+    pub csrf: CsrfConfig,
+    /// Mount points.
+    pub routes: RoutePaths,
+    /// The clock.
+    pub clock: Arc<dyn Clock>,
+    /// Randomness for state, nonce and PKCE.
+    pub rng: Arc<dyn RandomSource>,
+    sweeper: Arc<Sweeper>,
+}
+
+impl std::fmt::Debug for AuthState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthState")
+            .field("provider", &self.provider.as_ref().map(|p| p.name()))
+            .field("cookies", &self.cookies)
+            .field("csrf", &self.csrf)
+            .field("routes", &self.routes)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AuthState {
+    /// Start building for a service at `public_origin`.
+    pub fn builder(public_origin: Url) -> AuthStateBuilder {
+        AuthStateBuilder {
+            public_origin,
+            provider: None,
+            stores: None,
+            policy: SessionPolicy::default(),
+            cookie_name: "session".to_owned(),
+            same_site: SameSite::Lax,
+            require_csrf_token: false,
+            routes: RoutePaths::default(),
+            clock: None,
+            rng: None,
+        }
+    }
+
+    /// The CSRF layer for this state.
+    #[must_use]
+    pub fn csrf_layer(&self) -> crate::CsrfLayer {
+        crate::CsrfLayer::new(self.clone())
+    }
+
+    /// The principal layer for this state.
+    #[must_use]
+    pub fn principal_layer(&self) -> crate::PrincipalLayer {
+        crate::PrincipalLayer::new(self.clone())
+    }
+
+    /// The session policy.
+    #[must_use]
+    pub fn policy(&self) -> &SessionPolicy {
+        self.sessions.policy()
+    }
+
+    /// The absolute post-logout URL: `routes.post_logout_redirect` resolved against the origin.
+    #[must_use]
+    pub fn post_logout_url(&self) -> Url {
+        self.cookies
+            .public_origin
+            .join(&self.routes.post_logout_redirect)
+            .unwrap_or_else(|_| self.cookies.public_origin.clone())
+    }
+
+    /// Invalidate every session of `user` without deleting them. Returns the new epoch.
+    ///
+    /// # Errors
+    /// [`AuthError::Store`] on store failure.
+    pub async fn bump_authz_epoch(&self, user: &mbr_auth_core::UserId) -> Result<u64, AuthError> {
+        self.sessions.bump_authz_epoch(user).await
+    }
+
+    /// Stop the background sweeper. Dropping the last clone does the same.
+    pub fn shutdown(&self) {
+        if let Ok(mut guard) = self.sweeper.0.lock()
+            && let Some(handle) = guard.take()
+        {
+            handle.abort();
+        }
+    }
+}
+
+struct Stores {
+    sessions: SharedSessionStore,
+    users: SharedUserDirectory,
+    challenges: SharedChallengeStore,
+}
+
+/// Builds an [`AuthState`]. See [`AuthState::builder`].
+#[must_use = "call `.finish()` to build the state"]
+pub struct AuthStateBuilder {
+    public_origin: Url,
+    provider: Option<SharedProvider>,
+    stores: Option<Stores>,
+    policy: SessionPolicy,
+    cookie_name: String,
+    same_site: SameSite,
+    require_csrf_token: bool,
+    routes: RoutePaths,
+    clock: Option<Arc<dyn Clock>>,
+    rng: Option<Arc<dyn RandomSource>>,
+}
+
+impl AuthStateBuilder {
+    /// The browser login provider.
+    pub fn provider(mut self, provider: impl IdentityProvider) -> Self {
+        self.provider = Some(Arc::new(provider) as Arc<dyn DynIdentityProvider>);
+        self
+    }
+
+    /// An already shared provider.
+    pub fn shared_provider(mut self, provider: SharedProvider) -> Self {
+        self.provider = Some(provider);
+        self
+    }
+
+    /// One store implementing every port (sessions, users, challenges).
+    pub fn store<S>(mut self, store: S) -> Self
+    where
+        S: SessionStore + UserDirectory + ChallengeStore,
+    {
+        let store = Arc::new(store);
+        self.stores = Some(Stores {
+            sessions: SharedSessionStore::from(Arc::clone(&store)),
+            users: SharedUserDirectory::from(Arc::clone(&store)),
+            challenges: SharedChallengeStore::from(store),
+        });
+        self
+    }
+
+    /// Separate stores per port.
+    pub fn stores(
+        mut self,
+        sessions: SharedSessionStore,
+        users: SharedUserDirectory,
+        challenges: SharedChallengeStore,
+    ) -> Self {
+        self.stores = Some(Stores {
+            sessions,
+            users,
+            challenges,
+        });
+        self
+    }
+
+    /// `MemoryAuthStore`: for tests and single-replica services.
+    pub fn in_memory(self) -> Self {
+        self.store(mbr_auth_core::MemoryAuthStore::new())
+    }
+
+    /// Session lifetimes and limits (default: 8h absolute, 30m idle, 10 per user).
+    pub const fn policy(mut self, policy: SessionPolicy) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    /// Cookie base name (default `session` → `__Host-session`).
+    pub fn cookie_name(mut self, name: &str) -> Self {
+        name.clone_into(&mut self.cookie_name);
+        self
+    }
+
+    /// Session-cookie `SameSite` (default `Lax`).
+    pub const fn same_site(mut self, same_site: SameSite) -> Self {
+        self.same_site = same_site;
+        self
+    }
+
+    /// Require `x-csrf-token` on every mutation, even same-origin ones.
+    pub const fn require_csrf_token(mut self, yes: bool) -> Self {
+        self.require_csrf_token = yes;
+        self
+    }
+
+    /// Mount points and the post-logout redirect.
+    pub fn routes(mut self, routes: RoutePaths) -> Self {
+        self.routes = routes;
+        self
+    }
+
+    /// The clock (default: the system clock).
+    pub fn clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
+    /// The random source (default: the OS RNG).
+    pub fn rng(mut self, rng: Arc<dyn RandomSource>) -> Self {
+        self.rng = Some(rng);
+        self
+    }
+
+    /// Validate and build. Starts the sweeper (sessions and challenges every
+    /// `policy.sweep_interval`) when called inside a tokio runtime.
+    ///
+    /// # Errors
+    /// [`AuthError::Config`] when no store or provider is configured, the origin is plain
+    /// `http://` off loopback, the cookie name is invalid, or the post-logout redirect does not
+    /// resolve against the origin.
+    pub fn finish(self) -> Result<AuthState, AuthError> {
+        let Some(stores) = self.stores else {
+            return Err(AuthError::Config(
+                "AuthState needs a store: call `.store(..)` or `.in_memory()`".to_owned(),
+            ));
+        };
+        let Some(provider) = self.provider else {
+            return Err(AuthError::Config(
+                "AuthState needs an identity provider: call `.provider(..)`".to_owned(),
+            ));
+        };
+        let cookies = CookieConfig::from_public_origin(&self.cookie_name, &self.public_origin)?
+            .same_site(self.same_site);
+        if self
+            .public_origin
+            .join(&self.routes.post_logout_redirect)
+            .is_err()
+        {
+            return Err(AuthError::Config(format!(
+                "post_logout_redirect {:?} is not a valid path or URL",
+                self.routes.post_logout_redirect
+            )));
+        }
+        if self.policy.sweep_interval.is_zero() {
+            return Err(AuthError::Config(
+                "SessionPolicy::sweep_interval must be positive".to_owned(),
+            ));
+        }
+        let clock = self.clock.unwrap_or_else(|| Arc::new(SystemClock));
+        let rng = self.rng.unwrap_or_else(|| Arc::new(OsRandom));
+        let sessions = Arc::new(SessionManager::new(
+            stores.sessions,
+            self.policy,
+            Arc::clone(&clock),
+            Arc::clone(&rng),
+        ));
+        let sweeper = spawn_sweeper(
+            Arc::clone(&sessions),
+            stores.challenges.clone(),
+            Arc::clone(&clock),
+        );
+        Ok(AuthState {
+            provider: Some(provider),
+            sessions,
+            users: stores.users,
+            challenges: stores.challenges,
+            csrf: CsrfConfig::from_public_origin(self.public_origin)
+                .require_token(self.require_csrf_token),
+            cookies,
+            routes: self.routes,
+            clock,
+            rng,
+            sweeper: Arc::new(sweeper),
+        })
+    }
+}
+
+/// Sweep sessions and challenges on the policy's interval. Without a runtime, nothing runs and
+/// the caller is expected to call `sweep_once`/`sweep` itself.
+fn spawn_sweeper(
+    sessions: Arc<SessionManager<SharedSessionStore>>,
+    challenges: SharedChallengeStore,
+    clock: Arc<dyn Clock>,
+) -> Sweeper {
+    let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        tracing::debug!(target: "mbr_auth", "no tokio runtime at AuthState::finish; sweeper not started");
+        return Sweeper(Mutex::new(None));
+    };
+    let interval: Duration = sessions.policy().sweep_interval;
+    let task = handle.spawn(async move {
+        let mut tick = tokio::time::interval(interval);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        tick.tick().await;
+        loop {
+            tick.tick().await;
+            if let Err(e) = sessions.sweep_once().await {
+                tracing::warn!(target: "mbr_auth", error = %e, "session sweep failed");
+            }
+            if let Err(e) = challenges.sweep(clock.now()).await {
+                tracing::warn!(target: "mbr_auth", error = %e, "challenge sweep failed");
+            }
+        }
+    });
+    Sweeper(Mutex::new(Some(task.abort_handle())))
+}

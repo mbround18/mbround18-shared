@@ -31,7 +31,9 @@ mod secret_serde;
 pub mod session;
 pub mod token;
 
-pub use challenge::{Challenge, ChallengeKind, ChallengeStore};
+pub use challenge::{
+    Challenge, ChallengeKind, ChallengeStore, DynChallengeStore, SharedChallengeStore,
+};
 pub use claims::{Claims, ClaimsConfig, RoleMapping};
 pub use csrf::{CsrfConfig, CsrfError, RequestParts};
 pub use ct::ct_eq;
@@ -43,8 +45,9 @@ pub use provider::{
 };
 pub use recovery::{RecoveryCode, RecoveryCodeStore, RecoveryCodes};
 pub use session::{
-    DynSessionStore, EndReason, Session, SessionEvent, SessionManager, SessionPolicy, SessionScope,
-    SessionStore, SharedSessionStore, UserDirectory,
+    DynSessionStore, DynUserDirectory, EndReason, Session, SessionEvent, SessionManager,
+    SessionPolicy, SessionScope, SessionStore, SharedSessionStore, SharedUserDirectory,
+    UserDirectory,
 };
 pub use token::TokenHash;
 

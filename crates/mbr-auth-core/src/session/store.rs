@@ -117,15 +117,48 @@ impl<T: SessionStore> DynSessionStore for T {
     }
 }
 
-/// A shared, type-erased session store.
-pub type SharedSessionStore = Arc<dyn DynSessionStore>;
+/// A shared, type-erased session store: `Arc<dyn DynSessionStore>` that implements
+/// [`SessionStore`] again, so `SessionManager<SharedSessionStore>` works for any backend.
+#[derive(Clone)]
+pub struct SharedSessionStore(Arc<dyn DynSessionStore>);
 
-impl SessionStore for Arc<dyn DynSessionStore> {
+impl SharedSessionStore {
+    /// Share `store`.
+    pub fn new<S: SessionStore>(store: S) -> Self {
+        Self(Arc::new(store))
+    }
+
+    /// Wrap an already shared store.
+    #[must_use]
+    pub fn from_arc(store: Arc<dyn DynSessionStore>) -> Self {
+        Self(store)
+    }
+
+    /// The shared pointer.
+    #[must_use]
+    pub fn as_arc(&self) -> &Arc<dyn DynSessionStore> {
+        &self.0
+    }
+}
+
+impl<S: SessionStore> From<Arc<S>> for SharedSessionStore {
+    fn from(store: Arc<S>) -> Self {
+        Self(store)
+    }
+}
+
+impl std::fmt::Debug for SharedSessionStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedSessionStore")
+    }
+}
+
+impl SessionStore for SharedSessionStore {
     async fn insert(&self, session: &Session) -> Result<(), StoreError> {
-        DynSessionStore::insert(&**self, session).await
+        self.0.insert(session).await
     }
     async fn find(&self, hash: &TokenHash) -> Result<Option<Session>, StoreError> {
-        DynSessionStore::find(&**self, hash).await
+        self.0.find(hash).await
     }
     async fn touch(
         &self,
@@ -133,24 +166,24 @@ impl SessionStore for Arc<dyn DynSessionStore> {
         now: SystemTime,
         idle_until: SystemTime,
     ) -> Result<(), StoreError> {
-        DynSessionStore::touch(&**self, hash, now, idle_until).await
+        self.0.touch(hash, now, idle_until).await
     }
     async fn remove(&self, hash: &TokenHash) -> Result<Option<Session>, StoreError> {
-        DynSessionStore::remove(&**self, hash).await
+        self.0.remove(hash).await
     }
     async fn remove_for_user(&self, user: &UserId) -> Result<Vec<Session>, StoreError> {
-        DynSessionStore::remove_for_user(&**self, user).await
+        self.0.remove_for_user(user).await
     }
     async fn sessions_for_user(&self, user: &UserId) -> Result<Vec<Session>, StoreError> {
-        DynSessionStore::sessions_for_user(&**self, user).await
+        self.0.sessions_for_user(user).await
     }
     async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
-        DynSessionStore::sweep(&**self, now).await
+        self.0.sweep(now).await
     }
     async fn authz_epoch(&self, user: &UserId) -> Result<u64, StoreError> {
-        DynSessionStore::authz_epoch(&**self, user).await
+        self.0.authz_epoch(user).await
     }
     async fn bump_authz_epoch(&self, user: &UserId) -> Result<u64, StoreError> {
-        DynSessionStore::bump_authz_epoch(&**self, user).await
+        self.0.bump_authz_epoch(user).await
     }
 }

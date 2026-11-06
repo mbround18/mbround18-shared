@@ -2717,6 +2717,7 @@ name = "mbr-auth-axum"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
  "http",
  "mbr-auth-core",
  "mbr-auth-oauth",
@@ -2728,6 +2729,7 @@ dependencies = [
  "mbr-errors",
  "mbr-testkit",
  "mbr-testkit-http",
+ "secrecy",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

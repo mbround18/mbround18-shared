@@ -30,7 +30,8 @@ tower-sessions = ["dep:tower-sessions"]
 [dependencies]
 axum = { workspace = true }
 http = { workspace = true }
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+secrecy = { workspace = true }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false, features = ["mem"] }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"] }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 serde = { workspace = true }
@@ -52,6 +53,7 @@ tower-sessions = { workspace = true, optional = true }
 [dev-dependencies]
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0" }
 mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0", features = ["http"] }
+bytes = { workspace = true }
 mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0" }
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
 

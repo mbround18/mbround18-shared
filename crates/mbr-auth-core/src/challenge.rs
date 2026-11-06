@@ -1,6 +1,8 @@
 //! Single-use challenges: pending OIDC logins and `WebAuthn` ceremonies.
 
 use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -64,4 +66,84 @@ pub trait ChallengeStore: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Challenge>, StoreError>> + Send;
     /// Delete expired challenges; returns how many.
     fn sweep(&self, now: SystemTime) -> impl Future<Output = Result<u64, StoreError>> + Send;
+}
+
+type BoxFut<'a, T> = Pin<Box<dyn Future<Output = Result<T, StoreError>> + Send + 'a>>;
+
+/// Object-safe mirror of [`ChallengeStore`]; implemented for every store.
+pub trait DynChallengeStore: Send + Sync {
+    /// See [`ChallengeStore::insert`].
+    fn insert<'a>(&'a self, c: &'a Challenge) -> BoxFut<'a, ()>;
+    /// See [`ChallengeStore::take`].
+    fn take<'a>(
+        &'a self,
+        id: &'a str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> BoxFut<'a, Option<Challenge>>;
+    /// See [`ChallengeStore::sweep`].
+    fn sweep(&self, now: SystemTime) -> BoxFut<'_, u64>;
+}
+
+impl<T: ChallengeStore> DynChallengeStore for T {
+    fn insert<'a>(&'a self, c: &'a Challenge) -> BoxFut<'a, ()> {
+        Box::pin(ChallengeStore::insert(self, c))
+    }
+    fn take<'a>(
+        &'a self,
+        id: &'a str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> BoxFut<'a, Option<Challenge>> {
+        Box::pin(ChallengeStore::take(self, id, kind, now))
+    }
+    fn sweep(&self, now: SystemTime) -> BoxFut<'_, u64> {
+        Box::pin(ChallengeStore::sweep(self, now))
+    }
+}
+
+/// A shared, type-erased challenge store that implements [`ChallengeStore`] again.
+#[derive(Clone)]
+pub struct SharedChallengeStore(Arc<dyn DynChallengeStore>);
+
+impl SharedChallengeStore {
+    /// Share `store`.
+    pub fn new<S: ChallengeStore>(store: S) -> Self {
+        Self(Arc::new(store))
+    }
+
+    /// Wrap an already shared store.
+    #[must_use]
+    pub fn from_arc(store: Arc<dyn DynChallengeStore>) -> Self {
+        Self(store)
+    }
+}
+
+impl<S: ChallengeStore> From<Arc<S>> for SharedChallengeStore {
+    fn from(store: Arc<S>) -> Self {
+        Self(store)
+    }
+}
+
+impl std::fmt::Debug for SharedChallengeStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedChallengeStore")
+    }
+}
+
+impl ChallengeStore for SharedChallengeStore {
+    async fn insert(&self, c: &Challenge) -> Result<(), StoreError> {
+        self.0.insert(c).await
+    }
+    async fn take(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        self.0.take(id, kind, now).await
+    }
+    async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
+        self.0.sweep(now).await
+    }
 }

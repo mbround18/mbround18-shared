@@ -13,6 +13,8 @@ mod store;
 
 use std::fmt;
 use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use secrecy::{ExposeSecret, SecretString};
@@ -130,4 +132,69 @@ pub trait UserDirectory: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Identity>, StoreError>> + Send;
     /// Remove a user and (cascade) their passkeys and recovery codes. Returns whether it existed.
     fn remove(&self, user: &UserId) -> impl Future<Output = Result<bool, StoreError>> + Send;
+}
+
+type BoxFut<'a, T> = Pin<Box<dyn Future<Output = Result<T, StoreError>> + Send + 'a>>;
+
+/// Object-safe mirror of [`UserDirectory`]; implemented for every directory.
+pub trait DynUserDirectory: Send + Sync {
+    /// See [`UserDirectory::upsert`].
+    fn upsert<'a>(&'a self, identity: &'a Identity) -> BoxFut<'a, ()>;
+    /// See [`UserDirectory::find`].
+    fn find<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, Option<Identity>>;
+    /// See [`UserDirectory::remove`].
+    fn remove<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, bool>;
+}
+
+impl<T: UserDirectory> DynUserDirectory for T {
+    fn upsert<'a>(&'a self, identity: &'a Identity) -> BoxFut<'a, ()> {
+        Box::pin(UserDirectory::upsert(self, identity))
+    }
+    fn find<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, Option<Identity>> {
+        Box::pin(UserDirectory::find(self, user))
+    }
+    fn remove<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, bool> {
+        Box::pin(UserDirectory::remove(self, user))
+    }
+}
+
+/// A shared, type-erased user directory that implements [`UserDirectory`] again.
+#[derive(Clone)]
+pub struct SharedUserDirectory(Arc<dyn DynUserDirectory>);
+
+impl SharedUserDirectory {
+    /// Share `store`.
+    pub fn new<S: UserDirectory>(store: S) -> Self {
+        Self(Arc::new(store))
+    }
+
+    /// Wrap an already shared directory.
+    #[must_use]
+    pub fn from_arc(store: Arc<dyn DynUserDirectory>) -> Self {
+        Self(store)
+    }
+}
+
+impl<S: UserDirectory> From<Arc<S>> for SharedUserDirectory {
+    fn from(store: Arc<S>) -> Self {
+        Self(store)
+    }
+}
+
+impl fmt::Debug for SharedUserDirectory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SharedUserDirectory")
+    }
+}
+
+impl UserDirectory for SharedUserDirectory {
+    async fn upsert(&self, identity: &Identity) -> Result<(), StoreError> {
+        self.0.upsert(identity).await
+    }
+    async fn find(&self, user: &UserId) -> Result<Option<Identity>, StoreError> {
+        self.0.find(user).await
+    }
+    async fn remove(&self, user: &UserId) -> Result<bool, StoreError> {
+        self.0.remove(user).await
+    }
 }
