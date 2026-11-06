@@ -16,6 +16,8 @@ default = []
 clap = ["dep:clap"]
 ## `Bus::Memory` fallback and `MemoryKv` (re-exports `mbr-events-core/mem`).
 mem = ["mbr-events-core/mem"]
+## W3C trace context (`traceparent`/`tracestate`) propagation on publish/receive.
+otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:tracing-opentelemetry"]
 ## Testcontainers-backed tests (run with `make test-integration`).
 integration = []
 
@@ -31,6 +33,9 @@ mbr-config = { path = "../mbr-config", version = "0.1.0" }
 mbr-events-core = { path = "../mbr-events-core", version = "0.1.0" }
 mbr-health = { path = "../mbr-health", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+nkeys = { workspace = true }
+opentelemetry = { workspace = true, optional = true, features = ["trace"] }
+opentelemetry_sdk = { workspace = true, optional = true, features = ["trace"] }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -38,11 +43,13 @@ thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+tracing-opentelemetry = { workspace = true, optional = true }
 url = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
 mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0", features = ["integration"] }
+tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]

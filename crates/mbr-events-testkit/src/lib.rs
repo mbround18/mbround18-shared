@@ -12,8 +12,12 @@
 )]
 
 pub mod capture;
+#[cfg(feature = "integration")]
+pub mod containers;
 pub mod events;
 pub mod memory_support;
+#[cfg(feature = "integration")]
+pub mod nats_support;
 pub mod publisher_suite;
 pub mod replay;
 pub mod scripted;
