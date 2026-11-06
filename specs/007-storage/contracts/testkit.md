@@ -34,17 +34,17 @@ mbr_store_testkit::job_queue_conformance!(|| async { MemoryJobQueue::<serde_json
 ## Container helpers (feature `integration`)
 
 ```rust
-pub async fn postgres() -> Postgres;   // testcontainers-modules postgres:16-alpine; creates role `app` (NOLOGIN) granted on schema public; returns url (as `app`-capable login), owner_url, app_role = "app"
-pub async fn mongo() -> Mongo;         // mongo:7; uri includes database `mbr_test`
-pub async fn redis() -> Redis;         // redis:7-alpine; url redis://127.0.0.1:<port>
-pub async fn minio() -> Minio;         // minio/minio with MINIO_ROOT_USER/PASSWORD; bucket `mbr-test` created via `mc` sidecar command or lazily by `ensure_bucket(true)`
+pub async fn postgres() -> Result<Arc<Postgres>, ContainerError>;   // testcontainers-modules postgres:16-alpine; creates role `app` (NOLOGIN) granted on schema public; returns url (as `app`-capable login), owner_url, app_role = "app"
+pub async fn mongo() -> Result<Arc<Mongo>, ContainerError>;         // mongo:7; uri includes database `mbr_test`
+pub async fn redis() -> Result<Arc<Redis>, ContainerError>;         // redis:7-alpine; url redis://127.0.0.1:<port>
+pub async fn minio() -> Result<Arc<Minio>, ContainerError>;         // rustfs/rustfs (MinIO's public images are no longer published) with root user/password; bucket `mbr-test` created lazily by `ensure_bucket(true)`
 ```
 
 - Helpers return `SecretString` URLs and never print them.
 - All container URLs are loopback, so adapters' TLS enforcement passes without `danger_plaintext`.
 - Every test that calls a helper is `#[ignore]` and lives in a file compiled only with `#[cfg(feature = "integration")]` so the default `cargo test --workspace --all-features` neither needs Docker nor compiles `testcontainers`. (`--all-features` does compile them; the `#[ignore]` keeps them from running — SC-003.)
 - `make test-integration` = `cargo test --workspace --all-features -- --ignored --test-threads=4`.
-- Containers are reused within one test binary via `OnceCell`; `testcontainers` reaper cleans up on exit.
+- Containers are shared within one test binary through `Mutex<Weak<T>>`: every caller gets the same `Arc` while one is alive, and the container is removed when the last `Arc` drops (testcontainers 0.27 has no reaper). Tests hold the `Arc` for their whole body.
 
 ## Deterministic helpers
 

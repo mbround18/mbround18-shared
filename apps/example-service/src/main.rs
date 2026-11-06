@@ -50,6 +50,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let (auth, store) = example_service::auth::from_env(&mbr_config::ProcessEnv, database.as_ref())
         .await?
         .unzip();
+    // Application tables: `PgStore` migrates `./migrations` as the owner role at startup and
+    // serves as `DATABASE_APP_ROLE`; SQLite URLs leave it `None`.
+    let db = example_service::db::connect(database.as_ref()).await?;
     let api = auth.as_ref().map_or_else(example_service::api, |auth| {
         example_service::auth::with_auth(example_service::api(), auth)
     });
@@ -72,12 +75,15 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let addr = listener
         .local_addr()
         .map_err(|e| StartError::dependency("listener address", e))?;
+    // `database` is the auth store's URL; `db` is the application store (Postgres only).
     println!(
         "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
-        if database.is_some() {
+        if db.is_some() {
+            "postgres"
+        } else if database.is_some() {
             "configured"
         } else {
             "none"
@@ -98,6 +104,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     let mut checks = example_service::checks(readiness);
     if let Some(store) = store {
         checks = checks.hard("auth-store", store);
+    }
+    if let Some(db) = db {
+        checks = checks.hard("postgres", db);
     }
     if let Some(verifier) = &bearer {
         checks = checks.soft("auth-jwks", example_service::auth::jwks_health(verifier));

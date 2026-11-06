@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod db;
 
 use std::io;
 use std::time::Duration;

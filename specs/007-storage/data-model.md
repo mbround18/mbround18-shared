@@ -302,10 +302,10 @@ impl Cache for RedisCache; impl HealthCheck for RedisCache { name = "redis"; PIN
 pub async fn blob_store_suite<S: BlobStore>(make: impl Fn() -> Fut) ; // and cache_suite, kv_suite, job_queue_suite
 #[cfg(feature = "integration")] pub mod containers {
     pub struct Postgres { pub url: SecretString, pub owner_url: SecretString, pub app_role: String, _c: ContainerAsync<..> }
-    pub async fn postgres() -> Postgres;   // creates role app_role and grants on public
+    pub async fn postgres() -> Result<Arc<Postgres>, ContainerError>;   // creates role app_role and grants on public; shared while any Arc lives
     pub async fn mongo() -> Mongo { uri };
     pub async fn redis() -> Redis { url };
-    pub async fn minio() -> Minio { endpoint, access_key, secret_key, bucket };
+    pub async fn minio() -> Result<Arc<Minio>, ContainerError> { endpoint, access_key, secret_key, bucket }; // rustfs/rustfs image
 }
 ```
 

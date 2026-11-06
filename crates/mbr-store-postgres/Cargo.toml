@@ -19,7 +19,7 @@ sqlite = ["sqlx/sqlite"]
 ## `SchemaHarness`: apply migrations to a throwaway schema and drop it afterwards.
 testkit = []
 ## Testcontainers-backed Postgres tests (run with `make test-integration`).
-integration = ["dep:testcontainers", "dep:testcontainers-modules"]
+integration = []
 
 [dependencies]
 chrono = { workspace = true }
@@ -34,8 +34,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-ring", "migrate", "macros", "chrono", "uuid", "json"] }
-testcontainers = { workspace = true, optional = true }
-testcontainers-modules = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 tracing = { workspace = true }
@@ -43,7 +41,9 @@ url = { workspace = true }
 uuid = { workspace = true, features = ["v4", "serde"] }
 
 [dev-dependencies]
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+http = { workspace = true }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]
