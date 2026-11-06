@@ -29,6 +29,22 @@ pub struct RoleMapping {
     pub required: Vec<String>,
 }
 
+impl RoleMapping {
+    /// fathom keel's `required: true`: only values named in `owner`, `admin` or `user` may sign
+    /// in; everyone else is [`AuthError::NotAMember`].
+    #[must_use]
+    pub fn require_mapped(mut self) -> Self {
+        self.required = self
+            .owner
+            .iter()
+            .chain(&self.admin)
+            .chain(&self.user)
+            .cloned()
+            .collect();
+        self
+    }
+}
+
 /// Where to find the standard fields.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClaimsConfig {

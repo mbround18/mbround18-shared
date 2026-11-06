@@ -122,6 +122,13 @@ impl Identity {
     pub fn has_role(&self, role: Role) -> bool {
         self.roles.contains(&role)
     }
+
+    /// The most privileged role held (owner, then admin, then user): fathom keel's
+    /// `InstanceRole`. `None` when no role was mapped.
+    #[must_use]
+    pub fn primary_role(&self) -> Option<Role> {
+        self.roles.iter().next().copied()
+    }
 }
 
 /// What an identity provider returns after a successful exchange.

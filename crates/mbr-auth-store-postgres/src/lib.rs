@@ -31,6 +31,14 @@ pub use error::ConnectError;
 /// The embedded migrations.
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
+/// The fathom keel compatibility migration.
+///
+/// `migrations/compat/fathom_keel_to_mbr.sql` copies keel's `users` and `sessions` rows onto the
+/// shared tables. Not embedded in [`MIGRATOR`]; applied by
+/// [`PgAuthStore::migrate_from_fathom_keel`] or by hand.
+pub const FATHOM_KEEL_COMPAT_SQL: &str =
+    include_str!("../migrations/compat/fathom_keel_to_mbr.sql");
+
 /// Every `mbr-auth-core` store port over one Postgres pool. `Clone` shares the pool.
 #[derive(Clone)]
 pub struct PgAuthStore {
@@ -115,6 +123,21 @@ impl PgAuthStore {
     /// A migration fails or the `_sqlx_migrations` history disagrees with the embedded set.
     pub async fn migrate(&self) -> Result<(), MigrateError> {
         MIGRATOR.run(&self.pool).await
+    }
+
+    /// Copy fathom keel's `users` and `sessions` onto the shared tables so pre-migration cookies
+    /// keep resolving ([`FATHOM_KEEL_COMPAT_SQL`]). Idempotent; run after [`Self::migrate`].
+    ///
+    /// Opt in once during the keel cut-over:
+    /// `PgAuthStore::connect(&cfg).await?.migrate_from_fathom_keel().await?`.
+    ///
+    /// # Errors
+    /// keel's tables are absent or the pool's role cannot read them or write `auth_*`.
+    pub async fn migrate_from_fathom_keel(&self) -> Result<(), sqlx::Error> {
+        sqlx::raw_sql(FATHOM_KEEL_COMPAT_SQL)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// The underlying pool.

@@ -141,3 +141,44 @@ fn safe_return_path_pins() {
     let long = format!("/{}", "a".repeat(2048));
     assert_eq!(safe_return_path(&long), "/");
 }
+
+/// fathom `web-auth/src/csrf.rs::check_mutation(origin, sfs, session_csrf, header_csrf)`
+/// row for row, with `require_token(true)` (fathom always requires the header). Two rows differ
+/// on purpose and are recorded in `docs/guides/auth-migration.md`:
+/// a missing `Origin` with a valid token is accepted (non-browser clients), and
+/// `Sec-Fetch-Site: none` is accepted (a user-initiated navigation cannot carry the header).
+#[test]
+fn fathom_check_mutation_parity() {
+    const O: &str = "https://app.example";
+    let cfg = cfg().require_token(true);
+    let rows: Vec<(RequestParts<'_>, bool, bool)> = vec![
+        // (request, fathom verdict, ours)
+        (parts(Some(O), Some("same-origin"), Some(CSRF)), true, true),
+        (parts(Some(O), None, Some(CSRF)), true, true),
+        (parts(Some(O), Some("cross-site"), Some(CSRF)), false, false),
+        (parts(Some(O), Some("same-site"), Some(CSRF)), false, false),
+        (
+            parts(Some("https://app.example.evil"), None, Some(CSRF)),
+            false,
+            false,
+        ),
+        (
+            parts(Some("http://app.example"), None, Some(CSRF)),
+            false,
+            false,
+        ),
+        (parts(Some("null"), None, Some(CSRF)), false, false),
+        (parts(Some(O), None, Some("wrong")), false, false),
+        (parts(Some(O), None, None), false, false),
+        (parts(None, None, None), false, false),
+        // deliberate differences
+        (parts(None, None, Some(CSRF)), false, true),
+        (parts(Some(O), Some("none"), Some(CSRF)), false, true),
+    ];
+    for (p, fathom, ours) in rows {
+        assert_eq!(check_mutation(&p, CSRF, &cfg).is_ok(), ours, "{p:?}");
+        if fathom != ours {
+            eprintln!("documented difference: {p:?} fathom={fathom} ours={ours}");
+        }
+    }
+}

@@ -97,3 +97,97 @@ fn lookup_paths() {
     assert_eq!(lookup(&c, "a.zz"), None);
     assert_eq!(lookup(&c, "a.b.c"), None);
 }
+
+/// fathom keel's `RoleMapping { claim: "realm_access.roles", owner, admin, user, required }`
+/// (keel `config.rs` / `identity.rs::mapped`) reproduced row for row. keel keeps one
+/// `InstanceRole`; here that is `Identity::primary_role()`.
+type KeelRow = (&'static [&'static str], Option<Role>, Option<Option<Role>>);
+
+#[test]
+fn keel_role_mapping_parity() {
+    let mut keel = ClaimsConfig::keycloak();
+    keel.roles.owner = vec!["keel-owner".into()];
+    keel.roles.admin = vec!["keel-admin".into()];
+    keel.roles.user = vec!["keel-user".into()];
+    let required = {
+        let mut c = keel.clone();
+        c.roles = c.roles.require_mapped();
+        c
+    };
+    assert_eq!(
+        required.roles.required,
+        ["keel-owner", "keel-admin", "keel-user"]
+    );
+    let token = |roles: &[&str]| {
+        claims(serde_json::json!({
+            "sub": "u", "realm_access": { "roles": roles }
+        }))
+    };
+    // (realm roles, keel InstanceRole with required=false, with required=true)
+    let rows: [KeelRow; 5] = [
+        (
+            &["keel-owner", "keel-user"],
+            Some(Role::Owner),
+            Some(Some(Role::Owner)),
+        ),
+        (&["keel-admin"], Some(Role::Admin), Some(Some(Role::Admin))),
+        (
+            &["keel-user", "offline_access"],
+            Some(Role::User),
+            Some(Some(Role::User)),
+        ),
+        // keel: owner wins over admin
+        (
+            &["keel-admin", "keel-owner"],
+            Some(Role::Owner),
+            Some(Some(Role::Owner)),
+        ),
+        // keel: no match → User when not required, refused when required
+        (&["offline_access"], None, None),
+    ];
+    for (roles, primary, when_required) in rows {
+        let id = map_identity(&token(roles), "https://kc/realms/keel", &keel).unwrap();
+        assert_eq!(id.primary_role(), primary, "{roles:?} relaxed");
+        match when_required {
+            Some(expected) => {
+                let id = map_identity(&token(roles), "i", &required).unwrap();
+                assert_eq!(id.primary_role(), expected, "{roles:?} required");
+            }
+            None => assert!(
+                matches!(
+                    map_identity(&token(roles), "i", &required),
+                    Err(AuthError::NotAMember)
+                ),
+                "{roles:?} required → not_a_member"
+            ),
+        }
+    }
+    // keel's relaxed mode gives unmatched members `User`: with an explicit `user` list ours
+    // maps them to no role at all, which `ManagementUser`/`SessionUser` still admit. Services
+    // that need keel's exact behaviour leave `user` empty (every member is a user).
+    let relaxed = {
+        let mut c = keel;
+        c.roles.user = Vec::new();
+        c
+    };
+    let id = map_identity(&token(&["offline_access"]), "i", &relaxed).unwrap();
+    assert_eq!(id.primary_role(), Some(Role::User));
+}
+
+#[test]
+fn keycloak_client_preset_reads_keel_client_roles() {
+    let c = claims(serde_json::json!({
+        "sub": "u6",
+        "realm_access": { "roles": ["owner"] },
+        "resource_access": { "keel": { "roles": ["admin"] } }
+    }));
+    let cfg = ClaimsConfig::keycloak_client("keel");
+    assert_eq!(cfg.roles.claim, "resource_access[\"keel\"].roles");
+    let id = map_identity(&c, "i", &cfg).unwrap();
+    assert_eq!(
+        id.primary_role(),
+        Some(Role::Admin),
+        "realm roles are ignored"
+    );
+    assert!(id.has_role(Role::User));
+}

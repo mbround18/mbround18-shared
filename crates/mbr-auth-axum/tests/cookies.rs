@@ -121,3 +121,27 @@ fn cookie_value_takes_the_first_match_and_does_not_decode() {
     headers.append(COOKIE, "x=first%20; x=second".parse().unwrap());
     assert_eq!(cookie_value(&headers, "x"), Some("first%20"));
 }
+
+/// T080: fathom keeps its cookie names through the migration.
+#[test]
+fn fathom_session_cookie_names_are_preserved() {
+    let cfg = CookieConfig::from_public_origin(
+        "fathom_session",
+        &Url::parse("https://fathom.example.com").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(cfg.session_cookie_name(), "__Host-fathom_session");
+    assert_eq!(cfg.csrf_cookie_name(), "__Host-fathom_session-csrf");
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        COOKIE,
+        "a=1; __Host-fathom_session=abc; x-__Host-fathom_session=evil"
+            .parse()
+            .unwrap(),
+    );
+    assert_eq!(
+        cookie_value(&headers, &cfg.session_cookie_name()),
+        Some("abc"),
+        "exact-name match, as fathom's cookie_value"
+    );
+}
