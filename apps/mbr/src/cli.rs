@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 use mbr_gen::{Capability, Kind, License, MbrSource};
-use mbr_mcp_clap::{Bridge, McpArgs};
+use mbr_mcp_clap::{Annotations, Bridge, McpArgs};
 
 /// Generate and maintain projects built on the `mbr-*` crates.
 #[derive(Debug, Parser)]
@@ -24,6 +24,8 @@ pub(crate) enum Cmd {
     Sync(SyncArgs),
     /// Move the project to the system's toolchain versions and this `mbr`'s crates.
     Upgrade(UpgradeArgs),
+    /// Report each installed tool's version and whether it is still supported.
+    Doctor(DoctorArgs),
     /// Serve or register `mbr` as an MCP server.
     #[command(subcommand)]
     Mcp(McpArgs),
@@ -136,7 +138,29 @@ pub(crate) struct UpgradeArgs {
     pub(crate) offline: bool,
 }
 
+#[derive(Clone, Debug, Args)]
+pub(crate) struct DoctorArgs {
+    /// Exit 3 when any tool has a warning.
+    #[arg(long)]
+    pub(crate) strict: bool,
+    /// Use only the release cache and the embedded snapshot; no network.
+    #[arg(long)]
+    pub(crate) offline: bool,
+    /// Print JSON: `[{tool, version, status, message, source}]`.
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// Warn when rustc is this many minor releases (or more) behind stable.
+    #[arg(long, env = "MBR_RUST_MAX_BEHIND", default_value_t = mbr_toolchain::Policy::DEFAULT_RUST_MAX_BEHIND)]
+    pub(crate) rust_max_behind: u32,
+}
+
 /// The MCP bridge with each tool's annotations.
 pub(crate) fn bridge() -> mbr_mcp_clap::Result<Bridge<Cli>> {
-    Bridge::<Cli>::new()
+    Bridge::<Cli>::new()?.annotate(
+        "doctor",
+        Annotations {
+            idempotent: true,
+            ..Annotations::read_only()
+        },
+    )
 }

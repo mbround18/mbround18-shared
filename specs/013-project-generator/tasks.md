@@ -430,18 +430,18 @@
 
 **Independent Test**: `mcp install` against a temp config writes `{command: <exe>, args: ["mcp","serve"], env: {}}`, and a second run is `unchanged`. `tools/list` over stdio lists the five tools.
 
-- [ ] T054 [P] [US5] Write `apps/mbr/tests/mcp.rs` (failing):
+- [x] T054 [P] [US5] Write `apps/mbr/tests/mcp.rs` (failing):
   - `StdioClient::spawn(CARGO_BIN_EXE_mbr, ["mcp","serve"])` with `HOME`/`XDG_CACHE_HOME`/`CLAUDE_CONFIG_PATH` set to tempdir paths;
   - the tools are exactly `add`, `doctor`, `new`, `sync` and `upgrade`, and `doctor` has `readOnlyHint: true`;
   - calling `new` with `{name, dir, kind: "lib", dry_run: true, offline: true, mbr_source: "path=…"}` returns the plan text and structured `files`;
   - `MCP_READ_ONLY=1` lists only `doctor`;
   - `mcp install` twice → `added`, then `unchanged`, with the file contents checked.
-- [ ] T055 [US5] Implement `apps/mbr/src/commands/doctor.rs`:
+- [x] T055 [US5] Implement `apps/mbr/src/commands/doctor.rs`:
   - a table, or `--json`;
   - source and age per row;
   - `--strict` exits 3 on any warning;
   - `--rust-max-behind` / `MBR_RUST_MAX_BEHIND`.
-- [ ] T056 [US5] Wire `Mcp(McpArgs)` and the annotations in `apps/mbr/src/main.rs`: `doctor` read-only + idempotent, `new`/`add`/`sync`/`upgrade` default. T054 passes.
+- [x] T056 [US5] Wire `Mcp(McpArgs)` and the annotations in `apps/mbr/src/main.rs`: `doctor` read-only + idempotent, `new`/`add`/`sync`/`upgrade` default. T054 passes.
 
 ---
 
@@ -545,3 +545,5 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T048/T051:** `plan_sync` returns `Result<FilePlan>` (it reads disk). A user-owned file that was deleted is `new`. `FilePlan::changes()` counts `update`, `new` and `conflict`; `user` lines are listed but not counted. `--take` also accepts `user` files (`should_write` writes a `conflict` or `user` file named in `take`). `adopt` records the disk hash of every existing generator-owned file and also moves `template_set` to the current revision.
   - **T049/T052:** a new `Action::Edit` (`edit`) marks a user-owned file `add` rewrites. `add` plans only the files whose render changes with the capability. A file still as last rendered is replaced by the new render (`update` or `edit`). A locally edited `Cargo.toml` is merged with `toml_edit`: missing keys are inserted, and a value is replaced only where disk still holds the old render's value. A locally edited `compose.yaml` is merged as text: missing two-space `services`/`volumes` entries are appended at the section end, so local comments and formatting stay. Any other locally edited file is `conflict`/`user` and left alone, with a hint. `add web` resolves node and pnpm first when `mbr.toml` has none.
   - **T053:** `upgrade` edits only user-owned pins: root `Cargo.toml` (`rust-version`, the `mbr-*` `tag` for the default git source or `version` for crates-io; a path or custom git source is left alone) and `mbr.toml`. In `package.json` it replaces only the `engines.node` and `packageManager` value text rather than re-serialising with `serde_json` `preserve_order`, so the file's formatting is kept exactly. Generator-owned files that carry versions (`Dockerfile`, `ci.yml`, `rust-toolchain.toml`) are moved by the follow-up `mbr sync --apply`, which the output prints as `next:`. `upgrade` has no `--strict` (not in the contract); warnings are printed. `sync --adopt` conflicts with `--apply`/`--take`. The N+1 fixture in `tests/maintain.rs` copies the embedded templates and bumps `revision` 1 → 2.
+  - **T054/T056:** `Mcp(McpArgs)` was already wired in `main.rs` (US2); the annotations live in `cli::bridge()`, which `main` uses. `doctor` is read-only + idempotent; the rest keep the defaults. The install test points `CLAUDE_CONFIG_PATH` at a temp file. The `new` call passes `date` as well, so the plan is reproducible.
+  - **T055:** the table columns are tool, version, source and message. The long `missing …; install:` messages go last, so they don't widen the other columns. JSON goes to stdout as `[{tool,version,status,message,source}]`, and the same rows are the structured MCP output under `tools`. A missing *required* tool (rustc, cargo) counts as a warning for `--strict`; missing optional tools do not. `tests/doctor.rs` (added beyond the plan) covers the JSON fields, `--strict` exit 3 and `MBR_RUST_MAX_BEHIND`. Its `PATH` holds only fake rustc/cargo and a `bash` symlink, so it never sees the host's tools.
