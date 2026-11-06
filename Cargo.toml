@@ -94,6 +94,7 @@ zeroize = { version = "1", features = ["derive"] }
 blake3 = "1"
 hex = "0.4"
 aws-sigv4 = "1"
+aws-credential-types = "1"
 quick-xml = "0.42"
 # xtask only
 cargo_metadata = "0.23"

@@ -562,48 +562,103 @@ async fn demo() -> mbr_blob_core::Result<()> {
 ## mbr-blob-fs (0.1.0)
 
 ### Purpose
-Filesystem BlobStore: atomic temp+fsync+rename writes, restrictive modes, metadata sidecars and write-once mode. Implementation in progress (feature 007).
+Filesystem `BlobStore` for development, single-node services and on-disk caches: `FsBlobStore::open(root)` (or `builder(root).write_once(true).dir_mode(0o700).file_mode(0o600).open()`) stores each key as a file under a canonicalised root, writes atomically (temp file in the same directory, fsync, rename, directory fsync) so a crash or a failing stream never leaves a partial object visible, keeps `content_type`/`cache_control` in a `<name>.mbrmeta` sidecar, refuses keys that resolve outside the root (symlinks included) and keys shaped like its own sidecar/temp files, and reports a weak etag `W/"<inode>-<size>-<mtime>"` (a strong BLAKE3 etag with the `digest` feature). `write_once` turns overwrites and copies onto existing keys into `AlreadyExists`. `HealthCheck` name `blob_fs` writes and removes a probe file.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not use it behind more than one replica; files on one pod's volume are invisible to the others. Use `mbr-blob-s3`.
+- Do not expect presigned URLs; `FsBlobStore` implements `BlobStore` only, not `Presign`.
+- Do not point it at a directory shared with other writers; it treats every regular file under the root as an object and every `.mbrmeta` as its own metadata.
+- Do not use it for millions of keys; `list` walks the directory tree into memory before paging.
 
 ### Features
-- `digest`: BLAKE3 content digests as strong etags instead of size+mtime.
+- `digest`: `digest::{sha256_file, blake3_file, content_key}` for content-addressed layouts (`prefix/ab/cd/<hex>`) and BLAKE3 etags stored in the sidecar.
 
 ### Environment
-None yet.
+| Variable | Default | Meaning |
+|---|---|---|
+| `BLOB_DIR` | unset | Conventional name for the root directory; read by the application (e.g. `example-service --blob-dir`), not by this crate |
 
 ### Wiring example
 ```rust
-// use mbr_blob_fs::*;  (see specs/007-storage/quickstart.md)
+use mbr_blob_core::{BlobKey, BlobStore, Body, PutOptions};
+use mbr_blob_fs::FsBlobStore;
+use mbr_health::HealthChecks;
+
+async fn demo() -> mbr_blob_core::Result<()> {
+    let store = FsBlobStore::builder("/var/lib/app/blobs")
+        .write_once(true)          // immutable artefacts: a second put is AlreadyExists
+        .open()                    // mkdir -p 0700, canonicalise, must be a directory
+        .await?;
+    let key = BlobKey::new("reports/2026/q1.pdf")?;
+    let meta = store
+        .put(&key, Body::from(vec![0u8; 16]), PutOptions::default().content_type("application/pdf"))
+        .await?;
+    assert_eq!(meta.content_type.as_deref(), Some("application/pdf"));   // from the sidecar on head/get
+    let _checks = HealthChecks::new().hard("blob", store.clone());        // Down when the root is gone or read-only
+    Ok(())
+}
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+Open the store on `tempfile::tempdir()`; `tests/fs_conformance.rs` runs `mbr_store_testkit::blob_store_conformance!` plus write-once, partial-write, mode, escape (`..`, absolute, symlink out of root) and sidecar cases offline. For unit tests that only need a `BlobStore`, `mbr_blob_core::MemoryBlobStore` (feature `mem`) avoids the filesystem.
 
 
 ## mbr-blob-s3 (0.1.0)
 
 ### Purpose
-S3-compatible BlobStore over object_store: multipart uploads, presigned GET/PUT, bucket bootstrap and CORS. Implementation in progress (feature 007).
+S3-compatible `BlobStore` + `Presign` over `object_store` for AWS S3, MinIO, RustFS, Ceph RGW and R2: `S3Config::from_env()` reads `S3_*` (secrets via `mbr-config`, so `_FILE`/`_BASE64` work), `S3BlobStore::connect(cfg)` builds the client offline (path-style when an endpoint is set, `http://` only with `S3_ALLOW_HTTP`), `put` sends bodies ≤ 16 MiB in one request and streams larger or unknown-size bodies as 8 MiB multipart parts with 4 in flight (aborted on any failure), `if_none_match` maps to a conditional `PutMode::Create`, `presign_get`/`presign_put`/`upload_ticket` sign for `S3_PUBLIC_ENDPOINT` when set, every error message is scrubbed of query strings and `X-Amz-Signature`, and `HealthCheck` name `s3` lists one key within 2 s. `BucketPrefix` (`bucket/prefix/`) scopes all keys and listings.
 
 ### When not to use
-- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+- Do not use it for a dev box without Docker or an S3 clone; `mbr-blob-fs` needs only a directory.
+- Do not run `ensure_bucket(true)`/`apply_cors` from request handlers; they are startup bootstrap calls that need `s3:CreateBucket`/`s3:PutBucketCORS`.
+- Do not hand a `BlobError` `Debug` of a `Generic` error to users; it is scrubbed, but still names the host and bucket.
+- Do not rely on `if_none_match` with multipart (> 16 MiB or unknown size); the create-only check there is a head before the upload, not an atomic condition.
 
 ### Features
-- `bucket-admin`: `ensure_bucket` and `apply_cors` through SigV4-signed REST calls.
-- `integration`: Testcontainers-backed MinIO tests (run with `make test-integration`).
+- `bucket-admin`: `ensure_bucket(true)` (HeadBucket → CreateBucket, idempotent on 409) and `apply_cors(&[CorsRule])` (PutBucketCors) through SigV4-signed `reqwest` calls (`aws-sigv4`, `quick-xml`). Without it `ensure_bucket(false)` still works via a one-key list and the two admin calls return `Unsupported`.
+- `integration`: Testcontainers-backed RustFS conformance tests (`make test-integration`); implies `bucket-admin`.
 
 ### Environment
-None yet.
+| Variable | Default | Meaning |
+|---|---|---|
+| `S3_BUCKET` | required | `bucket` or `bucket/prefix`; 3–63 chars `[a-z0-9.-]`, prefix follows `BlobKey` rules |
+| `S3_ACCESS_KEY_ID` | required | Static access key |
+| `S3_SECRET_ACCESS_KEY` (`_FILE`, `_BASE64`) | required | Static secret, never printed |
+| `S3_ENDPOINT` | unset (AWS) | Custom endpoint URL for MinIO/RustFS/R2; enables path-style addressing |
+| `S3_PUBLIC_ENDPOINT` | unset | Endpoint browsers reach; presigned URLs are signed for it |
+| `S3_REGION` | `us-east-1` | Signing region |
+| `S3_ALLOW_HTTP` | `false` | Required for an `http://` endpoint (development only) |
+| `S3_PATH_STYLE` | `true` with an endpoint | Force path- or virtual-hosted-style requests |
+| `S3_CORS_ORIGINS` | unset | Comma-separated origins for `default_cors()` (`GET,PUT,HEAD`, any header, `ETag` exposed, 3600 s) |
 
 ### Wiring example
 ```rust
-// use mbr_blob_s3::*;  (see specs/007-storage/quickstart.md)
+use std::time::Duration;
+use mbr_blob_core::{BlobKey, BlobStore, Body, Presign, PutOptions, UploadConstraints};
+use mbr_blob_s3::{S3BlobStore, S3Config};
+use mbr_health::HealthChecks;
+
+async fn start() -> mbr_blob_core::Result<S3BlobStore> {
+    let store = S3BlobStore::connect(S3Config::from_env()?)?;   // offline
+    store.ensure_bucket(true).await?;                            // bucket-admin; `false` only checks
+    store.apply_cors(&store.default_cors()).await?;              // from S3_CORS_ORIGINS
+    let _checks = HealthChecks::new().hard("s3", store.clone());
+    Ok(store)
+}
+
+async fn upload_flow(store: &S3BlobStore) -> mbr_blob_core::Result<()> {
+    let key = BlobKey::new("uploads/u1/avatar.png")?;
+    let ticket = store
+        .upload_ticket(&key, Duration::from_secs(600), UploadConstraints { max_size: Some(5 << 20), content_type: Some("image/png".into()) })
+        .await?;                                                 // PUT ticket.url with ticket.headers from the browser
+    tracing::info!(url = %mbr_blob_core::scrub_url(&ticket.url), "ticket issued");
+    store.put(&key, Body::from("server-side write"), PutOptions::default().create_only()).await?; // AlreadyExists if the client won
+    Ok(())
+}
 ```
 
 ### Test adapter
-See `mbr-store-testkit` conformance suites once implemented.
+`mbr_blob_core::MemoryBlobStore` (feature `mem`) for unit tests; `mbr_store_testkit::containers::minio()` (feature `integration`) starts RustFS with credentials and `S3_BUCKET` `mbr-test` (call `ensure_bucket(true)` once); `tests/minio_integration.rs` runs `blob_store_conformance!` and `presign_conformance!` plus a 20 MiB multipart upload and a presigned PUT via `reqwest`. `tests/config.rs` and `tests/scrub.rs` run offline.
 
 
 ## mbr-cache-redis (0.1.0)

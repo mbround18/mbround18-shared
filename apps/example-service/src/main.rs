@@ -30,6 +30,19 @@ async fn main() -> Exit {
     run(cli, loader).await.into()
 }
 
+/// `--blob-dir` / `BLOB_DIR`: open the `FsBlobStore` (0700/0600, atomic writes) when set.
+async fn open_blobs(
+    dir: Option<&std::path::Path>,
+) -> Result<Option<mbr_blob_fs::FsBlobStore>, StartError> {
+    let Some(dir) = dir else {
+        return Ok(None);
+    };
+    mbr_blob_fs::FsBlobStore::open(dir)
+        .await
+        .map(Some)
+        .map_err(|e| StartError::dependency(format!("blob dir {}", dir.display()), e))
+}
+
 async fn run(cli: Cli, loader: Loader) -> StartResult {
     let settings: Settings = loader.load()?;
     // Telemetry never blocks startup: a bad or unreachable collector degrades to console logs.
@@ -63,6 +76,8 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         Some(verifier) => example_service::auth::with_admin(api, Arc::clone(verifier)),
         None => api,
     };
+    // `--blob-dir` / `BLOB_DIR`: an `FsBlobStore` (0700/0600, atomic writes) as a hard check.
+    let blobs = open_blobs(cli.blob_dir.as_deref()).await?;
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
@@ -107,6 +122,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     }
     if let Some(db) = db {
         checks = checks.hard("postgres", db);
+    }
+    if let Some(blobs) = blobs {
+        checks = checks.hard("blob", blobs);
     }
     if let Some(verifier) = &bearer {
         checks = checks.soft("auth-jwks", example_service::auth::jwks_health(verifier));

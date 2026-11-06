@@ -132,6 +132,46 @@ async fn wait_listening(
     }
 }
 
+/// `RustFS` accepts TCP connections (and resets them, or answers 503) for a moment before the
+/// S3 front end is up: poll `GET /` until any response below 500 arrives.
+async fn wait_http_serving(
+    service: &'static str,
+    host: &str,
+    port: u16,
+) -> Result<(), ContainerError> {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let deadline = tokio::time::Instant::now() + S3_LISTEN_TIMEOUT;
+    let request = format!("GET / HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n");
+    loop {
+        let attempt = async {
+            let mut stream = tokio::net::TcpStream::connect((host, port)).await.ok()?;
+            stream.write_all(request.as_bytes()).await.ok()?;
+            let mut buf = [0u8; 64];
+            let n = stream.read(&mut buf).await.ok()?;
+            // "HTTP/1.1 403 Forbidden" → the status is the three digits after the first space.
+            let head = std::str::from_utf8(&buf[..n]).ok()?;
+            let code: u16 = head.split(' ').nth(1)?.parse().ok()?;
+            (code < 500).then_some(())
+        };
+        if tokio::time::timeout(Duration::from_secs(2), attempt)
+            .await
+            .ok()
+            .flatten()
+            .is_some()
+        {
+            return Ok(());
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(ContainerError::NotListening {
+                service,
+                port,
+                timeout: S3_LISTEN_TIMEOUT,
+            });
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
 /// A running PostgreSQL 16 with database `mbr_test` and a NOLOGIN role `app`.
 ///
 /// `url` and `owner_url` both log in as the superuser `postgres`; the adapter's `after_connect`
@@ -313,6 +353,7 @@ pub async fn minio() -> Result<Arc<Minio>, ContainerError> {
             .await
             .map_err(fail("s3"))?;
         wait_listening("s3", &host, port).await?;
+        wait_http_serving("s3", &host, port).await?;
         Ok(Minio {
             _container: container,
             endpoint: format!("http://{host}:{port}"),

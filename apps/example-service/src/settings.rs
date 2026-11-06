@@ -23,6 +23,10 @@ pub(crate) struct Cli {
     pub(crate) database: DatabaseArgs,
     #[command(flatten)]
     pub(crate) tls: TlsArgs,
+    /// Directory for the filesystem blob store (`mbr-blob-fs`); unset disables it.
+    #[arg(long, env = "BLOB_DIR", value_name = "DIR")]
+    #[serde(skip)]
+    pub(crate) blob_dir: Option<std::path::PathBuf>,
     #[command(subcommand)]
     #[serde(skip)]
     pub(crate) command: Option<Command>,

@@ -1,6 +1,6 @@
 # mbr-blob-fs
 
-Filesystem BlobStore: atomic temp+fsync+rename writes, restrictive modes, metadata sidecars and write-once mode.
+Filesystem `BlobStore`: atomic temp+fsync+rename writes, 0700/0600 modes, metadata sidecars, write-once mode and root-escape protection.
 
 ```toml
 [dependencies]

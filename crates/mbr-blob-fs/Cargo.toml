@@ -12,20 +12,20 @@ categories = ["filesystem"]
 
 [features]
 default = []
-## BLAKE3 content digests as strong etags instead of size+mtime.
-digest = ["dep:blake3"]
+## BLAKE3 content digests as strong etags (stored in the sidecar) plus the `digest` module.
+digest = ["dep:blake3", "dep:sha2", "dep:hex"]
 
 [dependencies]
 blake3 = { workspace = true, optional = true }
 bytes = { workspace = true }
+chrono = { workspace = true }
 futures = { workspace = true }
-hex = { workspace = true }
+hex = { workspace = true, optional = true }
 mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0" }
 mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
+sha2 = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["fs", "io-util", "sync"] }
 tracing = { workspace = true }
 
