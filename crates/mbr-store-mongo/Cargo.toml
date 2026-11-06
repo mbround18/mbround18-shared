@@ -12,7 +12,7 @@ categories = ["database"]
 
 [features]
 default = []
-## `MongoArgs`, a flattenable `clap::Args` group over `MONGO_URL` / `MONGO_DB`.
+## `MongoArgs`, a flattenable `clap::Args` group over `MONGODB_URI` / `MONGODB_URI_FILE`.
 clap = ["dep:clap"]
 ## Re-export of the in-memory stores from `mbr-store-core` for tests.
 mem = ["mbr-store-core/mem"]
@@ -41,8 +41,9 @@ tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
-tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+http = { workspace = true }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }
 
 [package.metadata.docs.rs]
 all-features = true

@@ -3783,6 +3783,7 @@ dependencies = [
  "chrono",
  "clap",
  "futures",
+ "http",
  "mbr-config",
  "mbr-errors",
  "mbr-health",

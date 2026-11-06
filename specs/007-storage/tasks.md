@@ -175,17 +175,17 @@
 
 ### Tests for User Story 5 (Mongo)
 
-- [ ] T067 [P] [US5] Write `crates/mbr-store-mongo/tests/config.rs`: URI without database → `Config("database missing from URI")`; `mongodb://db.internal/x` without `tls=true` → `Config` (TLS rule); `mongodb+srv://` passes the TLS rule; loopback passes; `MongoArgs` resolves `MONGODB_URI_FILE` via a `HashMap` lookup; `Debug` of `MongoConfig` redacts
-- [ ] T068 [P] [US5] Write `crates/mbr-store-mongo/tests/classify.rs`: `ErrorKind::Write` 11000 → `Conflict` with index name, `ServerSelection` → `Unavailable` retryable, `Authentication` → `Config`, labels → `Unavailable`, `ApiError` statuses
-- [ ] T069 [P] [US5] Write `crates/mbr-store-mongo/tests/mongo_integration.rs` (feature `integration`, `#[ignore]`): `connect_times_out_in_5s_on_closed_port` (bind a loopback listener, never accept), `connect_pings`, `ensure_indexes_idempotent_with_ttl` (inspect `list_indexes`, `expireAfterSeconds`), `kv_conformance!(.., ignore)` on `MongoKv<serde_json::Value>`, `health_down_after_stop`, `duplicate_key_is_conflict`
+- [x] T067 [P] [US5] Write `crates/mbr-store-mongo/tests/config.rs`: URI without database → `Config("database missing from URI")`; `mongodb://db.internal/x` without `tls=true` → `Config` (TLS rule); `mongodb+srv://` passes the TLS rule; loopback passes; `MongoArgs` resolves `MONGODB_URI_FILE` via a `HashMap` lookup; `Debug` of `MongoConfig` redacts
+- [x] T068 [P] [US5] Write `crates/mbr-store-mongo/tests/classify.rs`: `ErrorKind::Write` 11000 → `Conflict` with index name, `ServerSelection` → `Unavailable` retryable, `Authentication` → `Config`, labels → `Unavailable`, `ApiError` statuses
+- [x] T069 [P] [US5] Write `crates/mbr-store-mongo/tests/mongo_integration.rs` (feature `integration`, `#[ignore]`): `connect_times_out_in_5s_on_closed_port` (bind a loopback listener, never accept), `connect_pings`, `ensure_indexes_idempotent_with_ttl` (inspect `list_indexes`, `expireAfterSeconds`), `kv_conformance!(.., ignore)` on `MongoKv<serde_json::Value>`, `health_down_after_stop`, `duplicate_key_is_conflict`
 
 ### Implementation for User Story 5 (Mongo)
 
-- [ ] T070 [US5] Implement `crates/mbr-store-mongo/src/config.rs` (`MongoConfig`, TLS rule via `ClientOptions::parse` + `tls` inspection, database-name check, `MongoArgs` behind `clap` with `hide_env_values`, `into_config()`) until T067 passes
-- [ ] T071 [P] [US5] Implement `crates/mbr-store-mongo/src/classify.rs` until T068 passes
-- [ ] T072 [US5] Implement `crates/mbr-store-mongo/src/stores.rs` (`MongoStores::connect` with `server_selection_timeout`, initial `ping`, `database()`, `collection<T>()`, `HealthCheck` `ping` 2 s with span `db.ready_check` `db.system = "mongodb"`, redacted `Debug`) and `src/index.rs` (`IndexSpec`, `ensure_indexes` using `create_index` with names so re-runs are no-ops; `expire_after` → TTL option; `partial_filter`)
-- [ ] T073 [US5] Implement `crates/mbr-store-mongo/src/kv.rs` (`MongoKv<V>` over `{_id, value, expires_at}`, TTL index spec, read-side expiry filter, `list_prefix` via `$regex: ^prefix` + `_id > cursor` ordering, span attributes) until T069 passes against the container
-- [ ] T074 [US5] Write `crates/mbr-store-mongo/README.md` + `llms.md` (features `clap`, `mem`, `integration`; env `MONGODB_URI[_FILE]`; bopomofo/devbot adoption notes: ports + `MemoryKv` fakes)
+- [x] T070 [US5] Implement `crates/mbr-store-mongo/src/config.rs` (`MongoConfig`, TLS rule via `ClientOptions::parse` + `tls` inspection, database-name check, `MongoArgs` behind `clap` with `hide_env_values`, `into_config()`) until T067 passes
+- [x] T071 [P] [US5] Implement `crates/mbr-store-mongo/src/classify.rs` until T068 passes
+- [x] T072 [US5] Implement `crates/mbr-store-mongo/src/stores.rs` (`MongoStores::connect` with `server_selection_timeout`, initial `ping`, `database()`, `collection<T>()`, `HealthCheck` `ping` 2 s with span `db.ready_check` `db.system = "mongodb"`, redacted `Debug`) and `src/index.rs` (`IndexSpec`, `ensure_indexes` using `create_index` with names so re-runs are no-ops; `expire_after` → TTL option; `partial_filter`)
+- [x] T073 [US5] Implement `crates/mbr-store-mongo/src/kv.rs` (`MongoKv<V>` over `{_id, value, expires_at}`, TTL index spec, read-side expiry filter, `list_prefix` via `$regex: ^prefix` + `_id > cursor` ordering, span attributes) until T069 passes against the container
+- [x] T074 [US5] Write `crates/mbr-store-mongo/README.md` + `llms.md` (features `clap`, `mem`, `integration`; env `MONGODB_URI[_FILE]`; bopomofo/devbot adoption notes: ports + `MemoryKv` fakes)
 
 **Checkpoint**: All adapters pass their suites; SC-002 satisfied under `make test-integration`.
 
