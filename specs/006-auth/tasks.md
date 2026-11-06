@@ -208,7 +208,7 @@ description: "Task list for 006-auth: authentication & authorization crates"
 
 - [x] T071 [US5] Implement `crates/mbr-auth-webhooks/src/{scheme.rs,secrets.rs,verify.rs,dedupe.rs,error.rs}` (`Scheme::{GitHub,Forgejo,Generic{header}}`, `Secrets { current: SecretString, previous: Option<(SecretString, OffsetDateTime)> }`, `verify(scheme, headers, body, secrets, now)`, `delivery_id(scheme, headers)`, `DeliveryDedupe` trait + `MemoryDedupe`, `WebhookError` `#[non_exhaustive]`) (depends on T012; makes T069 green)
 - [ ] T072 [US5] Implement `crates/mbr-github-app/src/{config.rs,jwt.rs,installation.rs,error.rs}` (`GitHubAppConfig::from_env` reading `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY(_FILE|_BASE64)`, `GITHUB_API_URL`; `AppJwt::mint(clock)` via `mbr_auth_jwt::sign::rs256`; `InstallationTokens::{new,token_for(installation_id),invalidate}` with `SecretString` tokens and early refresh; `OriginLockedClient` reuse) (depends on T065; makes T070 green)
-- [ ] T073 [US5] Add `crates/mbr-auth-axum/src/layers/webhook.rs` (`WebhookVerifyLayer` buffering body up to 1 MiB, rejecting 401 `invalid_signature` / 409 `duplicate_delivery`, exposing `VerifiedWebhook { scheme, delivery_id, body }` extension) behind feature `webhooks`, with test `crates/mbr-auth-axum/tests/webhooks.rs` (depends on T071)
+- [x] T073 [US5] Add `crates/mbr-auth-axum/src/layers/webhook.rs` (`WebhookVerifyLayer` buffering body up to 1 MiB, rejecting 401 `invalid_signature` / 409 `duplicate_delivery`, exposing `VerifiedWebhook { scheme, delivery_id, body }` extension) behind feature `webhooks`, with test `crates/mbr-auth-axum/tests/webhooks.rs` (depends on T071)
 
 **Checkpoint**: keel's `hooks.rs` and gh-audit's `gh-core` have drop-in replacements
 

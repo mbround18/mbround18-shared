@@ -36,6 +36,32 @@ let mcp = Router::new()
     .layer(BearerLayer::new(verifier));
 ```
 
+## Webhooks (feature `webhooks`)
+
+`WebhookVerifyLayer` fronts routes that receive signed deliveries from GitHub, Forgejo/Gitea or any
+`X-…-Signature` sender (`mbr_auth_webhooks::Scheme`). It buffers the body (1 MiB by default,
+413 `payload_too_large` beyond), checks the HMAC-SHA256 against the current secret and, inside its
+window, the previous one, and optionally drops redeliveries through a `DeliveryDedupe`. Handlers
+get a `VerifiedWebhook { scheme, delivery_id, body }` extractor plus the untouched body.
+
+| Outcome | Response |
+|---|---|
+| no signature header | 401 `missing_signature` |
+| header not `sha256=<hex>` / `<hex>` | 400 `malformed_signature` |
+| no accepted secret matches | 401 `signature_mismatch` |
+| delivery id already seen | 202 `duplicate_delivery`, handler skipped |
+| dedupe store failed | 500 `internal` |
+
+```rust
+let hooks = WebhookVerifyLayer::new(Scheme::GitHubSha256, Secrets::new(secret))
+    .dedupe(MemoryDedupe::new());
+let app = Router::new()
+    .route("/hooks/github", post(on_push))
+    .layer(hooks.clone());
+// Later, without a restart: accept the old secret for one more hour.
+hooks.rotate(Secrets::new(new_secret).with_previous(old_secret, now + Duration::from_hours(1)));
+```
+
 ## Lifecycle
 
 `AuthState::builder(..).finish()` starts one background sweeper per state when called inside a

@@ -2,9 +2,13 @@
 
 mod csrf;
 mod principal;
+#[cfg(feature = "webhooks")]
+mod webhook;
 
 pub use csrf::CsrfLayer;
 pub use principal::{ApiKeyId, CurrentPrincipal, Principal, PrincipalLayer};
+#[cfg(feature = "webhooks")]
+pub use webhook::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
 
 /// The CSRF inputs of a request, from its headers.
 pub(crate) fn request_parts(headers: &http::HeaderMap) -> mbr_auth_core::RequestParts<'_> {

@@ -47,6 +47,8 @@ pub use cookie::{CookieConfig, SameSite, cookie_value};
 pub use error::{AuthRejection, no_store};
 pub use extract::{ManagementUser, OptionalUser, SessionUser};
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
+#[cfg(feature = "webhooks")]
+pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
 pub use routes::routes;
 pub use state::{AuthState, AuthStateBuilder, RoutePaths};
 
