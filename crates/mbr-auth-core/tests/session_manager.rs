@@ -388,3 +388,82 @@ impl NowStd for FakeClock {
         mbr_testkit::Clock::now(self)
     }
 }
+
+/// T060: one subscriber sees every end reason the manager can produce. `Swept` is the exception:
+/// the sweeper deletes by predicate and cannot attribute rows to users, so it only logs a count.
+#[tokio::test]
+async fn every_end_reason_is_broadcast() {
+    let policy = SessionPolicy::default().max_sessions_per_user(1);
+    let (mgr, clock, _) = manager(policy);
+    let mut events = mgr.subscribe();
+
+    // Logout.
+    let (_, s) = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    mgr.end(&s.token_hash, EndReason::Logout).await.unwrap();
+    // Idle expiry.
+    let (t, _) = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    clock.advance(Duration::from_mins(31));
+    assert!(mgr.resolve(&t).await.unwrap().is_none());
+    // Absolute expiry: keep touching so idle never fires.
+    let (t, _) = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    for _ in 0..16 {
+        clock.advance(Duration::from_mins(29));
+        assert!(mgr.resolve(&t).await.unwrap().is_some());
+    }
+    clock.advance(Duration::from_mins(29));
+    assert!(mgr.resolve(&t).await.unwrap().is_none());
+    // Epoch bump.
+    let (t, s) = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    mgr.bump_authz_epoch(&s.user_id).await.unwrap();
+    assert!(mgr.resolve(&t).await.unwrap().is_none());
+    // Eviction: the cap is 1, so a second issue evicts the first.
+    let _ = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    let _ = mgr
+        .issue(verified("alice"), "oidc", SessionScope::Full)
+        .await
+        .unwrap();
+    // Revoked.
+    mgr.end_all(&s.user_id, EndReason::Revoked).await.unwrap();
+
+    let reasons: Vec<EndReason> = std::iter::from_fn(|| events.try_recv().ok())
+        .filter_map(|e| match e {
+            SessionEvent::Ended { user_id, reason } => {
+                assert_eq!(user_id, s.user_id);
+                Some(reason)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        reasons,
+        [
+            EndReason::Logout,
+            EndReason::IdleExpiry,
+            EndReason::AbsoluteExpiry,
+            EndReason::EpochBumped,
+            EndReason::Evicted,
+            EndReason::Revoked,
+        ]
+    );
+    for reason in reasons {
+        assert_eq!(
+            serde_json::to_value(reason).unwrap(),
+            serde_json::Value::String(reason.as_str().to_owned())
+        );
+    }
+}

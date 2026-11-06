@@ -8,3 +8,56 @@ mbr-auth-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "
 ```
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
+
+## Lifecycle
+
+`AuthState::builder(..).finish()` starts one background sweeper per state when called inside a
+tokio runtime. Every `SessionPolicy::sweep_interval` (default 5 min) it deletes expired sessions
+and expired login/passkey challenges from the configured store. Clones share the sweeper; call
+`AuthState::shutdown()` from your shutdown hook (`ServeOptions::on_shutdown` in `mbr-server`) or
+let the last clone drop. Outside a runtime nothing is spawned: call
+`auth.sessions.sweep_once()` yourself.
+
+## Operator procedures
+
+Both operations work on any store and take effect on the user's **next request**; the browser
+cookie is cleared by that request's 401.
+
+### Sign a user out everywhere (`end_all`)
+
+Use when a device is lost or an account is compromised. Sessions are deleted immediately and an
+`Ended { reason: Revoked }` event is published per session.
+
+```rust
+use mbr_auth_core::{EndReason, UserId};
+
+let user: UserId = "https://idp.example/realms/prod#2f1c…".parse()?;
+let ended = auth.sessions.end_all(&user, EndReason::Revoked).await?;
+tracing::warn!(%user, ended, "sessions revoked by operator");
+```
+
+### Invalidate without deleting (`bump_authz_epoch`)
+
+Use when a user's roles or group membership changed and the identity snapshot in every session is
+stale. The epoch is stored per user; every session issued before the bump is ended with
+`EpochBumped` the next time it is resolved, and the user logs in again to pick up fresh claims.
+Prefer this over `end_all` when the login is still trusted.
+
+```rust
+let epoch = auth.bump_authz_epoch(&user).await?;
+tracing::info!(%user, epoch, "authz epoch bumped");
+```
+
+Wire either behind an authenticated admin route, a `mbr-auth-webhooks` handler (IdP
+back-channel logout → `end_all`, group change → `bump_authz_epoch`), or a one-off job that
+connects to the same database and calls the store directly:
+
+```sql
+-- Postgres / SQLite, bypassing the service: same effect as bump_authz_epoch
+INSERT INTO auth_user_epochs (user_id, authz_epoch, updated_at)
+VALUES ($1, 1, now())
+ON CONFLICT (user_id) DO UPDATE SET authz_epoch = auth_user_epochs.authz_epoch + 1,
+                                    updated_at  = excluded.updated_at;
+```
+
+Subscribe to `auth.subscribe()` to forward `SessionEvent`s to audit logging or NATS.
