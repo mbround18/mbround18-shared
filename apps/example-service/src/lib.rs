@@ -2,6 +2,8 @@
 //! memory. `main.rs` owns configuration and binds the port with `mbr-server`.
 #![forbid(unsafe_code)]
 
+pub mod auth;
+
 use std::io;
 use std::time::Duration;
 
@@ -35,6 +37,11 @@ pub fn checks(readiness: Readiness) -> HealthChecksBuilder {
 /// API plus probe routes in one router, for in-memory tests.
 pub fn app(readiness: Readiness) -> Router {
     api().merge(health_router(checks(readiness).finish()))
+}
+
+/// [`app`] with login wired in (see [`auth::with_auth`]).
+pub fn app_with_auth(readiness: Readiness, auth: &mbr_auth_axum::AuthState) -> Router {
+    auth::with_auth(api(), auth).merge(health_router(checks(readiness).finish()))
 }
 
 async fn hello() -> Json<serde_json::Value> {

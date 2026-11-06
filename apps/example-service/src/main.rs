@@ -43,7 +43,12 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     // Routes: API, then hardening layers around everything, then the SPA as the fallback.
     let readiness = Readiness::flags(&["synced"]);
     readiness.set("synced", true); // a real service flips this after its first sync
-    let mut router = Hardening::from_env()?.apply(example_service::api());
+    // Login is optional: `OIDC_ISSUER` + `PUBLIC_ORIGIN` turn on `/auth/*`, `/api/me` and CSRF.
+    let auth = example_service::auth::from_env(&mbr_config::ProcessEnv).await?;
+    let api = auth.as_ref().map_or_else(example_service::api, |auth| {
+        example_service::auth::with_auth(example_service::api(), auth)
+    });
+    let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
         router = router.fallback_service(site.into_service());
@@ -56,7 +61,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .local_addr()
         .map_err(|e| StartError::dependency("listener address", e))?;
     println!(
-        "{} {} listening on {addr} (tls {}, database {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
@@ -65,12 +70,21 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         } else {
             "none"
         },
+        if auth.is_some() { "oidc" } else { "off" },
     );
 
     let opts = ServeOptions::default()
         .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))
         .health(HealthRoutes::new(example_service::checks(readiness)))
         .telemetry(guard);
+
+    let opts = match &auth {
+        Some(auth) => {
+            let auth = auth.clone();
+            opts.on_shutdown(move || auth.shutdown())
+        }
+        None => opts,
+    };
 
     match settings.tls {
         None => serve_with(listener, router, shutdown_signal(), opts).await?,

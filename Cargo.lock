@@ -1621,7 +1621,13 @@ name = "example-service"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
  "clap",
+ "http",
+ "mbr-auth-axum",
+ "mbr-auth-core",
+ "mbr-auth-oidc",
+ "mbr-auth-testkit",
  "mbr-config",
  "mbr-errors",
  "mbr-health",
@@ -1629,6 +1635,7 @@ dependencies = [
  "mbr-server-layers",
  "mbr-spa",
  "mbr-telemetry",
+ "mbr-testkit",
  "mbr-testkit-http",
  "serde",
  "serde_json",
