@@ -1,6 +1,6 @@
 # Feature Specification: Event Leads Domain (badge scanning and follow-up)
 
-**Feature Branch**: `014-event-leads`
+**Feature Branch**: `015-event-leads`
 
 **Created**: 2026-11-06
 
@@ -16,7 +16,7 @@
 
 **Provenance**: The badge formats, the lead model and its invariants, the offline policy, the CSV export and the test cases come from working code and a real SEMA badge. **Privacy, tenancy and pricing (FR-030 onwards, User Story 6) are product direction and have not been verified.** They are marked *(product, unverified)*.
 
-**Depends on**: 001 (workspace), 003 (errors), 004 (telemetry, OpenTelemetry metrics), 006-auth (sessions, members), 007-storage (Postgres via `sqlx`), 008-events (JetStream for CRM sync), 010-graphql-flags (GraphQL API, feature flags), 012-ts-packages (contract kit, WASM, `api-client`, offline-capable frontends)
+**Depends on**: **014-offline-sync** (outbox, retry policy, idempotent create, device storage: this spec is its first consumer), 001 (workspace), 003 (errors), 004 (telemetry, OpenTelemetry metrics), 006-auth (sessions, members), 007-storage (Postgres via `sqlx`), 008-events (JetStream for CRM sync), 010-graphql-flags (GraphQL API, feature flags), 012-ts-packages (contract kit, WASM, `api-client`, offline-capable frontends)
 
 ## Context
 
@@ -27,7 +27,7 @@ An exhibitor at a trade show scans the badges of the people it meets and follows
 - **Never block capture on the network.**
 - **Never duplicate a lead when a client retries.**
 
-This spec lifts that domain into the shared library as an agnostic core with adapters, so the offroad app and a future product use the same code.
+This spec lifts that domain into the shared library as an agnostic core with adapters, so the offroad app and a future product use the same code. The offline machinery (the second rule, and the retry half of the third) is not leads-specific: it lives in **014-offline-sync**, and this spec only says how leads use it.
 
 ## Concepts
 
@@ -66,11 +66,11 @@ The show hall has no signal. Scans are queued on the device and sent when the co
 
 **Why this priority**: Show halls are routinely offline. A scan that is lost is a sale that is lost.
 
-**Independent Test**: Run the pure queue policy on a scripted series of responses (network error, 503, 409, 422, 201) and check which items are kept, which are dropped and which are reported to the user. Send the same item twice against the store and get one lead.
+**Independent Test**: Run lead creation through the 014 outbox with a scripted transport (network error, 503, 409, 422, 201) and check which scans are kept, dropped and reported. Send the same scan twice against the store and get one lead.
 
 **Acceptance Scenarios**:
 
-1. **Given** the device is offline, **When** a badge is scanned, **Then** the scan is written to a durable on-device queue first, and the UI shows the pending count ("3 waiting to send").
+1. **Given** the device is offline, **When** a badge is scanned, **Then** the scan is written to the 014 outbox first, and the UI shows the pending count ("3 waiting to send").
 2. **Given** items are queued, **When** the app starts, comes back online, finishes a scan, or 20 s pass, **Then** the queue is flushed.
 3. **Given** a send gets a 2xx, **Then** the item is removed. A network error, a 5xx or a 409 stops the flush and keeps the item. Any other 4xx drops the item and tells the user.
 4. **Given** a send succeeded but the response was lost, **When** it is retried, **Then** the server returns the existing lead with `again: true`, and no duplicate is created.
@@ -160,8 +160,8 @@ A team has members with the roles owner, scanner and viewer. Scanners see and ed
 - **FR-016**: Done MUST be a toggle that keeps the first `done_at`.
 
 **Capture and offline**
-- **FR-020**: The queue response policy (US2 scenario 3) MUST be a pure function shared by every client, delivered to browsers through the 012 WASM or contract path.
-- **FR-021**: The queue MUST be durable on the device, and it holds `{event, raw?, name?, company?, met_at}`.
+- **FR-020**: Lead creation MUST be a 014 outbox mutation whose idempotency key is `(team, event, raw)`, or a client-generated id for typed leads. Flush triggers and response handling are 014's, not redefined here.
+- **FR-021**: The outbox payload is `{event, raw?, name?, company?, met_at}`.
 - **FR-022**: The on-screen dedupe window for the same code is about 5 s, and it is client-side only. Server-side idempotency (FR-011) is the guarantee.
 
 **Export and integration**
@@ -184,11 +184,12 @@ A team has members with the roles owner, scanner and viewer. Scanners see and ed
 
 | Unit | Kind | Contents |
 |---|---|---|
-| `crates/mbr-leads` | core, no IO, `wasm` feature | recognisers and `parse`; `Lead`, `NewLead`, `LeadChange` validation (caps, qualifiers, "something is needed", `met_at` clamp); CSV writer with defusing; queue policy; ports `LeadStore`, `CrmSink`, `OrganizerResolver` |
-| `crates/mbr-leads-postgres` | adapter (`sqlx`) | unique index on `(team, event, raw)`; `INSERT … ON CONFLICT … DO UPDATE … RETURNING (xmax <> 0)` separates a repeat from a new row; migrations |
+| `crates/mbr-badges` | core, no IO, `wasm` feature | recognisers and `parse`; useful without leads (check-in, access control) |
+| `crates/mbr-leads` | core, no IO, `wasm` feature | `Lead`, `NewLead`, `LeadChange` validation (caps, qualifiers, "something is needed", `met_at` clamp); CSV writer with defusing; ports `LeadStore`, `CrmSink`, `OrganizerResolver` |
+| `crates/mbr-leads-postgres` | adapter (`sqlx`) | unique index on `(team, event, raw)` using 014's idempotent-create helper; migrations |
 | `crates/mbr-leads-graphql` | adapter | GraphQL API on the 010 conventions, with tenancy from 006 sessions |
 | CRM sinks | adapters | one crate per CRM, behind a runtime feature flag |
-| `packages/leads` | TS | contract types via 012, the WASM parser and queue policy, `ScanSource` (browser `BarcodeDetector`) and `PendingQueue` (IndexedDB rather than `localStorage`, for durability and encryption) |
+| `packages/leads` | TS | contract types via 012, the WASM parser, and `ScanSource` (browser `BarcodeDetector`); the outbox comes from `@mbround18/offline` (014) |
 
 Native scan sources (ML Kit, Tauri) are later adapters behind the same `ScanSource` port.
 
