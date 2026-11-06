@@ -1,7 +1,7 @@
 //! Migration macros shared by every adopter.
 
 /// Emit the `cargo:rerun-if-changed=migrations` line from a `build.rs` so edited SQL files
-/// re-trigger [`migrate!`].
+/// re-trigger [`migrate!`](crate::migrate!).
 #[macro_export]
 macro_rules! migrations_build_script {
     () => {
