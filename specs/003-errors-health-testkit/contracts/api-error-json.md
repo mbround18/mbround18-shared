@@ -75,4 +75,4 @@ Rejection `body_text()` strings are axum's own user-facing text and contain no s
 
 `impl ErrorExtensions for ApiError`: `extensions = { "code": code, "status": <int>, "requestId"?: id }`; message = `ApiError::message`.
 
-`mbr_errors::graphql::classify(resp) -> Response`: for every `ServerError` whose `extensions` lack `code`, log `error!(message = %original, "unclassified graphql error")`, set `message = "internal server error"`, `extensions.code = "internal"`, `extensions.status = 500`, add `requestId` from the task-local when present. Errors that already carry `code` pass through untouched.
+`mbr_errors::graphql::classify(resp) -> Response`: for every `ServerError` whose `extensions` lack `code`, log `error!(error = %original, "unclassified graphql error")` (the field is `error`, not `message`, because `message` is the event text in `tracing`), set `message = "internal server error"`, `extensions.code = "internal"`, `extensions.status = 500`, add `requestId` from the task-local when present. Errors that already carry `code` pass through untouched.
