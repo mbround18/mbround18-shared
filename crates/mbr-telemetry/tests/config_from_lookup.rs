@@ -289,10 +289,13 @@ fn public_endpoint_rejected_only_when_required() {
         .endpoint(Url::parse("http://nope.invalid:4318").unwrap())
         .require_private_endpoint(true)
         .finish();
-    assert!(matches!(
-        unresolved.validate_with(&resolver),
-        Err(TelemetryError::PublicEndpoint { .. })
-    ));
+    match unresolved.validate_with(&resolver) {
+        Err(TelemetryError::InvalidEndpoint { variable, reason }) => {
+            assert_eq!(variable, "OTEL_EXPORTER_OTLP_ENDPOINT");
+            assert!(reason.contains("could not be resolved"), "{reason}");
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]

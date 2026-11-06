@@ -214,7 +214,10 @@ pub(crate) fn from_lookup(prefix: &str, lookup: &impl Lookup) -> TelemetryConfig
     let p = normalise_prefix(prefix);
     let key = |suffix: &str| format!("{p}{suffix}");
     let get = |name: &str| lookup.get(name).filter(|v| !v.trim().is_empty());
-    let mut config = TelemetryConfig::default();
+    let mut config = TelemetryConfig {
+        env_prefix: Some(p.clone()),
+        ..TelemetryConfig::default()
+    };
 
     if let Some(v) = get(SDK_DISABLED)
         && parse_bool(SDK_DISABLED, &v)

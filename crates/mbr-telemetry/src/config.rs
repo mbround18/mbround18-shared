@@ -216,6 +216,10 @@ pub struct TelemetryConfig {
     /// Endpoint variables that failed to parse: `(variable, reason)`. `from_lookup` records them
     /// after warning; `try_init`/`validate` turn the first into [`TelemetryError::InvalidEndpoint`].
     pub invalid_endpoints: Vec<(&'static str, String)>,
+    /// Normalised variable prefix (`"APP_"`) recorded by `from_lookup`, so errors can name the
+    /// exact flag (`APP_OTEL_REQUIRE_PRIVATE`). `None` for builder-made configs. Ignored by
+    /// `PartialEq`.
+    pub env_prefix: Option<String>,
 }
 
 impl Default for TelemetryConfig {
@@ -239,6 +243,7 @@ impl Default for TelemetryConfig {
             require_private_endpoint: false,
             metrics_interval: Duration::from_millis(env::DEFAULT_METRICS_INTERVAL_MS),
             invalid_endpoints: Vec::new(),
+            env_prefix: None,
         }
     }
 }
@@ -269,6 +274,7 @@ impl PartialEq for TelemetryConfig {
             && self.require_private_endpoint == other.require_private_endpoint
             && self.metrics_interval == other.metrics_interval
             && self.invalid_endpoints == other.invalid_endpoints
+        // `env_prefix` is provenance, not a setting: `from_lookup(.., &{})` equals `default()`.
     }
 }
 

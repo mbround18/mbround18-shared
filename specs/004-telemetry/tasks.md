@@ -150,12 +150,12 @@
 
 ### Tests for User Story 5
 
-- [ ] T041 [P] [US5] Write failing `crates/mbr-telemetry/tests/private_endpoint.rs`: `https://collector.example.com` resolving to `93.184.216.34` → `Err(PublicEndpoint { host, address, flag: "APP_OTEL_REQUIRE_PRIVATE" })`; `http://10.0.0.5:4317` passes without resolving (resolver fake panics if called); hostname resolving to `[10.0.0.5, 8.8.8.8]` → error names `8.8.8.8`; `localhost` → fake returns `127.0.0.1` → passes; `fd00::1`, `169.254.1.1`, `100.64.0.1`, `::ffff:10.0.0.1` pass; flag false → never resolves; `impl mbr_config::Validate` maps to `ConfigError::Invalid { field: "endpoint", .. }`
-- [ ] T042 [P] [US5] Write failing unit tests in `crates/mbr-telemetry/src/private.rs` for `is_private` over the full predicate table in research R12
+- [x] T041 [P] [US5] Write failing `crates/mbr-telemetry/tests/private_endpoint.rs`: `https://collector.example.com` resolving to `93.184.216.34` → `Err(PublicEndpoint { host, address, flag: "APP_OTEL_REQUIRE_PRIVATE" })`; `http://10.0.0.5:4317` passes without resolving (resolver fake panics if called); hostname resolving to `[10.0.0.5, 8.8.8.8]` → error names `8.8.8.8`; `localhost` → fake returns `127.0.0.1` → passes; `fd00::1`, `169.254.1.1`, `100.64.0.1`, `::ffff:10.0.0.1` pass; flag false → never resolves; `impl mbr_config::Validate` maps to `ConfigError::Invalid { field: "endpoint", .. }`
+- [x] T042 [P] [US5] Write failing unit tests in `crates/mbr-telemetry/src/private.rs` for `is_private` over the full predicate table in research R12
 
 ### Implementation for User Story 5
 
-- [ ] T043 [US5] Implement `crates/mbr-telemetry/src/private.rs` (`Resolver`, `StdResolver`, `is_private`, `check_endpoint(config, resolver)`) and wire `TelemetryConfig::validate`/`validate_with`; T041–T042 pass; `try_init` calls `validate()` before building exporters
+- [x] T043 [US5] Implement `crates/mbr-telemetry/src/private.rs` (`Resolver`, `StdResolver`, `is_private`, `check_endpoint(config, resolver)`) and wire `TelemetryConfig::validate`/`validate_with`; T041–T042 pass; `try_init` calls `validate()` before building exporters
 
 **Checkpoint**: All five stories independently green; `cargo test -p mbr-telemetry --all-features` and `-p mbr-metrics-text --all-features` pass offline
 

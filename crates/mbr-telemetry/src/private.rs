@@ -1,6 +1,6 @@
 //! Private-network check for the collector endpoint (`<P>_OTEL_REQUIRE_PRIVATE`).
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs as _};
+use std::net::{IpAddr, Ipv4Addr, ToSocketAddrs as _};
 
 use url::Host;
 
@@ -56,19 +56,37 @@ const fn is_unspecified(addr: IpAddr) -> bool {
     }
 }
 
+/// The flag that enabled the check, with the config's prefix when it came from the environment.
+fn flag_name(config: &TelemetryConfig) -> String {
+    let prefix = config.env_prefix.as_deref().unwrap_or("<PREFIX>_");
+    format!("{prefix}{}", crate::env::P_OTEL_REQUIRE_PRIVATE)
+}
+
 /// Reject a config whose endpoint is public when `require_private_endpoint` is set.
+///
+/// IP-literal hosts are judged directly; hostnames go through `resolver` and every address must
+/// be private. A host that does not resolve is [`TelemetryError::InvalidEndpoint`].
 pub(crate) fn check_endpoint(config: &TelemetryConfig, resolver: &dyn Resolver) -> Result<()> {
     if !config.require_private_endpoint {
         return Ok(());
     }
     let endpoints = [
-        config.endpoint.as_ref(),
-        config.signal_endpoints.traces.as_ref(),
-        config.signal_endpoints.metrics.as_ref(),
-        config.signal_endpoints.logs.as_ref(),
+        (crate::env::ENDPOINT, config.endpoint.as_ref()),
+        (
+            crate::env::TRACES_ENDPOINT,
+            config.signal_endpoints.traces.as_ref(),
+        ),
+        (
+            crate::env::METRICS_ENDPOINT,
+            config.signal_endpoints.metrics.as_ref(),
+        ),
+        (
+            crate::env::LOGS_ENDPOINT,
+            config.signal_endpoints.logs.as_ref(),
+        ),
     ];
-    for url in endpoints.into_iter().flatten() {
-        let host_text = url.host_str().unwrap_or_default().to_owned();
+    for (variable, url) in endpoints {
+        let Some(url) = url else { continue };
         let addresses = match url.host() {
             Some(Host::Ipv4(v4)) => vec![IpAddr::V4(v4)],
             Some(Host::Ipv6(v6)) => vec![IpAddr::V6(v6)],
@@ -81,10 +99,10 @@ pub(crate) fn check_endpoint(config: &TelemetryConfig, resolver: &dyn Resolver) 
                     });
                 resolver
                     .resolve(domain, port)
-                    .map_err(|e| TelemetryError::PublicEndpoint {
-                        host: host_text.clone(),
-                        address: IpAddr::V6(Ipv6Addr::UNSPECIFIED),
-                        flag: format!("could not resolve: {e}; <P>_OTEL_REQUIRE_PRIVATE"),
+                    .map_err(|e| TelemetryError::InvalidEndpoint {
+                        variable,
+                        // The resolver's message may echo the host; keep only the error kind.
+                        reason: format!("host could not be resolved ({})", e.kind()),
                     })?
             }
             None => continue,
@@ -94,9 +112,9 @@ pub(crate) fn check_endpoint(config: &TelemetryConfig, resolver: &dyn Resolver) 
             .find(|a| !is_private(*a) && !is_unspecified(*a))
         {
             return Err(TelemetryError::PublicEndpoint {
-                host: host_text,
+                host: url.host_str().unwrap_or_default().to_owned(),
                 address: public,
-                flag: "<P>_OTEL_REQUIRE_PRIVATE".to_owned(),
+                flag: flag_name(config),
             });
         }
     }
