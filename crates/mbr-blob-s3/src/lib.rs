@@ -7,6 +7,36 @@
 //! before it is returned.
 //!
 //! Part of feature 007 (storage); see `specs/007-storage/contracts/blob-store.md`.
+//!
+//! # Wiring example
+//!
+//! ```
+//! use std::time::Duration;
+//! use mbr_blob_core::{BlobKey, BlobStore, Body, Presign, PutOptions, UploadConstraints};
+//! use mbr_blob_s3::{S3BlobStore, S3Config};
+//!
+//! fn start() -> mbr_blob_core::Result<S3BlobStore> {
+//!     let store = S3BlobStore::connect(S3Config::from_env()?)?; // offline; S3_* variables
+//!     // register `store.clone()` as the hard health check "s3"
+//!     Ok(store)
+//! }
+//!
+//! # #[cfg(feature = "bucket-admin")]
+//! async fn provision(store: &S3BlobStore) -> mbr_blob_core::Result<()> {
+//!     store.ensure_bucket(true).await?;                      // `false` only checks
+//!     store.apply_cors(&store.default_cors()).await          // from S3_CORS_ORIGINS
+//! }
+//!
+//! async fn upload_flow(store: &S3BlobStore) -> mbr_blob_core::Result<()> {
+//!     let key = BlobKey::new("uploads/u1/avatar.png")?;
+//!     let constraints = UploadConstraints { max_size: Some(5 << 20), content_type: Some("image/png".into()) };
+//!     let ticket = store.upload_ticket(&key, Duration::from_secs(600), constraints).await?; // browser PUTs ticket.url
+//!     tracing::info!(url = %mbr_blob_core::scrub_url(&ticket.url), "ticket issued");
+//!     store.put(&key, Body::from("server-side write"), PutOptions::default().create_only()).await?; // AlreadyExists if the client won
+//!     Ok(())
+//! }
+//! # fn main() {}
+//! ```
 #![forbid(unsafe_code)]
 
 mod admin;

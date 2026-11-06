@@ -6,6 +6,28 @@
 //! migration macros compile. Feature `postgres` adds [`PgStore`]; feature `sqlite` adds
 //! [`SqliteStore`]; feature `testkit` adds [`SchemaHarness`]. [`paging::fetch_page`] works on
 //! both drivers; [`lock`] and [`jobs`] are Postgres-only.
+//!
+//! # Wiring example
+//!
+//! ```
+//! // build.rs: `fn main() { mbr_store_postgres::migrations_build_script!(); }`
+//! // src/db.rs: `pub static MIGRATOR: Migrator = migrate!();` then `.migrator(&MIGRATOR)` below.
+//! # #[cfg(feature = "postgres")]
+//! async fn connect(cfg: mbr_config::types::DatabaseConfig) -> mbr_store_postgres::Result<mbr_store_postgres::PgStore> {
+//!     use mbr_store_postgres::{PgStore, ResultExt as _};
+//!     let db = PgStore::builder(cfg)
+//!         .ready_timeout(std::time::Duration::from_secs(2)) // HealthCheck budget; register `db.clone()` as hard
+//!         .connect()                                        // TLS off loopback, SET ROLE proven, first connection acquired
+//!         .await?;
+//!     let (one,): (i64,) = mbr_store_postgres::sqlx::query_as("SELECT 1::bigint")
+//!         .fetch_one(db.pool())
+//!         .await
+//!         .classify()?;                                     // sqlx::Error → StoreError → ApiError 404/409/503
+//!     assert_eq!(one, 1);
+//!     Ok(db)
+//! }
+//! # fn main() {}
+//! ```
 #![forbid(unsafe_code)]
 
 pub use mbr_store_core::*;

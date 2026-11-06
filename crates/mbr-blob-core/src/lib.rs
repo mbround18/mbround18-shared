@@ -2,6 +2,28 @@
 //! `Prefixed<S>` and (feature `mem`) an in-memory store.
 //!
 //! Part of feature 007 (storage); see `specs/007-storage/contracts/blob-store.md`.
+//!
+//! # Wiring example
+//!
+//! ```
+//! # #[cfg(feature = "mem")]
+//! async fn demo() -> mbr_blob_core::Result<()> {
+//!     use std::time::Duration;
+//!     use mbr_blob_core::{BlobKey, BlobStore, Body, MemoryBlobStore, Prefixed, Presign, PutOptions, UploadConstraints};
+//!
+//!     let store = Prefixed::new(MemoryBlobStore::new(), "tenants/acme")?; // swap the inner store for S3/fs
+//!     let key = BlobKey::new("docs/readme.md")?;
+//!     let meta = store
+//!         .put(&key, Body::from("# hi"), PutOptions::default().content_type("text/markdown"))
+//!         .await?;
+//!     assert_eq!(meta.size, 4);
+//!     let constraints = UploadConstraints { max_size: Some(10 << 20), content_type: Some("text/markdown".into()) };
+//!     let ticket = store.upload_ticket(&key, Duration::from_secs(300), constraints).await?;
+//!     tracing::info!(url = %mbr_blob_core::scrub_url(&ticket.url), "issued upload ticket");
+//!     Ok(())
+//! }
+//! # fn main() {}
+//! ```
 #![forbid(unsafe_code)]
 
 mod error;

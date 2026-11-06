@@ -9,6 +9,7 @@ sqlx 0.9 Postgres adapter built from `mbr_config::types::DatabaseConfig`: `PgSto
 - Do not pass user input as `order` columns or the jobs table name; both are interpolated identifiers and only `[a-z_][a-z0-9_]*` passes validation (`StoreError::Config` otherwise).
 - Do not call `advisory_xact_lock` outside a transaction; the lock would be released immediately.
 - Do not apply `JOBS_MIGRATION` through a second `Migrator` next to your own; copy the SQL into your migrations so one `_sqlx_migrations` table owns it.
+- Deferred: Postgres LISTEN/NOTIFY (viki `notify.rs`, lyre `listener.rs`) is a future spec; Diesel repos adopt seal/blob/cache only.
 
 ## Features
 - `postgres` (default): sqlx Postgres driver with rustls (ring); `PgStore`, `PgStoreBuilder`, `tls` hardening, `lock`, `jobs::PgJobQueue`, `paging`.

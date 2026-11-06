@@ -25,14 +25,14 @@ async fn demo() -> mbr_blob_core::Result<()> {
     let store = Prefixed::new(inner, "tenants/acme")?;  // keys below are relative to the tenant
     let key = BlobKey::new("docs/readme.md")?;
     let meta = store
-        .put(&key, Body::bytes(Bytes::from_static(b"# hi")), PutOptions { content_type: Some("text/markdown".into()), ..Default::default() })
+        .put(&key, Body::from(Bytes::from_static(b"# hi")), PutOptions { content_type: Some("text/markdown".into()), ..Default::default() })
         .await?;
     assert_eq!(meta.size, 4);
 
     let ticket = store
         .upload_ticket(&key, Duration::from_secs(300), UploadConstraints { max_size: Some(10 << 20), content_type: Some("text/markdown".into()) })
         .await?;                                        // ticket.url / ticket.method / ticket.headers for the browser
-    tracing::info!(url = %mbr_blob_core::scrub_url(ticket.url.as_str()), "issued upload ticket");
+    tracing::info!(url = %mbr_blob_core::scrub_url(&ticket.url), "issued upload ticket");
     Ok(())
 }
 ```

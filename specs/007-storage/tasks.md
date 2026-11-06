@@ -197,21 +197,21 @@
 
 **Independent Test**: `cargo tree -e normal -p mbr-seal -p mbr-blob-fs -p mbr-blob-core -p mbr-cache-redis -p mbr-store-mongo --all-features -i sqlx` reports no match; `--no-default-features` builds succeed.
 
-- [ ] T075 [US6] Add `apps/xtask` subcommand or a `Makefile` target `deps-check` running `cargo tree -e normal --all-features -p <crate> -i sqlx` / `-i tokio-postgres` for `mbr-seal`, `mbr-blob-core`, `mbr-blob-fs`, `mbr-blob-s3`, `mbr-cache-redis`, `mbr-store-mongo` and failing when a match is found; add it to the `check` target and the `clippy` CI job
-- [ ] T076 [P] [US6] Add a `cargo build -p <crate> --no-default-features` loop for all nine crates to the `deps-check` target (FR-019 default features empty except `mbr-store-postgres`)
-- [ ] T077 [P] [US6] Record in `docs/guides/storage.md` "Deferred: Postgres LISTEN/NOTIFY (viki `notify.rs`, lyre `listener.rs`) — future spec; Diesel repos adopt seal/blob/cache only" and add the same line under `## When not to use` in `crates/mbr-store-postgres/llms.md`
+- [x] T075 [US6] Add `apps/xtask` subcommand or a `Makefile` target `deps-check` running `cargo tree -e normal --all-features -p <crate> -i sqlx` / `-i tokio-postgres` for `mbr-seal`, `mbr-blob-core`, `mbr-blob-fs`, `mbr-blob-s3`, `mbr-cache-redis`, `mbr-store-mongo` and failing when a match is found; add it to the `check` target and the `clippy` CI job
+- [x] T076 [P] [US6] Add a `cargo build -p <crate> --no-default-features` loop for all nine crates to the `deps-check` target (FR-019 default features empty except `mbr-store-postgres`)
+- [x] T077 [P] [US6] Record in `docs/guides/storage.md` "Deferred: Postgres LISTEN/NOTIFY (viki `notify.rs`, lyre `listener.rs`) — future spec; Diesel repos adopt seal/blob/cache only" and add the same line under `## When not to use` in `crates/mbr-store-postgres/llms.md`
 
 ---
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T078 [P] Write `docs/guides/storage.md`: choosing a store, env var table (`DATABASE_*`, `MONGODB_URI`, `S3_*`, `REDIS_URL`, `MASTER_KEY*`), TLS rule and `danger_plaintext`, health registration (hard vs soft), migration recipes from slam `libs/store`, finops `finops-store`, fathom `db.rs`, viki `security.rs` / Redis, offroad `showcase-object-store`
-- [ ] T079 [P] Write/verify `llms.md` for every crate (`mbr-store-core`, `mbr-store-postgres`, `mbr-store-mongo`, `mbr-blob-core`, `mbr-blob-s3`, `mbr-blob-fs`, `mbr-seal`, `mbr-cache-redis`, `mbr-store-testkit`) with all six sections and every cargo feature named under `## Features`; doctest wiring example in each `src/lib.rs` compiles under `cargo test --doc`
-- [ ] T080 Run `make llms` and commit regenerated `llms.txt` / `llms-full.txt`; `make llms-check` passes
-- [ ] T081 [P] Audit redaction: grep test output of `make test-integration` for container passwords, presigned signatures and key hex; grep crate sources for `{url}`/`{uri}` interpolations in error strings; fix any hit
-- [ ] T082 [P] Add `CHANGELOG.md` entry under Unreleased listing the nine crates and the MS1 format; note sqlx 0.9 / chacha20poly1305 pin for SC-006
-- [ ] T083 Run full `make check` (fmt-check, lint with `-D warnings` across `--all-features`, test, deny, llms-check, deps-check) and `make test-integration`; confirm CI green
-- [ ] T084 Validate `quickstart.md` by following it in `apps/example-service` from a clean clone; fix drift
+- [x] T078 [P] Write `docs/guides/storage.md`: choosing a store, env var table (`DATABASE_*`, `MONGODB_URI`, `S3_*`, `REDIS_URL`, `MASTER_KEY*`), TLS rule and `danger_plaintext`, health registration (hard vs soft), migration recipes from slam `libs/store`, finops `finops-store`, fathom `db.rs`, viki `security.rs` / Redis, offroad `showcase-object-store`
+- [x] T079 [P] Write/verify `llms.md` for every crate (`mbr-store-core`, `mbr-store-postgres`, `mbr-store-mongo`, `mbr-blob-core`, `mbr-blob-s3`, `mbr-blob-fs`, `mbr-seal`, `mbr-cache-redis`, `mbr-store-testkit`) with all six sections and every cargo feature named under `## Features`; doctest wiring example in each `src/lib.rs` compiles under `cargo test --doc`
+- [x] T080 Run `make llms` and commit regenerated `llms.txt` / `llms-full.txt`; `make llms-check` passes
+- [x] T081 [P] Audit redaction: grep test output of `make test-integration` for container passwords, presigned signatures and key hex; grep crate sources for `{url}`/`{uri}` interpolations in error strings; fix any hit
+- [x] T082 [P] Add `CHANGELOG.md` entry under Unreleased listing the nine crates and the MS1 format; note sqlx 0.9 / chacha20poly1305 pin for SC-006
+- [x] T083 Run full `make check` (fmt-check, lint with `-D warnings` across `--all-features`, test, deny, llms-check, deps-check) and `make test-integration`; confirm CI green
+- [x] T084 Validate `quickstart.md` by following it in `apps/example-service` from a clean clone; fix drift
 
 ---
 

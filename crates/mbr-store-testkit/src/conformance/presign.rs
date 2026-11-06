@@ -40,8 +40,16 @@ pub async fn presign_get_url_has_expiry<S: BlobStore + Presign>(store: &S) {
         .presign_get(&k, Duration::from_secs(300))
         .await
         .expect("presign_get");
-    assert!(url.query().is_some(), "{url} has no query");
-    assert!(has_expiry(&url), "{url} has no expiry parameter");
+    assert!(
+        url.query().is_some(),
+        "presigned URL for {} has no query",
+        url.path()
+    );
+    assert!(
+        has_expiry(&url),
+        "presigned URL for {} has no expiry parameter",
+        url.path()
+    );
     let err = store
         .presign_get(&k, Duration::ZERO)
         .await

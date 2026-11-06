@@ -10,8 +10,12 @@ BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 
+# 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
+NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
+STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
+
 .PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration test-integration \
-        web-install web-check docker templates-check
+        web-install web-check docker templates-check deps-check
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -54,7 +58,20 @@ templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.y
 	@diff <(grep -v 'BIN=' .github/workflows/ci.yml) <(grep -v 'BIN=' templates/ci.yml) \
 		&& echo "templates-check: ok"
 
-check: fmt-check lint test deny llms-check templates-check ## Everything CI runs for Rust
+deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; every storage crate builds with no default features
+	@for c in $(NON_PG_STORAGE_CRATES); do \
+		for d in sqlx tokio-postgres; do \
+			if cargo tree -e normal --all-features -p $$c -i $$d 2>/dev/null | grep -q .; then \
+				echo "deps-check: $$c pulls $$d" >&2; exit 1; \
+			fi; \
+		done; \
+	done
+	@for c in $(STORAGE_CRATES); do \
+		cargo check $(CARGO_FLAGS) -p $$c --no-default-features || exit 1; \
+	done
+	@echo "deps-check: ok"
+
+check: fmt-check lint test deny llms-check templates-check deps-check ## Everything CI runs for Rust
 
 check-features: ## Compile the mbr-telemetry feature matrix (every transport alone and together)
 	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features

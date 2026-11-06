@@ -22,4 +22,4 @@ let ct = sealer.seal(&RecordBinding { table: "users", id: &id, tenant: None, sch
 
 Tests: `mbr_store_testkit::blob_store_conformance!(|| async { MemoryBlobStore::new() });` — no containers. Container suites: `make test-integration` (Docker required; everything is `#[ignore]` otherwise).
 
-TLS is required for non-loopback Postgres/Mongo/Redis; opt out with `.danger_plaintext(true)` on the builder.
+TLS is required for non-loopback Postgres/Mongo/Redis; opt out with `.danger_plaintext(true)` on the `PgStore` builder, `MongoConfig` or `RedisConfig` (`S3_ALLOW_HTTP=true` for an `http://` S3 endpoint). Guide: `docs/guides/storage.md`.

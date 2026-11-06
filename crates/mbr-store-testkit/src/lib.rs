@@ -4,6 +4,27 @@
 //! under `[dev-dependencies]`, call one of the `*_conformance!` macros with a factory that
 //! returns a fresh, empty adapter, and every contract row becomes a `#[tokio::test]`.
 //! Callers need `tokio` with the `macros` and `rt` features.
+//!
+//! # Wiring example
+//!
+//! ```
+//! // tests/mem_conformance.rs of an adapter crate: one `#[tokio::test]` per contract row.
+//! use mbr_store_testkit::FakeClock;
+//!
+//! mbr_store_testkit::blob_store_conformance!(|| async { mbr_blob_core::MemoryBlobStore::new() });
+//! mbr_store_testkit::presign_conformance!(|| async { mbr_blob_core::MemoryBlobStore::new() });
+//! mbr_store_testkit::cache_conformance!(|| async {
+//!     let clock = FakeClock::epoch();
+//!     (mbr_cache_redis::MemoryCache::new("svc", clock.clone()).unwrap(), clock)
+//! });
+//! mbr_store_testkit::kv_conformance!(|| async {
+//!     let clock = FakeClock::epoch();
+//!     (mbr_store_core::MemoryKv::<serde_json::Value, _>::new(clock.clone()), clock)
+//! });
+//! // Container-backed callers add `, ignore` and compile the file only under `--features integration`;
+//! // `mbr_store_testkit::containers::{postgres, mongo, redis, rustfs}()` start the services.
+//! # fn main() {}
+//! ```
 #![forbid(unsafe_code)]
 
 pub mod conformance;

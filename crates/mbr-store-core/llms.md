@@ -26,10 +26,10 @@ async fn demo() -> mbr_store_core::Result<()> {
 
     let jobs = MemoryJobQueue::<serde_json::Value, _>::new(SystemClock);
     let id = jobs.enqueue("email", serde_json::json!({"to": "a@example.com"}), None).await?;
-    if let Some(job) = jobs.claim("email", Duration::from_secs(30)).await? {
+    if let Some(job) = jobs.claim(&["email"], Duration::from_secs(30)).await? {
         match send(&job.payload).await {
             Ok(()) => jobs.complete(job.id).await?,
-            Err(e) => jobs.fail(job.id, &e.to_string(), Backoff::default()).await?,
+            Err(e) => jobs.fail(job.id, Backoff::default(), &e.to_string()).await?,
         }
     }
     let _ = id;
