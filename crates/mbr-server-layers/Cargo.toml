@@ -1,0 +1,48 @@
+[package]
+name = "mbr-server-layers"
+description = "Hardening middleware stack for axum in a frozen order: body limit, load shed, concurrency, timeout, request metrics, trace, security headers, compression, request id, CORS, origin/CSRF gate and token-bucket rate limiting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["axum", "tower", "middleware", "security", "rate-limit"]
+categories = ["web-programming::http-server"]
+
+[features]
+default = ["rate-limit"]
+## `RateLimitLayer`: token bucket per key with LRU-bounded cardinality.
+rate-limit = ["dep:lru"]
+
+[dependencies]
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"] }
+mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0" }
+mbr-telemetry = { path = "../mbr-telemetry", version = "0.1.0", default-features = false, features = ["axum"] }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+
+axum = { workspace = true }
+bytes = { workspace = true }
+http = { workspace = true }
+http-body = { workspace = true }
+http-body-util = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tower = { workspace = true, features = ["limit", "load-shed", "timeout", "util"] }
+tower-http = { workspace = true, features = ["cors", "compression-br", "compression-gzip", "set-header"] }
+tracing = { workspace = true }
+
+lru = { workspace = true, optional = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+mbr-testkit-http = { path = "../mbr-testkit-http" }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
