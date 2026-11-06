@@ -5,14 +5,19 @@
 
 #![forbid(unsafe_code)]
 
+mod access_token;
 mod error;
 mod fetch;
+mod health;
 mod jwks;
+pub mod sign;
 mod verify;
 
+pub use access_token::{AccessClaims, AccessTokenConfig, AccessTokenVerifier};
 pub use error::JwtError;
 pub use fetch::JwksFetch;
 #[cfg(feature = "reqwest")]
 pub use fetch::ReqwestFetch;
-pub use jwks::{JwksCache, JwksConfig, MAX_JWKS_BYTES};
+pub use health::JwksHealth;
+pub use jwks::{JwksCache, JwksConfig, JwksStats, MAX_JWKS_BYTES};
 pub use verify::{ALLOWED_ALGS, IdTokenConfig, IdTokenVerifier, MAX_LEEWAY, is_allowed};

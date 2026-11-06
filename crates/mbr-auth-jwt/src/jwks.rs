@@ -50,6 +50,17 @@ struct State {
     generation: u64,
 }
 
+/// A snapshot of the cache for health checks and tests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JwksStats {
+    /// Fetches attempted so far (successful or not).
+    pub fetches: u64,
+    /// When the key set was last replaced, if ever.
+    pub last_fetch: Option<SystemTime>,
+    /// Keys currently held.
+    pub key_count: usize,
+}
+
 /// A cached key set with the refresh rules of `contracts/verifiers.md`.
 pub struct JwksCache<F> {
     fetch: F,
@@ -88,9 +99,34 @@ impl<F: JwksFetch> JwksCache<F> {
         &self.cfg
     }
 
+    /// The clock the cache ages keys with.
+    pub const fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
+    }
+
     /// How many fetches have been attempted.
     pub fn fetch_count(&self) -> u64 {
         self.fetch_count.load(Ordering::SeqCst)
+    }
+
+    /// A snapshot of fetch count, last fetch time and key count.
+    pub fn stats(&self) -> JwksStats {
+        let state = self.read();
+        JwksStats {
+            fetches: self.fetch_count(),
+            last_fetch: state.fetched_at,
+            key_count: state.keys.len(),
+        }
+    }
+
+    /// Fetch the key set now, regardless of age. The previous set survives a failure.
+    ///
+    /// # Errors
+    /// [`JwtError::JwksUnavailable`] when the fetch fails or the document is unusable.
+    pub async fn refresh(&self) -> Result<(), JwtError> {
+        let now = self.clock.now();
+        let seen = self.read().generation;
+        self.refresh_from(now, seen).await
     }
 
     fn read(&self) -> std::sync::RwLockReadGuard<'_, State> {
@@ -120,10 +156,10 @@ impl<F: JwksFetch> JwksCache<F> {
         let stale = fetched_at
             .is_some_and(|at| now.duration_since(at).unwrap_or_default() >= self.cfg.soft_age);
         if never_fetched {
-            self.refresh(now, seen).await?;
+            self.refresh_from(now, seen).await?;
         } else if stale {
             // Keep serving the old set when the refresh fails.
-            if let Err(e) = self.refresh(now, seen).await {
+            if let Err(e) = self.refresh_from(now, seen).await {
                 tracing::warn!(target: "mbr_auth_jwt", error = %e, "jwks refresh failed; keeping cached keys");
             }
         }
@@ -141,7 +177,7 @@ impl<F: JwksFetch> JwksCache<F> {
             due.then_some(guard.generation)
         };
         if let Some(seen) = may_refetch {
-            if let Err(e) = self.refresh(now, seen).await {
+            if let Err(e) = self.refresh_from(now, seen).await {
                 tracing::debug!(target: "mbr_auth_jwt", error = %e, "jwks refetch on unknown kid failed");
             }
             if let Some(key) = self.select(kid) {
@@ -173,7 +209,7 @@ impl<F: JwksFetch> JwksCache<F> {
     ///
     /// `seen` is the generation the caller observed before deciding to fetch; if another caller
     /// completed a fetch while this one waited for the in-flight lock, that result is reused.
-    async fn refresh(&self, now: SystemTime, seen: u64) -> Result<(), JwtError> {
+    async fn refresh_from(&self, now: SystemTime, seen: u64) -> Result<(), JwtError> {
         let _guard = self.in_flight.lock().await;
         if self.read().generation != seen {
             return Ok(());

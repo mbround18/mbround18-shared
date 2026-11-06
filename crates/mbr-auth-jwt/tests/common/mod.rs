@@ -81,3 +81,6 @@ pub fn fixture() -> Fixture {
         cache,
     }
 }
+
+/// One second over the construction-time leeway cap.
+pub const MAX_LEEWAY_PLUS: Duration = Duration::from_secs(301);
