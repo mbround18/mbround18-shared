@@ -40,6 +40,8 @@ mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", defaul
 mbr-events-core = { path = "../mbr-events-core", version = "0.1.0", features = ["mem"] }
 mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0" }
 mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
+serde = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]

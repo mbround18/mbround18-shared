@@ -39,6 +39,7 @@ async fn order_is_published_and_the_mailer_acks_it() {
     let app = events::routes(EventsState {
         publisher: boxed_publisher(bus.clone()),
         clock,
+        outbox: None,
     });
     let (status, body): (_, Value) = send_json(
         &app,

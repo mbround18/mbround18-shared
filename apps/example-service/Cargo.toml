@@ -23,6 +23,7 @@ mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] 
 mbr-errors = { path = "../../crates/mbr-errors", features = ["axum"] }
 mbr-events-core = { path = "../../crates/mbr-events-core" }
 mbr-events-nats = { path = "../../crates/mbr-events-nats", features = ["clap", "mem", "otel"] }
+mbr-events-outbox = { path = "../../crates/mbr-events-outbox" }
 mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
 mbr-server = { path = "../../crates/mbr-server", features = ["tls"] }
 mbr-server-layers = { path = "../../crates/mbr-server-layers" }
@@ -35,6 +36,7 @@ secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "time"] }
+tokio-util = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }

@@ -17,10 +17,13 @@ use mbr_events_core::{
     Publisher as _,
 };
 use mbr_events_nats::{Bus, StreamSpec};
+use mbr_events_outbox::{Outbox, OutboxHealth, RelayConfig, RelayWaker, spawn_relay};
 use mbr_health::Readiness;
+use mbr_store_postgres::{PgStore, classify, sqlx::PgPool};
 use mbr_testkit::Clock;
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 /// Stream every `orders.*` event lands in.
@@ -63,10 +66,69 @@ pub fn mailer_spec() -> mbr_events_core::Result<ConsumerSpec> {
 /// What `POST /orders` needs: somewhere to publish and a clock for `occurred_at`.
 #[derive(Clone)]
 pub struct EventsState {
-    /// Erased publisher (NATS or memory).
+    /// Erased publisher (NATS or memory); used directly when there is no outbox.
     pub publisher: Arc<dyn DynPublisher>,
     /// Clock stamped into every envelope.
     pub clock: Arc<dyn Clock>,
+    /// With Postgres configured, orders are written to `mbr_outbox` in the request transaction
+    /// and the relay publishes them; `None` publishes straight to the bus.
+    pub outbox: Option<OutboxState>,
+}
+
+/// The request side of the transactional outbox.
+#[derive(Clone)]
+pub struct OutboxState {
+    /// Serving pool the request transaction runs on.
+    pub pool: PgPool,
+    /// Nudges the relay after a commit so the event leaves before the next poll.
+    pub waker: RelayWaker,
+}
+
+/// Everything `main.rs` owns for the relay: the request state, its health check, the task and
+/// the token that stops it.
+pub struct OutboxRelay {
+    /// Handed to [`EventsState::outbox`].
+    pub state: OutboxState,
+    /// Soft check `outbox`: `Degraded` once the backlog passes `OUTBOX_BACKLOG_THRESHOLD`.
+    pub health: OutboxHealth,
+    /// The relay loop; await it after the listener drained, before draining NATS.
+    pub task: JoinHandle<()>,
+    /// Cancel from the shutdown hook; the relay makes one final pass and exits.
+    pub shutdown: CancellationToken,
+}
+
+/// Start the outbox relay when the application database is Postgres (`OUTBOX_*` tune it).
+///
+/// `None` without a database: `POST /orders` then publishes directly. The `mbr_outbox` table
+/// comes from the service's own migration chain (`migrations/0002_mbr_outbox.sql`).
+///
+/// # Errors
+/// `StartError::other` for an invalid `OUTBOX_*` variable.
+pub fn spawn_outbox(
+    db: Option<&PgStore>,
+    bus: &Bus,
+    clock: Arc<dyn Clock>,
+) -> Result<Option<OutboxRelay>, StartError> {
+    let Some(db) = db else {
+        return Ok(None);
+    };
+    let cfg = RelayConfig::from_env().map_err(StartError::other)?;
+    let pool = db.pool().clone();
+    let shutdown = CancellationToken::new();
+    let health = OutboxHealth::new(pool.clone(), cfg.backlog_threshold);
+    let (task, waker) = spawn_relay(
+        pool.clone(),
+        mbr_events_core::boxed_publisher(bus.clone()),
+        cfg,
+        clock,
+        shutdown.clone(),
+    );
+    Ok(Some(OutboxRelay {
+        state: OutboxState { pool, waker },
+        health,
+        task,
+        shutdown,
+    }))
 }
 
 /// `POST /orders` → publish [`OrderPlaced`], answer `202` with the envelope id.
@@ -93,18 +155,36 @@ async fn place_order(
         ));
     }
     let envelope = Envelope::new(state.clock.as_ref(), order);
-    let receipt = state
-        .publisher
-        .publish(&envelope)
-        .await
-        .map_err(|e| ApiError::internal(std::io::Error::other(e)))?;
-    Ok((
-        axum::http::StatusCode::ACCEPTED,
-        Json(Accepted {
+    let accepted = if let Some(outbox) = &state.outbox {
+        enqueue(outbox, &envelope).await?
+    } else {
+        let receipt = state
+            .publisher
+            .publish(&envelope)
+            .await
+            .map_err(|e| ApiError::internal(std::io::Error::other(e)))?;
+        Accepted {
             id: receipt.id,
             duplicate: receipt.duplicate,
-        }),
-    ))
+        }
+    };
+    Ok((axum::http::StatusCode::ACCEPTED, Json(accepted)))
+}
+
+/// Write the envelope to `mbr_outbox` in its own transaction (a real service would put its
+/// business rows in the same one), commit, then wake the relay.
+async fn enqueue(
+    outbox: &OutboxState,
+    envelope: &Envelope<OrderPlaced>,
+) -> Result<Accepted, ApiError> {
+    let mut tx = outbox.pool.begin().await.map_err(classify)?;
+    let id = Outbox::enqueue(&mut tx, envelope).await?;
+    tx.commit().await.map_err(classify)?;
+    outbox.waker.wake();
+    Ok(Accepted {
+        id,
+        duplicate: false,
+    })
 }
 
 /// The mailer handler: logs the order (a real service would render and send an email).

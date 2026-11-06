@@ -86,12 +86,22 @@ async fn open_bus(
     Ok(bus)
 }
 
-/// Stop the mailer, wait for it, then drain NATS: runs after the HTTP listener drained.
-async fn stop_events(bus: &Bus, mailer: tokio::task::JoinHandle<mbr_events_core::Result<()>>) {
+/// Stop the mailer and the outbox relay, wait for both, then drain NATS: runs after the HTTP
+/// listener drained.
+async fn stop_events(
+    bus: &Bus,
+    mailer: tokio::task::JoinHandle<mbr_events_core::Result<()>>,
+    outbox: Option<events::OutboxRelay>,
+) {
     match mailer.await {
         Ok(Ok(())) => {}
         Ok(Err(e)) => tracing::warn!(error = %e, "mailer loop ended with an error"),
         Err(e) => tracing::warn!(error = %e, "mailer task panicked"),
+    }
+    if let Some(relay) = outbox
+        && let Err(e) = relay.task.await
+    {
+        tracing::warn!(error = %e, "outbox relay task panicked");
     }
     if let Bus::Nats(nats) = bus
         && let Err(e) = nats.drain().await
@@ -145,6 +155,27 @@ fn auth_label(auth: Option<&mbr_auth_axum::AuthState>) -> &'static str {
     }
 }
 
+/// Serve plain, or over TLS with the optional `redirect_port` listener answering `301`s.
+async fn serve(
+    tls: Option<&mbr_config::types::TlsConfig>,
+    listener: TcpListener,
+    addr: std::net::SocketAddr,
+    router: axum::Router,
+    opts: ServeOptions,
+) -> Result<(), StartError> {
+    let Some(tls) = tls else {
+        return Ok(serve_with(listener, router, shutdown_signal(), opts).await?);
+    };
+    if let Some(port) = tls.redirect_port {
+        let redirect = RedirectListener::bind(std::net::SocketAddr::new(addr.ip(), port))
+            .await?
+            .redirect_target_port(addr.port());
+        tokio::spawn(redirect.serve(shutdown_signal()));
+    }
+    let listener = TlsListener::new(listener, &TlsAcceptorConfig::from_config(tls)?)?;
+    Ok(serve_with(listener, router, shutdown_signal(), opts).await?)
+}
+
 async fn run(cli: Cli, loader: Loader) -> StartResult {
     let settings: Settings = loader.load()?;
     // Telemetry never blocks startup: a bad or unreachable collector degrades to console logs.
@@ -186,9 +217,12 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     // in a debug build → in-memory bus, so local runs and tests need no broker.
     let clock: Arc<dyn mbr_testkit::Clock> = Arc::new(SystemClock);
     let bus = open_bus(cli.nats, &clock).await?;
+    // With Postgres, `POST /orders` goes through the transactional outbox (`OUTBOX_*`).
+    let outbox = events::spawn_outbox(db.as_ref(), &bus, clock.clone())?;
     let api = api.merge(events::routes(events::EventsState {
         publisher: mbr_events_core::boxed_publisher(bus.clone()),
         clock: clock.clone(),
+        outbox: outbox.as_ref().map(|o| o.state.clone()),
     }));
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
@@ -204,7 +238,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .map_err(|e| StartError::dependency("listener address", e))?;
     // `database` is the auth store's URL; `db` is the application store (Postgres only).
     println!(
-        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {}, bus {}, seal {})",
+        "{} {} listening on {addr} (tls {}, database {}, auth {}, auth store {}, bearer {}, bus {}, outbox {}, seal {})",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         if settings.tls.is_some() { "on" } else { "off" },
@@ -215,6 +249,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
             .map_or("none", example_service::auth::AuthStore::kind),
         if bearer.is_some() { "on" } else { "off" },
         if bus.is_memory() { "memory" } else { "nats" },
+        if outbox.is_some() { "on" } else { "off" },
         seal_label(sealer.as_ref()),
     );
 
@@ -223,11 +258,16 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     if let Some(verifier) = &bearer {
         checks = checks.soft("auth-jwks", example_service::auth::jwks_health(verifier));
     }
-    // The bus is a hard check: an order that cannot be published is a failed request.
+    // The bus is a hard check: an order that cannot be published is a failed request. The
+    // outbox backlog is soft: orders are safe in Postgres, delivery is merely late.
     checks = checks.hard("nats", bus.clone());
+    if let Some(relay) = &outbox {
+        checks = checks.soft("outbox", relay.health.clone());
+    }
     // The mailer consumer owns `consumer:mailer` in `readiness`; it goes false when the loop
     // stops. The loop is stopped from the shutdown hook and awaited after the listener drains.
     let (stop_mailer, mailer_stopped) = tokio::sync::oneshot::channel::<()>();
+    let stop_outbox = outbox.as_ref().map(|o| o.shutdown.clone());
     let mailer = events::spawn_mailer(&bus, readiness, clock, async move {
         drop(mailer_stopped.await);
     })?;
@@ -237,6 +277,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         .telemetry(guard)
         .on_shutdown(move || {
             let _ = stop_mailer.send(());
+            if let Some(token) = stop_outbox {
+                token.cancel();
+            }
         });
 
     let opts = match &auth {
@@ -247,23 +290,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         None => opts,
     };
 
-    match settings.tls {
-        None => serve_with(listener, router, shutdown_signal(), opts).await?,
-        Some(tls) => {
-            if let Some(port) = tls.redirect_port {
-                let redirect = RedirectListener::bind(std::net::SocketAddr::new(
-                    settings.listen.addr.ip(),
-                    port,
-                ))
-                .await?
-                .redirect_target_port(addr.port());
-                tokio::spawn(redirect.serve(shutdown_signal()));
-            }
-            let listener = TlsListener::new(listener, &TlsAcceptorConfig::from_config(&tls)?)?;
-            serve_with(listener, router, shutdown_signal(), opts).await?;
-        }
-    }
-    // Shutdown sequence: listener drained → mailer loop stopped (flag false) → NATS drained.
-    stop_events(&bus, mailer).await;
+    serve(settings.tls.as_ref(), listener, addr, router, opts).await?;
+    // Shutdown sequence: listener drained → mailer loop stopped (flag false) and outbox relay
+    // finished its last pass → NATS drained.
+    stop_events(&bus, mailer, outbox).await;
     Ok(())
 }
