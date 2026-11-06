@@ -129,3 +129,48 @@ async fn ended_session_is_rejected() {
     let res = oneshot(&fx.app, req).await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn bumped_epoch_rejects_the_next_request_and_clears_cookies() {
+    let fx = fixture(true, |b| b);
+    let mut events = fx.auth.subscribe();
+    let (token, session) = issue(&fx, "erin", SessionScope::Full).await;
+    let cookie = format!("__Host-session={}", token.expose_secret());
+
+    let mut req = get("/api/me");
+    req.headers_mut().insert(COOKIE, cookie.parse().unwrap());
+    assert_eq!(oneshot(&fx.app, req).await.status(), StatusCode::OK);
+
+    let epoch = fx
+        .auth
+        .bump_authz_epoch(&session.user_id)
+        .await
+        .expect("bump");
+    assert_eq!(epoch, 1);
+
+    let mut req = get("/api/me");
+    req.headers_mut().insert(COOKIE, cookie.parse().unwrap());
+    let res = oneshot(&fx.app, req).await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(json(&res)["code"], "unauthenticated");
+    let cleared: Vec<_> = res
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(cleared.len(), 2, "{cleared:?}");
+    assert!(
+        cleared.iter().all(|c| c.contains("Max-Age=0")),
+        "{cleared:?}"
+    );
+
+    let mut ended = false;
+    while let Ok(event) = events.try_recv() {
+        if let mbr_auth_core::SessionEvent::Ended { reason, .. } = event {
+            assert_eq!(reason, mbr_auth_core::EndReason::EpochBumped);
+            ended = true;
+        }
+    }
+    assert!(ended, "an Ended(EpochBumped) event is published on resolve");
+}

@@ -437,8 +437,7 @@ impl IdentityProvider for Discord {
             .append_pair("scope", &self.cfg.scopes.join(" "))
             .append_pair("state", &pending.state)
             .append_pair("code_challenge", pending.pkce_verifier.challenge().as_str())
-            .append_pair("code_challenge_method", pkce::METHOD)
-            .append_pair("prompt", "none");
+            .append_pair("code_challenge_method", pkce::METHOD);
         url
     }
 

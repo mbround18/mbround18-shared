@@ -164,6 +164,12 @@ impl AuthState {
         self.sessions.bump_authz_epoch(user).await
     }
 
+    /// Subscribe to session lifecycle events (issued, ended, epoch bumped).
+    #[must_use]
+    pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<mbr_auth_core::SessionEvent> {
+        self.sessions.subscribe()
+    }
+
     /// Stop the background sweeper. Dropping the last clone does the same.
     pub fn shutdown(&self) {
         if let Ok(mut guard) = self.sweeper.0.lock()
