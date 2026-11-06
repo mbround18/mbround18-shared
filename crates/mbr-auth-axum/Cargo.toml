@@ -25,7 +25,7 @@ postgres = ["dep:mbr-auth-store-postgres"]
 ## Re-exports `mbr-auth-store-sqlite` as `mbr_auth_axum::store::sqlite`.
 sqlite = ["dep:mbr-auth-store-sqlite"]
 ## `tower_sessions::SessionStore` shim over an `mbr-auth-core` session store.
-tower-sessions = ["dep:tower-sessions"]
+tower-sessions = ["dep:tower-sessions", "dep:async-trait"]
 
 [dependencies]
 axum = { workspace = true }
@@ -50,6 +50,7 @@ mbr-auth-passkeys = { path = "../mbr-auth-passkeys", version = "0.1.0", optional
 mbr-auth-store-postgres = { path = "../mbr-auth-store-postgres", version = "0.1.0", optional = true }
 mbr-auth-store-sqlite = { path = "../mbr-auth-store-sqlite", version = "0.1.0", optional = true }
 tower-sessions = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
 
 [dev-dependencies]
 mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0" }

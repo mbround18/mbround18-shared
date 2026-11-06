@@ -35,6 +35,8 @@ mod extract;
 mod layers;
 mod routes;
 mod state;
+#[cfg(feature = "tower-sessions")]
+pub mod tower_sessions;
 
 pub use cookie::{CookieConfig, SameSite, cookie_value};
 pub use error::{AuthRejection, no_store};
