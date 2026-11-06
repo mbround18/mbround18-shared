@@ -112,7 +112,7 @@ templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.y
 	@diff <(grep -v 'BIN=' .github/workflows/ci.yml) <(grep -v 'BIN=' templates/ci.yml) \
 		&& echo "templates-check: ok"
 
-deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; every storage crate builds with no default features
+deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage crates and mbr-kube build with no default features (mbr-kube then has no kube deps)
 	@for c in $(NON_PG_STORAGE_CRATES); do \
 		for d in sqlx tokio-postgres; do \
 			if cargo tree -e normal --all-features -p $$c -i $$d 2>/dev/null | grep -q .; then \
@@ -123,6 +123,11 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; every s
 	@for c in $(STORAGE_CRATES); do \
 		cargo check $(CARGO_FLAGS) -p $$c --no-default-features || exit 1; \
 	done
+	@# 009 SC-005: mbr-kube without features is PodEnv + Error, no Kubernetes dependencies.
+	@if cargo tree --locked -p mbr-kube --no-default-features -e features | grep -qE 'kube-runtime|kube-client'; then \
+		echo "deps-check: mbr-kube --no-default-features pulls kube" >&2; exit 1; \
+	fi
+	cargo check --locked -p mbr-kube --no-default-features
 	@echo "deps-check: ok"
 
 check: fmt-check lint test deny llms-check templates-check deps-check ## Everything CI runs for Rust

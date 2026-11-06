@@ -5,19 +5,30 @@
 //! would also mount `mbr_server::HealthRoutes` with the `readiness` below so `/readyz` waits for
 //! the cache.
 //!
+//! The `crd` subcommand prints the CRD for `ExampleCr` (`examples/support/example_cr.rs`), the
+//! way a real operator binary ships its CRDs; `tests/crd_drift.rs` keeps
+//! `examples/crds/` in step with the type.
+//!
 //! ```text
-//! cargo run -p mbr-kube --example controller --features controller
+//! cargo run -p mbr-kube --example controller --features controller,crd -- run
+//! cargo run -p mbr-kube --example controller --features controller,crd -- crd --out crates/mbr-kube/examples/crds
 //! ```
+#[path = "support/example_cr.rs"]
+mod example_cr;
+
 use std::sync::Arc;
 use std::time::Duration;
 
+use clap::{Parser, Subcommand};
 use futures::StreamExt as _;
 use k8s_openapi::api::core::v1::ConfigMap;
+use kube::CustomResourceExt as _;
 use kube::runtime::controller::Action;
 use kube::runtime::{Controller, watcher};
 use kube::{Api, ResourceExt};
 use mbr_health::Readiness;
 use mbr_kube::controller::{default_error_policy, run_controller};
+use mbr_kube::crd::CrdArgs;
 use mbr_kube::finalizer::{FinalizerError, reconcile_with};
 use mbr_kube::watch::reflect_into;
 
@@ -53,9 +64,32 @@ async fn reconcile(cm: Arc<ConfigMap>, ctx: Arc<Ctx>) -> Result<Action, Finalize
     .await
 }
 
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Run the controller.
+    Run,
+    /// Print (or write with `--out`) this binary's CRDs.
+    Crd(CrdArgs),
+}
+
 #[tokio::main]
 async fn main() -> mbr_kube::Result<()> {
-    tracing_subscriber::fmt().init();
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .init();
+    match Cli::parse().command {
+        Command::Crd(args) => args.run(&[example_cr::ExampleCr::crd]),
+        Command::Run => run().await,
+    }
+}
+
+async fn run() -> mbr_kube::Result<()> {
     let client = mbr_kube::client().await?;
     let api = Api::<ConfigMap>::default_namespaced(client);
     let cfg = watcher::Config::default().labels(SELECTOR);

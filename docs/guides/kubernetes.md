@@ -2,8 +2,29 @@
 
 Every mbround18 service ships to the cluster the same way: a Flux overlay in `fluxified`
 built from [`templates/k8s`](../../templates/k8s). This guide covers deploying with that
-template and the probe contract it relies on. Crate wiring for controllers and watchers is in
-[`crates/mbr-kube/llms.md`](../../crates/mbr-kube/llms.md).
+template, the probe contract it relies on, and the `mbr-kube` crate for services that talk to
+the API server. API-level wiring is in [`crates/mbr-kube/llms.md`](../../crates/mbr-kube/llms.md).
+
+- [Deploying with the template](#deploying-with-the-template)
+- [Downward-API env and client bootstrap](#downward-api-env-and-client-bootstrap)
+- [Probe contract](#probe-contract)
+- [`mbr-probe` in Dockerfiles](#mbr-probe-in-dockerfiles)
+- [Writing a controller](#writing-a-controller)
+- [CRD generation](#crd-generation)
+- [When to enable leader election](#when-to-enable-leader-election)
+- [Reading Flux state](#reading-flux-state)
+- [Emitting events](#emitting-events)
+
+| Feature of `mbr-kube` | Adds |
+|---|---|
+| (none) | `PodEnv`, `Error` |
+| `client` (default) | `client()`, `KubeClient::builder()`, `LazyClient`, `is_in_cluster()` |
+| `controller` | `watch::reflect_into`, `controller::ControllerRun`, `finalizer` |
+| `crd` | `crd::print_yaml`, `crd::write_all`, `crd::CrdArgs` |
+| `leader` | `lease::LeaderElection`, `ControllerRun::when_leader` |
+| `flux` | `flux::{Kustomization, HelmRelease, FluxObject}` |
+| `events` | `recorder::Events` |
+| `testkit` | `testkit::{MockApiServer, mock_client}` |
 
 ## Deploying with the template
 
@@ -223,6 +244,43 @@ attempt logs one `warn` (`watch failed`). An RBAC denial therefore shows up as a
 becomes ready plus a steady stream of 403 warnings.
 
 Dropping the stream stops the background task that waits for the sync.
+
+## CRD generation
+
+Derive the CRD from the Rust type with the `crd` feature and ship it from the binary, so the
+schema in the cluster can never disagree with the code that reads it:
+
+```rust
+#[derive(CustomResource, Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[kube(group = "mbround18.dev", version = "v1alpha1", kind = "ExampleCr", namespaced,
+       status = "ExampleCrStatus", shortname = "excr")]
+#[serde(rename_all = "camelCase")]
+pub struct ExampleCrSpec {
+    pub message: String,
+    #[serde(default = "one")]
+    #[schemars(range(min = 1, max = 10))]
+    pub replicas: i32,
+}
+```
+
+- Put `JsonSchema` on every nested type. Use `#[schemars(...)]` for validation that the API
+  server should enforce. Put `#[serde(default)]` on the status type so a fresh object
+  deserialises.
+- Give the binary a `crd` subcommand with `mbr_kube::crd::CrdArgs`.
+  `args.run(&[ExampleCr::crd])` prints YAML (documents separated by `---`). `--out DIR` writes
+  `DIR/<plural>.<group>.yaml` instead. The example in
+  [`crates/mbr-kube/examples/controller.rs`](../../crates/mbr-kube/examples/controller.rs) does
+  this.
+- Commit the output and add a drift test that compares it with `crd::print_yaml::<T>()` byte
+  for byte, as [`tests/crd_drift.rs`](../../crates/mbr-kube/tests/crd_drift.rs) does. Share the
+  type with the test through `#[path]`. A schema change then fails CI until the YAML is
+  regenerated:
+
+  ```sh
+  cargo run -p mbr-kube --example controller --features controller,crd -- crd --out crates/mbr-kube/examples/crds
+  ```
+- In `fluxified`, CRDs go in their own Kustomization ahead of the app (`dependsOn`), so the type
+  exists before the first custom resource is applied.
 
 ## When to enable leader election
 

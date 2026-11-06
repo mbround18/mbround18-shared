@@ -1,0 +1,61 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: examplecrs.mbround18.dev
+spec:
+  group: mbround18.dev
+  names:
+    kind: ExampleCr
+    plural: examplecrs
+    shortNames:
+    - excr
+    singular: examplecr
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.ready
+      name: Ready
+      type: boolean
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for ExampleCrSpec via `CustomResource`
+        properties:
+          spec:
+            description: Desired state of an `ExampleCr`.
+            properties:
+              message:
+                description: Message the controller logs on every reconcile.
+                type: string
+              replicas:
+                default: 1
+                description: Copies to keep, 1 to 10.
+                format: int32
+                maximum: 10.0
+                minimum: 1.0
+                type: integer
+            required:
+            - message
+            type: object
+          status:
+            description: Observed state, written by the controller.
+            nullable: true
+            properties:
+              observedGeneration:
+                description: "`metadata.generation` last reconciled."
+                format: int64
+                nullable: true
+                type: integer
+              ready:
+                default: false
+                description: "`true` once the spec has been applied."
+                type: boolean
+            type: object
+        required:
+        - spec
+        title: ExampleCr
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

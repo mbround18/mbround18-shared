@@ -18,7 +18,7 @@ client = ["dep:kube", "dep:k8s-openapi", "dep:rustls", "dep:tokio"]
 ## `reflect_into` watch-backed readiness and `ControllerRun` over `kube::runtime`.
 controller = ["client", "kube/runtime", "dep:futures", "dep:mbr-health", "dep:mbr-server", "dep:serde"]
 ## `crd::print_yaml` / `write_all` and a `CrdArgs` clap group for `--print-crds`.
-crd = ["client", "kube/derive", "dep:clap", "dep:serde-saphyr", "dep:schemars"]
+crd = ["client", "kube/derive", "dep:clap", "dep:serde", "dep:serde-saphyr", "dep:schemars"]
 ## Typed `Kustomization` / `HelmRelease` views and `FluxStatus`.
 flux = ["client", "dep:serde"]
 ## `LeaderElection` over `coordination.k8s.io/v1` Leases and `ControllerRun::when_leader`.
@@ -64,10 +64,13 @@ k8s-openapi = { workspace = true, features = ["v1_33"] }
 serde = { workspace = true }
 serde-saphyr = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+tempfile = { workspace = true }
+schemars = { workspace = true }
+clap = { workspace = true }
 
 [[example]]
 name = "controller"
-required-features = ["controller"]
+required-features = ["controller", "crd"]
 
 [package.metadata.docs.rs]
 all-features = true

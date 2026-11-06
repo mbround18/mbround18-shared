@@ -17,6 +17,9 @@ pub enum Error {
     /// This replica no longer holds the leader lease.
     #[error("leader lease lost")]
     LeaseLost,
+    /// A file could not be written (CRD output).
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
     /// JSON (or YAML, mapped through `serde_json::Error::custom`) serialisation failed.
     #[error("serialisation: {0}")]
     Serde(#[from] serde_json::Error),
