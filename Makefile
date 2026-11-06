@@ -16,10 +16,10 @@ NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cach
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
-        web-install web-check docker templates-check deps-check
+        web-install web-check docker templates-check deps-check k8s-check probe-build
 
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 build: gc ## Build every crate (runs gc first)
@@ -37,6 +37,30 @@ integration-events: ## NATS JetStream, KV and outbox tests against Docker contai
 
 test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
 	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
+
+# kustomize: the standalone binary when installed, else kubectl's built-in copy.
+KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize || echo kubectl kustomize)
+KUBECONFORM ?= kubeconform
+PROBE_TARGET ?= x86_64-unknown-linux-musl
+
+# Renders into target/k8s-check, overwritten in place on every run and kept for inspection.
+k8s-check: ## Render templates/k8s with example values and validate (kubeconform; skipped locally if absent)
+	@test -d templates/k8s || { echo "templates/k8s not found"; exit 1; }
+	@mkdir -p target/k8s-check && cp -rT templates/k8s target/k8s-check
+	@cp target/k8s-check/secrets/__APP__.sops.env.example target/k8s-check/secrets/example-service.sops.env
+	@find target/k8s-check -type f -name '*.yaml' -exec sed -i 's/__APP__/example-service/g; s/__NAMESPACE__/example/g; s#__IMAGE__#mbround18/example-service#g; s/__IMAGE_TAG__/sha-0000000/g; s/__HOST__/example.boop.ninja/g' {} +
+	@$(KUSTOMIZE) target/k8s-check > target/k8s-check.rendered.yaml
+	@if grep -nE '__[A-Z_]+__' target/k8s-check.rendered.yaml; then echo "placeholder survived rendering"; exit 1; fi
+	@if command -v $(KUBECONFORM) >/dev/null 2>&1; then \
+	  $(KUBECONFORM) -strict -summary -kubernetes-version 1.33.0 -schema-location default \
+	    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+	    target/k8s-check.rendered.yaml; \
+	elif [ -n "$$CI" ]; then echo "kubeconform is required in CI"; exit 1; \
+	else echo "note: kubeconform not installed; schema validation skipped (CI runs it)"; fi
+
+probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl) and enforce the 2 MiB gate
+	cargo build -p mbr-probe --locked --profile probe --target $(PROBE_TARGET)
+	@size=$$(stat -c %s target/$(PROBE_TARGET)/probe/mbr-probe); echo "mbr-probe: $$size bytes"; test $$size -lt 2097152
 
 lint: ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings

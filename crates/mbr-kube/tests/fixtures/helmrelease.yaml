@@ -1,0 +1,42 @@
+# Captured from the live cluster with kubectl (009 T005); managedFields, uid, annotations,
+# inventory and history removed. Ready flipped to False (InstallFailed) to exercise the failure path; values dropped.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  creationTimestamp: '2026-09-22T18:07:44Z'
+  finalizers:
+  - finalizers.fluxcd.io
+  generation: 8
+  name: podinfo
+  namespace: fathom-dev
+spec:
+  chart:
+    spec:
+      chart: podinfo
+      reconcileStrategy: ChartVersion
+      sourceRef:
+        kind: HelmRepository
+        name: podinfo
+      version: '*'
+  interval: 1h
+  suspend: false
+status:
+  conditions:
+  - lastTransitionTime: '2026-10-26T21:55:12Z'
+    message: 'Helm install failed for release fathom-dev/podinfo with chart podinfo:
+      context deadline exceeded'
+    observedGeneration: 8
+    reason: InstallFailed
+    status: 'False'
+    type: Ready
+  - lastTransitionTime: '2026-10-26T21:55:12Z'
+    message: Helm upgrade succeeded for release fathom-dev/podinfo.v4 with chart podinfo@6.17.0
+    observedGeneration: 8
+    reason: UpgradeSucceeded
+    status: 'True'
+    type: Released
+  lastAttemptedGeneration: 8
+  lastAttemptedReleaseAction: upgrade
+  lastAttemptedReleaseActionDuration: 35.463533261s
+  lastAttemptedRevision: 6.17.0
+  observedGeneration: 8

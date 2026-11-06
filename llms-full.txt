@@ -1162,6 +1162,55 @@ fn sa_token() -> Result<ServiceAccountToken, mbr_k8s_auth::K8sAuthError> {
 `TokenCell::new(path, interval, FakeClock)` over a `tempfile` lets `tests/token_cell.rs` rewrite the file and advance the clock to prove the re-read; `secret_key_from_file` tests set modes with `std::os::unix::fs::PermissionsExt`. `ImpersonationLayer` is tested with `tower::service_fn` capturing the outgoing `http::Request` headers; no cluster is needed.
 
 
+## mbr-kube (0.1.0)
+
+### Purpose
+Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `kubectl` does (in-cluster config in a pod, `KUBECONFIG` / `~/.kube/config` elsewhere) after installing `ring` as the rustls provider; `is_in_cluster()` answers "am I in a pod" from `KUBERNETES_SERVICE_HOST` plus the service-account token; `PodEnv::from_env()` reads the Downward API identity (`POD_NAME`, `POD_NAMESPACE`, optional `NODE_NAME`). `testkit::MockApiServer` scripts list/watch/patch responses so controller code is tested offline. Watch-backed readiness, controllers, finalizers, CRD output, Flux status, leader election and an event recorder land behind their features as spec 009 progresses.
+
+### When not to use
+- Do not use for the service's own credentials or user impersonation; that is `mbr-k8s-auth`, which has no kube dependency.
+- Do not pull it in just for `PodEnv`; it is fine, but use `default-features = false` so no Kubernetes crates are compiled.
+- Do not enable a `k8s-openapi` version feature in a library; only binaries choose one (this workspace sets `K8S_OPENAPI_ENABLED_VERSION` in `.cargo/config.toml`).
+- Do not call the API server from a readiness probe; readiness should come from watch state, not live requests.
+
+### Features
+- `client` (default): `client()`, `is_in_cluster()`, `is_in_cluster_with()`, and the `Error::Kube` variant. Without it the crate is `PodEnv` plus `Error`.
+- `controller`: watch-backed readiness and controller runner over `kube::runtime` (in progress).
+- `crd`: CRD YAML output and a `--print-crds` clap group (in progress).
+- `flux`: typed `Kustomization` / `HelmRelease` views (in progress).
+- `leader`: Lease-based leader election (in progress).
+- `events`: Kubernetes Event recorder (in progress).
+- `testkit`: `mock_client(handler)` and `MockApiServer` with a `PatchLog`.
+- `integration`: tests against a real cluster (`make test-integration`).
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `KUBERNETES_SERVICE_HOST` | set by the kubelet | With the SA token, makes `is_in_cluster()` true |
+| `KUBECONFIG` | `~/.kube/config` | Out-of-cluster config for `client()` |
+| `POD_NAME` | required by `PodEnv` | Downward API `metadata.name`; empty counts as missing |
+| `POD_NAMESPACE` | required by `PodEnv` | Downward API `metadata.namespace` |
+| `NODE_NAME` | unset | Downward API `spec.nodeName`; `None` when unset |
+
+### Wiring example
+```rust
+use mbr_kube::{PodEnv, client};
+
+async fn boot() -> mbr_kube::Result<()> {
+    let kube = client().await?;                 // logs `kubernetes client ready` with in_cluster
+    match PodEnv::from_env() {
+        Ok(pod) => tracing::info!(pod = %pod.pod_name, ns = %pod.pod_namespace, "running in a pod"),
+        Err(e) => tracing::debug!(error = %e, "no pod identity"),   // local runs: not an error
+    }
+    let _version = kube.apiserver_version().await?;
+    Ok(())
+}
+```
+
+### Test adapter
+`testkit::MockApiServer::new().list(items).watch(events).expect_patch(path, |body| ...).status(code).client()` returns a `kube::Client` and a `PatchLog`; each request kind has its own queue, PATCH bodies are merge-applied to the last-seen object, and watches stay open once their events are sent. `mock_client(|req| async { response })` answers every request from a closure. `PodEnv::from_lookup(&HashMap)` and `is_in_cluster_with(&lookup, &MemFs)` take the `mbr-config` seams, so no test touches the process environment or the filesystem.
+
+
 ## mbr-metrics-text (0.1.0)
 
 ### Purpose
@@ -1845,4 +1894,36 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 
 ### Test adapter
 None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
+
+
+## mbr-probe (0.1.0)
+
+### Purpose
+`mbr-probe live|ready` is a static HTTP/1.1 healthcheck for distroless images that have no shell or curl. It requests `/healthz` or `/readyz` on `127.0.0.1:$PORT` (default 8080) and exits 0 on 2xx, 1 on any other status, refused connection or timeout, and 2 on bad arguments. Use it in a Dockerfile `HEALTHCHECK` or a Kubernetes `exec` probe.
+
+### When not to use
+- Do not use when the pod can use an `httpGet` probe; the kubelet's own probe is cheaper than an exec.
+- Do not point it at HTTPS; it speaks plain HTTP only and exits 2 for `https://` URLs.
+- Do not use it to check dependencies; it only reports what the service's health routes say.
+
+### Features
+None.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8080` | Port probed when `--port` and `--url` are absent |
+
+### Wiring example
+```rust
+// Dockerfile:
+//   COPY --from=probe /app/target/x86_64-unknown-linux-musl/probe/mbr-probe /mbr-probe
+//   HEALTHCHECK --interval=30s --timeout=3s CMD ["/mbr-probe", "live"]
+// Kubernetes:
+//   readinessProbe: {exec: {command: ["/mbr-probe", "ready"]}, periodSeconds: 10}
+fn main() {}
+```
+
+### Test adapter
+`tests/probe.rs` serves 200 / 503 routes with `mbr_testkit_http::spawn` and runs the binary through `assert_cmd`, checking the exit code and stderr; a closed port checks the timeout bound.
 

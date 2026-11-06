@@ -105,6 +105,15 @@ async-nats = "0.52"
 arc-swap = "1"
 tokio-util = { version = "0.7", default-features = false }
 nkeys = "0.4"
+# 009 kube. kube 5 / k8s-openapi 0.29 are the current stable line. Library crates never pick a
+# Kubernetes version feature (k8s-openapi rule); `.cargo/config.toml` sets
+# K8S_OPENAPI_ENABLED_VERSION for workspace builds and binaries choose their own.
+kube = { version = "5", default-features = false, features = ["client", "rustls-tls", "ring"] }
+k8s-openapi = { version = "0.29", default-features = false, features = ["std"] }
+schemars = "1"
+# serde_yaml is deprecated; serde-saphyr is maintained and already in kube's tree.
+serde-saphyr = "2"
+assert_cmd = "2"
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }
@@ -137,6 +146,15 @@ codegen-units = 1
 strip = "symbols"
 overflow-checks = true
 panic = "abort"
+
+# mbr-probe (009): smallest static binary for distroless exec probes.
+[profile.probe]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
 
 # Contract crates compiled to wasm32 for the TS packages (feature 012).
 [profile.wasm-release]

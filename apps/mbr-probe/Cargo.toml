@@ -1,0 +1,24 @@
+[package]
+name = "mbr-probe"
+description = "Static HTTP healthcheck binary for distroless images: `mbr-probe live|ready`"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["kubernetes", "healthcheck", "probe", "distroless"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+clap = { workspace = true }
+humantime = { workspace = true }
+
+[dev-dependencies]
+assert_cmd = { workspace = true }
+axum = { workspace = true }
+mbr-testkit-http = { path = "../../crates/mbr-testkit-http", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

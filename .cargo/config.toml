@@ -1,0 +1,5 @@
+# k8s-openapi needs exactly one Kubernetes API version per build. Library crates must not pick
+# one, so workspace builds (tests, clippy, docs) get it here. Binaries that depend on
+# k8s-openapi may enable a `v1_*` feature instead; the same version twice is fine.
+[env]
+K8S_OPENAPI_ENABLED_VERSION = "1.33"

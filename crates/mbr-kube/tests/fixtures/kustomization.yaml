@@ -1,0 +1,39 @@
+# Captured from the live cluster with kubectl (009 T005); managedFields, uid, annotations,
+# inventory and history removed. No secrets: spec.decryption dropped.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  creationTimestamp: '2026-08-06T05:04:21Z'
+  finalizers:
+  - finalizers.fluxcd.io
+  generation: 10
+  name: roanoke
+  namespace: flux-system
+spec:
+  force: false
+  interval: 1h
+  path: ./clusters/roanoke
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: roanoke-config
+    namespace: flux-system
+  suspend: false
+  wait: true
+status:
+  conditions:
+  - lastTransitionTime: '2026-11-06T16:32:11Z'
+    message: 'Applied revision: main@sha1:171d932048a09f9613f0142e63c7e80fb9c753fa'
+    observedGeneration: 10
+    reason: ReconciliationSucceeded
+    status: 'True'
+    type: Ready
+  - lastTransitionTime: '2026-11-06T16:32:11Z'
+    message: Health check passed in 2.243040916s
+    observedGeneration: 10
+    reason: Succeeded
+    status: 'True'
+    type: Healthy
+  lastAppliedRevision: main@sha1:171d932048a09f9613f0142e63c7e80fb9c753fa
+  lastAttemptedRevision: main@sha1:171d932048a09f9613f0142e63c7e80fb9c753fa
+  observedGeneration: 10
