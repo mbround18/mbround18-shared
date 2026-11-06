@@ -1624,6 +1624,7 @@ dependencies = [
  "http",
  "mbr-auth-axum",
  "mbr-auth-core",
+ "mbr-auth-jwt",
  "mbr-auth-oidc",
  "mbr-auth-passkeys",
  "mbr-auth-testkit",
@@ -2934,12 +2935,15 @@ name = "mbr-auth-webhooks"
 version = "0.1.0"
 dependencies = [
  "hmac 0.12.1",
+ "http",
+ "lru",
  "mbr-auth-core",
  "mbr-testkit",
  "secrecy",
  "sha2 0.10.9",
  "subtle",
  "thiserror 2.0.21",
+ "tokio",
  "tracing",
 ]
 
