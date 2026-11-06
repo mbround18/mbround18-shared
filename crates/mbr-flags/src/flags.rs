@@ -143,13 +143,16 @@ pub(crate) fn defaults<F: Flags>() -> Map<String, Value> {
     }
 }
 
-/// Flag names and kinds of `F`, in field-name order.
+/// Flag names and kinds of `F`, sorted by name (stable whether or not another crate in the
+/// build enables `serde_json/preserve_order`).
 #[must_use]
 pub fn field_kinds<F: Flags>() -> Vec<(String, FlagKind)> {
-    defaults::<F>()
+    let mut kinds: Vec<_> = defaults::<F>()
         .iter()
         .map(|(k, v)| (k.clone(), FlagKind::of(v)))
-        .collect()
+        .collect();
+    kinds.sort_by(|a, b| a.0.cmp(&b.0));
+    kinds
 }
 
 /// Lay `partials` over `base` in order: later wins per top-level key; a nested table replaces

@@ -1033,6 +1033,46 @@ async fn nats_conforms() {
 This crate is the test adapter; it has none of its own.
 
 
+## mbr-flags (0.1.0)
+
+### Purpose
+Runtime feature flags without a redeploy. You define a plain `#[serde(default)]` struct and `impl_flags!(MyFlags)`. `FlagStore<F>` holds one typed snapshot (`Arc<F>` behind `ArcSwap`). Sources load in order, later winning per flag: `MemSource`, `FileSource` (TOML or JSON by extension), `EnvSource` (`FLAG_<NAME>`). `reload()` swaps the snapshot only when every source loads, returns the names of changed flags and notifies subscribers only on a change. A bad reload keeps the old snapshot and logs one `warn`. Optional per-scope overrides (`ScopeOverrides<F, S>`) layer on top for a tenant or user.
+
+### When not to use
+- Do not use for secrets or connection settings; those are `mbr-config` and are read once at startup.
+- Do not use for long-lived experiments that need targeting rules, percentages or an admin UI; that is a flag service.
+- Do not read `store.snapshot()` more than once per request; take one snapshot (the axum extractor does) so a request never sees two versions.
+
+### Features
+- (none): `Flags`, `impl_flags!`, `FlagStore` / `FlagStoreBuilder` (`.source()`, `.scope_overrides()`, `.finish()`), `snapshot()`, `subscribe()`, `for_scope()`, `reload()`, the three sources, `NoOverrides`, `testkit::assert_source_contract`. Builds for `wasm32-unknown-unknown`.
+- `axum`: `axum::FlagsLayer::new(store)` puts a `FlagsSnapshot<F>` in each request's extensions; `FlagsSnapshot<F>` (`Deref<Target = F>`) is an extractor that fails with `NoStore` (500) when the layer is missing; `axum::Flags<F>` extracts from a `FlagStore` in router state.
+- `watch`: `FileSource` watches its file with `notify` and the store reloads by itself on change.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `FLAG_<NAME>` | unset | One flag, upper-cased field name (`FLAG_NEW_CHECKOUT=true`); parsed as the field's kind. `EnvSource::prefix()` changes `FLAG_` |
+| `FLAGS_FILE` | unset | Example-service convention only (not read by the crate): path of a TOML/JSON flags file for `FileSource` |
+
+### Wiring example
+```rust
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MyFlags { pub new_checkout: bool, pub greeting: String }
+mbr_flags::impl_flags!(MyFlags);
+
+let mut builder = FlagStore::<MyFlags>::builder();
+if let Some(path) = std::env::var_os("FLAGS_FILE") { builder = builder.source(FileSource::new(path)); }
+let flags = builder.source(EnvSource::for_flags::<MyFlags>()).finish().await?;
+
+async fn handler(flags: FlagsSnapshot<MyFlags>) -> Json<Value> { Json(json!({ "new_checkout": flags.new_checkout })) }
+let app = Router::new().route("/api/flags", get(handler)).layer(FlagsLayer::new(flags));
+```
+
+### Test adapter
+`MemSource::new()` with `set(key, value)`, `clear(key)` and `replace(partial)`, then `store.reload().await` to apply; no files or env needed. `EnvSource::for_flags_with::<F>(HashMap)` takes the `mbr-config` `Lookup` seam. A custom `FlagsSource` should pass `testkit::assert_source_contract(source, key, value, mutate)`.
+
+
 ## mbr-github-app (0.1.0)
 
 ### Purpose
@@ -1075,6 +1115,56 @@ async fn list_repos(lookup: &impl mbr_config::Lookup) -> Result<(), mbr_github_a
 
 ### Test adapter
 `mbr_auth_testkit::github_app_test_key()` is a fixed RSA key; `InstallationTokens::with_client(cfg, clock, reqwest_client)` plus a `wiremock::MockServer` standing in for `GITHUB_API_URL` (`tests/installation.rs`) covers mint, cache hit, refresh at the margin, 401 → `upstream_rejected`, 503 → `upstream_unavailable`. `AppJwt::mint_once(&cfg, &clock)` produces a JWT to decode in assertions.
+
+
+## mbr-graphql-axum (0.1.0)
+
+### Purpose
+async-graphql on axum with hardened defaults. `GraphqlApp::builder(schema)` mounts `POST`/`GET <path>` (batch requests, executed on a spawned task), WebSocket subscriptions (`graphql-transport-ws` and `graphql-ws`, with a `connection_init` hook; a rejection closes with `4403`), optional `GraphiQL`, and `<path>/schema-hash`. Depth and complexity limits are always on. Introspection is off in release builds. Every error carries an upper-case `extensions.code`; unclassified errors become `"internal error"` / `INTERNAL` and are logged once. `RequestContext` copies request data (request id, principal, flags) into each operation. Feature `contract` adds the canonical SDL, drift assertions and a build-time hash with no axum dependency, so it compiles to wasm.
+
+### When not to use
+- Do not use for REST endpoints; mount those on the same `Router` with plain axum.
+- Do not turn introspection or `GraphiQL` on in production through code; use `GRAPHQL_INTROSPECTION` / `GRAPHQL_PLAYGROUND` per environment.
+- Do not hand-compare SDL strings in tests; use `contract::assert_sdl_matches` or `bless_or_assert`, which ignore ordering and formatting.
+- Do not depend on the `axum` feature from a wasm crate; use `default-features = false, features = ["contract"]`.
+
+### Features
+- `axum` (default): `GraphqlApp`, `GraphqlAppBuilder` (`.limits()`, `.introspection()`, `.playground()`, `.path()`, `.request_context()`, `.on_connection_init()`, `.schema_hash()`, `.lookup()`, `.finish()`), `GraphqlLimits`, `RequestContext` / `DefaultContext` / `RequestCache`, `ConnectionInitHook` / `AcceptAll` / `ConnectionInitError`, `export::{ExportSchemaArgs, run_export, run_export_to}`, `X_CONTRACT_HASH`.
+- `upload` (implies `axum`): multipart uploads via `.upload(MultipartOptions)`.
+- `flags` (implies `axum`): `.flags(Arc<FlagStore<F>>)` puts one `FlagsSnapshot<F>` in each operation's data (the request's own snapshot when `FlagsLayer` already set one).
+- `contract`: `contract::{CanonicalSdl, assert_sdl_matches, bless_or_assert, bless_or_assert_with, ContractError}` and `build::{sdl_hash, sdl_hash_to}` for `build.rs` (`CONTRACT_SDL_HASH`).
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `GRAPHQL_MAX_DEPTH` | `12` | Maximum selection depth; `0` or non-numeric is a config error |
+| `GRAPHQL_MAX_COMPLEXITY` | `1000` | Maximum query complexity |
+| `GRAPHQL_INTROSPECTION` | `true` in debug, `false` in release | Allow `__schema` / `__type` |
+| `GRAPHQL_PLAYGROUND` | `false` | Serve `GraphiQL` on `GET <path>` for browsers |
+| `CI` | unset | When set, `bless_or_assert` refuses to rewrite the committed SDL |
+
+### Wiring example
+```rust
+// build.rs: hash the committed SDL into the binary.
+fn main() { mbr_graphql_axum::build::sdl_hash("../../packages/contracts/schema.graphql").unwrap(); }
+
+// main.rs
+pub fn router(flags: Arc<FlagStore<MyFlags>>) -> Result<axum::Router, GraphqlError> {
+    Ok(GraphqlApp::builder(Schema::build(Query, Mutation, Subscription))
+        .limits(GraphqlLimits::from_env()?)
+        .schema_hash(env!("CONTRACT_SDL_HASH"))   // GET /graphql/schema-hash + X-Contract-Hash
+        .flags(flags)                              // feature "flags"
+        .finish()?
+        .router())
+}
+
+// `my-service export-schema --out packages/contracts/schema.graphql`
+#[derive(clap::Subcommand)] enum Command { Serve, ExportSchema(mbr_graphql_axum::export::ExportSchemaArgs) }
+// Command::ExportSchema(args) => run_export(&schema().sdl(), &args)?,
+```
+
+### Test adapter
+Build the schema once in a test and call `contract::bless_or_assert(path, &sdl, "MY_SCHEMA_BLESS")`: it fails with a `-`/`+` line diff on drift and rewrites the file when the variable is set (refused under `CI`). `bless_or_assert_with(path, sdl, var, &HashMap)` takes the `mbr-config` `Lookup` seam so tests never touch the process env. Drive the router with `tower::ServiceExt::oneshot`; put request data (request id, principal) into extensions with a small layer before the router, as `tests/support` does with `inject`. `.lookup(HashMap)` feeds `GRAPHQL_*` without the process env.
 
 
 ## mbr-health (0.1.0)
@@ -1860,7 +1950,7 @@ This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `e
 ## example-service (0.1.0)
 
 ### Purpose
-Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope `db.rs` (optional `mbr-store-postgres` `PgStore` with the embedded `./migrations`, hard health check `postgres`), `events.rs` (`mbr-events-nats` `Bus::from_env`, the `ORDERS` stream, `POST /orders` publishing `OrderPlaced` directly or through the `mbr-events-outbox` relay when Postgres is configured, the `mailer` `ConsumerLoop` with readiness flag `consumer:mailer`, health checks `nats` and `outbox`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope `db.rs` (optional `mbr-store-postgres` `PgStore` with the embedded `./migrations`, hard health check `postgres`), `flags.rs` (`mbr-flags` `FlagStore<ExampleFlags>` from `FLAGS_FILE` and `FLAG_*`, `GET /api/flags`), `schema.rs` (`mbr-graphql-axum` `/graphql` with a flag-driven `greeting` query, a `setNote` mutation and a `ticks` subscription, `/graphql/schema-hash` from `build.rs`, and the `export-schema` subcommand; `tests/schema_contract.rs` guards `packages/contracts/schema.graphql`), `events.rs` (`mbr-events-nats` `Bus::from_env`, the `ORDERS` stream, `POST /orders` publishing `OrderPlaced` directly or through the `mbr-events-outbox` relay when Postgres is configured, the `mailer` `ConsumerLoop` with readiness flag `consumer:mailer`, health checks `nats` and `outbox`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ### When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -1888,6 +1978,9 @@ None.
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (`_FILE`), `OIDC_SCOPES`, ... | see mbr-auth-oidc | Client registration (`OidcConfig::from_env`). |
 | `BEARER_ISSUER`, `BEARER_JWKS_URL` | unset | Turns `/api/admin` on for machine clients: access tokens from this issuer (`JwksCache` over `ReqwestFetch`, keys fetched on first use) with the `admin` scope; 401 carries a `WWW-Authenticate` challenge, 403 `insufficient_scope` names the scope. Registered as the soft health check `auth-jwks`. |
 | `BEARER_RESOURCE` | `PUBLIC_ORIGIN` | Audience access tokens must carry; one of the two is required with `BEARER_ISSUER`. |
+| `GRAPHQL_MAX_DEPTH`, `GRAPHQL_MAX_COMPLEXITY`, `GRAPHQL_INTROSPECTION`, `GRAPHQL_PLAYGROUND` | `12`, `1000`, debug only, `false` | `/graphql` limits and toggles (`mbr-graphql-axum`). |
+| `FLAGS_FILE` | unset | TOML or JSON flags file, reloaded on change (`mbr-flags` `watch`). |
+| `FLAG_<NAME>` | unset | One flag, e.g. `FLAG_NEW_CHECKOUT=true`, `FLAG_GREETING=hi`; wins over the file. |
 | `PASSKEY_RP_ID`, `PASSKEY_RP_NAME`, `PASSKEY_CHALLENGE_TTL_SECS`, `PASSKEY_DANGER_UV_PREFERRED` | see mbr-auth-passkeys | Relying party (`PasskeyConfig::from_env`); defaults derive from `PUBLIC_ORIGIN`. |
 
 ### Wiring example

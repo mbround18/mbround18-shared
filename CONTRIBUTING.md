@@ -9,6 +9,8 @@
 
 `make check` runs what CI runs for Rust. `make web-check` runs the TypeScript side.
 
+`make schema-check` fails if `packages/contracts/schema.graphql` drifted from the example service's schema; after an intended change run `make schema-bless` (refused when `CI` is set) and commit the file. `make wasm-check` builds the `contract` feature of `mbr-graphql-axum` and the `mbr-flags` core for `wasm32-unknown-unknown` (the target is in `rust-toolchain.toml`); it is part of `make check`.
+
 ## Layout
 
 | Path | Holds |

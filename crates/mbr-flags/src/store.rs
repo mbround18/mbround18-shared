@@ -75,7 +75,7 @@ impl<F: Flags> FlagStore<F> {
         self.tx.subscribe()
     }
 
-    /// The flag names (top-level fields of `F`).
+    /// The flag names (top-level fields of `F`), sorted.
     #[must_use]
     pub fn field_names(&self) -> &[String] {
         &self.field_names
@@ -202,7 +202,8 @@ impl<F: Flags> FlagStoreBuilder<F> {
     /// The first load error: a service never starts on silent defaults.
     pub async fn finish(self) -> Result<Arc<FlagStore<F>>> {
         let initial = Arc::new(F::default());
-        let field_names = defaults::<F>().keys().cloned().collect();
+        let mut field_names: Vec<String> = defaults::<F>().keys().cloned().collect();
+        field_names.sort();
         let store = Arc::new(FlagStore {
             current: ArcSwap::new(Arc::clone(&initial)),
             state: Mutex::new(State {
