@@ -2860,6 +2860,7 @@ dependencies = [
  "mbr-auth-testkit",
  "mbr-config",
  "mbr-health",
+ "secrecy",
  "serde_json",
  "sqlx",
  "testcontainers",

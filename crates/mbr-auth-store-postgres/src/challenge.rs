@@ -1,0 +1,133 @@
+//! `ChallengeStore`: `auth_challenges`.
+
+use std::time::SystemTime;
+
+use mbr_auth_core::challenge::{Challenge, ChallengeKind, ChallengeStore};
+use mbr_auth_core::{StoreError, UserId};
+use sqlx::FromRow;
+use time::OffsetDateTime;
+use tracing::Instrument as _;
+
+use crate::PgAuthStore;
+use crate::error::{corrupt, map, op_span};
+use crate::time::{from_db, to_db};
+
+macro_rules! columns {
+    () => {
+        "id, kind, user_id, payload, created_at, expires_at"
+    };
+}
+
+#[derive(FromRow)]
+struct Row {
+    id: String,
+    kind: String,
+    user_id: Option<String>,
+    payload: serde_json::Value,
+    created_at: OffsetDateTime,
+    expires_at: OffsetDateTime,
+}
+
+fn parse_kind(s: &str) -> Result<ChallengeKind, StoreError> {
+    match s {
+        "oidc_login" => Ok(ChallengeKind::OidcLogin),
+        "passkey_register" => Ok(ChallengeKind::PasskeyRegister),
+        "passkey_login" => Ok(ChallengeKind::PasskeyLogin),
+        other => Err(corrupt(format!("unknown challenge kind {other:?}"))),
+    }
+}
+
+impl TryFrom<Row> for Challenge {
+    type Error = StoreError;
+
+    fn try_from(r: Row) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: r.id,
+            kind: parse_kind(&r.kind)?,
+            user_id: r
+                .user_id
+                .map(|u| u.parse::<UserId>().map_err(StoreError::serialization))
+                .transpose()?,
+            payload: r.payload,
+            created_at: from_db(r.created_at),
+            expires_at: from_db(r.expires_at),
+        })
+    }
+}
+
+impl PgAuthStore {
+    async fn insert_challenge(&self, c: &Challenge) -> Result<(), StoreError> {
+        sqlx::query(concat!(
+            "INSERT INTO auth_challenges (",
+            columns!(),
+            ") VALUES ($1, $2, $3, $4, $5, $6)"
+        ))
+        .bind(&c.id)
+        .bind(c.kind.as_str())
+        .bind(c.user_id.as_ref().map(UserId::as_str))
+        .bind(&c.payload)
+        .bind(to_db(c.created_at))
+        .bind(to_db(c.expires_at))
+        .execute(&self.pool)
+        .await
+        .map_err(map)?;
+        Ok(())
+    }
+
+    async fn take_challenge(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        let row = sqlx::query_as::<_, Row>(concat!(
+            "DELETE FROM auth_challenges WHERE id = $1 AND kind = $2 RETURNING ",
+            columns!(),
+            ""
+        ))
+        .bind(id)
+        .bind(kind.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map)?;
+        match row {
+            Some(r) if from_db(r.expires_at) <= now => Ok(None),
+            Some(r) => Challenge::try_from(r).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    async fn sweep_challenges(&self, now: SystemTime) -> Result<u64, StoreError> {
+        let done = sqlx::query("DELETE FROM auth_challenges WHERE expires_at <= $1")
+            .bind(to_db(now))
+            .execute(&self.pool)
+            .await
+            .map_err(map)?;
+        Ok(done.rows_affected())
+    }
+}
+
+impl ChallengeStore for PgAuthStore {
+    async fn insert(&self, c: &Challenge) -> Result<(), StoreError> {
+        self.insert_challenge(c)
+            .instrument(op_span!("challenge_insert"))
+            .await
+    }
+
+    async fn take(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        self.take_challenge(id, kind, now)
+            .instrument(op_span!("challenge_take"))
+            .await
+    }
+
+    async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
+        self.sweep_challenges(now)
+            .instrument(op_span!("challenge_sweep"))
+            .await
+    }
+}
