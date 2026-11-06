@@ -15,7 +15,7 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
+.PHONY: schema-check schema-bless wasm-check help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
         web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -130,7 +130,17 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 	cargo check --locked -p mbr-kube --no-default-features
 	@echo "deps-check: ok"
 
-check: fmt-check lint test deny llms-check templates-check deps-check ## Everything CI runs for Rust
+schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema
+	cargo test -p example-service --test schema_contract --locked
+
+schema-bless: ## Rewrite packages/contracts/schema.graphql from the schema (refused when CI is set)
+	EXAMPLE_SCHEMA_BLESS=1 cargo test -p example-service --test schema_contract --locked
+
+wasm-check: ## The GraphQL contract module and mbr-flags core build for wasm32-unknown-unknown
+	cargo build --locked --target wasm32-unknown-unknown -p mbr-graphql-axum --no-default-features --features contract
+	cargo build --locked --target wasm32-unknown-unknown -p mbr-flags --no-default-features
+
+check: fmt-check lint test deny llms-check templates-check deps-check wasm-check ## Everything CI runs for Rust
 
 check-features: ## Compile the mbr-telemetry feature matrix (every transport alone and together)
 	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features

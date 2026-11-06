@@ -10,6 +10,10 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+async-graphql = { workspace = true }
+futures = { workspace = true }
+mbr-flags = { path = "../../crates/mbr-flags", features = ["axum", "watch"] }
+mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags"] }
 axum = { workspace = true }
 clap = { workspace = true }
 mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite"] }
@@ -44,9 +48,11 @@ url = { workspace = true }
 uuid = { workspace = true }
 
 [build-dependencies]
+mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", default-features = false, features = ["contract"] }
 mbr-store-postgres = { path = "../../crates/mbr-store-postgres", default-features = false }
 
 [dev-dependencies]
+mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags", "contract"] }
 mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys"] }
 mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
 http = { workspace = true }

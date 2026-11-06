@@ -47,6 +47,8 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     /// Load and validate the configuration, print it with secrets redacted, exit 0 or 2
     CheckConfig,
+    /// Print the GraphQL SDL (or write it with `--out`), then exit; starts nothing
+    ExportSchema(mbr_graphql_axum::export::ExportSchemaArgs),
 }
 
 #[derive(Deserialize, Serialize)]

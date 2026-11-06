@@ -21,6 +21,16 @@ use tokio::net::TcpListener;
 #[tokio::main]
 async fn main() -> Exit {
     let cli = Cli::parse();
+    // Before any configuration, telemetry or listener: the SDL needs none of them.
+    if let Some(Command::ExportSchema(args)) = &cli.command {
+        return match mbr_graphql_axum::export::run_export(&example_service::schema::sdl(), args) {
+            Ok(()) => Exit::from_code(std::process::ExitCode::SUCCESS),
+            Err(e) => {
+                eprintln!("{e}");
+                Exit::from_code(std::process::ExitCode::FAILURE)
+            }
+        };
+    }
     // `APP_CONFIG=path/to.toml` is picked up by `.env()`; no file is required.
     let loader = Loader::new("APP")
         .env()
@@ -176,6 +186,21 @@ async fn serve(
     Ok(serve_with(listener, router, shutdown_signal(), opts).await?)
 }
 
+/// Runtime flags (`FLAGS_FILE`, `FLAG_*`), one snapshot per request for handlers and GraphQL
+/// alike. `/graphql` is hardened by `GRAPHQL_*` (limits, introspection, `GraphiQL`).
+async fn with_flags_and_graphql(api: axum::Router) -> Result<axum::Router, StartError> {
+    let flags = example_service::flags::store(mbr_config::ProcessEnv)
+        .await
+        .map_err(StartError::other)?;
+    Ok(api
+        .route(
+            "/api/flags",
+            axum::routing::get(example_service::flags::handler),
+        )
+        .merge(example_service::schema::router(Arc::clone(&flags))?)
+        .layer(mbr_flags::axum::FlagsLayer::new(flags)))
+}
+
 async fn run(cli: Cli, loader: Loader) -> StartResult {
     let settings: Settings = loader.load()?;
     // Telemetry never blocks startup: a bad or unreachable collector degrades to console logs.
@@ -231,6 +256,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         clock: clock.clone(),
         outbox: outbox.as_ref().map(|o| o.state.clone()),
     }));
+    let api = with_flags_and_graphql(api).await?;
     let mut router = Hardening::from_env()?.apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {

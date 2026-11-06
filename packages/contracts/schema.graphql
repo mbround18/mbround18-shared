@@ -1,0 +1,48 @@
+type Mutation {
+	"""
+	Echo a note (the example keeps no state).
+	"""
+	setNote(text: String!, pinned: Boolean! = false): Note!
+}
+
+"""
+A note, echoed back by `setNote`.
+"""
+type Note {
+	"""
+	The note's text.
+	"""
+	text: String!
+	"""
+	Whether it is pinned.
+	"""
+	pinned: Boolean!
+}
+
+type Query {
+	"""
+	The `greeting` flag, read from this request's snapshot.
+	"""
+	greeting: String!
+}
+
+type Subscription {
+	"""
+	`1..=n`, then complete.
+	"""
+	ticks(n: Int! = 3): Int!
+}
+
+"""
+Directs the executor to include this field or fragment only when the `if` argument is true.
+"""
+directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Directs the executor to skip this field or fragment when the `if` argument is true.
+"""
+directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+schema {
+	query: Query
+	mutation: Mutation
+	subscription: Subscription
+}

@@ -5,6 +5,8 @@
 pub mod auth;
 pub mod db;
 pub mod events;
+pub mod flags;
+pub mod schema;
 
 use std::io;
 use std::time::Duration;

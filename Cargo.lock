@@ -2218,9 +2218,11 @@ dependencies = [
 name = "example-service"
 version = "0.1.0"
 dependencies = [
+ "async-graphql",
  "axum",
  "bytes",
  "clap",
+ "futures",
  "http",
  "mbr-auth-axum",
  "mbr-auth-core",
@@ -2234,6 +2236,8 @@ dependencies = [
  "mbr-events-core",
  "mbr-events-nats",
  "mbr-events-outbox",
+ "mbr-flags",
+ "mbr-graphql-axum",
  "mbr-health",
  "mbr-kube",
  "mbr-seal",
