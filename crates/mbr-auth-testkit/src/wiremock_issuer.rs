@@ -73,15 +73,36 @@ struct Bindings {
     login_counter: u64,
 }
 
-struct Shared {
-    fake: FakeProvider,
-    base: Url,
+pub(crate) struct Shared {
+    pub(crate) fake: FakeProvider,
+    pub(crate) base: Url,
+    pub(crate) flavor: Flavor,
     jwks_status: AtomicU16,
     jwks_fetches: AtomicU64,
     bindings: Mutex<Bindings>,
 }
 
 impl Shared {
+    pub(crate) fn new(fake: &FakeProvider, base: Url, flavor: Flavor) -> Self {
+        let mut bindings = Bindings::default();
+        for seed in 0..=KNOWN_SEEDS {
+            let pending =
+                PendingLogin::new(&FakeRandom::from_seed(seed), fake.clock().as_ref(), "/");
+            bindings.nonce_by_challenge.insert(
+                pending.pkce_verifier.challenge().as_str().to_owned(),
+                pending.nonce,
+            );
+        }
+        Self {
+            fake: fake.clone(),
+            base,
+            flavor,
+            jwks_status: AtomicU16::new(200),
+            jwks_fetches: AtomicU64::new(0),
+            bindings: Mutex::new(bindings),
+        }
+    }
+
     fn bindings(&self) -> MutexGuard<'_, Bindings> {
         self.bindings
             .lock()
@@ -92,11 +113,15 @@ impl Shared {
         self.base.as_str().trim_end_matches('/')
     }
 
-    fn endpoint(&self, name: &str) -> String {
+    pub(crate) fn endpoint(&self, name: &str) -> String {
         format!("{}/{name}", self.issuer())
     }
 
     /// Issue the token-endpoint JSON for `claims`, stamping the mock's issuer and the bound nonce.
+    ///
+    /// The OIDC flavour answers with the three tokens; the OAuth flavours answer the way their
+    /// provider does (GitHub: access token only; Discord: access + refresh), carrying the claims
+    /// inside the access token so the profile endpoints can answer from them.
     fn issue(&self, mut claims: Claims, nonce: Option<&str>) -> Value {
         claims.insert("iss".into(), json!(self.issuer()));
         if let (None, Some(n)) = (claims.get("nonce"), nonce) {
@@ -107,21 +132,46 @@ impl Shared {
         let mut access = claims;
         access.remove("nonce");
         let access_token = self.fake.access_token(access);
-        json!({
-            "access_token": access_token.expose_secret(),
-            "token_type": "Bearer",
-            "expires_in": TOKEN_TTL.as_secs(),
-            "refresh_token": refresh,
-            "id_token": id_token.expose_secret(),
-            "scope": "openid profile email",
-        })
+        match self.flavor {
+            Flavor::Oidc => json!({
+                "access_token": access_token.expose_secret(),
+                "token_type": "Bearer",
+                "expires_in": TOKEN_TTL.as_secs(),
+                "refresh_token": refresh,
+                "id_token": id_token.expose_secret(),
+                "scope": "openid profile email",
+            }),
+            Flavor::GitHub => json!({
+                "access_token": access_token.expose_secret(),
+                "token_type": "bearer",
+                "scope": "read:user,user:email",
+            }),
+            Flavor::Discord => json!({
+                "access_token": access_token.expose_secret(),
+                "token_type": "Bearer",
+                "expires_in": TOKEN_TTL.as_secs(),
+                "refresh_token": refresh,
+                "scope": "identify email",
+            }),
+        }
     }
+}
+
+/// Which provider the mock imitates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flavor {
+    /// An `OpenID` issuer: discovery, JWKS, ID tokens. See [`start`].
+    Oidc,
+    /// GitHub's OAuth app endpoints. See [`crate::wiremock_oauth::start_oauth`].
+    GitHub,
+    /// Discord's `OAuth2` endpoints. See [`crate::wiremock_oauth::start_oauth`].
+    Discord,
 }
 
 /// Handle to the running mock. Dropping it stops the server.
 pub struct MockIssuer {
-    server: MockServer,
-    shared: Arc<Shared>,
+    pub(crate) server: MockServer,
+    pub(crate) shared: Arc<Shared>,
 }
 
 impl std::fmt::Debug for MockIssuer {
@@ -139,21 +189,7 @@ impl std::fmt::Debug for MockIssuer {
 pub async fn start(fake: &FakeProvider) -> MockIssuer {
     let server = MockServer::start().await;
     let base = Url::parse(&server.uri()).unwrap_or_else(|e| panic!("wiremock uri: {e}"));
-    let mut bindings = Bindings::default();
-    for seed in 0..=KNOWN_SEEDS {
-        let pending = PendingLogin::new(&FakeRandom::from_seed(seed), fake.clock().as_ref(), "/");
-        bindings.nonce_by_challenge.insert(
-            pending.pkce_verifier.challenge().as_str().to_owned(),
-            pending.nonce,
-        );
-    }
-    let shared = Arc::new(Shared {
-        fake: fake.clone(),
-        base,
-        jwks_status: AtomicU16::new(200),
-        jwks_fetches: AtomicU64::new(0),
-        bindings: Mutex::new(bindings),
-    });
+    let shared = Arc::new(Shared::new(fake, base, Flavor::Oidc));
 
     mount(
         &server,
@@ -170,7 +206,12 @@ pub async fn start(fake: &FakeProvider) -> MockIssuer {
     MockIssuer { server, shared }
 }
 
-async fn mount(server: &MockServer, verb: &str, route: &str, responder: impl Respond + 'static) {
+pub(crate) async fn mount(
+    server: &MockServer,
+    verb: &str,
+    route: &str,
+    responder: impl Respond + 'static,
+) {
     Mock::given(method(verb))
         .and(path(route))
         .respond_with(responder)
@@ -179,6 +220,12 @@ async fn mount(server: &MockServer, verb: &str, route: &str, responder: impl Res
 }
 
 impl MockIssuer {
+    /// Which provider this mock imitates.
+    #[must_use]
+    pub fn flavor(&self) -> Flavor {
+        self.shared.flavor
+    }
+
     /// The issuer URL adapters should be configured with (no trailing slash in `issuer`).
     #[must_use]
     pub fn base_url(&self) -> &Url {
@@ -251,7 +298,7 @@ impl MockIssuer {
     }
 }
 
-fn query(url: &Url, key: &str) -> Option<String> {
+pub(crate) fn query(url: &Url, key: &str) -> Option<String> {
     url.query_pairs()
         .find(|(k, _)| k == key)
         .map(|(_, v)| v.into_owned())
@@ -333,7 +380,7 @@ impl Respond for Jwks {
     }
 }
 
-struct Authorize(Arc<Shared>);
+pub(crate) struct Authorize(pub(crate) Arc<Shared>);
 
 impl Respond for Authorize {
     fn respond(&self, req: &Request) -> ResponseTemplate {
@@ -347,7 +394,7 @@ impl Respond for Authorize {
     }
 }
 
-struct Token(Arc<Shared>);
+pub(crate) struct Token(pub(crate) Arc<Shared>);
 
 fn form(body: &[u8]) -> HashMap<String, String> {
     url::form_urlencoded::parse(body)
@@ -461,26 +508,34 @@ impl Respond for Token {
     }
 }
 
+/// The claims inside the bearer token the mock issued, if the request carries one.
+pub(crate) fn bearer_claims(req: &Request) -> Option<Claims> {
+    let bearer = req
+        .headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| {
+            v.strip_prefix("Bearer ")
+                .or_else(|| v.strip_prefix("bearer "))
+        });
+    bearer
+        .and_then(|t| t.split('.').nth(1))
+        .and_then(|p| URL_SAFE_NO_PAD.decode(p).ok())
+        .and_then(|raw| serde_json::from_slice::<Claims>(&raw).ok())
+}
+
+/// 401 with `WWW-Authenticate`, the way every bearer-protected endpoint refuses.
+pub(crate) fn unauthorized() -> ResponseTemplate {
+    ResponseTemplate::new(401).insert_header("www-authenticate", "Bearer error=\"invalid_token\"")
+}
+
 struct UserInfo;
 
 impl Respond for UserInfo {
     fn respond(&self, req: &Request) -> ResponseTemplate {
-        let bearer = req
-            .headers
-            .get("authorization")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "));
-        let claims = bearer
-            .and_then(|t| t.split('.').nth(1))
-            .and_then(|p| URL_SAFE_NO_PAD.decode(p).ok())
-            .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok());
-        claims.map_or_else(
-            || {
-                ResponseTemplate::new(401)
-                    .insert_header("www-authenticate", "Bearer error=\"invalid_token\"")
-            },
-            |c| ResponseTemplate::new(200).set_body_json(c),
-        )
+        bearer_claims(req).map_or_else(unauthorized, |c| {
+            ResponseTemplate::new(200).set_body_json(Value::Object(c))
+        })
     }
 }
 

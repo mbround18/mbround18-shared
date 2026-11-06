@@ -12,7 +12,7 @@ categories = ["development-tools::testing", "authentication"]
 
 [features]
 default = []
-## `wiremock_issuer::start(&fake)`: an HTTP issuer (discovery, JWKS, authorize, token, userinfo, logout) in front of a `FakeProvider`.
+## `wiremock_issuer::start(&fake)`: an HTTP issuer (discovery, JWKS, authorize, token, userinfo, logout) in front of a `FakeProvider`; `wiremock_oauth::start_oauth(&fake, Flavor)`: GitHub- and Discord-shaped endpoints over the same fake.
 wiremock = ["dep:wiremock"]
 ## `SoftPasskey`: a software authenticator for passkey ceremonies.
 passkeys = ["dep:webauthn-authenticator-rs", "dep:webauthn-rs-proto"]

@@ -188,17 +188,24 @@ pub async fn exchange_upstream_failure<P: IdentityProvider>(
     assert!(matches!(err, AuthError::Upstream(_)), "{err:?}");
 }
 
-/// Row 6.
+/// Row 6. Scoped to OIDC: a provider whose `authorization_url` carries no `nonce` has no nonce to
+/// compare, so the same code must simply succeed.
 pub async fn exchange_rejects_nonce_mismatch<P: IdentityProvider>(
     _fake: &FakeProvider,
     provider: &P,
     clock: &FakeClock,
 ) {
-    let err = provider
-        .exchange(codes::BAD_NONCE, &pending(clock, 6))
-        .await
-        .expect_err("nonce mismatch fails");
-    match err {
+    let pending = pending(clock, 6);
+    let is_oidc = query(&provider.authorization_url(&pending), "nonce").is_some();
+    let result = provider.exchange(codes::BAD_NONCE, &pending).await;
+    if !is_oidc {
+        assert!(
+            result.is_ok(),
+            "pure OAuth ignores the nonce claim: {result:?}"
+        );
+        return;
+    }
+    match result.expect_err("nonce mismatch fails") {
         AuthError::InvalidToken(m) => assert!(m.contains("nonce"), "message: {m}"),
         other => panic!("expected InvalidToken(\"nonce…\"), got {other:?}"),
     }

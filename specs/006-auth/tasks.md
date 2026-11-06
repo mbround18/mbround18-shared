@@ -107,14 +107,14 @@ description: "Task list for 006-auth: authentication & authorization crates"
 
 ### Tests for User Story 2
 
-- [ ] T039 [P] [US2] Write `crates/mbr-auth-oauth/tests/conformance_github.rs` and `conformance_discord.rs` invoking `provider_conformance!` against `wiremock_issuer::start_oauth(fake, Flavor::GitHub|Discord)` (fails until T042/T043)
-- [ ] T040 [P] [US2] Write `crates/mbr-auth-oauth/tests/gating.rs` (GitHub `allowed_orgs` unmet → `NotAMember`; Discord guild/role gating per research R17; refresh → `Rejected` for GitHub) and extend `crates/mbr-auth-core/tests/session_manager.rs` with the epoch-bump-ends-sessions case
+- [x] T039 [P] [US2] Write `crates/mbr-auth-oauth/tests/conformance_github.rs` and `conformance_discord.rs` invoking `provider_conformance!` against `wiremock_issuer::start_oauth(fake, Flavor::GitHub|Discord)` (fails until T042/T043)
+- [x] T040 [P] [US2] Write `crates/mbr-auth-oauth/tests/gating.rs` (GitHub `allowed_orgs` unmet → `NotAMember`; Discord guild/role gating per research R17; refresh → `Rejected` for GitHub) and extend `crates/mbr-auth-core/tests/session_manager.rs` with the epoch-bump-ends-sessions case
 
 ### Implementation for User Story 2
 
-- [ ] T041 [US2] Extend `crates/mbr-auth-testkit/src/wiremock_issuer.rs` with `start_oauth(fake, Flavor)` serving GitHub (`/login/oauth/access_token`, `/user`, `/user/emails`, `/user/orgs`) and Discord (`/api/oauth2/token`, `/api/v10/users/@me`, `/api/v10/users/@me/guilds`, guild member) endpoints from staged claims (depends on T031)
-- [ ] T042 [P] [US2] Implement `crates/mbr-auth-oauth/src/{config.rs,github.rs,error.rs}` (`GitHubConfig` builder + `from_env(lookup, "GITHUB")`, `GitHub: IdentityProvider`, issuer `https://github.com`, verified primary email, org gating, `OAuthError`) (depends on T041)
-- [ ] T043 [P] [US2] Implement `crates/mbr-auth-oauth/src/discord.rs` (`DiscordConfig`, `Discord: IdentityProvider`, issuer `https://discord.com`, guild gating, roles from guild member roles via `RoleMapping`) (depends on T041)
+- [x] T041 [US2] Extend `crates/mbr-auth-testkit/src/wiremock_issuer.rs` with `start_oauth(fake, Flavor)` serving GitHub (`/login/oauth/access_token`, `/user`, `/user/emails`, `/user/orgs`) and Discord (`/api/oauth2/token`, `/api/v10/users/@me`, `/api/v10/users/@me/guilds`, guild member) endpoints from staged claims (depends on T031)
+- [x] T042 [P] [US2] Implement `crates/mbr-auth-oauth/src/{config.rs,github.rs,error.rs}` (`GitHubConfig` builder + `from_env(lookup, "GITHUB")`, `GitHub: IdentityProvider`, issuer `https://github.com`, verified primary email, org gating, `OAuthError`) (depends on T041)
+- [x] T043 [P] [US2] Implement `crates/mbr-auth-oauth/src/discord.rs` (`DiscordConfig`, `Discord: IdentityProvider`, issuer `https://discord.com`, guild gating, roles from guild member roles via `RoleMapping`) (depends on T041)
 - [ ] T044 [US2] Add `oauth-github` / `oauth-discord` features to `crates/mbr-auth-axum/Cargo.toml`, `AuthState::builder().provider(..)` accepts any `IdentityProvider`, and parametrise `crates/mbr-auth-axum/tests/login_flow.rs` over OIDC/GitHub/Discord asserting identical `/auth/me` JSON shape and stable `userId` across two logins (depends on T037, T042, T043)
 - [ ] T045 [US2] Expose `AuthState::bump_authz_epoch(user_id)` and `SessionManager::subscribe` in `crates/mbr-auth-axum/src/state.rs`; test in `crates/mbr-auth-axum/tests/extractors.rs` that a bumped epoch makes the next `SessionUser` extraction 401 and clears cookies (depends on T036)
 
