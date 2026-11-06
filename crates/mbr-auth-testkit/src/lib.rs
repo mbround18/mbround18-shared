@@ -20,6 +20,8 @@ pub mod spans;
 
 #[cfg(feature = "http")]
 pub mod jar;
+#[cfg(feature = "wiremock")]
+pub mod wiremock_issuer;
 
 pub use claims::ClaimsBuilder;
 pub use conformance::DebugDump;
@@ -30,3 +32,5 @@ pub use spans::{Captured, SpanCapture, capture_spans};
 
 #[cfg(feature = "http")]
 pub use jar::SessionJar;
+#[cfg(feature = "wiremock")]
+pub use wiremock_issuer::{MockIssuer, TokenRequest};

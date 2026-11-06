@@ -2929,6 +2929,7 @@ dependencies = [
  "mbr-health",
  "mbr-testkit",
  "mbr-testkit-http",
+ "reqwest",
  "secrecy",
  "serde",
  "serde_json",

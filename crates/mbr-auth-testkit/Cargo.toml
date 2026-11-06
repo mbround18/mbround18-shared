@@ -12,7 +12,7 @@ categories = ["development-tools::testing", "authentication"]
 
 [features]
 default = []
-## `FakeProvider::serve()` on a wiremock issuer with discovery and JWKS endpoints.
+## `wiremock_issuer::start(&fake)`: an HTTP issuer (discovery, JWKS, authorize, token, userinfo, logout) in front of a `FakeProvider`.
 wiremock = ["dep:wiremock"]
 ## `SoftPasskey`: a software authenticator for passkey ceremonies.
 passkeys = ["dep:webauthn-authenticator-rs", "dep:webauthn-rs-proto"]
@@ -47,6 +47,7 @@ webauthn-rs-proto = { workspace = true, optional = true }
 wiremock = { workspace = true, optional = true }
 
 [dev-dependencies]
+reqwest = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
 
 

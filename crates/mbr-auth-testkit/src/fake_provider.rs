@@ -249,6 +249,29 @@ impl FakeProvider {
         self.lock().refresh.insert(token.to_owned(), Ok(claims));
     }
 
+    /// What `code` is staged to do, if anything.
+    #[must_use]
+    pub fn staged_code(&self, code: &str) -> Option<Result<Claims, StagedError>> {
+        self.lock().codes.get(code).cloned()
+    }
+
+    /// What a refresh token is staged to do, if anything.
+    #[must_use]
+    pub fn staged_refresh(&self, token: &str) -> Option<Result<Claims, StagedError>> {
+        self.lock().refresh.get(token).cloned()
+    }
+
+    /// Mint a fresh refresh token that refreshes to `claims` (what the fake's own `exchange`
+    /// hands out; the wiremock issuer uses it from the token endpoint).
+    #[must_use]
+    pub fn mint_refresh_token(&self, claims: Claims) -> String {
+        let mut inner = self.lock();
+        inner.refresh_counter += 1;
+        let token = format!("refresh-{}", inner.refresh_counter);
+        inner.refresh.insert(token.clone(), Ok(claims));
+        token
+    }
+
     /// Record the `code_verifier` a token request carried. The fake's own `exchange` does this;
     /// the wiremock issuer does it from the request body.
     pub fn record_code_verifier(&self, verifier: &str) {
@@ -465,13 +488,7 @@ impl FakeProvider {
         let issuer = self.0.issuer.as_str().trim_end_matches('/');
         let identity = map_identity(&claims, issuer, &self.0.claims_cfg)?;
         let now = self.0.clock.now();
-        let refresh = {
-            let mut inner = self.lock();
-            inner.refresh_counter += 1;
-            let token = format!("refresh-{}", inner.refresh_counter);
-            inner.refresh.insert(token.clone(), Ok(claims.clone()));
-            token
-        };
+        let refresh = self.mint_refresh_token(claims.clone());
         let mut access = claims.clone();
         access.remove("nonce");
         Ok(VerifiedIdentity {

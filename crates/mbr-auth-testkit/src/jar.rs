@@ -70,6 +70,48 @@ impl SessionJar {
         self.send(app, req).await
     }
 
+    /// Drive a whole browser login: `GET login_path`, follow the 303 into `issuer` (in-process,
+    /// via [`crate::MockIssuer::authorize`]) as `claims`, then `GET` the callback it redirects
+    /// to. Returns the callback response; the jar now holds the session and CSRF cookies.
+    ///
+    /// # Panics
+    /// When the login route does not redirect to the issuer, or the issuer does not redirect back.
+    #[cfg(feature = "wiremock")]
+    pub async fn login(
+        &mut self,
+        app: &Router,
+        issuer: &crate::MockIssuer,
+        claims: mbr_auth_core::Claims,
+        login_path: &str,
+    ) -> Response<bytes::Bytes> {
+        issuer.next_login(claims);
+        let started = self.get(app, login_path).await;
+        let location = started
+            .headers()
+            .get(http::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_else(|| {
+                panic!(
+                    "login must redirect to the issuer, got {}",
+                    started.status()
+                )
+            });
+        let authorize =
+            url::Url::parse(location).unwrap_or_else(|e| panic!("login Location {location}: {e}"));
+        assert_eq!(
+            authorize.origin(),
+            issuer.base_url().origin(),
+            "login must redirect to the issuer: {location}"
+        );
+        let back = issuer.authorize(&authorize);
+        let callback = format!(
+            "{}{}",
+            back.path(),
+            back.query().map(|q| format!("?{q}")).unwrap_or_default()
+        );
+        self.get(app, &callback).await
+    }
+
     /// Record every `Set-Cookie` in `headers` (an empty value or `Max-Age=0` deletes).
     pub fn absorb(&mut self, headers: &HeaderMap) {
         for value in headers.get_all(SET_COOKIE) {
