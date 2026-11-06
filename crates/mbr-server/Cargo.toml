@@ -45,7 +45,7 @@ mbr-testkit-http = { path = "../mbr-testkit-http" }
 rcgen = { workspace = true }
 reqwest = { workspace = true, features = ["http2"] }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "process"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "process", "test-util"] }
 
 [package.metadata.docs.rs]
 all-features = true

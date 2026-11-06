@@ -96,9 +96,9 @@
 
 ## Phase 7: User Story 5 - Spawn the real server in tests (P3)
 
-- [ ] T047 [US5] Write failing test `crates/mbr-server/tests/spawn.rs` (`spawn` → `url("/api/hello")` → 200 → `shutdown().await` Ok; `Drop` without shutdown does not hang the runtime; `spawn_with` custom drain)
-- [ ] T048 [US5] Implement `crates/mbr-server/src/spawn.rs` (`spawn`, `spawn_with`, `ServerHandle` with `addr/url/shutdown/Drop`) and make T047 pass
-- [ ] T049 [P] [US5] Update `crates/mbr-testkit-http/src/lib.rs` docs (003) to point at `mbr_server::spawn` for tests needing the production loop (drain, header timeout, TLS); no code change
+- [x] T047 [US5] Write failing test `crates/mbr-server/tests/spawn.rs` (`spawn` → `url("/api/hello")` → 200 → `shutdown().await` Ok; `Drop` without shutdown does not hang the runtime; `spawn_with` custom drain)
+- [x] T048 [US5] Implement `crates/mbr-server/src/spawn.rs` (`spawn`, `spawn_with`, `ServerHandle` with `addr/url/shutdown/Drop`) and make T047 pass
+- [x] T049 [P] [US5] Update `crates/mbr-testkit-http/src/lib.rs` docs (003) to point at `mbr_server::spawn` for tests needing the production loop (drain, header timeout, TLS); no code change
 
 ## Phase 8: Example service, docs and polish
 

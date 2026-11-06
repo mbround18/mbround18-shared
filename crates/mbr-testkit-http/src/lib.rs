@@ -25,6 +25,11 @@
 //! # });
 //! ```
 //!
+//! [`spawn`] here is a minimal `axum::serve` loop. For a test that depends on the production
+//! loop's behaviour (graceful drain, header read timeout, `ConnectInfo`, readiness flip, TLS),
+//! use `mbr_server::spawn` from the `mbr-server` crate instead; it returns the same shape of
+//! handle (`addr`, `url`, `shutdown`).
+//!
 //! Ergonomic `unwrap`/`expect`/`panic!` are allowed here on purpose: a test helper that fails
 //! must fail loudly with a readable message (`specs/003-errors-health-testkit/contracts/testkit-api.md`).
 #![forbid(unsafe_code)]
