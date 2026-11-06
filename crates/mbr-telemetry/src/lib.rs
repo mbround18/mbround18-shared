@@ -15,6 +15,8 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(feature = "axum")]
+pub mod axum;
 pub mod config;
 mod env;
 pub mod error;

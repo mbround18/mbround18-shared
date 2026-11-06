@@ -104,13 +104,13 @@
 
 ### Tests for User Story 3
 
-- [ ] T027 [P] [US3] Write failing `crates/mbr-telemetry/tests/trace_layer.rs` (features `axum`,`otlp-http`) implementing the six test obligations in `contracts/trace-layer.md` plus: `also_skip` extends, `skip_paths` replaces, `record_headers(["x-request-id","authorization"])` records only `x-request-id`, `trust_forwarded_headers(true)` uses left-most XFF, `client.address` from `ConnectInfo` when `trust_forwarded_headers` is false even if XFF is present
-- [ ] T028 [P] [US3] Write failing unit tests in `crates/mbr-telemetry/src/axum.rs` for `redact_query("code=abc&foo=1&state=x", keys)` → `code=[redacted]&foo=1&state=[redacted]`, protocol version mapping, span name formatting (`GET /users/{id}`, `GET unmatched`)
+- [x] T027 [P] [US3] Write failing `crates/mbr-telemetry/tests/trace_layer.rs` (features `axum`,`otlp-http`) implementing the six test obligations in `contracts/trace-layer.md` plus: `also_skip` extends, `skip_paths` replaces, `record_headers(["x-request-id","authorization"])` records only `x-request-id`, `trust_forwarded_headers(true)` uses left-most XFF, `client.address` from `ConnectInfo` when `trust_forwarded_headers` is false even if XFF is present
+- [x] T028 [P] [US3] Write failing unit tests in `crates/mbr-telemetry/src/axum.rs` for `redact_query("code=abc&foo=1&state=x", keys)` → `code=[redacted]&foo=1&state=[redacted]`, protocol version mapping, span name formatting (`GET /users/{id}`, `GET unmatched`)
 
 ### Implementation for User Story 3
 
-- [ ] T029 [US3] Implement `crates/mbr-telemetry/src/axum.rs`: `TraceLayerBuilder` with defaults from the contract, `Policy` (Arc-shared), `MbrMakeSpan` (skip → `Span::none()`, fields declared with `tracing::field::Empty`, `set_parent` under `#[cfg(feature = "otlp")]`), `MbrOnResponse` (status, latency, 5xx error, access-log event, `.access_log(bool)`), `MbrOnFailure`, `NoOp` impls for `OnRequest`/`OnBodyChunk`/`OnEos`, `HttpTraceLayer` alias, `finish()`; T027–T028 pass
-- [ ] T030 [US3] Record `request_id` from the `mbr_errors::RequestId(String)` request extension (003 owns the type; 005's request-id layer inserts it) in `MbrMakeSpan`; add `mbr-errors` (default features) as a dependency of the `axum` feature in `crates/mbr-telemetry/Cargo.toml`; extend `tests/trace_layer.rs` with a request carrying the extension and assert the field
+- [x] T029 [US3] Implement `crates/mbr-telemetry/src/axum.rs`: `TraceLayerBuilder` with defaults from the contract, `Policy` (Arc-shared), `MbrMakeSpan` (skip → `Span::none()`, fields declared with `tracing::field::Empty`, `set_parent` under `#[cfg(feature = "otlp")]`), `MbrOnResponse` (status, latency, 5xx error, access-log event, `.access_log(bool)`), `MbrOnFailure`, `NoOp` impls for `OnRequest`/`OnBodyChunk`/`OnEos`, `HttpTraceLayer` alias, `finish()`; T027–T028 pass
+- [x] T030 [US3] Record `request_id` from the `mbr_errors::RequestId(String)` request extension (003 owns the type; 005's request-id layer inserts it) in `MbrMakeSpan`; add `mbr-errors` (default features) as a dependency of the `axum` feature in `crates/mbr-telemetry/Cargo.toml`; extend `tests/trace_layer.rs` with a request carrying the extension and assert the field
 
 **Checkpoint**: Span names are `"{METHOD} {route}"` for 100% of matched routes in the test router (SC-003)
 
