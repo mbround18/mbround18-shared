@@ -1,0 +1,37 @@
+{
+  "numStartups": 42,
+  "theme": "dark",
+  "mcpServers": {
+    "a": {
+      "type": "stdio",
+      "command": "a-mcp",
+      "args": [],
+      "env": {}
+    },
+    "b": {
+      "command": "b-mcp",
+      "args": [
+        "--read-only"
+      ],
+      "env": {
+        "B_TOKEN_FILE": "/run/secrets/b"
+      }
+    },
+    "x": {
+      "command": "x-mcp",
+      "args": [
+        "--log",
+        "info"
+      ],
+      "env": {
+        "X_MAX_BYTES": "40000"
+      }
+    }
+  },
+  "projects": {
+    "/home/user/repo": {
+      "allowedTools": []
+    }
+  },
+  "zLast": true
+}

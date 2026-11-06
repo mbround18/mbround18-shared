@@ -1,0 +1,27 @@
+{
+  "numStartups": 42,
+  "theme": "dark",
+  "mcpServers": {
+    "a": {
+      "type": "stdio",
+      "command": "a-mcp",
+      "args": [],
+      "env": {}
+    },
+    "b": {
+      "command": "b-mcp",
+      "args": [
+        "--read-only"
+      ],
+      "env": {
+        "B_TOKEN_FILE": "/run/secrets/b"
+      }
+    }
+  },
+  "projects": {
+    "/home/user/repo": {
+      "allowedTools": []
+    }
+  },
+  "zLast": true
+}

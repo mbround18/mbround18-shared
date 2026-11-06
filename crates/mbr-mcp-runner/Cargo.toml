@@ -21,7 +21,7 @@ testing = []
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["process", "io-util"] }
+tokio = { workspace = true, features = ["process", "io-util", "time"] }
 tracing = { workspace = true }
 
 [dev-dependencies]

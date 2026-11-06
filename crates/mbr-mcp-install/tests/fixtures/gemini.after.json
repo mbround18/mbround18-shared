@@ -1,0 +1,26 @@
+{
+  "theme": "Default",
+  "selectedAuthType": "oauth-personal",
+  "mcpServers": {
+    "a": {
+      "command": "a-mcp",
+      "args": [],
+      "env": {}
+    },
+    "b": {
+      "command": "b-mcp",
+      "args": [],
+      "env": {}
+    },
+    "x": {
+      "command": "x-mcp",
+      "args": [
+        "--log",
+        "info"
+      ],
+      "env": {
+        "X_MAX_BYTES": "40000"
+      }
+    }
+  }
+}
