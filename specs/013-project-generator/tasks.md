@@ -29,20 +29,20 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Add members `crates/mbr-toolchain`, `crates/mbr-mcp-clap`, `crates/mbr-gen` and `apps/mbr` to the root `Cargo.toml`.
+- [x] T001 Add members `crates/mbr-toolchain`, `crates/mbr-mcp-clap`, `crates/mbr-gen` and `apps/mbr` to the root `Cargo.toml`.
   - Add `[workspace.dependencies]` for `minijinja = { version = "2.24", default-features = false, features = ["builtins", "serde"] }`, `include_dir = "0.7.4"`, `toml_edit = "0.25"` and `etcetera = "0.11"`.
   - Add path entries for the four new packages. Each gets `Cargo.toml` (`publish` follows the workspace, `lints.workspace = true`), `src/lib.rs` or `src/main.rs` with `#![forbid(unsafe_code)]`, `README.md` and a stub `llms.md` with the six section headings.
   - `cargo check --workspace` passes.
 - [ ] T002 [P] Add `make feeds` to `Makefile`. It runs `cargo run -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds`.
   - Add `apps/mbr` to `test-integration` (`cargo test -p mbr --features integration -- --ignored`).
   - Add an `mbr-install` target (`cargo install --path apps/mbr --locked`).
-- [ ] T003 [P] Add `crates/mbr-toolchain`, `crates/mbr-mcp-clap` and `crates/mbr-gen` to `deny.toml` exceptions only if `cargo deny check` flags a new licence (minijinja Apache-2.0, include_dir MIT). Record the result in this file's notes either way.
+- [x] T003 [P] Add `crates/mbr-toolchain`, `crates/mbr-mcp-clap` and `crates/mbr-gen` to `deny.toml` exceptions only if `cargo deny check` flags a new licence (minijinja Apache-2.0, include_dir MIT). Record the result in this file's notes either way.
 
 ---
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [ ] T004 Write `crates/mbr-toolchain/tests/version.rs` (failing) for `Version::parse_loose`. Cases:
+- [x] T004 Write `crates/mbr-toolchain/tests/version.rs` (failing) for `Version::parse_loose`. Cases:
   - `v26.13.0` → 26.13.0.
   - `rustc 1.99.1 (58cf8f9c3 2026-10-13)` → 1.99.1.
   - `cargo 1.99.1 (abc 2026-10-01)`.
@@ -55,8 +55,8 @@
   - `garbage` → `None`.
   - `Ord`: 1.99 < 1.99.1 < 1.100.0.
   - `line()`: `"26"` for Node-shaped and `"1.99"` for Rust/Kubernetes-shaped.
-- [ ] T005 Implement `Version` (`major: u64, minor: Option<u64>, patch: Option<u64>`, `parse_loose`, `Ord`, `Display`, `line(LineShape::{Major, MajorMinor})`) in `crates/mbr-toolchain/src/version.rs`, and `Error` (`#[non_exhaustive]`: `Feed { tool, reason }`, `Parse { tool, input }`, `Strict { tool, status }`, `Io`) in `src/error.rs`. T004 passes.
-- [ ] T006 [P] Implement `Tool` in `crates/mbr-toolchain/src/tool.rs`:
+- [x] T005 Implement `Version` (`major: u64, minor: Option<u64>, patch: Option<u64>`, `parse_loose`, `Ord`, `Display`, `line(LineShape::{Major, MajorMinor})`) in `crates/mbr-toolchain/src/version.rs`, and `Error` (`#[non_exhaustive]`: `Feed { tool, reason }`, `Parse { tool, input }`, `Strict { tool, status }`, `Io`) in `src/error.rs`. T004 passes.
+- [x] T006 [P] Implement `Tool` in `crates/mbr-toolchain/src/tool.rs`:
   - The enum: `Rustc, Cargo, Node, Pnpm, Docker, Kubectl, Kustomize, Kubeconform, Sops, Psql, Nats`.
   - Methods:
     - `ALL`;
@@ -68,7 +68,7 @@
     - `used_by()`, e.g. `"make k8s-check"`;
     - `install_hint()`.
   - Lower-case `FromStr`/`Display`, with a unit test of the round trip.
-- [ ] T007 [P] Implement the `Clock` port in `crates/mbr-toolchain/src/clock.rs`:
+- [x] T007 [P] Implement the `Clock` port in `crates/mbr-toolchain/src/clock.rs`:
   - `trait Clock: Send + Sync { fn today(&self) -> time::Date; fn now(&self) -> time::OffsetDateTime; }`;
   - `SystemClock`;
   - `FixedClock(OffsetDateTime)`, `pub` under `cfg(any(test, feature = "testing"))` with a `testing` feature.
@@ -85,10 +85,10 @@
 
 ### Tests for User Story 3
 
-- [ ] T008 [P] [US3] Commit raw fixtures in `crates/mbr-toolchain/tests/fixtures/`:
+- [x] T008 [P] [US3] Commit raw fixtures in `crates/mbr-toolchain/tests/fixtures/`:
   - `eol-nodejs.json`, `eol-rust.json`, `eol-pnpm.json`, `eol-postgresql.json`, `eol-kubernetes.json`, `eol-docker-engine.json`: trimmed to about 6 releases each, from the 2026-11-06 endoflife.date v1 responses.
   - `gh-sops-latest.json` and `gh-kustomize-latest.json` (`tag_name: "kustomize/v5.7.1"`).
-- [ ] T009 [P] [US3] Write `crates/mbr-toolchain/tests/policy.rs` (failing). Each case uses the normalised `Releases` built from the fixtures and `today = 2026-11-06`:
+- [x] T009 [P] [US3] Write `crates/mbr-toolchain/tests/policy.rs` (failing). Each case uses the normalised `Releases` built from the fixtures and `today = 2026-11-06`:
   - **Node:**
     - 26 → `Supported` (`ok (LTS, active until 2027-10-27)`).
     - 24 → `Maintenance { until: 2028-04-30 }` if past `eoasFrom`, otherwise `Supported`.
@@ -104,13 +104,13 @@
   - **Kubernetes:** 1.34 → EOL.
   - **No matching line** → `Unknown { reason: "no release data for line X" }`.
   - **Missing detection** → `Missing`, with optional and required wording.
-- [ ] T010 [P] [US3] Write `crates/mbr-toolchain/tests/detect.rs` (failing), with `mbr-mcp-runner` `ScriptedRunner` (dev-dep, feature `testing`):
+- [x] T010 [P] [US3] Write `crates/mbr-toolchain/tests/detect.rs` (failing), with `mbr-mcp-runner` `ScriptedRunner` (dev-dep, feature `testing`):
   - each tool's argv matches R8;
   - a stdout version parses;
   - status 127 → `Ok(None)`;
   - a timeout → `Detected { version: None, raw: "timed out" }`, which judges `Unknown`;
   - `detect_all` runs probes concurrently and keeps `Tool::ALL` order.
-- [ ] T011 [P] [US3] Write `crates/mbr-toolchain/tests/feeds.rs` (failing):
+- [x] T011 [P] [US3] Write `crates/mbr-toolchain/tests/feeds.rs` (failing):
   - `EmbeddedFeed` returns `FeedSource::Embedded { date }` for every `Tool` with a feed key.
   - `CachedFeed` over a tempdir with `FixedClock`:
     - a fresh file is returned as `Cache { age }` without calling inner;
@@ -118,14 +118,14 @@
     - a corrupt file is a miss and `warn!`s;
     - when inner fails, a stale cache is still returned.
   - `FallbackFeed(network, cached, embedded)` reports the source actually used.
-- [ ] T012 [P] [US3] Write `crates/mbr-toolchain/tests/resolve.rs` (failing):
+- [x] T012 [P] [US3] Write `crates/mbr-toolchain/tests/resolve.rs` (failing):
   - system 26 → `Choice { 26.13.0, System, [] }`;
   - system 25 with `prefer_lts` → `Choice { 26, Lts, ["system node 25 does not satisfy the chosen LTS 26"] }`;
   - system 25 without it → `25` plus the not-LTS warning;
   - EOL with `strict` → `Err(Strict)`;
   - a missing tool with `prefer_lts` → newest LTS with a warning;
   - missing without it → `Err`, naming the install hint.
-- [ ] T013 [P] [US3] Write `crates/mbr-toolchain/tests/fetch.rs` (failing, `#![cfg(feature = "fetch")]`), with `wiremock` serving the T008 fixtures:
+- [x] T013 [P] [US3] Write `crates/mbr-toolchain/tests/fetch.rs` (failing, `#![cfg(feature = "fetch")]`), with `wiremock` serving the T008 fixtures:
   - `EndOfLifeFeed::with_base_url` normalises into the contract JSON shape (`name`, `lts`, `lts_from`, `active_until` from `eoasFrom`, `eol`, `latest`);
   - `GithubReleasesFeed` strips `v` and the `kustomize/` prefix;
   - HTTP 500 → `Error::Feed`;
@@ -133,27 +133,27 @@
 
 ### Implementation for User Story 3
 
-- [ ] T014 [US3] Implement `Line`, `Releases` and `FeedSource` (serde, dates as `YYYY-MM-DD` via `time::serde`) in `crates/mbr-toolchain/src/releases.rs`.
+- [x] T014 [US3] Implement `Line`, `Releases` and `FeedSource` (serde, dates as `YYYY-MM-DD` via `time::serde`) in `crates/mbr-toolchain/src/releases.rs`.
   - Also the `ReleaseFeed` trait (`fn releases(&self, tool: Tool) -> impl Future<Output = Result<Releases>> + Send`) in `src/feed/mod.rs`.
-- [ ] T015 [US3] Implement `Policy` (`for_tool`), `Status` (variants per data-model, `is_warning()`, `Display` per `contracts/toolchain.md`) and `judge(&Detected, &Releases, Policy, today)` in `crates/mbr-toolchain/src/{policy.rs,status.rs}`. T009 passes.
-- [ ] T016 [US3] Implement `Detected`, `detect(tool, &impl CommandRunner)` and `detect_all(&[Tool], runner)` in `crates/mbr-toolchain/src/detect.rs`:
+- [x] T015 [US3] Implement `Policy` (`for_tool`), `Status` (variants per data-model, `is_warning()`, `Display` per `contracts/toolchain.md`) and `judge(&Detected, &Releases, Policy, today)` in `crates/mbr-toolchain/src/{policy.rs,status.rs}`. T009 passes.
+- [x] T016 [US3] Implement `Detected`, `detect(tool, &impl CommandRunner)` and `detect_all(&[Tool], runner)` in `crates/mbr-toolchain/src/detect.rs`:
   - 2 s timeout, `NO_COLOR=1`;
   - `tracing` span `mbr.toolchain.detect` with a `tool` attribute;
   - `futures::future::join_all` for concurrency.
   - T010 passes.
-- [ ] T017 [US3] Implement the feeds:
+- [x] T017 [US3] Implement the feeds:
   - `EmbeddedFeed` (`include_str!` of `feeds/<key>.json`) in `crates/mbr-toolchain/src/feed/embedded.rs`;
   - `CachedFeed<F>` (dir from `etcetera::choose_base_strategy()?.cache_dir().join("mbr/feeds")`, overridable with `.dir()`; TTL 24 h; atomic write via temp + rename) in `src/feed/cached.rs`;
   - `FallbackFeed` in `src/feed/mod.rs`.
   - Seed `crates/mbr-toolchain/feeds/*.json` by normalising the T008 fixtures; T019's refresh will overwrite them.
   - T011 passes.
-- [ ] T018 [US3] Implement `resolve(&Detected, &Releases, ResolveOptions { prefer_lts, strict, rust_max_behind })` in `crates/mbr-toolchain/src/resolve.rs`, and `Report` plus `doctor(tools, runner, feed, clock) -> Vec<Report>` (`Serialize`) in `src/lib.rs`. T012 passes.
-- [ ] T019 [US3] Behind feature `fetch` (`reqwest` workspace dep, `tokio`):
+- [x] T018 [US3] Implement `resolve(&Detected, &Releases, ResolveOptions { prefer_lts, strict, rust_max_behind })` in `crates/mbr-toolchain/src/resolve.rs`, and `Report` plus `doctor(tools, runner, feed, clock) -> Vec<Report>` (`Serialize`) in `src/lib.rs`. T012 passes.
+- [x] T019 [US3] Behind feature `fetch` (`reqwest` workspace dep, `tokio`):
   - `EndOfLifeFeed` in `crates/mbr-toolchain/src/feed/eol.rs` and `GithubReleasesFeed` in `src/feed/github.rs`. Set a `User-Agent: mbr-toolchain/<version>` header with no personal data, a 10 s timeout, and `GITHUB_TOKEN` as a bearer header when it is set (never logged).
   - `examples/refresh-feeds.rs`, which writes normalised JSON (pretty, trailing newline, lines newest first).
   - T013 passes.
   - Run `make feeds` once and commit the snapshot.
-- [ ] T020 [US3] Write `crates/mbr-toolchain/README.md` (with a doctest using `EmbeddedFeed` + `ScriptedRunner` under `cfg(feature = "testing")`, or a `no_run` block) and `llms.md` (six sections: the policy table, the feature table, the `fetch` network note).
+- [x] T020 [US3] Write `crates/mbr-toolchain/README.md` (with a doctest using `EmbeddedFeed` + `ScriptedRunner` under `cfg(feature = "testing")`, or a `no_run` block) and `llms.md` (six sections: the policy table, the feature table, the `fetch` network note).
   - Run `cargo clippy -p mbr-toolchain --all-features --all-targets -- -D warnings`.
 
 **Checkpoint**: `cargo test -p mbr-toolchain --all-features` is green offline (SC-005 for this crate).
@@ -515,3 +515,13 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **R7:** endoflife.date and GitHub releases replace the Node- and Rust-specific feeds.
   - **Layout:** `crates/mbr-gen` + `apps/mbr` instead of the constitution's `apps/mbr-gen`.
 - `mbr` never installs tools, never writes git config and never passes `--no-gpg-sign`. With `--git`, a commit failure leaves the files in place and prints a hint.
+- Implementation notes (mbr-toolchain, T001–T020):
+  - **T001:** minijinja is 3.x (`builtins`, `serde`, `debug`), not 2.24; 3 was current when the crates were added. `apps/mbr` has no `llms.md` (binaries are not adoptable members); `mbr-mcp-clap` and `mbr-gen` carry stub fragments until US1/US2 land.
+  - **T002:** `make feeds` and `make mbr-install` are in; the `test-integration` addition waits for `apps/mbr` (T039), so T002 stays open.
+  - **T003:** `cargo deny check` passed with the new dependencies; no `deny.toml` exception was needed.
+  - **T008/T013:** GitHub fixtures are release *lists* (`gh-sops.json`, `gh-kustomize.json`), not `releases/latest`, because kustomize's latest release is a `kyaml/` tag. `GithubReleasesFeed` reads `/releases?per_page=30` and takes the newest stable tag with the tool's prefix. The kustomize fixture's newest tag is `kustomize/v5.8.3`, not v5.7.1.
+  - **T009:** a line counts as LTS only from its `lts_from` date (`Line::is_lts(today)`): before 2026-10-28, Node 25's newest LTS is 24, not 26. Rust's endoflife.date EOL flags are ignored; Rust is judged only by minors behind stable.
+  - **T010:** a missing tool is `Detected { present: false }` (not `Ok(None)`); `detect` never errors.
+  - **T011:** the corrupt-cache `warn!` is emitted but not asserted (no subscriber capture in tests). Tests use their own `Clock` instead of the `testing` feature's `FixedClock`.
+  - **T018:** `doctor` takes `rust_max_behind` as a fifth argument. A feed failure gives `Unknown` for that tool.
+  - **T019:** `make feeds` ran against the live APIs on 2026-11-06 and the snapshot is committed.

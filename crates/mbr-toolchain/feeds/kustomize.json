@@ -1,0 +1,10 @@
+{
+  "tool": "kustomize",
+  "fetched": "2026-11-06",
+  "lines": [
+    {
+      "name": "5",
+      "latest": "5.8.3"
+    }
+  ]
+}

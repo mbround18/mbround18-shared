@@ -25,11 +25,13 @@
 - [mbr-events-outbox](crates/mbr-events-outbox/llms.md): Transactional outbox on `mbr-store-postgres`. Features: `integration`.
 - [mbr-events-testkit](crates/mbr-events-testkit/llms.md): Conformance suites and deterministic helpers for every `mbr-events` adapter. Features: `integration`.
 - [mbr-flags](crates/mbr-flags/llms.md): Runtime feature flags without a redeploy. Features: `axum`, `watch`.
+- [mbr-gen](crates/mbr-gen/llms.md): mbr-gen (in progress, spec 013).
 - [mbr-github-app](crates/mbr-github-app/llms.md): GitHub App credentials for services that act as an app rather than a user: `GitHubAppConfig` (app id, RS256 private key as `SecretBox<Vec<u8>>`, API URL, optional default installation), `AppJwt::mint` (10 min app JWT, 60 s skew), and `InstallationTokens::token(installation_id)` which exchanges the JWT for an installation access token, caches it per installation, refreshes `REFRESH_MARGIN` (5 min) before expiry and single-flights concurrent refreshes.
 - [mbr-graphql-axum](crates/mbr-graphql-axum/llms.md): async-graphql on axum with hardened defaults. Features: `axum`, `contract`, `flags`, `upload`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services: a `HealthCheck` trait every adapter implements once, a `HealthChecks` registry that classifies checks as hard (a `Down` fails readiness with 503) or soft (a `Down` only degrades), runs them concurrently with a per-check timeout and panic isolation, and renders a `Report` as text or JSON. Features: `axum`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod: `TokenCell` / `ServiceAccountToken` re-read the projected service-account token at `/var/run/secrets/kubernetes.io/serviceaccount/token` every 60 s without a restart (`bearer()` for `Authorization`), `ImpersonationLayer` adds `Impersonate-User` / `Impersonate-Group` headers to API-server requests from an `mbr-auth-core` `Identity` (`ImpersonationConfig { user_from, group_prefix, extra_groups }`) or fails closed when no identity is present, and `get_secret_key(lookup, "NAME")` loads a 32-byte key from `NAME` (hex) or `NAME_FILE` (raw or hex, mode must be 0600 or stricter).
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
+- [mbr-mcp-clap](crates/mbr-mcp-clap/llms.md): mbr-mcp-clap (in progress, spec 013).
 - [mbr-mcp-core](crates/mbr-mcp-core/llms.md): The shared bootstrap for stdio MCP servers on `rmcp` 3.x, so a server's `main.rs` is a CLI struct and one call. Features: `server`, `telemetry`.
 - [mbr-mcp-http](crates/mbr-mcp-http/llms.md): Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` app.
 - [mbr-mcp-install](crates/mbr-mcp-install/llms.md): Registers an MCP server with assistant config files. Features: `cli`.
@@ -47,6 +49,7 @@
 - [mbr-telemetry](crates/mbr-telemetry/llms.md): Tracing, OTLP export and HTTP request instrumentation for mbround18 services with hardened, environment-driven defaults. Features: `axum`, `config-clap`, `fmt`, `json`, `metrics-text`, `otlp`, `otlp-grpc`, `otlp-http`, `testing`.
 - [mbr-testkit](crates/mbr-testkit/llms.md): Deterministic fakes for the two things production code must never reach for directly: time (`Clock`: `now() -> SystemTime`, `instant() -> Instant`) and randomness (`RandomSource`: `fill_bytes`, plus `RandomSourceExt::{u64, bytes::<N>}`).
 - [mbr-testkit-http](crates/mbr-testkit-http/llms.md): HTTP test helpers for axum services, re-exporting everything in `mbr-testkit`: `oneshot(&app, req)` drives a `Router` in memory and collects the body (16 MiB cap), `send::<T>` / `send_json(&app, "POST", path, &body)` / `get_json::<T>` / `get_bytes` deserialise it, `request(method, path).json(&b)` / `.empty()` / `.bearer(token)` build requests, `spawn(app)` serves on `127.0.0.1:<random>` for real clients and shuts down gracefully, and `capture_logs()` records `tracing` events for `assert_once(Level, needle)` / `assert_absent(needle)`.
+- [mbr-toolchain](crates/mbr-toolchain/llms.md): Toolchain support policy for project generators and doctors. Features: `fetch`, `testing`.
 
 ## Packages
 - [@mbround18/api-client](packages/api-client/llms.md): GraphQL client for mbround18 React apps, built on urql over the 006 cookie session.

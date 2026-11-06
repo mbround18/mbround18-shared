@@ -1,0 +1,58 @@
+[
+  {
+    "tag_name": "kyaml/v0.21.3",
+    "name": "kyaml/v0.21.3",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-10-08T11:07:41Z"
+  },
+  {
+    "tag_name": "kustomize/v5.8.3",
+    "name": "kustomize/v5.8.3",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-10-08T11:49:11Z"
+  },
+  {
+    "tag_name": "cmd/config/v0.21.3",
+    "name": "cmd/config/v0.21.3",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-10-08T11:18:09Z"
+  },
+  {
+    "tag_name": "api/v0.21.3",
+    "name": "api/v0.21.3",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-10-08T11:27:40Z"
+  },
+  {
+    "tag_name": "kyaml/v0.21.2",
+    "name": "kyaml/v0.21.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-09-30T11:56:06Z"
+  },
+  {
+    "tag_name": "kustomize/v5.8.2",
+    "name": "kustomize/v5.8.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-09-30T13:09:38Z"
+  },
+  {
+    "tag_name": "cmd/config/v0.21.2",
+    "name": "cmd/config/v0.21.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-09-30T12:16:41Z"
+  },
+  {
+    "tag_name": "api/v0.21.2",
+    "name": "api/v0.21.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-09-30T12:36:58Z"
+  }
+]

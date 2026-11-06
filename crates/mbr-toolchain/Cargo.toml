@@ -1,0 +1,47 @@
+[package]
+name = "mbr-toolchain"
+description = "Detect installed tool versions and judge them against release support data: prefer the system toolchain, favour LTS, warn when out of support"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["toolchain", "lts", "versions", "doctor"]
+categories = ["development-tools"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+## Network adapters (`EndOfLifeFeed`, `GithubReleasesFeed`, `NetworkFeed`) over reqwest. Off by
+## default: the default build answers from the embedded snapshot and the local cache.
+fetch = ["dep:reqwest"]
+## `FixedClock` for tests.
+testing = []
+
+[dependencies]
+etcetera = { workspace = true }
+futures = { workspace = true }
+mbr-mcp-runner = { path = "../mbr-mcp-runner", version = "0.1.0" }
+reqwest = { workspace = true, optional = true, features = ["json"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true, features = ["macros", "serde"] }
+tokio = { workspace = true, features = ["process", "fs"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-mcp-runner = { path = "../mbr-mcp-runner", features = ["testing"] }
+tempfile = { workspace = true }
+tokio = { workspace = true }
+wiremock = { workspace = true }
+
+[[example]]
+name = "refresh-feeds"
+required-features = ["fetch"]
+
+[package.metadata.docs.rs]
+all-features = true

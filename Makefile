@@ -23,7 +23,7 @@ include crates/mbr-contract-kit/mk/bindings.mk
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
+.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
         web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -110,6 +110,12 @@ deny: ## Licenses, advisories, bans
 doc: ## Build rustdoc, warnings are errors
 	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features
 
+feeds: ## Refresh mbr-toolchain's embedded release snapshot from endoflife.date and GitHub (network)
+	cargo run -q -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds
+
+mbr-install: ## Install the mbr CLI from this checkout
+	cargo install --path apps/mbr --locked
+
 llms: ## Regenerate llms.txt and llms-full.txt
 	cargo run -q -p xtask -- llms
 
@@ -120,7 +126,7 @@ templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.y
 	@diff <(grep -v 'BIN=' .github/workflows/ci.yml) <(grep -v 'BIN=' templates/ci.yml) \
 		&& echo "templates-check: ok"
 
-deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage crates and mbr-kube build with no default features (mbr-kube then has no kube deps)
+deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage crates and mbr-kube build with no default features (mbr-kube then has no kube deps); mbr-toolchain has no reqwest without fetch
 	@for c in $(NON_PG_STORAGE_CRATES); do \
 		for d in sqlx tokio-postgres; do \
 			if cargo tree -e normal --all-features -p $$c -i $$d 2>/dev/null | grep -q .; then \
@@ -136,6 +142,10 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 		echo "deps-check: mbr-kube --no-default-features pulls kube" >&2; exit 1; \
 	fi
 	cargo check --locked -p mbr-kube --no-default-features
+	@# 013 FR-011: the default mbr-toolchain build is offline (no HTTP client).
+	@if cargo tree --locked -p mbr-toolchain -e normal | grep -q reqwest; then \
+		echo "deps-check: mbr-toolchain without fetch pulls reqwest" >&2; exit 1; \
+	fi
 	@echo "deps-check: ok"
 
 schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema

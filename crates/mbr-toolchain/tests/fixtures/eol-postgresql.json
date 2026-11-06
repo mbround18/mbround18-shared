@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.2.1",
+  "result": {
+    "name": "postgresql",
+    "releases": [
+      {
+        "name": "18",
+        "codename": null,
+        "label": "18",
+        "releaseDate": "2025-09-25",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": false,
+        "eolFrom": "2030-11-14",
+        "isMaintained": true,
+        "latest": {
+          "name": "18.6",
+          "date": "2026-08-11",
+          "link": "https://www.postgresql.org/docs/release/18.6/"
+        },
+        "custom": null
+      },
+      {
+        "name": "17",
+        "codename": null,
+        "label": "17",
+        "releaseDate": "2024-09-26",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": false,
+        "eolFrom": "2029-11-08",
+        "isMaintained": true,
+        "latest": {
+          "name": "17.11",
+          "date": "2026-08-10",
+          "link": "https://www.postgresql.org/docs/release/17.11/"
+        },
+        "custom": null
+      },
+      {
+        "name": "16",
+        "codename": null,
+        "label": "16",
+        "releaseDate": "2023-09-14",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": false,
+        "eolFrom": "2028-11-09",
+        "isMaintained": true,
+        "latest": {
+          "name": "16.15",
+          "date": "2026-08-10",
+          "link": "https://www.postgresql.org/docs/release/16.15/"
+        },
+        "custom": null
+      },
+      {
+        "name": "15",
+        "codename": null,
+        "label": "15",
+        "releaseDate": "2022-10-13",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": false,
+        "eolFrom": "2027-11-11",
+        "isMaintained": true,
+        "latest": {
+          "name": "15.19",
+          "date": "2026-08-10",
+          "link": "https://www.postgresql.org/docs/release/15.19/"
+        },
+        "custom": null
+      },
+      {
+        "name": "14",
+        "codename": null,
+        "label": "14",
+        "releaseDate": "2021-09-30",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": false,
+        "eolFrom": "2026-11-12",
+        "isMaintained": true,
+        "latest": {
+          "name": "14.24",
+          "date": "2026-08-10",
+          "link": "https://www.postgresql.org/docs/release/14.24/"
+        },
+        "custom": null
+      },
+      {
+        "name": "13",
+        "codename": null,
+        "label": "13",
+        "releaseDate": "2020-09-24",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": true,
+        "eolFrom": "2025-11-13",
+        "isMaintained": false,
+        "latest": {
+          "name": "13.23",
+          "date": "2025-11-10",
+          "link": "https://www.postgresql.org/docs/release/13.23/"
+        },
+        "custom": null
+      },
+      {
+        "name": "12",
+        "codename": null,
+        "label": "12",
+        "releaseDate": "2019-10-03",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": true,
+        "eolFrom": "2024-11-21",
+        "isMaintained": false,
+        "latest": {
+          "name": "12.22",
+          "date": "2024-11-18",
+          "link": "https://www.postgresql.org/docs/release/12.22/"
+        },
+        "custom": null
+      },
+      {
+        "name": "11",
+        "codename": null,
+        "label": "11",
+        "releaseDate": "2018-10-18",
+        "isLts": false,
+        "ltsFrom": null,
+        "isEol": true,
+        "eolFrom": "2023-11-09",
+        "isMaintained": false,
+        "latest": {
+          "name": "11.22",
+          "date": "2023-11-06",
+          "link": "https://www.postgresql.org/docs/release/11.22/"
+        },
+        "custom": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "mbr-mcp-clap"
+description = "Serve any clap CLI as an MCP server: one tool per subcommand, typed arguments from clap's own definitions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

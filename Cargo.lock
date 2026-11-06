@@ -3756,6 +3756,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
+name = "mbr"
+version = "0.1.0"
+
+[[package]]
 name = "mbr-auth-axum"
 version = "0.1.0"
 dependencies = [
@@ -4263,6 +4267,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-gen"
+version = "0.1.0"
+
+[[package]]
 name = "mbr-github-app"
 version = "0.1.0"
 dependencies = [
@@ -4374,6 +4382,10 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "mbr-mcp-clap"
+version = "0.1.0"
 
 [[package]]
 name = "mbr-mcp-core"
@@ -4722,6 +4734,24 @@ dependencies = [
  "tower",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "mbr-toolchain"
+version = "0.1.0"
+dependencies = [
+ "etcetera",
+ "futures",
+ "mbr-mcp-runner",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tracing",
+ "wiremock",
 ]
 
 [[package]]

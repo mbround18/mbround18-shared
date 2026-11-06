@@ -1,0 +1,14 @@
+[package]
+name = "mbr-gen"
+description = "Project generator engine: templates, ownership manifest and sync plans for mbr-based workspaces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
