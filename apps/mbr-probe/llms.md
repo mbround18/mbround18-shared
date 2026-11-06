@@ -14,11 +14,14 @@ None.
 |---|---|---|
 | `PORT` | `8080` | Port probed when `--port` and `--url` are absent |
 
+Flags: `--port`, `--host` (default `127.0.0.1`), `--url http://...` (overrides both and the path), `--timeout` (humantime, default `2s`, bounds connect + read). A redirect counts as failure. When the port was defaulted and the connection is refused, stderr adds `(is PORT set? defaulted to 8080)`.
+
 ## Wiring example
 ```rust
 // Dockerfile:
-//   COPY --from=probe /app/target/x86_64-unknown-linux-musl/probe/mbr-probe /mbr-probe
-//   HEALTHCHECK --interval=30s --timeout=3s CMD ["/mbr-probe", "live"]
+//   (templates/Dockerfile builds it in a `probe` stage for the image's architecture)
+//   COPY --from=probe /app/mbr-probe /mbr-probe
+//   HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["/mbr-probe", "live"]
 // Kubernetes:
 //   readinessProbe: {exec: {command: ["/mbr-probe", "ready"]}, periodSeconds: 10}
 fn main() {}

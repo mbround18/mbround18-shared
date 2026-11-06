@@ -42,6 +42,8 @@ test-integration: ## All #[ignore] container tests (postgres, mongo, redis, mini
 KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize || echo kubectl kustomize)
 KUBECONFORM ?= kubeconform
 PROBE_TARGET ?= x86_64-unknown-linux-musl
+# Cross-building locally: PROBE_BUILD="cargo zigbuild" (CI builds natively per architecture).
+PROBE_BUILD  ?= cargo build
 K8S_DIR ?= templates/k8s
 # Container hardening every rendered Deployment must keep (SC-006); kubeconform cannot see a missing optional field.
 K8S_HARDENING := 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'runAsNonRoot: true' 'type: RuntimeDefault' '- ALL'
@@ -78,9 +80,12 @@ kind-integration: k8s-check ## Deploy the rendered template to a kind cluster an
 	kind load docker-image mbround18/example-service:sha-0000000 --name $(KIND_CLUSTER)
 	MBR_KUBE_IT=1 KUBECONFIG=$(KIND_KUBECONFIG) cargo test -p mbr-kube --locked --features integration --test integration_kind -- --ignored
 
-probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl) and enforce the 2 MiB gate
-	cargo build -p mbr-probe --locked --profile probe --target $(PROBE_TARGET)
-	@size=$$(stat -c %s target/$(PROBE_TARGET)/probe/mbr-probe); echo "mbr-probe: $$size bytes"; test $$size -lt 2097152
+probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl); assert static linking and < 2 MiB
+	$(PROBE_BUILD) -p mbr-probe --locked --profile probe --target $(PROBE_TARGET)
+	@bin=target/$(PROBE_TARGET)/probe/mbr-probe; \
+	  file "$$bin" | grep -qE 'statically linked|static-pie linked' || { file "$$bin"; echo "mbr-probe is not statically linked"; exit 1; }; \
+	  size=$$(stat -c %s "$$bin"); echo "mbr-probe: $$size bytes, static"; \
+	  test $$size -lt 2097152 || { echo "mbr-probe exceeds 2 MiB"; exit 1; }
 
 lint: ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings

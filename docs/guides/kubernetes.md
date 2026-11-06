@@ -121,6 +121,39 @@ async fn pods() -> mbr_kube::Result<()> {
 
 See [health.md](health.md) for hard and soft checks and the route aliases.
 
+## `mbr-probe` in Dockerfiles
+
+Distroless images have no shell and no `curl`, so a Docker `HEALTHCHECK` needs its own
+binary. `apps/mbr-probe` is a static musl binary of about 650 KB with no TLS and no async
+runtime. `templates/Dockerfile` builds it in a `probe` stage for the image's architecture and
+copies it to `/mbr-probe`:
+
+```dockerfile
+COPY --from=probe /app/mbr-probe /mbr-probe
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["/mbr-probe", "live"]
+```
+
+| Command | Request | Exit |
+|---|---|---|
+| `mbr-probe live` | `GET /healthz` | `0` on 2xx |
+| `mbr-probe ready` | `GET /readyz` | `1` on any other status (redirects included), refused connection or timeout |
+| bad arguments, `https://` URL | none | `2` |
+
+- The port is `--port`, else `$PORT`, else `8080`. When none was given and the connection
+  is refused, stderr ends with `(is PORT set? defaulted to 8080)`.
+- `--timeout 2s` (the default) bounds connect and read together. `--url http://host:port/path`
+  overrides the host, port and path.
+- stdout is never written. Failures print one line to stderr, for example
+  `mbr-probe: GET http://127.0.0.1:8080/readyz -> 503 Service Unavailable`.
+
+In Kubernetes, prefer the kubelet's `httpGet` probes (the template uses them). Use
+`exec: {command: ["/mbr-probe", "ready"]}` only when the port is not reachable from the
+kubelet.
+
+To build the probe by hand, run `make probe-build`. It builds for x86_64 musl, checks that the
+binary is statically linked and fails above 2 MiB. Set `PROBE_TARGET=aarch64-unknown-linux-musl
+PROBE_BUILD="cargo zigbuild"` to cross-build; CI builds both architectures on native runners.
+
 ## Writing a controller
 
 Enable `mbr-kube` with the `controller` feature. The complete program is

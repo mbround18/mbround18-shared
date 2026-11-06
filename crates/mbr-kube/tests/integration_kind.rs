@@ -78,10 +78,12 @@ async fn template_deploys_example_service() {
     .await;
     for doc in &docs {
         if doc["kind"] == "Secret" {
-            // The example env file has empty values; the service runs without any of them.
+            // The example env file has empty values. With no NATS in the cluster the service
+            // needs the in-memory bus fallback, or it exits at startup.
             let empty = json!({
                 "apiVersion": "v1", "kind": "Secret",
-                "metadata": doc["metadata"].clone(), "type": "Opaque", "data": {}
+                "metadata": doc["metadata"].clone(), "type": "Opaque",
+                "data": {"NATS_ALLOW_INLINE_FALLBACK": "dHJ1ZQ=="}
             });
             apply(&client, &empty).await;
         } else {

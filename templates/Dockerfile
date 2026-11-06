@@ -23,10 +23,25 @@ COPY . .
 RUN cargo build --release --locked -p ${BIN} \
     && cp target/release/${BIN} /app/service
 
+# --- mbr-probe: static musl healthcheck for the shell-less runtime ----------------------
+# Built for the stage's own architecture (`uname -m` matches the musl target triple).
+FROM chef AS probe
+RUN rustup target add "$(uname -m)-unknown-linux-musl"
+COPY --from=planner /app/recipe.json recipe.json
+RUN mkdir -p crates apps && touch crates/.gitkeep apps/.gitkeep
+RUN cargo chef cook --profile probe --locked --target "$(uname -m)-unknown-linux-musl" \
+        --recipe-path recipe.json -p mbr-probe
+COPY . .
+RUN T="$(uname -m)-unknown-linux-musl" \
+    && cargo build --profile probe --locked --target "$T" -p mbr-probe \
+    && cp "target/$T/probe/mbr-probe" /app/mbr-probe
+
 # --- runtime: no shell, no package manager, non-root ------------------------------------
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 COPY --from=builder /app/service /usr/local/bin/app
+COPY --from=probe /app/mbr-probe /mbr-probe
 USER 65532:65532
 ENV PORT=8080
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["/mbr-probe", "live"]
 ENTRYPOINT ["/usr/local/bin/app"]

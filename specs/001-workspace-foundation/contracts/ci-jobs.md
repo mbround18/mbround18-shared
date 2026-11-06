@@ -12,6 +12,7 @@
 | `deny` | checkout, cargo-deny-action |
 | `llms` | checkout, toolchain, rust-cache, `make llms-check` |
 | `k8s-check` | checkout, kubeconform (version + sha256 pinned), `make k8s-check`, then the same check on a copy without `readOnlyRootFilesystem` must fail (009 SC-006) |
+| `probe` | matrix over native runners (`ubuntu-latest` x86_64, `ubuntu-24.04-arm` aarch64): `rustup target add <musl>`, `make probe-build PROBE_TARGET=<musl>` (static-link check + size < 2 MiB) (009 T039) |
 | `web` | checkout, pnpm/action-setup, setup-node (cache pnpm), `make web-install web-check` |
 | `docker` | checkout, setup-buildx, build-push-action `push: false`, `build-args: BIN=example-service` |
 

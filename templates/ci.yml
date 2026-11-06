@@ -115,6 +115,24 @@ jobs:
           sed -i '/readOnlyRootFilesystem/d' "$RUNNER_TEMP/k8s-neg/deployment.yaml"
           if make k8s-check K8S_DIR="$RUNNER_TEMP/k8s-neg"; then echo "k8s-check accepted a template without readOnlyRootFilesystem"; exit 1; fi
 
+  probe:
+    name: mbr-probe static build (${{ matrix.target }})
+    # Native runners per architecture: no cross toolchain to pin.
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; reads rust-toolchain.toml
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with: { key: "${{ matrix.target }}" }
+      - run: make probe-build PROBE_TARGET=${{ matrix.target }}
+
   web:
     name: web
     runs-on: ubuntu-latest
