@@ -36,6 +36,7 @@ tracing = { workspace = true }
 lru = { workspace = true, optional = true }
 
 [dev-dependencies]
+futures-util = { version = "0.3", default-features = false }
 insta = { workspace = true }
 mbr-testkit-http = { path = "../mbr-testkit-http" }
 serde_json = { workspace = true }

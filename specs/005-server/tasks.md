@@ -47,22 +47,22 @@
 **Goal**: `Hardening::default()/from_env()/apply()` producing the frozen layer order with body limit, overload, timeout, metrics, trace, security headers, compression, request id, CORS, origin gate, opt-in rate limit.
 **Independent test**: `cargo test -p mbr-server-layers`.
 
-- [ ] T019 [US2] Write failing test `crates/mbr-server-layers/tests/hardening_default.rs` covering every row of the responses table in `contracts/hardening-layers.md` via `mbr_testkit_http::oneshot`
-- [ ] T020 [P] [US2] Write failing test `crates/mbr-server-layers/tests/ordering.rs` (probe handler asserts extension/header state; early-exit responses carry exactly the headers of the layers outside them; double `apply` does not duplicate `x-request-id`)
-- [ ] T021 [P] [US2] Write failing test `crates/mbr-server-layers/tests/request_id.rs` (`FakeRandom::from_seed(7)` → fixed id; inbound `x-request-id` not echoed; `RequestId` in handler and in `ApiError` body)
-- [ ] T022 [P] [US2] Write failing test `crates/mbr-server-layers/tests/cors_origin.rs` (env parsing incl. `*` and malformed rejection; preflight headers; origin gate table incl. `exempt_paths`, `require_json=false`)
-- [ ] T023 [P] [US2] Write failing test `crates/mbr-server-layers/tests/headers.rs` (default header set; handler CSP not overwritten; `HSTS=true`; `Csp::strict().script_src(..)` exact rendering via `insta`)
-- [ ] T024 [P] [US2] Write failing tests `crates/mbr-server-layers/tests/overload.rs` and `tests/body_limit.rs` (503 `Retry-After: 2`; 408 default / 504 via env with paused clock; Content-Length 413 without body read; chunked 413; `BODY_LIMIT_BYTES=0`)
-- [ ] T025 [P] [US2] Write failing test `crates/mbr-server-layers/tests/rate_limit.rs` (`FakeClock`: burst 3 → 429 `Retry-After: 1` → advance → 200; LRU eviction; `IpKey`/`HeaderKey`)
-- [ ] T026 [US2] Implement `crates/mbr-server-layers/src/body_limit.rs` (`BodyLimitLayer`: Content-Length precheck → 413 `ApiError`, else `Limited`; `DefaultBodyLimit::disable()` applied in `apply`)
-- [ ] T027 [P] [US2] Implement `crates/mbr-server-layers/src/overload.rs` (`HandleErrorLayer` error mapper: `Overloaded` → 503 + `Retry-After: 2`, `Elapsed` → configured status, other → 500; `warn!` line per contract) and `timeout_status` validation
-- [ ] T028 [P] [US2] Implement `crates/mbr-server-layers/src/request_id.rs` (`RequestIdLayer<R: RandomSource>`: 16 bytes → 32 hex, strip inbound, insert `mbr_errors::RequestId` idempotently, response header + response extension)
-- [ ] T029 [P] [US2] Implement `crates/mbr-server-layers/src/headers.rs` (`SecurityHeaders`, `Csp` builder, `SecurityHeadersLayer` if-not-present; `CSP` env override validated as `HeaderValue`)
-- [ ] T030 [P] [US2] Implement `crates/mbr-server-layers/src/cors.rs` (`Origin` FromStr, `CorsConfig::from_lookup` with `CORS_ALLOWED_ORIGINS`/`FRONTEND_URL`, wildcard rejection, `layer()` with the exact header set) and `src/origin.rs` (`OriginPolicy`, `OriginContext`, `Decision`, `SameOriginForMutations`, `OriginGateLayer`)
-- [ ] T031 [P] [US2] Implement `crates/mbr-server-layers/src/compression.rs` (thin wrapper over `CompressionLayer` with gzip+br, `SizeAbove(1024)`, `NotForContentType` image/video/encoded) and `src/metrics.rs` (`RequestMetricsLayer` with bounded `method`×`status_class` families, probe/metrics path skip)
-- [ ] T032 [P] [US2] Implement `crates/mbr-server-layers/src/rate_limit.rs` (feature `rate-limit`: `TokenBucket::try_take`, `RateLimitLayer<K, C>`, `IpKey`, `HeaderKey`, `lru` bounded map, 429 + `Retry-After`)
-- [ ] T033 [US2] Implement `crates/mbr-server-layers/src/hardening.rs` (`Hardening` struct, defaults, `from_lookup` env table, builders, `apply` assembling the frozen order with `ServiceBuilder`; `trace_layer` from `mbr_telemetry`); export everything from `lib.rs`
-- [ ] T034 [US2] Make T019-T025 pass; `cargo test -p mbr-server-layers --all-features` and `--no-default-features`; clippy clean
+- [x] T019 [US2] Write failing test `crates/mbr-server-layers/tests/hardening_default.rs` covering every row of the responses table in `contracts/hardening-layers.md` via `mbr_testkit_http::oneshot`
+- [x] T020 [P] [US2] Write failing test `crates/mbr-server-layers/tests/ordering.rs` (probe handler asserts extension/header state; early-exit responses carry exactly the headers of the layers outside them; double `apply` does not duplicate `x-request-id`)
+- [x] T021 [P] [US2] Write failing test `crates/mbr-server-layers/tests/request_id.rs` (`FakeRandom::from_seed(7)` → fixed id; inbound `x-request-id` not echoed; `RequestId` in handler and in `ApiError` body)
+- [x] T022 [P] [US2] Write failing test `crates/mbr-server-layers/tests/cors_origin.rs` (env parsing incl. `*` and malformed rejection; preflight headers; origin gate table incl. `exempt_paths`, `require_json=false`)
+- [x] T023 [P] [US2] Write failing test `crates/mbr-server-layers/tests/headers.rs` (default header set; handler CSP not overwritten; `HSTS=true`; `Csp::strict().script_src(..)` exact rendering via `insta`)
+- [x] T024 [P] [US2] Write failing tests `crates/mbr-server-layers/tests/overload.rs` and `tests/body_limit.rs` (503 `Retry-After: 2`; 408 default / 504 via env with paused clock; Content-Length 413 without body read; chunked 413; `BODY_LIMIT_BYTES=0`)
+- [x] T025 [P] [US2] Write failing test `crates/mbr-server-layers/tests/rate_limit.rs` (`FakeClock`: burst 3 → 429 `Retry-After: 1` → advance → 200; LRU eviction; `IpKey`/`HeaderKey`)
+- [x] T026 [US2] Implement `crates/mbr-server-layers/src/body_limit.rs` (`BodyLimitLayer`: Content-Length precheck → 413 `ApiError`, else `Limited`; `DefaultBodyLimit::disable()` applied in `apply`)
+- [x] T027 [P] [US2] Implement `crates/mbr-server-layers/src/overload.rs` (`HandleErrorLayer` error mapper: `Overloaded` → 503 + `Retry-After: 2`, `Elapsed` → configured status, other → 500; `warn!` line per contract) and `timeout_status` validation
+- [x] T028 [P] [US2] Implement `crates/mbr-server-layers/src/request_id.rs` (`RequestIdLayer<R: RandomSource>`: 16 bytes → 32 hex, strip inbound, insert `mbr_errors::RequestId` idempotently, response header + response extension)
+- [x] T029 [P] [US2] Implement `crates/mbr-server-layers/src/headers.rs` (`SecurityHeaders`, `Csp` builder, `SecurityHeadersLayer` if-not-present; `CSP` env override validated as `HeaderValue`)
+- [x] T030 [P] [US2] Implement `crates/mbr-server-layers/src/cors.rs` (`Origin` FromStr, `CorsConfig::from_lookup` with `CORS_ALLOWED_ORIGINS`/`FRONTEND_URL`, wildcard rejection, `layer()` with the exact header set) and `src/origin.rs` (`OriginPolicy`, `OriginContext`, `Decision`, `SameOriginForMutations`, `OriginGateLayer`)
+- [x] T031 [P] [US2] Implement `crates/mbr-server-layers/src/compression.rs` (thin wrapper over `CompressionLayer` with gzip+br, `SizeAbove(1024)`, `NotForContentType` image/video/encoded) and `src/metrics.rs` (`RequestMetricsLayer` with bounded `method`×`status_class` families, probe/metrics path skip)
+- [x] T032 [P] [US2] Implement `crates/mbr-server-layers/src/rate_limit.rs` (feature `rate-limit`: `TokenBucket::try_take`, `RateLimitLayer<K, C>`, `IpKey`, `HeaderKey`, `lru` bounded map, 429 + `Retry-After`)
+- [x] T033 [US2] Implement `crates/mbr-server-layers/src/hardening.rs` (`Hardening` struct, defaults, `from_lookup` env table, builders, `apply` assembling the frozen order with `ServiceBuilder`; `trace_layer` from `mbr_telemetry`); export everything from `lib.rs`
+- [x] T034 [US2] Make T019-T025 pass; `cargo test -p mbr-server-layers --all-features` and `--no-default-features`; clippy clean
 
 **Checkpoint**: US2 complete — `Hardening::from_env()?.apply(router)` works standalone (no `mbr-server` dependency).
 

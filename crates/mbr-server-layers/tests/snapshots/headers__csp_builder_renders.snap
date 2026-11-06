@@ -1,0 +1,5 @@
+---
+source: crates/mbr-server-layers/tests/headers.rs
+expression: csp.to_string()
+---
+default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://cdn.example; connect-src 'self' https://api.example
