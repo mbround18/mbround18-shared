@@ -17,6 +17,7 @@ mem = []
 
 [dependencies]
 base64 = { workspace = true }
+http = { workspace = true }
 mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
 secrecy = { workspace = true }
