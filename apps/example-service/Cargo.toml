@@ -18,6 +18,8 @@ mbr-auth-jwt = { path = "../../crates/mbr-auth-jwt" }
 mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
 mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
 mbr-blob-fs = { path = "../../crates/mbr-blob-fs" }
+# PodEnv only: no Kubernetes client crates.
+mbr-kube = { path = "../../crates/mbr-kube", default-features = false }
 mbr-seal = { path = "../../crates/mbr-seal" }
 mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
 mbr-errors = { path = "../../crates/mbr-errors", features = ["axum"] }

@@ -186,6 +186,13 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         addr = %settings.listen.addr,
         "configuration loaded"
     );
+    // Downward API identity from templates/k8s; absent when run outside a pod (not an error).
+    match mbr_kube::PodEnv::from_env() {
+        Ok(pod) => {
+            tracing::info!(pod = %pod.pod_name, namespace = %pod.pod_namespace, node = ?pod.node_name, "running in a pod");
+        }
+        Err(e) => tracing::debug!(error = %e, "no pod identity"),
+    }
 
     // Routes: API, then hardening layers around everything, then the SPA as the fallback.
     let readiness = events::readiness();

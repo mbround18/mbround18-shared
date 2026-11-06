@@ -93,6 +93,28 @@ jobs:
       - run: make llms-check
       - run: make templates-check
 
+  k8s-check:
+    name: Kubernetes template renders and validates
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - name: Install kubeconform (pinned, checksum-verified)
+        run: |
+          curl -fsSLo kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum -c -
+          tar -xzf kubeconform.tar.gz kubeconform && sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+      # kustomize: the runner's kubectl has it built in (Makefile falls back to `kubectl kustomize`).
+      - run: make k8s-check
+      - name: Hardening is enforced (SC-006)
+        run: |
+          mkdir -p "$RUNNER_TEMP/k8s-neg" && cp -rT templates/k8s "$RUNNER_TEMP/k8s-neg"
+          sed -i '/readOnlyRootFilesystem/d' "$RUNNER_TEMP/k8s-neg/deployment.yaml"
+          if make k8s-check K8S_DIR="$RUNNER_TEMP/k8s-neg"; then echo "k8s-check accepted a template without readOnlyRootFilesystem"; exit 1; fi
+
   web:
     name: web
     runs-on: ubuntu-latest

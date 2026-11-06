@@ -16,7 +16,7 @@ NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cach
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
-        web-install web-check docker templates-check deps-check k8s-check probe-build
+        web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -42,21 +42,41 @@ test-integration: ## All #[ignore] container tests (postgres, mongo, redis, mini
 KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize || echo kubectl kustomize)
 KUBECONFORM ?= kubeconform
 PROBE_TARGET ?= x86_64-unknown-linux-musl
+K8S_DIR ?= templates/k8s
+# Container hardening every rendered Deployment must keep (SC-006); kubeconform cannot see a missing optional field.
+K8S_HARDENING := 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'runAsNonRoot: true' 'type: RuntimeDefault' '- ALL'
 
-# Renders into target/k8s-check, overwritten in place on every run and kept for inspection.
-k8s-check: ## Render templates/k8s with example values and validate (kubeconform; skipped locally if absent)
-	@test -d templates/k8s || { echo "templates/k8s not found"; exit 1; }
-	@mkdir -p target/k8s-check && cp -rT templates/k8s target/k8s-check
+# Renders K8S_DIR into target/k8s-check, overwritten in place on every run and kept for inspection.
+k8s-check: ## Render templates/k8s with example values, check hardening, validate schemas (kubeconform; skipped locally if absent)
+	@test -d $(K8S_DIR) || { echo "$(K8S_DIR) not found"; exit 1; }
+	@mkdir -p target/k8s-check && cp -rT $(K8S_DIR) target/k8s-check
 	@cp target/k8s-check/secrets/__APP__.sops.env.example target/k8s-check/secrets/example-service.sops.env
 	@find target/k8s-check -type f -name '*.yaml' -exec sed -i 's/__APP__/example-service/g; s/__NAMESPACE__/example/g; s#__IMAGE__#mbround18/example-service#g; s/__IMAGE_TAG__/sha-0000000/g; s/__HOST__/example.boop.ninja/g' {} +
 	@$(KUSTOMIZE) target/k8s-check > target/k8s-check.rendered.yaml
 	@if grep -nE '__[A-Z_]+__' target/k8s-check.rendered.yaml; then echo "placeholder survived rendering"; exit 1; fi
+	@for want in $(K8S_HARDENING); do \
+	  grep -qF -- "$$want" target/k8s-check.rendered.yaml || { echo "hardening missing from rendered manifests: $$want"; exit 1; }; \
+	done
 	@if command -v $(KUBECONFORM) >/dev/null 2>&1; then \
 	  $(KUBECONFORM) -strict -summary -kubernetes-version 1.33.0 -schema-location default \
 	    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
 	    target/k8s-check.rendered.yaml; \
 	elif [ -n "$$CI" ]; then echo "kubeconform is required in CI"; exit 1; \
 	else echo "note: kubeconform not installed; schema validation skipped (CI runs it)"; fi
+
+KIND_CLUSTER ?= mbr-shared-it
+KIND_NODE    ?= kindest/node:v1.33.1
+GATEWAY_API  ?= https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.3.0/standard-install.yaml
+KIND_KUBECONFIG := target/kind-kubeconfig
+
+# Throwaway kind cluster; kept between runs (delete with `kind delete cluster --name $(KIND_CLUSTER)`).
+kind-integration: k8s-check ## Deploy the rendered template to a kind cluster and wait for Ready (needs kind + Docker)
+	@kind get clusters 2>/dev/null | grep -qx $(KIND_CLUSTER) || kind create cluster --name $(KIND_CLUSTER) --image $(KIND_NODE) --wait 120s
+	@kind get kubeconfig --name $(KIND_CLUSTER) > $(KIND_KUBECONFIG)
+	KUBECONFIG=$(KIND_KUBECONFIG) kubectl apply --server-side -f $(GATEWAY_API)
+	$(MAKE) --no-print-directory docker IMAGE=mbround18/example-service:sha-0000000
+	kind load docker-image mbround18/example-service:sha-0000000 --name $(KIND_CLUSTER)
+	MBR_KUBE_IT=1 KUBECONFIG=$(KIND_KUBECONFIG) cargo test -p mbr-kube --locked --features integration --test integration_kind -- --ignored
 
 probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl) and enforce the 2 MiB gate
 	cargo build -p mbr-probe --locked --profile probe --target $(PROBE_TARGET)

@@ -2145,6 +2145,7 @@ dependencies = [
  "mbr-events-nats",
  "mbr-events-outbox",
  "mbr-health",
+ "mbr-kube",
  "mbr-seal",
  "mbr-server",
  "mbr-server-layers",

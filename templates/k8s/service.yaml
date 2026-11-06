@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: __APP__
+  namespace: __NAMESPACE__
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: __HOST__
+spec:
+  selector:
+    app: __APP__
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

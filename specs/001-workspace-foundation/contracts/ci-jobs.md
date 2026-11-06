@@ -11,6 +11,7 @@
 | `integration-events` | checkout, toolchain, rust-cache, `make integration-events` (NATS + Postgres containers, Docker) |
 | `deny` | checkout, cargo-deny-action |
 | `llms` | checkout, toolchain, rust-cache, `make llms-check` |
+| `k8s-check` | checkout, kubeconform (version + sha256 pinned), `make k8s-check`, then the same check on a copy without `readOnlyRootFilesystem` must fail (009 SC-006) |
 | `web` | checkout, pnpm/action-setup, setup-node (cache pnpm), `make web-install web-check` |
 | `docker` | checkout, setup-buildx, build-push-action `push: false`, `build-args: BIN=example-service` |
 
