@@ -109,12 +109,12 @@ Cargo workspace: library in `crates/mbr-kube/`, binary in `apps/mbr-probe/`, man
 
 ### Tests for User Story 3
 
-- [ ] T032 [US3] Extend `crates/mbr-kube/tests/client.rs` with failing tests: `KubeClient::builder().context("b").lookup(map{KUBECONFIG: fixture}).finish()` yields a client whose `default_namespace()` matches context `b`; `LazyClient` counts one init across two `get()` (init fn injected via `LazyClient::with_init` test hook or `KUBECONFIG` pointing to the fixture); init error on first call → second call retries and succeeds
+- [x] T032 [US3] Extend `crates/mbr-kube/tests/client.rs` with failing tests: `KubeClient::builder().context("b").lookup(map{KUBECONFIG: fixture}).finish()` yields a client whose `default_namespace()` matches context `b`; `LazyClient` counts one init across two `get()` (init fn injected via `LazyClient::with_init` test hook or `KUBECONFIG` pointing to the fixture); init error on first call → second call retries and succeeds
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Implement `LazyClient` (`tokio::sync::OnceCell`, `get`, `Default`) and `KubeClient::builder()` with `context`, `namespace`, `lookup`, `finish` in `crates/mbr-kube/src/client.rs`; T032 passes
-- [ ] T034 [US3] Write the "Downward-API env and client bootstrap" section of `docs/guides/kubernetes.md` and the env table in `crates/mbr-kube/README.md` from `contracts/client-config.md`
+- [x] T033 [US3] Implement `LazyClient` (`tokio::sync::OnceCell`, `get`, `Default`) and `KubeClient::builder()` with `context`, `namespace`, `lookup`, `finish` in `crates/mbr-kube/src/client.rs`; T032 passes
+- [x] T034 [US3] Write the "Downward-API env and client bootstrap" section of `docs/guides/kubernetes.md` and the env table in `crates/mbr-kube/README.md` from `contracts/client-config.md`
 
 **Checkpoint**: US3 complete.
 
@@ -304,3 +304,4 @@ Gate each task on `cargo test -p mbr-kube --features <touched features>` or `car
 - **T024/T027:** `ensure` and `remove` merge-patch the full finalizer list together with the observed `resourceVersion`, so a concurrent writer gets 409 rather than having its finalizer silently dropped. `FinalizerError` adds `Invalid` for kube's `UnnamedObject` and `InvalidFinalizer`.
 - **T029:** the example reconciles labelled ConfigMaps under the `controller` feature. The `crd` subcommand is added in T053, once `CrdArgs` exists. CI lints it through `make lint` (`--all-targets --all-features`).
 - **T030:** the CR lifecycle uses a ConfigMap, because CRDs arrive with T053. `readiness_flips_after_sync` asserts the `Readiness` flag directly rather than going through `/readyz`; the HTTP mapping is 003's and is already tested there. `sigterm_completes_controller_stream` runs offline in its own test binary, `tests/sigterm.rs`: it sends SIGTERM to the test process against the mock API server. It does not spawn the example against kind. The two kind tests compile in CI but have not yet run against a cluster; that happens at the batch-end `make kind-integration`. `integration = ["controller"]`.
+- **T032/T033:** with neither `.context()` nor `.lookup()`, `finish()` is `client()` (`Config::infer`, which in kube 5 tries the kubeconfig before in-cluster, the reverse of the contract's wording). With either, only the kubeconfig is read, and `KUBECONFIG` (a path list, merged) or `$HOME/.kube/config` comes from the lookup, so tests never touch the process env. `LazyClient` adds `with_init(f)` as the test seam, plus `is_initialized()`; `new()` stays `const`.

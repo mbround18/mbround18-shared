@@ -66,6 +66,43 @@ when it isn't installed.
 `mbr_kube::PodEnv::from_env()` reads them and returns `MissingEnv` outside a pod, so
 treat a missing identity as normal, not as an error.
 
+## Downward-API env and client bootstrap
+
+| Variable | Set by | Read by | Meaning |
+|---|---|---|---|
+| `KUBERNETES_SERVICE_HOST` | kubelet | `is_in_cluster()`, `client()` | With the service-account token present, selects in-cluster config |
+| `KUBERNETES_SERVICE_PORT` | kubelet | `client()` | Companion to the host |
+| `KUBECONFIG` | you, locally | `client()`, `KubeClient::builder()` | Path list of kubeconfig files; default `~/.kube/config` |
+| `POD_NAME` | template (`fieldRef`) | `PodEnv::from_env()` | Required; empty counts as missing |
+| `POD_NAMESPACE` | template (`fieldRef`) | `PodEnv::from_env()` | Required |
+| `NODE_NAME` | template (`fieldRef`) | `PodEnv::from_env()` | Optional |
+
+Pick the smallest bootstrap that fits:
+
+- `mbr_kube::client().await?` infers config the way `kubectl` does. It does no network
+  I/O, so a kubeconfig pointing at an unreachable cluster succeeds here and the first request
+  fails with `Error::Kube`. Gate readiness on a real request or a synced watcher, not on this call.
+- `KubeClient::builder().context("prod").namespace("team-a").finish().await?` pins a
+  kubeconfig context for CLIs and local tools. With a context or a `.lookup(..)`, only the
+  kubeconfig is read (no in-cluster fallback); `KUBECONFIG`, or else `HOME`, comes from the
+  lookup, so tests pass a `HashMap` pointing at a fixture.
+- `LazyClient` builds on first `get().await` and shares the result. It works in a `static`
+  (`LazyClient::new()` is `const`). A failed init is not cached, so a service that starts
+  before its kubeconfig or token is mounted recovers on the next call. Use
+  `LazyClient::with_init(|| KubeClient::builder().context("dev").finish())` for a custom
+  bootstrap.
+
+```rust
+static KUBE: mbr_kube::LazyClient = mbr_kube::LazyClient::new();
+
+async fn pods() -> mbr_kube::Result<()> {
+    let client = KUBE.get().await?.clone();
+    let pod = mbr_kube::PodEnv::from_env().ok();
+    tracing::info!(pod = ?pod.map(|p| p.pod_name), ns = client.default_namespace(), "kube ready");
+    Ok(())
+}
+```
+
 ## Probe contract
 
 | Probe | Path | Meaning | Template settings |

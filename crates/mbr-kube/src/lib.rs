@@ -31,7 +31,9 @@ pub use podenv::PodEnv;
 #[cfg(feature = "client")]
 mod client;
 #[cfg(feature = "client")]
-pub use client::{client, is_in_cluster, is_in_cluster_with};
+pub use client::{
+    KubeClient, KubeClientBuilder, LazyClient, client, is_in_cluster, is_in_cluster_with,
+};
 
 #[cfg(feature = "controller")]
 pub mod controller;

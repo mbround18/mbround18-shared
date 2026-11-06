@@ -1174,7 +1174,7 @@ Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `ku
 - Do not call the API server from a readiness probe; readiness should come from watch state, not live requests.
 
 ### Features
-- `client` (default): `client()`, `is_in_cluster()`, `is_in_cluster_with()`, and the `Error::Kube` variant. Without it the crate is `PodEnv` plus `Error`.
+- `client` (default): `client()`, `is_in_cluster()`, `is_in_cluster_with()`, `KubeClient::builder()` (`.context()`, `.namespace()`, `.lookup()`, `.finish()`), `LazyClient` (const `new()`, `with_init(f)`, `get()`; a failed init is retried), and the `Error::Kube` variant. Without it the crate is `PodEnv` plus `Error`.
 - `controller`: `watch::reflect_into` (a reflector that sets a 003 `Readiness` flag after its first full list), `controller::run_controller` / `ControllerRun` (reconcile span, one `warn` per failure, graceful shutdown on SIGTERM), `default_error_policy`, and `finalizer::{ensure, remove, reconcile_with}`.
 - `crd`: CRD YAML output and a `--print-crds` clap group (in progress).
 - `flux`: typed `Kustomization` / `HelmRelease` views (in progress).
@@ -1187,7 +1187,7 @@ Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `ku
 | Variable | Default | Meaning |
 |---|---|---|
 | `KUBERNETES_SERVICE_HOST` | set by the kubelet | With the SA token, makes `is_in_cluster()` true |
-| `KUBECONFIG` | `~/.kube/config` | Out-of-cluster config for `client()` |
+| `KUBECONFIG` | `~/.kube/config` | Out-of-cluster config for `client()` and `KubeClient::builder()` (the builder reads it, and `HOME`, through its `Lookup`) |
 | `POD_NAME` | required by `PodEnv` | Downward API `metadata.name`; empty counts as missing |
 | `POD_NAMESPACE` | required by `PodEnv` | Downward API `metadata.namespace` |
 | `NODE_NAME` | unset | Downward API `spec.nodeName`; `None` when unset |
