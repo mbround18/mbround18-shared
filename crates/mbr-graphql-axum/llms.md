@@ -1,5 +1,5 @@
 ## Purpose
-async-graphql on axum with hardened defaults. `GraphqlApp::builder(schema)` mounts `POST`/`GET <path>` (batch requests, executed on a spawned task), WebSocket subscriptions (`graphql-transport-ws` and `graphql-ws`, with a `connection_init` hook; a rejection closes with `4403`), optional `GraphiQL`, and `<path>/schema-hash`. Depth and complexity limits are always on. Introspection is off in release builds. Every error carries an upper-case `extensions.code`; unclassified errors become `"internal error"` / `INTERNAL` and are logged once. `RequestContext` copies request data (request id, principal, flags) into each operation. Feature `contract` adds the canonical SDL, drift assertions and a build-time hash with no axum dependency, so it compiles to wasm.
+async-graphql on axum with hardened defaults. `GraphqlApp::builder(schema)` mounts `POST`/`GET <path>` (batch requests, executed on a spawned task; `POST` takes only `application/json` or `application/*+json`, else 415), WebSocket subscriptions (`graphql-transport-ws` and `graphql-ws`, with a `connection_init` hook; a rejection closes with `4403`), optional `GraphiQL`, and `<path>/schema-hash`. Depth and complexity limits are always on. Introspection is off in release builds. Every error carries an upper-case `extensions.code`; unclassified errors become `"internal error"` / `INTERNAL` and are logged once. `RequestContext` copies request data (request id, principal, flags) into each operation. Feature `contract` adds the canonical SDL, drift assertions and a build-time hash with no axum dependency, so it compiles to wasm.
 
 ## When not to use
 - Do not use for REST endpoints; mount those on the same `Router` with plain axum.
@@ -9,7 +9,7 @@ async-graphql on axum with hardened defaults. `GraphqlApp::builder(schema)` moun
 
 ## Features
 - `axum` (default): `GraphqlApp`, `GraphqlAppBuilder` (`.limits()`, `.introspection()`, `.playground()`, `.path()`, `.request_context()`, `.on_connection_init()`, `.schema_hash()`, `.lookup()`, `.finish()`), `GraphqlLimits`, `RequestContext` / `DefaultContext` / `RequestCache`, `ConnectionInitHook` / `AcceptAll` / `ConnectionInitError`, `export::{ExportSchemaArgs, run_export, run_export_to}`, `X_CONTRACT_HASH`.
-- `upload` (implies `axum`): multipart uploads via `.upload(MultipartOptions)`.
+- `upload` (implies `axum`): multipart uploads via `.upload(MultipartOptions)`. Requests must carry `apollo-require-preflight` or `x-requested-with` (CSRF), else 400.
 - `flags` (implies `axum`): `.flags(Arc<FlagStore<F>>)` puts one `FlagsSnapshot<F>` in each operation's data (the request's own snapshot when `FlagsLayer` already set one).
 - `contract`: `contract::{CanonicalSdl, assert_sdl_matches, bless_or_assert, bless_or_assert_with, ContractError}` and `build::{sdl_hash, sdl_hash_to}` for `build.rs` (`CONTRACT_SDL_HASH`).
 

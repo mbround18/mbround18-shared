@@ -12,6 +12,9 @@ mbr-graphql-axum = { git = "https://github.com/mbround18/mbround18-shared", tag 
 
 - `GraphqlApp::builder(schema)...finish()?.router()`: `POST`/`GET`, WebSocket subscriptions
   with a `connection_init` hook, optional `GraphiQL`.
+- `POST` accepts only `application/json` (or `application/*+json`) bodies; anything else is
+  415, so a cross-site `text/plain` form post never runs. Multipart uploads also need an
+  `apollo-require-preflight` or `x-requested-with` header (else 400).
 - Depth and complexity limits (`GRAPHQL_MAX_DEPTH`, `GRAPHQL_MAX_COMPLEXITY`) that cannot be
   switched off. Introspection is off in release builds unless `GRAPHQL_INTROSPECTION=true`.
 - Errors always carry an upper-case `extensions.code`; anything unclassified is masked as

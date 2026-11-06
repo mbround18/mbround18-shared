@@ -32,7 +32,10 @@ where
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
-    let batch = match parse(shared.upload, content_type.as_deref(), &body).await {
+    let preflighted = PREFLIGHT_HEADERS
+        .iter()
+        .any(|h| parts.headers.contains_key(*h));
+    let batch = match parse(shared.upload, content_type.as_deref(), preflighted, &body).await {
         Ok(batch) => batch,
         Err(reject) => return reject.into_response(),
     };
@@ -79,8 +82,13 @@ where
     GraphQLResponse(batch).into_response()
 }
 
+/// Headers a browser cannot add cross-site without a CORS preflight. Multipart uploads must
+/// carry one, because `multipart/form-data` is a CORS "simple" content type.
+const PREFLIGHT_HEADERS: [&str; 2] = ["apollo-require-preflight", "x-requested-with"];
+
 enum Reject {
     Unsupported,
+    NotPreflighted,
     Parse(async_graphql::ParseRequestError),
 }
 
@@ -88,30 +96,45 @@ impl IntoResponse for Reject {
     fn into_response(self) -> HttpResponse {
         match self {
             Self::Unsupported => StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response(),
+            Self::NotPreflighted => (
+                StatusCode::BAD_REQUEST,
+                "multipart requests need an `apollo-require-preflight` or `x-requested-with` header",
+            )
+                .into_response(),
             Self::Parse(e) => GraphQLRejection(e).into_response(),
         }
     }
 }
 
+/// Only JSON bodies (and, with uploads on, preflighted multipart) are parsed. Anything else is
+/// 415, so a cross-site `text/plain` form post never reaches a resolver.
 async fn parse(
     upload: Option<async_graphql::http::MultipartOptions>,
     content_type: Option<&str>,
+    preflighted: bool,
     body: &[u8],
 ) -> Result<BatchRequest, Reject> {
-    let multipart = content_type.is_some_and(|ct| {
-        ct.trim_start()
-            .to_ascii_lowercase()
-            .starts_with("multipart/")
-    });
-    let parsed = if multipart {
-        match upload {
+    let essence = content_type
+        .and_then(|ct| ct.split(';').next())
+        .map(|m| m.trim().to_ascii_lowercase());
+    let parsed = match essence.as_deref() {
+        Some(m) if m.starts_with("multipart/") => match upload {
+            Some(_) if !preflighted => return Err(Reject::NotPreflighted),
             Some(opts) => async_graphql::http::receive_batch_body(content_type, body, opts).await,
             None => return Err(Reject::Unsupported),
-        }
-    } else {
-        async_graphql::http::receive_batch_json(body).await
+        },
+        Some(m) if is_json(m) => async_graphql::http::receive_batch_json(body).await,
+        _ => return Err(Reject::Unsupported),
     };
     parsed.map_err(Reject::Parse)
+}
+
+/// `application/json` or any `application/*+json` (e.g. `application/graphql-response+json`).
+fn is_json(media_type: &str) -> bool {
+    media_type == "application/json"
+        || media_type
+            .strip_prefix("application/")
+            .is_some_and(|sub| sub.ends_with("+json"))
 }
 
 fn body_is_array(body: &[u8]) -> bool {

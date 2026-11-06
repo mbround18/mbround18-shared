@@ -89,3 +89,7 @@ all-features = true
 
 [lints]
 workspace = true
+
+[[test]]
+name = "upload_csrf"
+required-features = ["upload"]

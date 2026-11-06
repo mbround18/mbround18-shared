@@ -98,3 +98,41 @@ async fn other_methods_are_405_with_allow() {
     assert_eq!(resp.status(), 405);
     assert_eq!(resp.headers()["allow"], "POST");
 }
+
+/// A cross-site form can POST `text/plain` without a CORS preflight; only JSON is accepted.
+#[tokio::test]
+async fn non_json_content_types_are_415() {
+    let _logs = capture_logs();
+    let body = r#"{"query":"{ ping }"}"#;
+    for ct in [
+        Some("text/plain"),
+        Some("application/x-www-form-urlencoded"),
+        Some("application/jsonp"),
+        None,
+    ] {
+        let mut req = http::Request::post("/graphql");
+        if let Some(ct) = ct {
+            req = req.header("content-type", ct);
+        }
+        let req = req.body(axum::body::Body::from(body)).unwrap();
+        let resp = mbr_testkit_http::oneshot(&app(None), req).await;
+        assert_eq!(resp.status(), 415, "{ct:?}");
+    }
+}
+
+#[tokio::test]
+async fn json_content_types_with_params_are_accepted() {
+    let _logs = capture_logs();
+    for ct in [
+        "application/json",
+        "Application/JSON; charset=utf-8",
+        "application/graphql-response+json",
+    ] {
+        let req = http::Request::post("/graphql")
+            .header("content-type", ct)
+            .body(axum::body::Body::from(r#"{"query":"{ ping }"}"#))
+            .unwrap();
+        let resp = mbr_testkit_http::oneshot(&app(None), req).await;
+        assert_eq!(resp.status(), 200, "{ct}");
+    }
+}

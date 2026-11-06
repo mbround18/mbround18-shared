@@ -15,4 +15,6 @@ apps/example-web/dist
 apps/example-web/test-results
 apps/example-web/playwright-report
 packages/*/coverage
+apps/example-web/.e2e-env/*.env
+!apps/example-web/.e2e-env/default.env
 **/pkg/
