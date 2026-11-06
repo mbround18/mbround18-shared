@@ -325,9 +325,13 @@ async fn durable_resumes_after_resubscribe<B: Publisher + Subscriber>(
         .await
         .unwrap();
     let mut s = b.subscribe::<Ping>(sp).await.unwrap();
-    redeliver.redeliver().await;
+    // The new message arrives on resubscribe; the unacked one comes back once its ack deadline
+    // passes. Ack each as it arrives so the deadline pass redelivers nothing else.
     let a = next_within(CASE, &mut s).await;
+    a.ack.ack().await.unwrap();
+    redeliver.redeliver().await;
     let b2 = next_within(CASE, &mut s).await;
+    b2.ack.ack().await.unwrap();
     let mut seqs = [
         a.envelope.as_ref().unwrap().payload.seq,
         b2.envelope.as_ref().unwrap().payload.seq,
@@ -338,8 +342,11 @@ async fn durable_resumes_after_resubscribe<B: Publisher + Subscriber>(
         [2, 3],
         "{CASE}: resumed durable delivers unacked 2 and new 3"
     );
-    a.ack.ack().await.unwrap();
-    b2.ack.ack().await.unwrap();
+    assert!(
+        a.attempt + b2.attempt >= 3,
+        "{CASE}: the unacked message must come back as attempt 2"
+    );
+    redeliver.redeliver().await;
     expect_quiet(CASE, &mut s, redeliver.quiet()).await;
 }
 

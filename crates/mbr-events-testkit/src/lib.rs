@@ -13,6 +13,7 @@
 
 pub mod capture;
 pub mod events;
+pub mod memory_support;
 pub mod publisher_suite;
 pub mod replay;
 pub mod scripted;
