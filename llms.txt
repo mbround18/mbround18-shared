@@ -7,12 +7,15 @@
 - [mbr-errors](crates/mbr-errors/llms.md): One `ApiError` for HTTP and GraphQL services: a status, a stable snake_case `code`, a user-safe message, an optional request id and an optional logged-but-hidden cause. Features: `axum`, `graphql`, `reqwest`, `sqlx`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services: a `HealthCheck` trait every adapter implements once, a `HealthChecks` registry that classifies checks as hard (a `Down` fails readiness with 503) or soft (a `Down` only degrades), runs them concurrently with a per-check timeout and panic isolation, and renders a `Report` as text or JSON. Features: `axum`.
 - [mbr-metrics-text](crates/mbr-metrics-text/llms.md): Prometheus text-format metrics registry with declared label values and a single dependency (`thiserror`). Features: `axum`.
+- [mbr-server](crates/mbr-server/llms.md): Boot an axum `Router` in one call. Features: `health`, `telemetry`, `tls`.
+- [mbr-server-layers](crates/mbr-server-layers/llms.md): Hardening middleware for axum in one fixed order. Features: `rate-limit`.
+- [mbr-spa](crates/mbr-spa/llms.md): Serve a built single-page app from the API's port as the router fallback. Features: `clap`.
 - [mbr-telemetry](crates/mbr-telemetry/llms.md): Tracing, OTLP export and HTTP request instrumentation for mbround18 services with hardened, environment-driven defaults. Features: `axum`, `config-clap`, `fmt`, `json`, `metrics-text`, `otlp`, `otlp-grpc`, `otlp-http`, `testing`.
 - [mbr-testkit](crates/mbr-testkit/llms.md): Deterministic fakes for the two things production code must never reach for directly: time (`Clock`: `now() -> SystemTime`, `instant() -> Instant`) and randomness (`RandomSource`: `fill_bytes`, plus `RandomSourceExt::{u64, bytes::<N>}`).
 - [mbr-testkit-http](crates/mbr-testkit-http/llms.md): HTTP test helpers for axum services, re-exporting everything in `mbr-testkit`: `oneshot(&app, req)` drives a `Router` in memory and collects the body (16 MiB cap), `send::<T>` / `send_json(&app, "POST", path, &body)` / `get_json::<T>` / `get_bytes` deserialise it, `request(method, path).json(&b)` / `.empty()` / `.bearer(token)` build requests, `spawn(app)` serves on `127.0.0.1:<random>` for real clients and shuts down gracefully, and `capture_logs()` records `tracing` events for `assert_once(Level, needle)` / `assert_absent(needle)`.
 
 ## Apps (reference wiring)
-- [example-service](apps/example-service/llms.md): Reference wiring of the mbround18-shared crates into one axum service.
+- [example-service](apps/example-service/llms.md): Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener).
 
 ## Full reference
 - [llms-full.txt](llms-full.txt)

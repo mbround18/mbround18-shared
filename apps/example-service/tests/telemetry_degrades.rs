@@ -1,41 +1,33 @@
-//! SC-004 precursor: an unreachable or misconfigured collector never stops the service. The
-//! binary prints its banner and exits 0; the problem shows up once on stderr.
+//! SC-004 / FR-028: an unreachable or misconfigured collector never stops the service. The
+//! binary starts, serves `/api/hello`, exits 0 on SIGTERM; the problem shows up on stderr.
 #![allow(clippy::unwrap_used)]
 
-use std::process::{Command, Output};
+mod common;
 
-fn run(extra_env: &[(&str, &str)]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_example-service"));
-    cmd.env_clear()
-        .env("APP_CONFIG", "tests/fixtures/good.toml")
-        .env("APP_LOG", "info");
-    for (k, v) in extra_env {
-        cmd.env(k, v);
-    }
-    cmd.output().unwrap()
-}
+use std::time::Duration;
 
-fn banner(out: &Output) -> String {
-    let stdout = String::from_utf8(out.stdout.clone()).unwrap();
-    assert!(
-        out.status.success(),
-        "exit {:?}\n{stdout}\n{}",
-        out.status.code(),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(stdout.contains("example-service"), "{stdout}");
-    assert!(stdout.contains("listening on"), "{stdout}");
-    stdout
+use common::Service;
+
+fn serve_then_stop(extra_env: &[(&str, &str)]) -> (String, String) {
+    let service = Service::start(extra_env);
+    let banner = service.banner.clone();
+    assert!(banner.contains("example-service"), "{banner}");
+    assert!(banner.contains("listening on"), "{banner}");
+    let (status, body) = service.get("/api/hello");
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("hello"), "{body}");
+    service.sigterm();
+    let (code, stderr) = service.wait(Duration::from_secs(5));
+    assert_eq!(code, Some(0), "{stderr}");
+    (banner, stderr)
 }
 
 #[test]
-fn unreachable_collector_still_starts_and_exits_zero() {
-    let out = run(&[
+fn unreachable_collector_still_serves_and_exits_zero() {
+    let (_, stderr) = serve_then_stop(&[
         ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1"),
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"),
     ]);
-    banner(&out);
-    let stderr = String::from_utf8(out.stderr).unwrap();
     // The console subscriber is live: the startup event reached stderr.
     assert!(stderr.contains("configuration loaded"), "{stderr}");
     assert!(stderr.contains("exporting=true"), "{stderr}");
@@ -43,9 +35,7 @@ fn unreachable_collector_still_starts_and_exits_zero() {
 
 #[test]
 fn invalid_endpoint_degrades_to_console_only() {
-    let out = run(&[("OTEL_EXPORTER_OTLP_ENDPOINT", "not a url")]);
-    banner(&out);
-    let stderr = String::from_utf8(out.stderr).unwrap();
+    let (_, stderr) = serve_then_stop(&[("OTEL_EXPORTER_OTLP_ENDPOINT", "not a url")]);
     assert!(stderr.contains("exporting=false"), "{stderr}");
     assert!(
         stderr.contains("OTEL_EXPORTER_OTLP_ENDPOINT"),
@@ -55,17 +45,23 @@ fn invalid_endpoint_degrades_to_console_only() {
         !stderr.contains("not a url"),
         "value must not be echoed: {stderr}"
     );
+    let warnings = stderr
+        .lines()
+        .filter(|l| l.contains("WARN") && l.contains("OTEL_EXPORTER_OTLP_ENDPOINT"))
+        .count();
+    assert_eq!(
+        warnings, 1,
+        "exactly one warning about the endpoint:\n{stderr}"
+    );
 }
 
 #[test]
 fn json_logs_go_to_stderr() {
-    let out = run(&[("APP_LOG_FORMAT", "json")]);
-    let stdout = banner(&out);
+    let (banner, stderr) = serve_then_stop(&[("APP_LOG_FORMAT", "json")]);
     assert!(
-        !stdout.contains('{'),
-        "stdout stays a plain banner: {stdout}"
+        !banner.contains('{'),
+        "stdout stays a plain banner: {banner}"
     );
-    let stderr = String::from_utf8(out.stderr).unwrap();
     let line = stderr
         .lines()
         .find(|l| l.contains("configuration loaded"))

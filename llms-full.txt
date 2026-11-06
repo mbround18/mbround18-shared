@@ -210,6 +210,142 @@ let app: axum::Router = axum::Router::new().merge(metrics_router(registry.clone(
 No fake is needed: `Registry::new()` is in-memory. Assert on `registry.render()` (exact text, stable ordering; use `insta` snapshots) or on `registry.snapshot()` (`Vec<Family>` with `Sample { suffix, labels, value }`). Handles are `Clone` and `Send + Sync`, so a test can hold one and read `handle.get()` after exercising the code under test. For the axum route, `mbr_testkit_http::get_bytes(&app, "/metrics")`.
 
 
+## mbr-server (0.1.0)
+
+### Purpose
+Boot an axum `Router` in one call. `serve(listener, router, shutdown)` / `serve_with(.., ServeOptions)` run a hyper-util accept loop (HTTP/1.1 + HTTP/2 auto-detected, `ConnectInfo<SocketAddr>` on every request, 10 s header-read timeout, accept-error backoff) until the shutdown future resolves, then flip the `serving` readiness flag, stop accepting, drain in-flight requests for at most `drain_timeout` (30 s; `SHUTDOWN_DRAIN_TIMEOUT`), run `on_shutdown` hooks and flush the `mbr-telemetry` guard. `shutdown_signal()` resolves on SIGTERM or Ctrl-C. `spawn(router) -> ServerHandle` runs the same loop on `127.0.0.1:0` for tests. `ServeError` maps into `mbr_config::StartError` (bind → exit 3, bad option → exit 2). With feature `tls`, `tls::TlsListener` terminates TLS 1.3 (rustls + ring, ALPN `h2`/`http/1.1`, no early data, bounded concurrent handshakes with a deadline, optional PROXY protocol v2 from trusted CIDRs) and `tls::RedirectListener` answers plain HTTP with `308` to `https://`.
+
+### When not to use
+- Do not use it for the request-level middleware (limits, timeouts, headers, CORS); that is `mbr-server-layers`, applied to the router before `serve`.
+- Do not call `axum::serve` next to it; the drain, readiness flip and telemetry flush only happen inside `serve_with`.
+- Do not terminate TLS here when the ingress already does; the `tls` feature is for `LoadBalancer` Services, VMs and mTLS-to-pod.
+- Do not use `spawn` for handler tests that need no port; `mbr_testkit_http::oneshot` is cheaper.
+
+### Features
+- `health` (default): `HealthRoutes::new(HealthChecksBuilder)` mounts `mbr-health` probes with a hard `serving` check that `serve` controls; `ServeOptions::health(..)`.
+- `telemetry` (default): `ServeOptions::telemetry(Guard)` shuts the `mbr-telemetry` guard down after the drain.
+- `tls`: `mbr_server::tls::{TlsListener, TlsAcceptorConfig, RedirectListener, redirect_router, proxy}` and `TlsError`; pulls rustls, tokio-rustls, rustls-pki-types and ipnet. Without it the crate has no rustls dependency.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `SHUTDOWN_DRAIN_TIMEOUT` | `30` | Seconds `ServeOptions::from_env()` / `from_lookup` wait for in-flight requests; not an integer → `ServeError::InvalidOption` (exit 2) |
+
+TLS and listen settings come from `mbr-config` (`ListenArgs`: `HOST`, `PORT`; `TlsArgs`: `TLS_CERT`, `TLS_KEY`, `TLS_REDIRECT_PORT`, `PROXY_PROTOCOL_TRUSTED`) via `TlsAcceptorConfig::from_config(&TlsConfig)`.
+
+### Wiring example
+```rust
+use mbr_config::StartError;
+use mbr_health::HealthChecks;
+use mbr_server::{HealthRoutes, ServeOptions, serve_with, shutdown_signal};
+
+async fn run(router: axum::Router, guard: mbr_telemetry::Guard) -> Result<(), StartError> {
+    let opts = ServeOptions::from_env()?                    // SHUTDOWN_DRAIN_TIMEOUT
+        .health(HealthRoutes::new(HealthChecks::new()))     // /healthz, /readyz (+ `serving`)
+        .telemetry(guard)                                   // flushed after the drain
+        .on_shutdown(|| tracing::info!("bye"));
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
+        .await
+        .map_err(|e| StartError::dependency("bind 0.0.0.0:8080", e))?;
+    serve_with(listener, router, shutdown_signal(), opts).await?;
+    Ok(())
+}
+// TLS (feature `tls`): let cfg = TlsAcceptorConfig::from_config(&tls_config)?;
+//   serve_with(TlsListener::new(listener, &cfg)?, router, shutdown_signal(), opts).await?;
+//   RedirectListener::bind(http_addr).await?.redirect_target_port(443).serve(shutdown_signal())
+```
+Logs: one `info!(target: "mbr_server", addr, tls, drain_timeout_secs, "listening")`, then `"draining"` and `"stopped"` or `warn!("drain timeout", remaining)`.
+
+### Test adapter
+`mbr_server::spawn(router).await? -> ServerHandle`: `addr()`, `url("/path")`, `shutdown().await` (1 s drain, `SPAWN_DRAIN_TIMEOUT`); dropping the handle aborts the task so a forgotten shutdown never hangs. `spawn_with(router, ServeOptions)` for custom options. The `Accept` trait (`TcpListener`, `TlsListener`) lets a test hand in its own listener; `tls::proxy::parse_v2(&bytes)` is a pure function for PROXY header tests.
+
+
+## mbr-server-layers (0.1.0)
+
+### Purpose
+Hardening middleware for axum in one fixed order. `Hardening::from_env()?.apply(router)` (or `::new()` with builder overrides) wraps the router in: body limit (413) → load shed + concurrency limit (503, `Retry-After: 2`) → optional per-IP rate limit (429) → timeout (408 by default) → request metrics (`mbr-metrics-text`) → `mbr-telemetry` trace spans → security headers (nosniff, `X-Frame-Options: DENY`, strict CSP, COOP, Referrer-Policy, Permissions-Policy, optional HSTS) → br/gzip compression → fresh `x-request-id` (inbound ignored) → CORS allow-list with credentials → same-origin gate for mutations (403 `cross_site_request` / `origin_not_allowed`, 415 `json_required`). Error responses are `mbr-errors` problem documents. Every knob reads from the environment through `mbr_config::Lookup`, so startup fails with exit 2 naming the variable (never the value) on a bad setting.
+
+### When not to use
+- Do not layer `tower_http::cors`, `DefaultBodyLimit` or `TimeoutLayer` yourself on top; the stack owns them and `apply` disables axum's default body limit in favour of `BODY_LIMIT_BYTES`.
+- Do not use it for binding the port or shutting down; that is `mbr-server`.
+- Do not expect `x-request-id`, spans or metrics on 413/503/429/408 responses; those layers sit outside the id/trace/metrics group (documented limitation).
+- Do not call `apply` on a router you will still `.route()` on; add routes first, then `apply`, then `fallback_service` for the SPA.
+
+### Features
+- `rate-limit` (default): `RateLimitLayer`/`RateLimitConfig` (token bucket per `IpKey` or `HeaderKey`, LRU-bounded) and the `RATE_LIMIT_RPS` + `RATE_LIMIT_BURST` variables. Without it those variables are ignored and `Hardening::rate_limit` is absent.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `BODY_LIMIT_BYTES` | `4194304` | Request body cap; `0` = unlimited |
+| `CONCURRENCY_LIMIT` | `1024` | In-flight requests before 503; must be ≥ 1 |
+| `REQUEST_TIMEOUT_SECS` | `30` | Handler timeout; `0` = none |
+| `REQUEST_TIMEOUT_STATUS` | `408` | `408`, `503` or `504` for a timed-out request |
+| `HSTS` | `false` | `true` adds `Strict-Transport-Security: max-age=63072000; includeSubDomains` |
+| `CSP` | strict policy | Replaces `Content-Security-Policy` (`default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`) |
+| `CORS_ALLOWED_ORIGINS` | unset | Comma-separated origins; `*` rejected (credentials are allowed) |
+| `FRONTEND_URL` | unset | Fallback single origin when `CORS_ALLOWED_ORIGINS` is unset |
+| `RATE_LIMIT_RPS`, `RATE_LIMIT_BURST` | unset | Per-IP token bucket (`f64` > 0, `u32` ≥ 1); both or neither |
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use axum::{Router, routing::get};
+use mbr_server_layers::{Hardening, SameOriginForMutations};
+
+fn app(registry: &Arc<mbr_metrics_text::Registry>) -> Result<Router, mbr_config::StartError> {
+    let router = Router::new().route("/api/hello", get(|| async { "hi" }));
+    let hardened = Hardening::from_env()?                       // BODY_LIMIT_BYTES, CORS_*, ...
+        .metrics(registry)?                                     // http_requests_total, ...
+        .origin_policy(Some(Arc::new(SameOriginForMutations::default())))
+        .apply(router);
+    Ok(hardened)                                                // then mbr_server::serve(..)
+}
+```
+Builder switches: `body_limit(None)`, `timeout(None)`, `trace(false)`, `security_headers(None)` or `Some(SecurityHeaders::default().csp(Csp::strict().script_src([..])))`, `compression(false)`, `request_id(None)`, `cors(None)`, `rate_limit(None)`. Handler-set headers are never overwritten.
+
+### Test adapter
+Drive `Hardening::new().apply(router)` with `mbr_testkit_http::oneshot` / `get_json`; use `Hardening::from_lookup(&HashMap::from([(BODY_LIMIT_BYTES.to_owned(), "1024".to_owned())]))` instead of the process environment. Determinism hooks: `RequestIdLayer::with_source(FakeRandom::from_seed(7))` for a fixed id, `RateLimitLayer::new(cfg).with_clock(Arc::new(FakeClock::epoch()))` for bucket refills, `#[tokio::test(start_paused = true)]` for timeouts and load shedding. `tests/env_docs.rs` keeps `docs/guides/server.md` in step with the variable names.
+
+
+## mbr-spa (0.1.0)
+
+### Purpose
+Serve a built single-page app from the API's port as the router fallback. `StaticSite::new(dir)?` (requires `dir/index.html`) → `router.fallback_service(site.into_service())`. Per `GET`/`HEAD`: hidden or `..` segments → 404; API prefixes (`/api/`, `/graphql`, ... `DEFAULT_API_PREFIXES`) → JSON 404 `route_not_found`, never HTML; existing file → served with `Cache-Control` (`/assets/` immutable one year, others 1 h), precompressed `.br`/`.gz` siblings when `Accept-Encoding` allows; missing file with an extension → 404; otherwise `<path>.html`, then `404.html` (status 404), then `index.html` (history fallback). Other methods → 405. Paths are canonicalised, so symlinks cannot escape `dir`.
+
+### When not to use
+- Do not use it for user uploads or anything written at runtime; it is for an immutable build output.
+- Do not put it before `Hardening::apply` or ahead of API routes; it is a fallback.
+- Do not use it when the frontend is served from its own origin (Vite dev server, CDN); set `CORS_ALLOWED_ORIGINS` in `mbr-server-layers` instead.
+
+### Features
+- `clap`: `StaticSite::from_args(&StaticDirArgs)` and `try_from_args` (`Ok(None)` when the default `./dist` is absent, logged at `info` under target `mbr_spa`) via `mbr-config`'s arg group.
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `STATIC_DIR` | `./dist` | Read by `mbr-config` `StaticDirArgs` (`--static-dir`); an explicit directory must contain `index.html` or startup fails with exit 2 (`SiteError` → `StartError::Config`) |
+
+### Wiring example
+```rust
+use axum::{Router, routing::get};
+use mbr_config::args::StaticDirArgs;
+use mbr_spa::StaticSite;
+
+fn app(args: &StaticDirArgs) -> Result<Router, mbr_config::StartError> {
+    let mut router = Router::new().route("/api/hello", get(|| async { "hi" }));
+    if let Some(site) = StaticSite::try_from_args(args)? {           // feature `clap`
+        let site = site.api_prefixes(["/api/", "/graphql"])?;        // JSON 404s under these
+        router = router.fallback_service(site.into_service());
+    }
+    Ok(router)                                                        // then Hardening::apply(..)
+}
+```
+
+### Test adapter
+Point `StaticSite::new` at a `tempfile::tempdir()` holding `index.html` (and whatever assets the test needs) and drive the router with `mbr_testkit_http::get_bytes` / `oneshot`; `SiteService::site()` exposes the resolved `dir()`. No clock, environment or network is involved, so the service is deterministic as is.
+
+
 ## mbr-telemetry (0.1.0)
 
 ### Purpose
@@ -369,7 +505,7 @@ This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `e
 ## example-service (0.1.0)
 
 ### Purpose
-Reference wiring of the mbround18-shared crates into one axum service. Read its `main.rs` (config, exit codes) and `lib.rs` (the axum `Router` with `health_router` and an `ApiError` route) to see how config, errors, health, telemetry, auth and storage are stitched together; copy what you need.
+Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
 
 ### When not to use
 - Never depend on this crate. It is a worked example, not a library.
@@ -381,31 +517,42 @@ None.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | Listen address (mbr-config `ListenArgs`). |
+| `STATIC_DIR` | `./dist` | SPA directory (`mbr-spa`); absent default = API only. |
+| `TLS_CERT`, `TLS_KEY`, `TLS_REDIRECT_PORT`, `PROXY_PROTOCOL_TRUSTED` | unset | TLS listener and redirect (`mbr-server` feature `tls`). |
+| `SHUTDOWN_DRAIN_TIMEOUT`, `BODY_LIMIT_BYTES`, `CORS_ALLOWED_ORIGINS`, ... | see `docs/guides/server.md` | `mbr-server` / `mbr-server-layers` knobs (`drain_timeout_secs` in `Settings` wins over `SHUTDOWN_DRAIN_TIMEOUT` here). |
 | `APP_CONFIG` | unset | TOML settings file; must exist if set. |
 | `APP_*__*` | | Any `Settings` key, e.g. `APP_LISTEN__PORT=9000`, `APP_DRAIN_TIMEOUT_SECS=30`. |
+| `OTEL_*`, `APP_LOG`, `APP_LOG_FORMAT` | | Telemetry (`mbr-telemetry`). |
 | `DATABASE_URL` (`_FILE`, `_BASE64`) | unset | Optional database; see mbr-config. |
 
 ### Wiring example
 ```rust
-fn main() -> Exit {
-    let cli = Cli::parse();                                   // five flattened mbr-config arg groups
-    let loader = Loader::new("APP").env().cli(&cli);          // defaults < APP_CONFIG < APP_* < flags
-    if matches!(cli.command, Some(Command::CheckConfig)) {
-        return Exit::from_code(mbr_config::run_check_config::<Settings, _>(loader));
+async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
+    let settings: Settings = loader.load()?;                          // defaults < APP_CONFIG < APP_* < flags
+    let guard = mbr_telemetry::init(settings::telemetry_config(&settings.otel));
+    let readiness = Readiness::flags(&["synced"]);
+    let mut router = Hardening::from_env()?.apply(example_service::api());
+    if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
+        router = router.fallback_service(site.into_service());
     }
-    run(cli, loader).into()                                   // StartResult → exit 0 / 1 / 2 / 3
-}
-
-pub fn app(readiness: Readiness) -> Router {                  // lib.rs; bound to a port in 005
-    let checks = HealthChecks::new()
-        .hard("readiness", readiness)
-        .soft("static", StaticCheck::up("static"))
-        .format(HealthFormat::Json)
-        .finish();
-    Router::new().route("/api/boom", get(boom)).merge(health_router(checks))
+    let listener = TcpListener::bind(settings.listen.addr).await
+        .map_err(|e| StartError::dependency("bind", e))?;             // exit 3
+    println!("{} listening on {}", env!("CARGO_PKG_NAME"), listener.local_addr()?);
+    let opts = ServeOptions::default()
+        .drain_timeout(Duration::from_secs(settings.drain_timeout_secs))
+        .health(HealthRoutes::new(example_service::checks(readiness)))
+        .telemetry(guard);
+    match settings.tls {
+        None => serve_with(listener, router, shutdown_signal(), opts).await?,
+        Some(tls) => {
+            let tls_listener = TlsListener::new(listener, &TlsAcceptorConfig::from_config(&tls)?)?;
+            serve_with(tls_listener, router, shutdown_signal(), opts).await?;
+        }
+    }
+    Ok(())
 }
 ```
 
 ### Test adapter
-None. `tests/check_config.rs` drives the built binary with `env_clear()` and `APP_CONFIG` fixtures; `tests/http.rs` drives `app()` in memory with `mbr_testkit_http` (`/healthz`, `/readyz` flipping 503 → 200, `/api/boom` logging its cause once); see `templates/Dockerfile` and CI for the image.
+None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
 

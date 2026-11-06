@@ -102,12 +102,12 @@
 
 ## Phase 8: Example service, docs and polish
 
-- [ ] T050 Rewrite `apps/example-service/src/main.rs` per research R16 (≤ 60 lines; `ListenArgs` + `StaticDirArgs` + `OtelArgs`, `check-config` subcommand, `/api/hello`, `HealthRoutes`, `Hardening::from_env`, `StaticSite::try_from_args`, `serve_with`); update `apps/example-service/Cargo.toml` deps and `llms.md` wiring section to the same text
-- [ ] T051 [P] Write `apps/example-service/tests/graceful_shutdown.rs` (spawn the binary with `assert_cmd`/`std::process`, open a slow request, send SIGTERM, assert the response completes and exit code 0 within 5 s) and `tests/telemetry_degrades.rs` (`OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1` → process starts, `/api/hello` 200, one `warn!` line; FR-028)
-- [ ] T052 [P] Add `mbr-server/src/lib.rs` `no_run` doctest containing the quickstart wiring verbatim; `cargo test --doc -p mbr-server`
-- [ ] T053 [P] Write `docs/guides/server.md` (env table union of `serve-api.md` + `hardening-layers.md`; layer order diagram; TLS/PROXY/redirect setup; SPA decision table; "why 408" note; opt-out list) and drift test `crates/mbr-server-layers/tests/env_docs.rs` asserting every env var name in `hardening.rs` appears in the guide
-- [ ] T054 Write `crates/mbr-server/llms.md`, `crates/mbr-server-layers/llms.md`, `crates/mbr-spa/llms.md` per `specs/001-workspace-foundation/contracts/llms-fragment.md` (six H2 sections in order; every cargo feature listed; wiring code fence; test adapter = `mbr_server::spawn` / `mbr_testkit_http::oneshot` / fixture dir); run `make llms` and `make llms-check`; update `CHANGELOG.md` Unreleased
-- [ ] T055 Run the batch gate once: `make check` (fmt, lint all features, test, deny, llms-check) and `make docker` for `example-service`; confirm the image size and that `cargo tree` rustls check is in CI
+- [x] T050 Rewrite `apps/example-service/src/main.rs` per research R16 (≤ 60 lines; `ListenArgs` + `StaticDirArgs` + `OtelArgs`, `check-config` subcommand, `/api/hello`, `HealthRoutes`, `Hardening::from_env`, `StaticSite::try_from_args`, `serve_with`); update `apps/example-service/Cargo.toml` deps and `llms.md` wiring section to the same text
+- [x] T051 [P] Write `apps/example-service/tests/graceful_shutdown.rs` (spawn the binary with `assert_cmd`/`std::process`, open a slow request, send SIGTERM, assert the response completes and exit code 0 within 5 s) and `tests/telemetry_degrades.rs` (`OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1` → process starts, `/api/hello` 200, one `warn!` line; FR-028)
+- [x] T052 [P] Add `mbr-server/src/lib.rs` `no_run` doctest containing the quickstart wiring verbatim; `cargo test --doc -p mbr-server`
+- [x] T053 [P] Write `docs/guides/server.md` (env table union of `serve-api.md` + `hardening-layers.md`; layer order diagram; TLS/PROXY/redirect setup; SPA decision table; "why 408" note; opt-out list) and drift test `crates/mbr-server-layers/tests/env_docs.rs` asserting every env var name in `hardening.rs` appears in the guide
+- [x] T054 Write `crates/mbr-server/llms.md`, `crates/mbr-server-layers/llms.md`, `crates/mbr-spa/llms.md` per `specs/001-workspace-foundation/contracts/llms-fragment.md` (six H2 sections in order; every cargo feature listed; wiring code fence; test adapter = `mbr_server::spawn` / `mbr_testkit_http::oneshot` / fixture dir); run `make llms` and `make llms-check`; update `CHANGELOG.md` Unreleased
+- [x] T055 Run the batch gate once: `make check` (fmt, lint all features, test, deny, llms-check) and `make docker` for `example-service`; confirm the image size and that `cargo tree` rustls check is in CI
 
 ## Dependencies & Execution Order
 

@@ -40,7 +40,12 @@ tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
 bytes = { workspace = true }
+clap = { workspace = true }
+mbr-config = { path = "../mbr-config", features = ["clap"] }
 mbr-health = { path = "../mbr-health", features = ["axum"] }
+mbr-server-layers = { path = "../mbr-server-layers" }
+mbr-spa = { path = "../mbr-spa", features = ["clap"] }
+mbr-telemetry = { path = "../mbr-telemetry", features = ["config-clap"] }
 mbr-testkit-http = { path = "../mbr-testkit-http" }
 rcgen = { workspace = true }
 reqwest = { workspace = true, features = ["http2"] }

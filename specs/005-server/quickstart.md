@@ -10,19 +10,48 @@ mbr-telemetry = { git = "https://github.com/mbround18/mbround18-shared", tag = "
 mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
 ```
 ```rust
+use clap::Parser;
+use mbr_config::StartError;
+use mbr_config::args::{ListenArgs, OtelArgs, StaticDirArgs};
+use mbr_health::HealthChecks;
+use mbr_server::{HealthRoutes, ServeOptions, serve_with, shutdown_signal};
+use mbr_server_layers::Hardening;
+use mbr_spa::StaticSite;
+use mbr_telemetry::TelemetryConfig;
+
+#[derive(Parser)]
+struct Cli {
+    #[command(flatten)]
+    listen: ListenArgs,
+    #[command(flatten)]
+    static_dir: StaticDirArgs,
+    #[command(flatten)]
+    otel: OtelArgs,
+}
+
 #[tokio::main]
-async fn main() -> Result<(), mbr_config::StartError> {
-    let cli = Cli::parse();                                   // flattens ListenArgs, StaticDirArgs, OtelArgs
-    let guard = mbr_telemetry::init(cli.otel.into());
+async fn main() -> Result<(), StartError> {
+    let cli = Cli::parse();
+    let guard = mbr_telemetry::init(TelemetryConfig::from(cli.otel));
     let mut router = axum::Router::new().route("/api/hello", axum::routing::get(|| async { "hi" }));
-    if let Some(site) = mbr_spa::StaticSite::try_from_args(&cli.static_dir)? { router = router.fallback_service(site.into_service()); }
-    let router = mbr_server_layers::Hardening::from_env()?.apply(router);
-    let opts = mbr_server::ServeOptions::from_lookup(&mbr_config::Env)?
-        .health(mbr_server::HealthRoutes::new(mbr_health::HealthChecks::new().finish()))
-        .telemetry(guard);
-    let listener = tokio::net::TcpListener::bind(cli.listen.socket_addr()).await.map_err(mbr_config::StartError::bind)?;
-    mbr_server::serve_with(listener, router, mbr_server::shutdown_signal(), opts).await?;
+    if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {   // `./dist` optional
+        router = router.fallback_service(site.into_service());
+    }
+    let router = Hardening::from_env()?.apply(router);
+    let opts = ServeOptions::from_env()?                                 // SHUTDOWN_DRAIN_TIMEOUT
+        .health(HealthRoutes::new(HealthChecks::new()))                  // /healthz, /readyz + `serving`
+        .telemetry(guard);                                               // flushed after the drain
+    let addr = cli.listen.socket_addr();
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .map_err(|e| StartError::dependency(format!("bind {addr}"), e))?;
+    serve_with(listener, router, shutdown_signal(), opts).await?;
     Ok(())
 }
 ```
-Run `cargo run -p example-service -- --help` for the flags; `STATIC_DIR=./dist PORT=8080 cargo run -p example-service`. TLS: enable feature `tls`, pass `--tls-cert/--tls-key`, wrap the listener in `TlsListener::new(listener, TlsAcceptorConfig::from_config(&cfg)?)?`.
+The same code is the `mbr-server` crate-level doctest, so it compiles in CI. Run
+`cargo run -p example-service -- --help` for the flags; `STATIC_DIR=./dist PORT=8080 cargo run -p example-service`.
+TLS: enable feature `tls`, pass `--tls-cert/--tls-key` (`TlsArgs`), wrap the listener in
+`TlsListener::new(listener, &TlsAcceptorConfig::from_config(&cfg)?)?`, and optionally run
+`RedirectListener::bind(addr).await?.redirect_target_port(port).serve(shutdown_signal())` on the
+plain port. Tests: `mbr_server::spawn(router)` gives a `ServerHandle` on a loopback port.
