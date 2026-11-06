@@ -1,5 +1,6 @@
 //! NATS `JetStream` adapter for `mbr-events-core`: TLS-by-default `ConnectionManager`, `NatsBus`
-//! publisher and durable pull consumers, `ensure_stream`, KV leases and switches.
+//! publisher and durable pull consumers, `ConsumerLoop` wiring, `ensure_stream`, KV leases and
+//! switches.
 //!
 //! Part of feature 008 (events); see `specs/008-events/spec.md`.
 //!
@@ -43,6 +44,10 @@ pub use config::NatsConfig;
 pub use connection::{ConnState, ConnectionManager, reconnect_delay};
 pub use credentials::CredentialSpec;
 pub use stream::{Retention, Storage, StreamInfo, StreamSpec, ensure_stream};
+
+/// The consumer-loop types from `mbr-events-core`, re-exported so adopters wiring
+/// [`NatsBus::consumer_loop`] need not depend on the core crate directly.
+pub use mbr_events_core::{ConsumerLoop, ConsumerLoopBuilder, ConsumerSpec, ConsumerSpecBuilder};
 
 /// Re-export so adopters can name `JetStream` types without a direct dependency.
 pub use async_nats;

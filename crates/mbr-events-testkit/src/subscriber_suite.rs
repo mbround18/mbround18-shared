@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use bytes::Bytes;
-use mbr_events_core::{Envelope, EventsError, Publisher, RawEnvelope, SubscribeSpec, Subscriber};
+use mbr_events_core::{
+    Backoff, Envelope, EventsError, Publisher, RawEnvelope, SubscribeSpec, Subscriber,
+};
 use mbr_testkit::FakeClock;
 
 use crate::events::{OrderPlaced, Ping, STREAM};
@@ -23,6 +25,17 @@ pub trait Redeliver: Send + Sync {
     /// The `ack_wait` the suite should configure (NATS tests keep it short).
     fn ack_wait(&self) -> Duration {
         Duration::from_secs(30)
+    }
+
+    /// The retry table the consumer-loop suite configures. Memory never sleeps, so the
+    /// contract's `[1s, 5s, 30s]` is fine; NATS honours nak delays for real and keeps them short.
+    fn backoff(&self) -> Backoff {
+        Backoff::new([
+            Duration::from_secs(1),
+            Duration::from_secs(5),
+            Duration::from_secs(30),
+        ])
+        .expect("non-empty")
     }
 }
 

@@ -11,7 +11,9 @@
     clippy::missing_panics_doc
 )]
 
+pub mod ack_recorder;
 pub mod capture;
+pub mod consumer_loop_suite;
 #[cfg(feature = "integration")]
 pub mod containers;
 pub mod events;
@@ -24,7 +26,9 @@ pub mod scripted;
 pub mod subscriber_suite;
 pub mod util;
 
+pub use ack_recorder::{Ack, AckRecorder, Recorded};
 pub use capture::{CapturedEvent, CapturedSpan, TracingCapture, tracing_capture};
+pub use consumer_loop_suite::consumer_loop_suite;
 pub use publisher_suite::{PublishedInspector, publisher_suite};
 pub use replay::ReplayLog;
 pub use scripted::{ScriptedHandler, Step};

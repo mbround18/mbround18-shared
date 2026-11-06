@@ -11,7 +11,7 @@ use mbr_events_core::EventsError;
 use mbr_events_nats::{ConnState, NatsBus, Storage, StreamSpec};
 use mbr_events_testkit::containers::{CredentialKind, nats, with_auth};
 use mbr_events_testkit::events::{STREAM, SUBJECTS};
-use mbr_events_testkit::{publisher_suite, subscriber_suite};
+use mbr_events_testkit::{consumer_loop_suite, publisher_suite, subscriber_suite};
 use mbr_health::{HealthCheck as _, Status};
 use mbr_testkit::FakeClock;
 
@@ -40,6 +40,14 @@ async fn nats_passes_subscriber_suite() {
     let clock = FakeClock::epoch();
     let (_server, bus) = bus(&clock).await;
     subscriber_suite(&bus, &clock, &bus).await;
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn nats_passes_consumer_loop_suite() {
+    let clock = FakeClock::epoch();
+    let (_server, bus) = bus(&clock).await;
+    consumer_loop_suite(&bus, &clock, &bus, &bus).await;
 }
 
 #[tokio::test]

@@ -144,11 +144,46 @@ pub async fn nats() -> Result<Arc<NatsContainer>, ContainerError> {
 /// # Errors
 /// Docker is unavailable or the image could not be pulled or started.
 pub async fn with_auth(kind: CredentialKind) -> Result<NatsContainer, ContainerError> {
+    start(kind, None).await
+}
+
+/// Start a private unauthenticated server on a fixed published port.
+///
+/// Docker reassigns a random published port on restart, so a server that must keep its address
+/// across [`NatsContainer::stop`] / [`NatsContainer::start`] needs the port pinned.
+///
+/// # Errors
+/// Docker is unavailable, no free local port could be reserved, or the image could not be
+/// pulled or started.
+pub async fn restartable() -> Result<NatsContainer, ContainerError> {
+    let port = free_port()?;
+    start(CredentialKind::None, Some(port)).await
+}
+
+/// Reserve-and-release a local TCP port. Racy by nature, but good enough for a test box.
+fn free_port() -> Result<u16, ContainerError> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| ContainerError::Docker(TestcontainersError::other(e)))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| ContainerError::Docker(TestcontainersError::other(e)))?
+        .port();
+    drop(listener);
+    Ok(port)
+}
+
+async fn start(
+    kind: CredentialKind,
+    host_port: Option<u16>,
+) -> Result<NatsContainer, ContainerError> {
     let (name, tag) = image();
     let mut request = GenericImage::new(name, tag)
         .with_exposed_port(ContainerPort::Tcp(NATS_PORT))
         .with_wait_for(WaitFor::message_on_stderr(READY))
         .with_startup_timeout(STARTUP_TIMEOUT);
+    if let Some(p) = host_port {
+        request = request.with_mapped_port(p, ContainerPort::Tcp(NATS_PORT));
+    }
     let mut cmd: Vec<String> = ["-js", "-sd", "/data"].map(str::to_owned).into();
     let credentials = match kind {
         CredentialKind::None => CredentialSpec::None,

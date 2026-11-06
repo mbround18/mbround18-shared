@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use mbr_events_core::{Published, RawEnvelope};
+use mbr_events_core::{Backoff, Published, RawEnvelope};
 use mbr_events_nats::NatsBus;
 
 use crate::events::STREAM;
@@ -30,9 +30,12 @@ impl PublishedInspector for NatsBus {
             let Ok(msg) = stream.get_raw_message(seq).await else {
                 continue;
             };
-            let Ok(envelope) = RawEnvelope::from_body(msg.payload) else {
+            let Ok(mut envelope) = RawEnvelope::from_body(msg.payload) else {
                 continue;
             };
+            // The transport subject wins: a dead-letter carries the original body (and so the
+            // original subject inside it) but was published on `<subject>.dead`.
+            envelope.subject = msg.subject.to_string();
             let headers = mbr_events_nats::headers::from_nats(Some(&msg.headers));
             out.push(Published::new(envelope, headers));
         }
@@ -52,5 +55,15 @@ impl Redeliver for NatsBus {
 
     fn ack_wait(&self) -> Duration {
         NATS_ACK_WAIT
+    }
+
+    /// Short nak delays so a scripted retry comes back within one [`Redeliver::redeliver`] wait.
+    fn backoff(&self) -> Backoff {
+        Backoff::new([
+            Duration::from_millis(100),
+            Duration::from_millis(200),
+            Duration::from_millis(300),
+        ])
+        .unwrap_or_default()
     }
 }

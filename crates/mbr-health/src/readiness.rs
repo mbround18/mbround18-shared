@@ -68,6 +68,12 @@ impl Readiness {
             .is_some_and(|(_, f)| f.load(Ordering::SeqCst))
     }
 
+    /// `true` when `name` was declared in [`Readiness::flags`].
+    #[must_use]
+    pub fn declared(&self, name: &str) -> bool {
+        self.0.flags.iter().any(|(n, _)| *n == name)
+    }
+
     /// Record that a work cycle completed at `at`.
     pub fn last_cycle(&self, at: Instant) {
         *self

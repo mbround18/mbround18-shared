@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod backoff;
+pub mod consumer;
 mod delivery;
 mod dyn_bus;
 mod error;
@@ -16,6 +17,7 @@ mod ports;
 pub mod subject;
 
 pub use backoff::{Backoff, DEFAULT_BACKOFF};
+pub use consumer::{ConsumerLoop, ConsumerLoopBuilder, ConsumerSpec, ConsumerSpecBuilder};
 pub use delivery::{AckHandle, Acker, Delivery, Handler, HandlerContext, Outcome, RawDelivery};
 pub use dyn_bus::{DynBus, DynPublisher, boxed_bus, boxed_publisher};
 pub use error::{BoxError, EventsError, HandlerError, Result};

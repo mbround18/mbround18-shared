@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use async_nats::jetstream::Context;
 use futures::future::BoxFuture;
+use mbr_events_core::consumer::Unset;
 use mbr_events_core::headers::NATS_MSG_ID;
 use mbr_events_core::{
-    EventsError, HeaderMap, Publisher, RawDeliveries, RawEnvelope, Receipt, Result, SubscribeSpec,
-    Subscriber,
+    ConsumerLoop, ConsumerLoopBuilder, ConsumerSpec, EventsError, HeaderMap, Publisher,
+    RawDeliveries, RawEnvelope, Receipt, Result, SubscribeSpec, Subscriber,
 };
 use mbr_health::{HealthCheck, Status};
 use mbr_testkit::{Clock, SystemClock};
@@ -99,6 +100,22 @@ impl NatsBus {
     /// See [`ConnectionManager::drain`].
     pub async fn drain(&self) -> Result<()> {
         self.conn.drain().await
+    }
+
+    /// Start a [`ConsumerLoop`] on this bus: the clock, `messaging.system = "nats"` and W3C
+    /// trace-context extraction are preset; add `.handler(..)` (and optionally `.readiness(..)`)
+    /// then `.finish()`.
+    #[must_use]
+    pub fn consumer_loop(
+        &self,
+        spec: ConsumerSpec,
+    ) -> ConsumerLoopBuilder<Self, ConsumerSpec, Unset, ()> {
+        ConsumerLoop::builder()
+            .bus(self.clone())
+            .spec(spec)
+            .clock(self.clock())
+            .system("nats")
+            .trace_hook(crate::headers::extract_trace)
     }
 }
 
