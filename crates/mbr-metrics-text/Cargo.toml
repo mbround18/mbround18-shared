@@ -1,0 +1,32 @@
+[package]
+name = "mbr-metrics-text"
+description = "Prometheus text-format metrics registry with bounded label sets and no I/O; optional axum `/metrics` router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["metrics", "prometheus", "axum", "observability"]
+categories = ["development-tools::profiling"]
+
+[features]
+default = []
+## `metrics_router()` serving `GET /metrics` with the Prometheus text content type.
+axum = ["dep:axum", "dep:http"]
+
+[dependencies]
+thiserror = { workspace = true }
+axum = { workspace = true, optional = true }
+http = { workspace = true, optional = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+mbr-testkit-http = { path = "../mbr-testkit-http" }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

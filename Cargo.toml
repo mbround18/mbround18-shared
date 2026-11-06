@@ -43,6 +43,18 @@ getrandom = "0.4"
 async-graphql = { version = "7", default-features = false }
 sqlx = { version = "0.9", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# Telemetry (004). The opentelemetry* crates move as one set; tracing-opentelemetry 0.34 targets 0.33.
+opentelemetry = { version = "0.33", default-features = false }
+opentelemetry_sdk = { version = "0.33", default-features = false }
+opentelemetry-otlp = { version = "0.33", default-features = false }
+opentelemetry-appender-tracing = { version = "0.33", default-features = false }
+opentelemetry-semantic-conventions = { version = "0.33", default-features = false }
+opentelemetry-http = { version = "0.33", default-features = false }
+tracing-opentelemetry = { version = "0.34", default-features = false }
+tower-http = { version = "0.7", default-features = false }
+url = "2.5"
+uuid = { version = "1", features = ["v4"] }
+insta = "1"
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }
