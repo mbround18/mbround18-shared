@@ -41,6 +41,11 @@ rand_chacha = "0.10"
 getrandom = "0.4"
 # Optional integrations for mbr-errors `From` impls; all default-features off.
 async-graphql = { version = "7", default-features = false }
+# 010 graphql-flags.
+async-graphql-axum = "7"
+async-graphql-parser = "7"
+notify = "8"
+tokio-tungstenite = "0.26"
 sqlx = { version = "0.9", default-features = false }
 # reqwest 0.13 `rustls` means aws-lc-rs, and opentelemetry-otlp's `reqwest-rustls` forces it anyway, so
 # trees with mbr-server/`tls` or async-nats carry two providers. Every TLS entry point in this
