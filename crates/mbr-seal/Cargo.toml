@@ -1,0 +1,42 @@
+[package]
+name = "mbr-seal"
+description = "Envelope encryption at rest (MS1): XChaCha20-Poly1305 with AAD bound to table, row and tenant, versioned master keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["encryption", "aead", "envelope", "secrets"]
+categories = ["cryptography"]
+
+[features]
+default = []
+## Decrypt the pre-MS1 finops, fathom and viki formats during migration.
+legacy = []
+## `seal_unbound` / `open_unbound` for values that have no row binding (discouraged).
+unbound-aad = []
+## `FakeKeyring` and deterministic nonces for tests.
+testkit = []
+
+[dependencies]
+base64 = { workspace = true }
+chacha20poly1305 = { workspace = true }
+hex = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

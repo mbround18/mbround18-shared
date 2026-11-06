@@ -1,0 +1,50 @@
+[package]
+name = "mbr-cache-redis"
+description = "Cache port with Redis adapter: namespaced keys, TTL get/set, get_or_compute with a lock, exclusive locks and FIFO queues"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["redis", "cache", "lock", "queue"]
+categories = ["caching"]
+
+[features]
+default = []
+## `RedisCache` over `redis::aio::ConnectionManager` (TLS required outside loopback).
+redis = ["dep:redis"]
+## `MemoryCache` driven by a `Clock` for tests.
+mem = ["dep:tokio"]
+## `From<CacheError> for mbr_errors::ApiError`.
+errors = ["dep:mbr-errors"]
+## Testcontainers-backed Redis tests (run with `make test-integration`).
+integration = ["redis", "dep:testcontainers", "dep:testcontainers-modules"]
+
+[dependencies]
+futures = { workspace = true }
+hex = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0", optional = true }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+redis = { workspace = true, optional = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+testcontainers = { workspace = true, optional = true }
+testcontainers-modules = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

@@ -32,6 +32,9 @@ allow = [
   "Zlib",
   "MPL-2.0",
   "CDLA-Permissive-2.0",
+  # 007: tiny-keccak (CC0 public-domain dedication) via mongodb's proc macros; xxhash-rust (Boost, permissive) via redis.
+  "CC0-1.0",
+  "BSL-1.0",
 ]
 confidence-threshold = 0.9
 

@@ -1,0 +1,53 @@
+[package]
+name = "mbr-store-postgres"
+description = "sqlx Postgres (and SQLite) adapter: hardened pool, error classification, advisory locks, keyset paging and a SKIP LOCKED job queue"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["postgres", "sqlx", "sqlite", "job-queue"]
+categories = ["database"]
+
+[features]
+default = ["postgres"]
+## sqlx Postgres driver with rustls (ring).
+postgres = ["sqlx/postgres"]
+## `SqliteStore` for tests and single-node tools.
+sqlite = ["sqlx/sqlite"]
+## `SchemaHarness`: apply migrations to a throwaway schema and drop it afterwards.
+testkit = []
+## Testcontainers-backed Postgres tests (run with `make test-integration`).
+integration = ["dep:testcontainers", "dep:testcontainers-modules"]
+
+[dependencies]
+chrono = { workspace = true }
+futures = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["sqlx"] }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-store-core = { path = "../mbr-store-core", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-ring", "migrate", "macros", "chrono", "uuid", "json"] }
+testcontainers = { workspace = true, optional = true }
+testcontainers-modules = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true, features = ["v4", "serde"] }
+
+[dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

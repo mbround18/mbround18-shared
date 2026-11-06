@@ -1,0 +1,51 @@
+[package]
+name = "mbr-store-mongo"
+description = "MongoDB adapter: TLS-enforced MongoConfig, typed collections, index reconciliation, KvStore and error classification"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["mongodb", "bson", "storage"]
+categories = ["database"]
+
+[features]
+default = []
+## `MongoArgs`, a flattenable `clap::Args` group over `MONGO_URL` / `MONGO_DB`.
+clap = ["dep:clap"]
+## Re-export of the in-memory stores from `mbr-store-core` for tests.
+mem = ["mbr-store-core/mem"]
+## Testcontainers-backed MongoDB tests (run with `make test-integration`).
+integration = ["dep:testcontainers", "dep:testcontainers-modules"]
+
+[dependencies]
+bson = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, optional = true }
+futures = { workspace = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-store-core = { path = "../mbr-store-core", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mongodb = { workspace = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+testcontainers = { workspace = true, optional = true }
+testcontainers-modules = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

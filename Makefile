@@ -10,7 +10,7 @@ BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 
-.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration \
+.PHONY: help build test lint fmt fmt-check deny doc check check-features llms llms-check gc integration test-integration \
         web-install web-check docker templates-check
 
 help: ## List targets
@@ -25,6 +25,9 @@ test: ## Run all tests
 
 integration: ## Postgres store tests against a Dockerised database (needs Docker)
 	cargo test -p mbr-auth-store-postgres --locked --features integration
+
+test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
+	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4
 
 lint: ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings

@@ -1,0 +1,38 @@
+[package]
+name = "mbr-blob-core"
+description = "Object-storage port: BlobKey, Body, BlobStore and Presign traits, BlobError, Prefixed and an in-memory store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["blob", "object-storage", "s3", "storage"]
+categories = ["filesystem"]
+
+[features]
+default = []
+## `MemoryBlobStore` with `memory://` presigned URLs for tests.
+mem = ["dep:tokio"]
+## `From<BlobError> for mbr_errors::ApiError`.
+errors = ["dep:mbr-errors"]
+
+[dependencies]
+bytes = { workspace = true }
+futures = { workspace = true }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0", optional = true }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true, features = ["sync"] }
+url = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

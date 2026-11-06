@@ -1,0 +1,49 @@
+[package]
+name = "mbr-blob-s3"
+description = "S3-compatible BlobStore over object_store: multipart uploads, presigned GET/PUT, bucket bootstrap and CORS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["s3", "minio", "object-storage", "presign"]
+categories = ["filesystem"]
+
+[features]
+default = []
+## `ensure_bucket` and `apply_cors` through SigV4-signed REST calls.
+bucket-admin = ["dep:aws-sigv4", "dep:reqwest", "dep:quick-xml", "dep:http"]
+## Testcontainers-backed MinIO tests (run with `make test-integration`).
+integration = ["dep:testcontainers", "dep:testcontainers-modules"]
+
+[dependencies]
+aws-sigv4 = { workspace = true, optional = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+http = { workspace = true, optional = true }
+mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+object_store = { workspace = true }
+quick-xml = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+testcontainers = { workspace = true, optional = true }
+testcontainers-modules = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

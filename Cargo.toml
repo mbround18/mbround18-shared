@@ -81,7 +81,20 @@ tower-sessions = { version = "0.15", default-features = false, features = ["axum
 async-trait = "0.1"
 wiremock = "0.6"
 testcontainers = "0.27"
-testcontainers-modules = { version = "0.15", features = ["postgres"] }
+testcontainers-modules = { version = "0.15", features = ["postgres", "mongo", "redis", "minio"] }
+
+# 007 storage
+chrono = { version = "0.4", features = ["serde"] }
+mongodb = "3"
+bson = { version = "2", features = ["chrono-0_4", "uuid-1"] }
+object_store = { version = "0.14", default-features = false, features = ["aws-base", "reqwest", "ring"] }
+redis = { version = "1", default-features = false, features = ["tokio-rustls-comp", "connection-manager", "script"] }
+chacha20poly1305 = "0.11"
+zeroize = { version = "1", features = ["derive"] }
+blake3 = "1"
+hex = "0.4"
+aws-sigv4 = "1"
+quick-xml = "0.42"
 # xtask only
 cargo_metadata = "0.23"
 pulldown-cmark = { version = "0.13", default-features = false }

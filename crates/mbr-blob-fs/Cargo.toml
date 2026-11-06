@@ -1,0 +1,41 @@
+[package]
+name = "mbr-blob-fs"
+description = "Filesystem BlobStore: atomic temp+fsync+rename writes, restrictive modes, metadata sidecars and write-once mode"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["blob", "filesystem", "storage"]
+categories = ["filesystem"]
+
+[features]
+default = []
+## BLAKE3 content digests as strong etags instead of size+mtime.
+digest = ["dep:blake3"]
+
+[dependencies]
+blake3 = { workspace = true, optional = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+hex = { workspace = true }
+mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "io-util", "sync"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0" }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

@@ -514,6 +514,103 @@ In axum use `mbr_auth_axum::WebhookVerifyLayer::new(scheme, secrets).dedupe(Memo
 Sign fixtures with `hmac::Hmac<sha2::Sha256>` over the body and put `sha256=<hex>` in the scheme's header; `tests/verify.rs` holds the GitHub, Forgejo and generic vectors plus the rotation-window table. `MemoryDedupe::with(capacity, ttl)` and an injected `now` make expiry deterministic.
 
 
+## mbr-blob-core (0.1.0)
+
+### Purpose
+Object-storage port: BlobKey, Body, BlobStore and Presign traits, BlobError, Prefixed and an in-memory store. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `mem`: `MemoryBlobStore` with `memory://` presigned URLs for tests.
+- `errors`: `From<BlobError> for mbr_errors::ApiError`.
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_blob_core::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-blob-fs (0.1.0)
+
+### Purpose
+Filesystem BlobStore: atomic temp+fsync+rename writes, restrictive modes, metadata sidecars and write-once mode. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `digest`: BLAKE3 content digests as strong etags instead of size+mtime.
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_blob_fs::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-blob-s3 (0.1.0)
+
+### Purpose
+S3-compatible BlobStore over object_store: multipart uploads, presigned GET/PUT, bucket bootstrap and CORS. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `bucket-admin`: `ensure_bucket` and `apply_cors` through SigV4-signed REST calls.
+- `integration`: Testcontainers-backed MinIO tests (run with `make test-integration`).
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_blob_s3::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-cache-redis (0.1.0)
+
+### Purpose
+Cache port with Redis adapter: namespaced keys, TTL get/set, get_or_compute with a lock, exclusive locks and FIFO queues. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `redis`: `RedisCache` over `redis::aio::ConnectionManager` (TLS required outside loopback).
+- `mem`: `MemoryCache` driven by a `Clock` for tests.
+- `errors`: `From<CacheError> for mbr_errors::ApiError`.
+- `integration`: Testcontainers-backed Redis tests (run with `make test-integration`).
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_cache_redis::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
 ## mbr-config (0.1.0)
 
 ### Purpose
@@ -814,6 +911,31 @@ let app: axum::Router = axum::Router::new().merge(metrics_router(registry.clone(
 No fake is needed: `Registry::new()` is in-memory. Assert on `registry.render()` (exact text, stable ordering; use `insta` snapshots) or on `registry.snapshot()` (`Vec<Family>` with `Sample { suffix, labels, value }`). Handles are `Clone` and `Send + Sync`, so a test can hold one and read `handle.get()` after exercising the code under test. For the axum route, `mbr_testkit_http::get_bytes(&app, "/metrics")`.
 
 
+## mbr-seal (0.1.0)
+
+### Purpose
+Envelope encryption at rest (MS1): XChaCha20-Poly1305 with AAD bound to table, row and tenant, versioned master keys. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `legacy`: Decrypt the pre-MS1 finops, fathom and viki formats during migration.
+- `unbound-aad`: `seal_unbound` / `open_unbound` for values that have no row binding (discouraged).
+- `testkit`: `FakeKeyring` and deterministic nonces for tests.
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_seal::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
 ## mbr-server (0.1.0)
 
 ### Purpose
@@ -948,6 +1070,103 @@ fn app(args: &StaticDirArgs) -> Result<Router, mbr_config::StartError> {
 
 ### Test adapter
 Point `StaticSite::new` at a `tempfile::tempdir()` holding `index.html` (and whatever assets the test needs) and drive the router with `mbr_testkit_http::get_bytes` / `oneshot`; `SiteService::site()` exposes the resolved `dir()`. No clock, environment or network is involved, so the service is deterministic as is.
+
+
+## mbr-store-core (0.1.0)
+
+### Purpose
+Storage-agnostic core: StoreError, keyset Cursor/Page/Limit, KvStore and JobQueue traits. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `mem`: In-memory `MemoryKv` and `MemoryJobQueue` for tests and local development.
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_store_core::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-store-mongo (0.1.0)
+
+### Purpose
+MongoDB adapter: TLS-enforced MongoConfig, typed collections, index reconciliation, KvStore and error classification. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `clap`: `MongoArgs`, a flattenable `clap::Args` group over `MONGO_URL` / `MONGO_DB`.
+- `mem`: Re-export of the in-memory stores from `mbr-store-core` for tests.
+- `integration`: Testcontainers-backed MongoDB tests (run with `make test-integration`).
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_store_mongo::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-store-postgres (0.1.0)
+
+### Purpose
+sqlx Postgres (and SQLite) adapter: hardened pool, error classification, advisory locks, keyset paging and a SKIP LOCKED job queue. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `postgres`: sqlx Postgres driver with rustls (ring).
+- `sqlite`: `SqliteStore` for tests and single-node tools.
+- `testkit`: `SchemaHarness`: apply migrations to a throwaway schema and drop it afterwards.
+- `integration`: Testcontainers-backed Postgres tests (run with `make test-integration`).
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_store_postgres::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
+
+
+## mbr-store-testkit (0.1.0)
+
+### Purpose
+Conformance suites and container helpers for BlobStore, Presign, Cache, KvStore and JobQueue implementations. Implementation in progress (feature 007).
+
+### When not to use
+- Do not depend on this crate until its section of `docs/guides/storage.md` exists; the API is still landing.
+
+### Features
+- `integration`: Shared testcontainers helpers: `postgres()`, `mongo()`, `redis()`, `minio()`.
+
+### Environment
+None yet.
+
+### Wiring example
+```rust
+// use mbr_store_testkit::*;  (see specs/007-storage/quickstart.md)
+```
+
+### Test adapter
+See `mbr-store-testkit` conformance suites once implemented.
 
 
 ## mbr-telemetry (0.1.0)

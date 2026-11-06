@@ -35,7 +35,7 @@
 
 1. `cargo new --lib crates/mbr-<name>`; inherit `version`, `edition`, `rust-version`, `license`, `repository`, `authors` from the workspace and set `[lints] workspace = true`.
 2. Core first, no adapters. Define the trait, ship `Memory<Thing>` and a `<thing>_conformance!` macro in the crate's testkit so adapters prove themselves.
-3. Adapters behind features (`postgres`, `nats`, …). Integration tests that need a container go behind the `integration` feature.
+3. Adapters behind features (`postgres`, `nats`, …). Integration tests that need a container go behind the `integration` feature and are marked `#[ignore]`; `make integration` runs the auth Postgres suite, `make test-integration` runs every ignored container test across the workspace (Docker required, four threads so containers are reused per crate).
 4. Write `crates/mbr-<name>/llms.md` with the six sections (`Purpose`, `When not to use`, `Features`, `Environment`, `Wiring example`, `Test adapter`; see `specs/001-workspace-foundation/contracts/llms-fragment.md`). Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`; CI fails on drift.
 5. Add a `CHANGELOG.md` entry under `Unreleased`.
 
