@@ -94,6 +94,26 @@ impl NatsBus {
         ensure_stream(&self.js, spec).await
     }
 
+    /// Open an existing KV bucket (see [`crate::kv::JetStreamKv::open`]).
+    ///
+    /// # Errors
+    /// `Config` when the bucket does not exist.
+    pub async fn kv(&self, bucket: &str) -> Result<crate::kv::JetStreamKv> {
+        crate::kv::JetStreamKv::open(&self.js, bucket).await
+    }
+
+    /// Create or reconcile a KV bucket (see [`crate::kv::ensure_kv`]).
+    ///
+    /// # Errors
+    /// See [`crate::kv::ensure_kv`].
+    pub async fn ensure_kv(
+        &self,
+        bucket: &str,
+        max_age: std::time::Duration,
+    ) -> Result<crate::kv::JetStreamKv> {
+        crate::kv::ensure_kv(&self.js, bucket, max_age).await
+    }
+
     /// Flush and close the connection, bounded by the configured drain timeout.
     ///
     /// # Errors

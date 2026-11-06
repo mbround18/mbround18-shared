@@ -37,6 +37,7 @@ mod consumer;
 pub mod credentials;
 mod error;
 pub mod headers;
+pub mod kv;
 pub mod stream;
 
 pub use bus::{Bus, Choice, NatsBus, choose};
@@ -45,6 +46,9 @@ pub use config::NatsArgs;
 pub use config::NatsConfig;
 pub use connection::{ConnState, ConnectionManager, reconnect_delay};
 pub use credentials::CredentialSpec;
+#[cfg(feature = "mem")]
+pub use kv::MemoryKv;
+pub use kv::{Entry, JetStreamKv, Kv, Lease, LeaseLost, Switches, ensure_kv};
 pub use stream::{Retention, Storage, StreamInfo, StreamSpec, ensure_stream};
 
 /// The consumer-loop types from `mbr-events-core`, re-exported so adopters wiring
