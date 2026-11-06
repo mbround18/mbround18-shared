@@ -71,11 +71,11 @@
 **Goal**: `StaticSite` implementing the decision table and cache classes.
 **Independent test**: `cargo test -p mbr-spa --all-features`.
 
-- [ ] T035 [US3] Write failing test `crates/mbr-spa/tests/spa_rules.rs` covering both tables in `contracts/spa-semantics.md` (both fixtures; HEAD; `.br`/plain; `/api`,`/api/`,`/api/x`,`/apix`; traversal; startup errors `NotADirectory`/`MissingIndex`/`InvalidPrefix`; `try_from_args` `Ok(None)` with a `tempfile` cwd)
-- [ ] T036 [US3] Implement `crates/mbr-spa/src/path.rs` (`classify()` pure: percent-decode, Hidden/Traversal/Api/Asset/Extensionless; inline unit table)
-- [ ] T037 [US3] Implement `crates/mbr-spa/src/site.rs` (`StaticSite` construction, canonicalisation, `index.html` check, builders) and `src/args.rs` (feature `clap`: `from_args`, `try_from_args`)
-- [ ] T038 [US3] Implement `crates/mbr-spa/src/service.rs` (`SiteService`: 405 → hidden 404 → api 404 → `ServeDir` precompressed → extension 404 → `<path>.html` → `404.html`(404) → `index.html`; cache-class headers; `no-store` on problem/405; symlink-escape check)
-- [ ] T039 [US3] Make T035 pass; clippy clean with and without `clap`
+- [x] T035 [US3] Write failing test `crates/mbr-spa/tests/spa_rules.rs` covering both tables in `contracts/spa-semantics.md` (both fixtures; HEAD; `.br`/plain; `/api`,`/api/`,`/api/x`,`/apix`; traversal; startup errors `NotADirectory`/`MissingIndex`/`InvalidPrefix`; `try_from_args` `Ok(None)` with a `tempfile` cwd)
+- [x] T036 [US3] Implement `crates/mbr-spa/src/path.rs` (`classify()` pure: percent-decode, Hidden/Traversal/Api/Asset/Extensionless; inline unit table)
+- [x] T037 [US3] Implement `crates/mbr-spa/src/site.rs` (`StaticSite` construction, canonicalisation, `index.html` check, builders) and `src/args.rs` (feature `clap`: `from_args`, `try_from_args`)
+- [x] T038 [US3] Implement `crates/mbr-spa/src/service.rs` (`SiteService`: 405 → hidden 404 → api 404 → `ServeDir` precompressed → extension 404 → `<path>.html` → `404.html`(404) → `index.html`; cache-class headers; `no-store` on problem/405; symlink-escape check)
+- [x] T039 [US3] Make T035 pass; clippy clean with and without `clap`
 
 **Checkpoint**: US3 complete.
 

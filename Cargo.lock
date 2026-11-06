@@ -1726,6 +1726,7 @@ name = "mbr-spa"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
  "clap",
  "http",
  "http-body-util",
@@ -1734,6 +1735,7 @@ dependencies = [
  "mbr-testkit-http",
  "mime_guess",
  "percent-encoding",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tokio",
