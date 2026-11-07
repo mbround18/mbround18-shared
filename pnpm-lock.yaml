@@ -196,6 +196,9 @@ importers:
       '@mbround18/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@mbround18/offline':
+        specifier: workspace:*
+        version: link:../../packages/offline
       '@mbround18/wasm-loader':
         specifier: workspace:*
         version: link:../../packages/wasm-loader

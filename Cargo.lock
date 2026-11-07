@@ -2259,6 +2259,7 @@ dependencies = [
  "mbr-flags",
  "mbr-graphql-axum",
  "mbr-health",
+ "mbr-idempotency",
  "mbr-kube",
  "mbr-seal",
  "mbr-server",
@@ -4396,7 +4397,26 @@ dependencies = [
 name = "mbr-idempotency"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "bytes",
+ "chrono",
+ "http",
+ "http-body",
+ "http-body-util",
+ "mbr-auth-axum",
+ "mbr-config",
+ "mbr-errors",
+ "mbr-metrics-text",
+ "mbr-store-postgres",
+ "mbr-store-testkit",
+ "mbr-testkit",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
  "thiserror 2.0.21",
+ "tokio",
+ "tower",
+ "tracing",
 ]
 
 [[package]]

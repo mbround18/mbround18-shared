@@ -9,6 +9,7 @@ import { client, store } from "./client";
 // Every route is its own chunk.
 const Home = lazy(() => import("./pages/Home"));
 const Wasm = lazy(() => import("./pages/Wasm"));
+const Offline = lazy(() => import("./pages/Offline"));
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root missing from index.html");
@@ -19,13 +20,14 @@ createRoot(root).render(
       <AuthGate store={store} fallback={<p>Redirecting to sign-in…</p>}>
         <BrowserRouter>
           <nav>
-            <Link to="/">Home</Link> · <Link to="/wasm">WASM</Link>
+            <Link to="/">Home</Link> · <Link to="/wasm">WASM</Link> · <Link to="/offline">Offline</Link>
           </nav>
           <main>
             <Suspense fallback={<p>Loading…</p>}>
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/wasm" element={<Wasm />} />
+                <Route path="/offline" element={<Offline />} />
               </Routes>
             </Suspense>
           </main>

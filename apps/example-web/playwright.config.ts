@@ -9,7 +9,7 @@ loadE2eEnv(process.env.E2E_PROJECT, envDir);
 const port = Number(process.env.PORT ?? 8080);
 
 const preset = definePlaywrightConfig({
-  featureAreas: ["smoke", "auth", "api", "wasm"],
+  featureAreas: ["smoke", "auth", "api", "wasm", "offline"],
   port,
   command: "cargo run -q -p example-service -- --static-dir apps/example-web/dist",
   strictPortFlag: false,

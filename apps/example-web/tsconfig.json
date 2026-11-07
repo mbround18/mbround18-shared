@@ -5,7 +5,10 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "types": ["node", "vite/client"],
-    "paths": { "@mbround18/example-wasm": ["./src/wasm-stub.ts"] }
+    "paths": {
+      "@mbround18/example-wasm": ["./src/wasm-stub.ts"],
+      "@mbround18/offline-wasm": ["../../packages/offline/src/wasm-stub.ts"]
+    }
   },
   "include": ["src", "tests", "*.ts"]
 }

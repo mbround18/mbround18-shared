@@ -42,7 +42,9 @@ test: gc-incremental ## Run all tests (removes this repo's test containers after
 	cargo test $(CARGO_FLAGS) --all-features; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration: ## Postgres store tests against a Dockerised database (needs Docker)
-	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
+	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \
+		if [ $$rc -eq 0 ]; then cargo test -p mbr-idempotency --locked --features integration -- --ignored; rc=$$?; fi; \
+		$(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration-events: ## NATS JetStream, KV and outbox tests against Docker containers (needs Docker)
 	cargo test --locked -p mbr-events-nats -p mbr-events-outbox -p mbr-events-testkit --all-features -- --ignored --test-threads=2; \
@@ -147,6 +149,10 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 		echo "deps-check: mbr-kube --no-default-features pulls kube" >&2; exit 1; \
 	fi
 	cargo check --locked -p mbr-kube --no-default-features
+	@# 014: the idempotency layer without `postgres` is the mem store only, no sqlx.
+	@if cargo tree --locked -p mbr-idempotency --no-default-features -e normal,build -i sqlx 2>/dev/null | grep -q .; then \
+		echo "deps-check: mbr-idempotency --no-default-features pulls sqlx" >&2; exit 1; \
+	fi
 	@# 013 FR-011: the default mbr-toolchain build is offline (no HTTP client).
 	@if cargo tree --locked -p mbr-toolchain -e normal | grep -q reqwest; then \
 		echo "deps-check: mbr-toolchain without fetch pulls reqwest" >&2; exit 1; \

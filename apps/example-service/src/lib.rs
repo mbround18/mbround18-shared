@@ -6,6 +6,7 @@ pub mod auth;
 pub mod db;
 pub mod events;
 pub mod flags;
+pub mod notes;
 pub mod schema;
 
 use std::io;
@@ -20,12 +21,14 @@ use mbr_health::{
 /// How long `GET /api/slow` takes; long enough for a SIGTERM to land mid-request.
 pub const SLOW_REQUEST: Duration = Duration::from_millis(500);
 
-/// The API routes: `/api/hello`, `/api/slow` and a route that demonstrates log-and-hide errors.
+/// The API routes: `/api/hello`, `/api/slow`, a route that demonstrates log-and-hide errors,
+/// and the idempotent `/api/notes` (see [`notes`]).
 pub fn api() -> Router {
     Router::new()
         .route("/api/hello", get(hello))
         .route("/api/slow", get(slow))
         .route("/api/boom", get(boom))
+        .merge(notes::routes())
 }
 
 /// The health checks without the probe routes, so `main.rs` can hand them to

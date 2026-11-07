@@ -7,9 +7,9 @@ Public types for the three crates and the TS package. The rules behind them are 
 
 | Type | Fields / shape | Rules |
 |---|---|---|
-| `Attempt` | `status: Option<u16>` (`None` = network error), `timed_out: bool`, `starved: bool`, `content_type: Option<String>`, `expect: Expect` (`Json \| None \| Any`), `retry_after: Option<String>`, `problem_code: Option<String>`, `now_ms: i64`, `allowed: bool`, `stale_contract: bool` | Built by each sender; serde camelCase on the WASM/TS side |
-| `SendOutcome` | `Done` \| `Retry { after_ms: Option<u64>, network: bool, reason: String }` \| `Hold(HoldReason)` \| `Rejected { status: u16, code: Option<String>, reason: String }` | `#[non_exhaustive]`; serde tag `kind` |
-| `HoldReason` | `Unauthenticated` \| `Forbidden` \| `NotAllowed` \| `StaleContract` | |
+| `Attempt` | `status: Option<u16>` (`None` = network error), `timed_out: bool`, `starved: bool`, `content_type: Option<String>`, `expect: Expect` (`Json \| None \| Any`), `retry_after: Option<String>`, `problem_code: Option<String>`, `detail: Option<String>` (problem `detail`/`title`), `now_ms: i64`, `allowed: bool`, `stale_contract: bool` | Built by each sender; serde camelCase on the WASM/TS side. A timeout is checked before the network rule, so a timed-out attempt reports `timeout` |
+| `SendOutcome` | `Done` \| `Retry { after_ms: Option<u64>, network: bool, reason: String }` \| `Hold { reason: HoldReason, detail: Option<String> }` \| `Rejected { status: u16, code: Option<String>, reason: String }` | `#[non_exhaustive]`; serde tag `kind` |
+| `HoldReason` | `Unauthenticated` \| `Forbidden` \| `NotAllowed` \| `StaleContract` \| `Policy` | `Policy` = held by an `Override`; its text goes in `detail` |
 | `Override` | `status: u16`, `outcome: OverrideOutcome` (`Retry \| Hold \| Rejected`), `reason: String` | Applied before the default table; the reason is copied into the outcome (FR-010) |
 | `Backoff` | `base_ms = 500`, `cap_ms = 15_000`, `max_exponent = 5` | `delay(failures, jitter) = min(cap, base·2^min(failures, max_exponent)) · (0.5 + jitter)`; `jitter ∈ [0, 1)` |
 | `LimiterConfig` | `start = 4`, `min = 1`, `max = 6` | `min ≤ start ≤ max`, `min ≥ 1`, else `OfflineError::InvalidConfig` |
@@ -74,12 +74,12 @@ start (store already has key at same size) ─► Done { skipped: true }
 
 | Type | Shape | Rules |
 |---|---|---|
-| `OutboxItem<P>` | `{ id, seq, key, kind, payload: P, idempotencyKey, contract?, createdAt, attempts, lastError?, state: "pending" \| "held" }` | `id` = UUID v7 (client); `seq` monotonic per outbox; `idempotencyKey` = caller-derived or `id` |
+| `OutboxItem<P>` | `{ id, seq, key, kind, payload: P, idempotencyKey, contract?, createdAt, attempts, lastError?, state: "pending" \| "held", hold?: { reason, detail } }` | `id` = UUID v7 (client); `seq` monotonic per outbox; `idempotencyKey` = caller-derived or `id` |
 | `RejectedItem<P>` | `OutboxItem<P>` + `{ rejectedAt, status, code?, reason }` | Kept until `dismiss(id)` (FR-023) |
 | `StoredFile` | `{ deviceKey, scope, name, size, lastModified, blob: Blob, uploadId?, addedAt }` | `deviceKey = "{scope}/{name}\|{size}\|{lastModified}"`; deleted on `done`/`skipped` |
 | `UploadItem` | `{ uid, deviceKey, name, size, state, sent, total, error?, uploadId? }` | `state`: `queued \| preparing \| uploading \| storing \| done \| skipped \| failed \| held` |
 | `DeviceStore` (port) | `put(store, value)`, `get(store, key)`, `delete(store, key)`, `list(store)`, `clear(store)` | stores: `outbox`, `rejected`, `files`; rejects with `StorageFullError` on quota |
 | `Lock` (port) | `run<T>(fn: () => Promise<T>): Promise<T \| undefined>` | `undefined` = another tab holds it |
-| `Policy` (port) | `ready: Promise<void>`, `classify(attempt)`, `backoffMs(failures, jitter)`, `limiter(cfg)`, `meter()`, `chunkTimeoutMs(bytes, rate)`, `starved(rate)`, `chunkPlan(size, chunkSize)`, `crc32(bytes)` | Implemented by `wasmPolicy()`; tests use a scripted fake |
+| `Policy` (port) | `ready: Promise<void>`, `classify(attempt)`, `retryDelayMs(outcome, failures, jitter)`, `backoffMs(failures, jitter)`, `limiter(cfg)`, `meter()`, `chunkTimeoutMs(bytes, rate)`, `starved(rate)`, `chunkPlan(size, chunkSize)`, `crc32(bytes)`, `crc32Stream()`, `uploadId(key, size, modifiedMs, chunkSize)` | Implemented by `wasmPolicy({ load?, overrides? })`; tests use `scriptedPolicy()` from `@mbround18/offline/testing` |
 | `Ports` | `{ clock: { now(): number }, sleep(ms, signal?): Promise<void>, random(): number }` | Real defaults; injected in tests |
-| `QueueStats` | `{ pending, held, rejected, oldestAgeMs, sending, rateBps \| null, parallel }` | What `useQueue` and the metrics read |
+| `QueueStats` | `{ pending, held, rejected, oldestAgeMs, sending, rateBps \| null, parallel, policy: "loading" \| "ready" \| "unavailable" }` | What `useQueue` and the metrics read |

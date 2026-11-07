@@ -32,6 +32,7 @@ mbr-events-core = { path = "../../crates/mbr-events-core" }
 mbr-events-nats = { path = "../../crates/mbr-events-nats", features = ["clap", "mem", "otel"] }
 mbr-events-outbox = { path = "../../crates/mbr-events-outbox" }
 mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
+mbr-idempotency = { path = "../../crates/mbr-idempotency" }
 mbr-server = { path = "../../crates/mbr-server", features = ["tls"] }
 mbr-server-layers = { path = "../../crates/mbr-server-layers" }
 mbr-spa = { path = "../../crates/mbr-spa", features = ["clap"] }

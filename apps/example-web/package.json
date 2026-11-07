@@ -22,6 +22,7 @@
     "@mbround18/contracts": "workspace:*",
     "@mbround18/api-client": "workspace:*",
     "@mbround18/auth-client": "workspace:*",
+    "@mbround18/offline": "workspace:*",
     "@mbround18/wasm-loader": "workspace:*"
   },
   "devDependencies": {

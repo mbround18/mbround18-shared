@@ -23,9 +23,9 @@ await outbox.enqueue({ key: "note", kind: "create", payload: { text }, idempoten
 | Member | Behaviour |
 |---|---|
 | `enqueue(input)` | one IndexedDB transaction; resolves with the `OutboxItem`; rejects `StorageFullError`; then schedules a flush |
-| `flush()` | under `lock`; waits `policy.ready`; per item in `seq` order: send with `Idempotency-Key`, classify; `Done` → delete; `Retry` → stop the pass, sleep `retryDelayMs`, then flush again; `Hold` → mark `held`, keep, continue with other keys; `Rejected` → move to `rejected` |
+| `flush()` | under `lock`; waits `policy.ready`; per item in `seq` order: send with `Idempotency-Key`, classify; `Done` → delete; `Retry` → block that `key` for the rest of the pass (a network-class retry ends the pass, since every other send would fail too), sleep `retryDelayMs`, then flush again; an item the server asked to slow down (503, 429, ...) is skipped by every pass until its delay ends (in memory, so a reload clears it); `Hold` → mark `held`, keep, continue with other keys; `Rejected` → move to `rejected` |
 | triggers | start, `online`, `visibilitychange` → visible, enqueue, `interval` |
-| `stats()` / `subscribe(fn)` | `QueueStats`; called after every change (and on `BroadcastChannel` hints) |
+| `stats()` / `subscribe(fn)` | `QueueStats` (`policy` says whether the WASM policy loaded; while it is `unavailable` nothing is sent); called after every change (and on `BroadcastChannel` hints) |
 | `rejected()` / `dismiss(id)` | FR-023 |
 | `release(reason?)` | re-evaluate held items (e.g. after sign-in) |
 | `clear({ confirm: true })` | sign-out (FR-070); without `confirm` throws `UnsentItemsError` with the count |
@@ -61,7 +61,7 @@ Methods (offroad's): `add`, `restore`, `pause`, `resume`, `hold(uid)`, `release(
 ## Ports and adapters
 
 `DeviceStore`: `indexedDbStore(name)`, `memoryStore()`. `Lock`: `webLock(name)`, `noLock()`.
-`Policy`: `wasmPolicy(loader?)`. `Ports`: `{ clock, sleep, random }`, default real.
+`Policy`: `wasmPolicy({ load?, overrides? })`; `scriptedPolicy()` (pure TS, `@mbround18/offline/testing`) for tests. `Ports`: `{ clock, sleep, random }`, default real.
 `registerOfflineShell(url = "/sw.js")`: registers when `serviceWorker` exists and not on
 `localhost` dev servers unless `{ dev: true }`.
 
