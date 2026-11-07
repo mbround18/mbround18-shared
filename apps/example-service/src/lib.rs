@@ -9,6 +9,7 @@ pub mod flags;
 pub mod notes;
 pub mod otel;
 pub mod schema;
+pub mod uploads;
 
 use std::io;
 use std::time::Duration;

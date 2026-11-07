@@ -585,7 +585,8 @@ export function httpUploadTransport(base: string, opts: { readonly fetch?: typeo
   const id = (s: string): string => encodeURIComponent(s);
   return {
     start: (req, signal) =>
-      json(`${root}/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal }),
+      // No trailing slash: axum serves a nested `/` route at the mount path itself.
+      json(root, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal }),
     status: (upload, signal) => json(`${root}/${id(upload)}`, { method: "GET", headers: {}, signal }),
     async chunk(upload, n, bytes, crc, signal) {
       const { facts } = await exchange(

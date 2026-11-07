@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 import type { PlaywrightTestConfig } from "@playwright/test";
@@ -16,6 +17,11 @@ const preset = definePlaywrightConfig({
   cwd: "../..",
   envDir,
 });
+
+// Uploaded files for this run only (`uploads.spec` would otherwise find last run's file and skip
+// it). Cleared once, by the runner process: workers load this config too.
+const uploadsDir = path.join(import.meta.dirname, ".e2e-uploads");
+if (process.env.TEST_WORKER_INDEX === undefined) rmSync(uploadsDir, { recursive: true, force: true });
 
 type WebServer = Extract<NonNullable<PlaywrightTestConfig["webServer"]>, { command: string }>;
 const service = preset.webServer as WebServer;
@@ -50,6 +56,7 @@ export default defineConfig({
         OIDC_CLIENT_ID: "test-client",
         OIDC_CLAIMS_PRESET: "generic",
         PUBLIC_ORIGIN: `http://localhost:${String(port)}`,
+        UPLOADS_DIR: uploadsDir,
       },
     },
   ],

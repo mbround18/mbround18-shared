@@ -22,6 +22,7 @@ mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
 mbr-auth-jwt = { path = "../../crates/mbr-auth-jwt" }
 mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
 mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
+mbr-blob-core = { path = "../../crates/mbr-blob-core" }
 mbr-blob-fs = { path = "../../crates/mbr-blob-fs" }
 # PodEnv only: no Kubernetes client crates.
 mbr-kube = { path = "../../crates/mbr-kube", default-features = false }
@@ -33,6 +34,8 @@ mbr-events-nats = { path = "../../crates/mbr-events-nats", features = ["clap", "
 mbr-events-outbox = { path = "../../crates/mbr-events-outbox" }
 mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
 mbr-idempotency = { path = "../../crates/mbr-idempotency" }
+mbr-offline = { path = "../../crates/mbr-offline" }
+mbr-resumable = { path = "../../crates/mbr-resumable", features = ["axum", "blob"] }
 mbr-server = { path = "../../crates/mbr-server", features = ["tls"] }
 mbr-server-layers = { path = "../../crates/mbr-server-layers" }
 mbr-spa = { path = "../../crates/mbr-spa", features = ["clap"] }

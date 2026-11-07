@@ -2250,6 +2250,7 @@ dependencies = [
  "mbr-auth-oidc",
  "mbr-auth-passkeys",
  "mbr-auth-testkit",
+ "mbr-blob-core",
  "mbr-blob-fs",
  "mbr-config",
  "mbr-errors",
@@ -2261,6 +2262,8 @@ dependencies = [
  "mbr-health",
  "mbr-idempotency",
  "mbr-kube",
+ "mbr-offline",
+ "mbr-resumable",
  "mbr-seal",
  "mbr-server",
  "mbr-server-layers",
@@ -4605,7 +4608,25 @@ dependencies = [
 name = "mbr-resumable"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "bytes",
+ "futures",
+ "http",
+ "http-body-util",
+ "mbr-blob-core",
+ "mbr-errors",
+ "mbr-metrics-text",
+ "mbr-offline",
+ "mbr-testkit",
+ "rand_chacha 0.10.0",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "tower",
+ "tracing",
 ]
 
 [[package]]

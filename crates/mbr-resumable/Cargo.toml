@@ -12,9 +12,70 @@ categories = ["web-programming::http-server"]
 
 [features]
 default = []
+## `MemStore`: an in-memory `Store` with failure injection, for tests and demos.
+mem = []
+## `BlobStoreSink<B>`: finished uploads go to any `mbr_blob_core::BlobStore` (S3, fs, memory).
+blob = ["dep:mbr-blob-core", "dep:futures"]
+## `router(uploads)` / `router_with(uploads, RouterOptions)`: the HTTP protocol on Axum with
+## `application/problem+json` errors from `mbr-errors`.
+axum = ["dep:axum", "dep:mbr-errors", "dep:http", "dep:http-body-util"]
 
 [dependencies]
+bytes = { workspace = true }
+mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0" }
+mbr-offline = { path = "../mbr-offline", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync", "time"] }
+tracing = { workspace = true }
+
+axum = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+http = { workspace = true, optional = true }
+http-body-util = { workspace = true, optional = true }
+mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0", optional = true }
+mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"], optional = true }
+
+[dev-dependencies]
+mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0", features = ["mem"] }
+rand_chacha = { workspace = true }
+rand_core = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+tower = { workspace = true }
+
+[[test]]
+name = "start"
+required-features = ["mem"]
+
+[[test]]
+name = "chunks"
+required-features = ["mem"]
+
+[[test]]
+name = "complete"
+required-features = ["mem"]
+
+[[test]]
+name = "sweep"
+required-features = ["mem"]
+
+[[test]]
+name = "simulation"
+required-features = ["mem"]
+
+[[test]]
+name = "router"
+required-features = ["axum", "mem"]
+
+[[test]]
+name = "blob"
+required-features = ["blob"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 import {
   createOutbox,
+  createUploadQueue,
   httpSender,
+  httpUploadTransport,
   indexedDbStore,
   type RejectedItem,
   wasmPolicy,
@@ -32,15 +34,28 @@ const telemetry = createTelemetryBuffer({
 });
 instrumentQueue(telemetry, outbox, "notes");
 
+// Files go to `/api/uploads` in 1 MiB chunks. They are copied to the device first, so a reload
+// or a dropped connection resumes from the chunks the server already has.
+const uploads = createUploadQueue({
+  transport: httpUploadTransport("/api/uploads"),
+  store: indexedDbStore("example-uploads"),
+  policy: wasmPolicy(),
+  scope: "example",
+});
+instrumentQueue(telemetry, uploads, "uploads");
+
 const seconds = (ms: number): string => `${String(Math.floor(ms / 1000))} s`;
+const percent = (sent: number, total: number): string =>
+  `${String(total === 0 ? 100 : Math.floor((sent / total) * 100))}%`;
 const rate = (bps: number | null): string => (bps === null ? "–" : `${(bps / 1024).toFixed(1)} KiB/s`);
 
 export default function Offline(): ReactNode {
   const stats = useQueue(outbox);
   const persisted = usePersistentStorage();
+  const upload = useQueue(uploads);
   const waiting = stats.pending + stats.held;
-  useWakeLock(stats.sending > 0);
-  useLeaveWarning(waiting > 0);
+  useWakeLock(stats.sending > 0 || upload.sending > 0);
+  useLeaveWarning(waiting > 0 || upload.pending + upload.held > 0);
   const [text, setText] = useState("");
   const [rejected, setRejected] = useState<RejectedItem<Note>[]>([]);
 
@@ -53,6 +68,10 @@ export default function Offline(): ReactNode {
       live = false;
     };
   }, [stats]);
+
+  useEffect(() => {
+    void uploads.restore();
+  }, []);
 
   const submit = (e: SubmitEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -94,6 +113,38 @@ export default function Offline(): ReactNode {
           </span>
         )}
       </p>
+      <h2>Uploads</h2>
+      <label>
+        Files{" "}
+        <input
+          type="file"
+          multiple
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            void uploads.add(files);
+          }}
+        />
+      </label>
+      <p data-testid="parallel">{uploads.parallel()} in parallel</p>
+      <ul aria-label="Uploads">
+        {uploads.items().map((item) => (
+          <li key={item.uid} data-testid="upload" data-state={item.state} data-key={item.key}>
+            {item.name}: {item.state} {percent(item.sent, item.total)}
+            {item.error !== undefined && ` (${item.error})`}
+            {item.state === "failed" && (
+              <button
+                type="button"
+                onClick={() => {
+                  uploads.retry(item.uid);
+                }}
+              >
+                Retry
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       {rejected.length > 0 && (
         <ul aria-label="Not sent">
           {rejected.map((item) => (

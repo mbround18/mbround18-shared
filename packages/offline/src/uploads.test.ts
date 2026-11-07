@@ -401,7 +401,7 @@ describe("httpUploadTransport", () => {
     await t.complete(status.id, signal);
     await t.status(status.id, signal);
     expect(calls.map((c) => `${c.init?.method ?? ""} ${c.url}`)).toEqual([
-      "POST /api/uploads/",
+      "POST /api/uploads",
       `PUT /api/uploads/${status.id}/chunks/0`,
       `POST /api/uploads/${status.id}/complete`,
       `GET /api/uploads/${status.id}`,

@@ -55,6 +55,14 @@ async fn open_blobs(
         .map_err(|e| StartError::dependency(format!("blob dir {}", dir.display()), e))
 }
 
+/// `--uploads-dir` / `UPLOADS_DIR` (default under the OS temp directory): the upload routes.
+async fn open_uploads(dir: Option<&std::path::Path>) -> Result<axum::Router, StartError> {
+    let dir = dir.map_or_else(example_service::uploads::default_dir, ToOwned::to_owned);
+    example_service::uploads::routes(&dir)
+        .await
+        .map_err(|e| StartError::dependency(format!("uploads dir {}", dir.display()), e))
+}
+
 /// `--master-key-file` / `MASTER_KEY_FILE`: build the `Sealer` and prove it with one round trip
 /// on a demo binding, so a wrong or unreadable key fails startup instead of the first write.
 fn open_sealer(path: Option<&std::path::Path>) -> Result<Option<mbr_seal::Sealer>, StartError> {
@@ -238,9 +246,11 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
     // Application tables: `PgStore` migrates `./migrations` as the owner role at startup and
     // serves as `DATABASE_APP_ROLE`; SQLite URLs leave it `None`.
     let db = example_service::db::connect(database.as_ref()).await?;
-    let api = auth.as_ref().map_or_else(example_service::api, |auth| {
-        example_service::auth::with_auth(example_service::api(), auth)
-    });
+    // Resumable uploads at `/api/uploads` (`--uploads-dir`), behind login like the rest of the API.
+    let mut api = example_service::api().merge(open_uploads(cli.uploads_dir.as_deref()).await?);
+    if let Some(auth) = &auth {
+        api = example_service::auth::with_auth(api, auth);
+    }
     // Machine clients: `BEARER_ISSUER` + `BEARER_JWKS_URL` put `/api/admin` behind a bearer
     // verifier requiring the `admin` scope; keys are fetched lazily and watched by `auth-jwks`.
     let bearer = example_service::auth::bearer_from_env(&mbr_config::ProcessEnv)?;
@@ -264,7 +274,9 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {
         outbox: outbox.as_ref().map(|o| o.state.clone()),
     }));
     let api = with_flags_and_graphql(api, auth.as_ref()).await?;
-    let mut router = Hardening::from_env()?.apply(api);
+    let mut router = Hardening::from_env()?
+        .origin_policy(Some(example_service::uploads::origin_policy()))
+        .apply(api);
     // `./dist` is optional; a directory named explicitly (`--static-dir`, `STATIC_DIR`) must exist.
     if let Some(site) = StaticSite::try_from_args(&cli.static_dir)? {
         router = router.fallback_service(site.into_service());

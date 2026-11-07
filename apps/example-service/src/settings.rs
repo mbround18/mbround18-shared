@@ -33,6 +33,11 @@ pub(crate) struct Cli {
     #[arg(long, env = "BLOB_DIR", value_name = "DIR")]
     #[serde(skip)]
     pub(crate) blob_dir: Option<std::path::PathBuf>,
+    /// Directory for resumable uploads (`staging/` and `files/`); default
+    /// `example-service-uploads` under the OS temp directory.
+    #[arg(long, env = "UPLOADS_DIR", value_name = "DIR")]
+    #[serde(skip)]
+    pub(crate) uploads_dir: Option<std::path::PathBuf>,
     /// File holding the 32-byte master key for `mbr-seal` (mode 0600 or stricter); unset
     /// disables sealing.
     #[arg(long, env = "MASTER_KEY_FILE", value_name = "FILE")]

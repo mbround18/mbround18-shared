@@ -153,6 +153,10 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 	@if cargo tree --locked -p mbr-idempotency --no-default-features -e normal,build -i sqlx 2>/dev/null | grep -q .; then \
 		echo "deps-check: mbr-idempotency --no-default-features pulls sqlx" >&2; exit 1; \
 	fi
+	@# 014: the resumable upload core without `axum` carries no HTTP framework.
+	@if cargo tree --locked -p mbr-resumable --no-default-features -e normal,build -i axum 2>/dev/null | grep -q .; then \
+		echo "deps-check: mbr-resumable --no-default-features pulls axum" >&2; exit 1; \
+	fi
 	@# 013 FR-011: the default mbr-toolchain build is offline (no HTTP client).
 	@if cargo tree --locked -p mbr-toolchain -e normal | grep -q reqwest; then \
 		echo "deps-check: mbr-toolchain without fetch pulls reqwest" >&2; exit 1; \
