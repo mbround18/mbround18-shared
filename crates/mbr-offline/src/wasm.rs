@@ -3,16 +3,25 @@
 //! Numbers cross as `f64` (JS `number`): wasm-bindgen would turn `u64`/`i64` into `BigInt`.
 //! Structured values go through `serde-wasm-bindgen` with `json_serializer()`, so they match
 //! `JSON.parse` of the serde JSON form.
-#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, clippy::needless_pass_by_value)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    clippy::needless_pass_by_value
+)]
 
 use mbr_contract_kit::json_serializer;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-use crate::{Attempt, Backoff, ChunkPlan, LimiterConfig, Override, Policy, SendOutcome, TimeoutRule};
+use crate::{
+    Attempt, Backoff, ChunkPlan, LimiterConfig, Override, Policy, SendOutcome, TimeoutRule,
+};
 
 fn to_js<T: Serialize>(value: &T) -> Result<JsValue, JsError> {
-    value.serialize(&json_serializer()).map_err(|e| JsError::new(&e.to_string()))
+    value
+        .serialize(&json_serializer())
+        .map_err(|e| JsError::new(&e.to_string()))
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue, what: &str) -> Result<T, JsError> {
@@ -32,8 +41,11 @@ fn u64_of(n: f64) -> u64 {
 #[wasm_bindgen]
 pub fn classify(attempt: JsValue, overrides: JsValue) -> Result<JsValue, JsError> {
     let attempt: Attempt = from_js(attempt, "attempt")?;
-    let overrides: Vec<Override> =
-        if overrides.is_undefined() || overrides.is_null() { Vec::new() } else { from_js(overrides, "overrides")? };
+    let overrides: Vec<Override> = if overrides.is_undefined() || overrides.is_null() {
+        Vec::new()
+    } else {
+        from_js(overrides, "overrides")?
+    };
     to_js(&Policy::new(overrides).classify(&attempt))
 }
 
@@ -74,7 +86,8 @@ pub fn starved(rate: Option<f64>) -> bool {
 /// Empty file or zero chunk size.
 #[wasm_bindgen(js_name = chunkPlan)]
 pub fn chunk_plan(size: f64, chunk_size: u32) -> Result<JsValue, JsError> {
-    let plan = ChunkPlan::new(u64_of(size), chunk_size).map_err(|e| JsError::new(&e.to_string()))?;
+    let plan =
+        ChunkPlan::new(u64_of(size), chunk_size).map_err(|e| JsError::new(&e.to_string()))?;
     to_js(&plan)
 }
 
@@ -89,7 +102,11 @@ pub fn crc32(bytes: &[u8]) -> String {
 #[wasm_bindgen(js_name = uploadId)]
 #[must_use]
 pub fn upload_id(key: &str, size: f64, modified_ms: f64, chunk_size: u32) -> String {
-    let modified = if modified_ms.is_nan() { 0 } else { modified_ms as i64 };
+    let modified = if modified_ms.is_nan() {
+        0
+    } else {
+        modified_ms as i64
+    };
     crate::upload_id(key, u64_of(size), modified, chunk_size)
 }
 
@@ -132,8 +149,14 @@ impl JsLimiter {
     /// Bad shape or `!(1 ≤ min ≤ start ≤ max)`.
     #[wasm_bindgen(constructor)]
     pub fn new(cfg: JsValue) -> Result<Self, JsError> {
-        let cfg: LimiterConfig = if cfg.is_undefined() || cfg.is_null() { LimiterConfig::default() } else { from_js(cfg, "limiter config")? };
-        crate::Limiter::new(cfg).map(Self).map_err(|e| JsError::new(&e.to_string()))
+        let cfg: LimiterConfig = if cfg.is_undefined() || cfg.is_null() {
+            LimiterConfig::default()
+        } else {
+            from_js(cfg, "limiter config")?
+        };
+        crate::Limiter::new(cfg)
+            .map(Self)
+            .map_err(|e| JsError::new(&e.to_string()))
     }
 
     /// Current parallelism.

@@ -11,16 +11,28 @@ pub struct Backoff {
 
 impl Default for Backoff {
     fn default() -> Self {
-        Self { base_ms: 500, cap_ms: 15_000, max_exponent: 5 }
+        Self {
+            base_ms: 500,
+            cap_ms: 15_000,
+            max_exponent: 5,
+        }
     }
 }
 
 impl Backoff {
     /// The delay after `failures` failures. `jitter` is clamped into `[0, 1)`; NaN counts as 0.
     #[must_use]
-    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
     pub fn delay_ms(&self, failures: u32, jitter: f64) -> u64 {
-        let jitter = if jitter.is_nan() { 0.0 } else { jitter.clamp(0.0, 0.999_999) };
+        let jitter = if jitter.is_nan() {
+            0.0
+        } else {
+            jitter.clamp(0.0, 0.999_999)
+        };
         let exp = failures.min(self.max_exponent).min(63);
         let raw = self.base_ms.saturating_mul(1u64 << exp).min(self.cap_ms);
         // Values are at most cap · 1.5, far inside f64's exact integer range.

@@ -19,7 +19,10 @@ fn chunk_count_rounds_up_and_the_last_chunk_may_be_short() {
 #[test]
 fn empty_files_and_zero_chunk_sizes_are_errors() {
     assert!(matches!(ChunkPlan::new(0, 4), Err(OfflineError::EmptyFile)));
-    assert!(matches!(ChunkPlan::new(4, 0), Err(OfflineError::InvalidConfig(_))));
+    assert!(matches!(
+        ChunkPlan::new(4, 0),
+        Err(OfflineError::InvalidConfig(_))
+    ));
 }
 
 #[test]

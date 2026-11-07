@@ -13,7 +13,8 @@ fn table() -> Value {
 }
 
 fn js(v: &Value) -> JsValue {
-    v.serialize(&serde_wasm_bindgen::Serializer::json_compatible()).unwrap()
+    v.serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .unwrap()
 }
 
 #[wasm_bindgen_test]
@@ -30,16 +31,26 @@ fn classify_table() {
 fn numeric_tables() {
     let t = table();
     for c in t["backoff"].as_array().unwrap() {
-        let got = wasm::backoff_ms(c["failures"].as_u64().unwrap() as u32, c["jitter"].as_f64().unwrap());
+        let got = wasm::backoff_ms(
+            c["failures"].as_u64().unwrap() as u32,
+            c["jitter"].as_f64().unwrap(),
+        );
         assert_eq!(got, c["delayMs"].as_f64().unwrap(), "{c}");
     }
     for c in t["timeout"].as_array().unwrap() {
         let rate = c["rate"].as_f64();
-        assert_eq!(wasm::chunk_timeout_ms(c["bytes"].as_f64().unwrap(), rate), c["ms"].as_f64().unwrap(), "{c}");
+        assert_eq!(
+            wasm::chunk_timeout_ms(c["bytes"].as_f64().unwrap(), rate),
+            c["ms"].as_f64().unwrap(),
+            "{c}"
+        );
         assert_eq!(wasm::starved(rate), c["starved"].as_bool().unwrap(), "{c}");
     }
     for c in t["crc"].as_array().unwrap() {
-        assert_eq!(wasm::crc32(c["text"].as_str().unwrap().as_bytes()), c["hex"].as_str().unwrap());
+        assert_eq!(
+            wasm::crc32(c["text"].as_str().unwrap().as_bytes()),
+            c["hex"].as_str().unwrap()
+        );
     }
     for c in t["uploadId"].as_array().unwrap() {
         let id = wasm::upload_id(
@@ -61,11 +72,20 @@ fn limiter_table() {
             .unwrap()
             .chars()
             .map(|e| {
-                if e == 's' { l.success() } else { l.failure() }
+                if e == 's' {
+                    l.success()
+                } else {
+                    l.failure()
+                }
                 u64::from(l.limit())
             })
             .collect();
-        let want: Vec<u64> = c["limits"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+        let want: Vec<u64> = c["limits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect();
         assert_eq!(got, want, "{}", c["name"]);
     }
 }

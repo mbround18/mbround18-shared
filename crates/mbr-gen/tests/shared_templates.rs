@@ -26,5 +26,8 @@ fn gc_script_matches_the_repo_copy() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let ours = std::fs::read(root.join("templates/common/scripts/gc-incremental.sh")).unwrap();
     let repo = std::fs::read(root.join("../../scripts/gc-incremental.sh")).unwrap();
-    assert!(ours == repo, "templates/common/scripts/gc-incremental.sh differs from scripts/gc-incremental.sh");
+    assert!(
+        ours == repo,
+        "templates/common/scripts/gc-incremental.sh differs from scripts/gc-incremental.sh"
+    );
 }

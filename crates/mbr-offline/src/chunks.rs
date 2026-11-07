@@ -26,11 +26,17 @@ impl ChunkPlan {
             return Err(OfflineError::EmptyFile);
         }
         if chunk_size == 0 {
-            return Err(OfflineError::InvalidConfig("chunk size must be positive".into()));
+            return Err(OfflineError::InvalidConfig(
+                "chunk size must be positive".into(),
+            ));
         }
         let chunks = u32::try_from(size.div_ceil(u64::from(chunk_size)))
             .map_err(|_| OfflineError::InvalidConfig("too many chunks".into()))?;
-        Ok(Self { size, chunk_size, chunks })
+        Ok(Self {
+            size,
+            chunk_size,
+            chunks,
+        })
     }
 
     /// Byte range `[start, end)` of chunk `n`, or `None` past the end.

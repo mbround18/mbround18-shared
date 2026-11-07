@@ -20,8 +20,17 @@ pub struct PolicyBuilder {
 
 impl PolicyBuilder {
     /// Turn `status` into `outcome`, with `reason` copied into the result.
-    pub fn override_status(mut self, status: u16, outcome: OverrideOutcome, reason: impl Into<String>) -> Self {
-        self.policy.overrides.push(Override { status, outcome, reason: reason.into() });
+    pub fn override_status(
+        mut self,
+        status: u16,
+        outcome: OverrideOutcome,
+        reason: impl Into<String>,
+    ) -> Self {
+        self.policy.overrides.push(Override {
+            status,
+            outcome,
+            reason: reason.into(),
+        });
         self
     }
 
@@ -40,23 +49,38 @@ impl PolicyBuilder {
 
 fn is_json(content_type: Option<&str>) -> bool {
     let Some(ct) = content_type else { return false };
-    let mime = ct.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    let mime = ct
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
     mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
 }
 
 fn network(reason: &str) -> SendOutcome {
-    SendOutcome::Retry { after_ms: None, network: true, reason: reason.to_owned() }
+    SendOutcome::Retry {
+        after_ms: None,
+        network: true,
+        reason: reason.to_owned(),
+    }
 }
 
 const fn hold(reason: HoldReason) -> SendOutcome {
-    SendOutcome::Hold { reason, detail: None }
+    SendOutcome::Hold {
+        reason,
+        detail: None,
+    }
 }
 
 impl Policy {
     /// A policy with these overrides and the default backoff.
     #[must_use]
     pub fn new(overrides: Vec<Override>) -> Self {
-        Self { overrides, backoff: Backoff::default() }
+        Self {
+            overrides,
+            backoff: Backoff::default(),
+        }
     }
 
     /// Start a builder.
@@ -80,39 +104,73 @@ impl Policy {
         if a.stale_contract {
             return hold(HoldReason::StaleContract);
         }
-        let after_ms = a.retry_after.as_deref().and_then(|v| crate::parse_retry_after(v, a.now_ms).ok());
+        let after_ms = a
+            .retry_after
+            .as_deref()
+            .and_then(|v| crate::parse_retry_after(v, a.now_ms).ok());
         if let Some(status) = a.status
             && let Some(o) = self.overrides.iter().find(|o| o.status == status)
         {
             return match o.outcome {
-                OverrideOutcome::Retry => SendOutcome::Retry { after_ms, network: false, reason: o.reason.clone() },
-                OverrideOutcome::Hold => SendOutcome::Hold { reason: HoldReason::Policy, detail: Some(o.reason.clone()) },
-                OverrideOutcome::Rejected => {
-                    SendOutcome::Rejected { status, code: a.problem_code.clone(), reason: o.reason.clone() }
-                }
+                OverrideOutcome::Retry => SendOutcome::Retry {
+                    after_ms,
+                    network: false,
+                    reason: o.reason.clone(),
+                },
+                OverrideOutcome::Hold => SendOutcome::Hold {
+                    reason: HoldReason::Policy,
+                    detail: Some(o.reason.clone()),
+                },
+                OverrideOutcome::Rejected => SendOutcome::Rejected {
+                    status,
+                    code: a.problem_code.clone(),
+                    reason: o.reason.clone(),
+                },
             };
         }
         if a.timed_out {
-            return network(if a.starved { "timeout-starved" } else { "timeout" });
+            return network(if a.starved {
+                "timeout-starved"
+            } else {
+                "timeout"
+            });
         }
-        let Some(status) = a.status else { return network("network") };
-        let retry = |reason: String| SendOutcome::Retry { after_ms, network: false, reason };
+        let Some(status) = a.status else {
+            return network("network");
+        };
+        let retry = |reason: String| SendOutcome::Retry {
+            after_ms,
+            network: false,
+            reason,
+        };
         match status {
             300..=399 => network("redirect"),
-            200..=299 if status != 204 && a.expect == Expect::Json && !is_json(a.content_type.as_deref()) => {
+            200..=299
+                if status != 204
+                    && a.expect == Expect::Json
+                    && !is_json(a.content_type.as_deref()) =>
+            {
                 network("captive-portal")
             }
             200..=299 => SendOutcome::Done,
             401 => hold(HoldReason::Unauthenticated),
             403 => hold(HoldReason::Forbidden),
             408 | 425 | 429 | 500..=599 => retry(status.to_string()),
-            409 if matches!(a.problem_code.as_deref(), None | Some("idempotency-in-progress" | "locked")) => {
+            409 if matches!(
+                a.problem_code.as_deref(),
+                None | Some("idempotency-in-progress" | "locked")
+            ) =>
+            {
                 retry("conflict-in-progress".to_owned())
             }
             400..=499 => SendOutcome::Rejected {
                 status,
                 code: a.problem_code.clone(),
-                reason: a.detail.clone().or_else(|| a.problem_code.clone()).unwrap_or_else(|| status.to_string()),
+                reason: a
+                    .detail
+                    .clone()
+                    .or_else(|| a.problem_code.clone())
+                    .unwrap_or_else(|| status.to_string()),
             },
             _ => network("unexpected-status"),
         }
@@ -123,9 +181,10 @@ impl Policy {
     #[must_use]
     pub fn retry_delay_ms(&self, outcome: &SendOutcome, failures: u32, jitter: f64) -> u64 {
         match outcome {
-            SendOutcome::Retry { after_ms, .. } => {
-                after_ms.unwrap_or(0).max(self.backoff.delay_ms(failures, jitter)).min(MAX_RETRY_DELAY_MS)
-            }
+            SendOutcome::Retry { after_ms, .. } => after_ms
+                .unwrap_or(0)
+                .max(self.backoff.delay_ms(failures, jitter))
+                .min(MAX_RETRY_DELAY_MS),
             _ => 0,
         }
     }

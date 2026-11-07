@@ -83,8 +83,20 @@ fn only_chunk_uploads_may_send_binary_bodies_and_all_keep_the_origin_check() {
             .into_parts();
         matches!(policy.check(&parts, &ctx), Decision::Allow)
     };
-    assert!(check("PUT", "/api/uploads/abc/chunks/0", "https://app.test"));
-    assert!(!check("PUT", "/api/uploads/abc/chunks/0", "https://evil.test"));
+    assert!(check(
+        "PUT",
+        "/api/uploads/abc/chunks/0",
+        "https://app.test"
+    ));
+    assert!(!check(
+        "PUT",
+        "/api/uploads/abc/chunks/0",
+        "https://evil.test"
+    ));
     assert!(!check("POST", "/api/notes", "https://app.test"));
-    assert!(!check("POST", "/api/uploads/abc/complete", "https://app.test"));
+    assert!(!check(
+        "POST",
+        "/api/uploads/abc/complete",
+        "https://app.test"
+    ));
 }

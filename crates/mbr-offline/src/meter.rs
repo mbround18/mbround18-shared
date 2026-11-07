@@ -17,7 +17,10 @@ impl Meter {
     /// A meter keeping samples for `window_ms`.
     #[must_use]
     pub fn new(window_ms: u64) -> Self {
-        Self { window_ms: i64::try_from(window_ms).unwrap_or(i64::MAX), samples: VecDeque::new() }
+        Self {
+            window_ms: i64::try_from(window_ms).unwrap_or(i64::MAX),
+            samples: VecDeque::new(),
+        }
     }
 
     fn evict(&mut self, now_ms: i64) {

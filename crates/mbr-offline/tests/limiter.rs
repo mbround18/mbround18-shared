@@ -9,7 +9,10 @@ fn config_must_satisfy_min_le_start_le_max_and_min_ge_one() {
     assert!(Limiter::new(cfg(4, 1, 6)).is_ok());
     assert!(Limiter::new(cfg(1, 1, 1)).is_ok());
     for bad in [cfg(0, 0, 6), cfg(7, 1, 6), cfg(1, 2, 6), cfg(3, 4, 2)] {
-        assert!(matches!(Limiter::new(bad), Err(OfflineError::InvalidConfig(_))), "{bad:?}");
+        assert!(
+            matches!(Limiter::new(bad), Err(OfflineError::InvalidConfig(_))),
+            "{bad:?}"
+        );
     }
     assert_eq!(LimiterConfig::default(), cfg(4, 1, 6));
 }

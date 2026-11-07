@@ -159,10 +159,10 @@
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [X] T053 [P] Write the full `llms.md` for `crates/mbr-offline`, `crates/mbr-idempotency`, `crates/mbr-resumable` and `packages/offline` (six sections, in order), and README doctests for each crate's wiring example; `make llms` and `make llms-check` pass.
-- [ ] T054 [P] Write `docs/guides/offline.md`: the five design rules, adding an outbox (one import, one layer, one `enqueue`), uploads, the offline shell, the device-data-is-unencrypted statement and sign-out warning (FR-070), building the WASM (`make offline-wasm`), the `/otel/` proxy, and the `NULL` conflict-column caveat.
+- [X] T054 [P] Write `docs/guides/offline.md`: the five design rules, adding an outbox (one import, one layer, one `enqueue`), uploads, the offline shell, the device-data-is-unencrypted statement and sign-out warning (FR-070), building the WASM (`make offline-wasm`), the `/otel/` proxy, and the `NULL` conflict-column caveat.
 - [X] T055 [P] CI: in `.github/workflows/ci.yml` and `templates/ci.yml` (kept identical by `make templates-check`), add `offline-wasm-test` to the `bindings + wasm` job (wasm-pack via pinned `taiki-e/install-action`) and install wasm-pack in the `e2e` job; `make templates-check` passes.
 - [X] T056 [P] `CHANGELOG.md` (Added: 014 crates, package, `offlineShell`, Make targets) and `CONTRIBUTING.md` (crate/package table rows, `make offline-wasm`).
-- [ ] T057 Run the quickstart (`specs/014-offline-sync/quickstart.md`) end to end and fix anything it finds; then the batch-end gate `make check web-check e2e`. Record what ran and anything deferred here.
+- [X] T057 Run the quickstart (`specs/014-offline-sync/quickstart.md`) end to end and fix anything it finds; then the batch-end gate `make check web-check e2e`. Record what ran and anything deferred here.
 
 ---
 
@@ -204,3 +204,4 @@ Within a story: tests first (must fail) → crate/core → adapters → wiring �
   - `GET /api/uploads-crc32?key=` serves the e2e server-side CRC check.
   - `--uploads-dir`/`UPLOADS_DIR` defaults to the OS temp directory; e2e uses `apps/example-web/.e2e-uploads`, cleared at the start of each run.
 - **T040:** a local 50 MB upload takes ~15 s, so "the last 10 s" would include the start-up ramp. `uploads.spec` instead checks the second half of the run: at least 90% of samples within ±1 of the median, none at the ceiling. 10/10 passed under `--repeat-each 10`.
+  - **T057:** Ran quickstart §1–§5 through the batch-end gate: `make check` (fmt, clippy, tests, deny, llms, templates, deps, bindings, wasm-check), `make offline-wasm-test`, `make web-check` (`@mbround18/offline` 133 tests), `make e2e` (13 passed, offline area included) and `make integration` (Postgres idempotency conformance). The gate found unformatted mbr-offline sources and clippy lints that only fire under `--all-targets --all-features` (a long first doc paragraph in `uploads.rs`, `run` at 102 lines, `semicolon_if_nothing_returned` in tests); fixed with `cargo fmt`, `cargo clippy --fix` and a `log_pod_identity` helper. Nothing deferred.

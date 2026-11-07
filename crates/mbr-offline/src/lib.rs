@@ -51,4 +51,11 @@ pub use upload::{UploadState, UploadStatus};
 
 /// Every exported wire type, as one root for `mbr_contract_kit::export_ts`.
 #[cfg(feature = "ts")]
-pub type Bindings = (Attempt, SendOutcome, Override, LimiterConfig, ChunkPlan, UploadStatus);
+pub type Bindings = (
+    Attempt,
+    SendOutcome,
+    Override,
+    LimiterConfig,
+    ChunkPlan,
+    UploadStatus,
+);

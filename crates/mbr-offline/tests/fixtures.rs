@@ -77,7 +77,12 @@ fn classify_table() {
     assert!(t.classify.len() >= 14);
     for case in t.classify {
         let policy = Policy::new(case.overrides);
-        assert_eq!(policy.classify(&case.attempt), case.expect, "case: {}", case.name);
+        assert_eq!(
+            policy.classify(&case.attempt),
+            case.expect,
+            "case: {}",
+            case.name
+        );
     }
 }
 
@@ -103,7 +108,11 @@ fn limiter_table() {
             .events
             .chars()
             .map(|e| {
-                if e == 's' { l.success() } else { l.failure() }
+                if e == 's' {
+                    l.success();
+                } else {
+                    l.failure();
+                }
                 l.limit()
             })
             .collect();
@@ -115,8 +124,19 @@ fn limiter_table() {
 fn timeout_table() {
     let rule = TimeoutRule::default();
     for case in table().timeout {
-        assert_eq!(rule.timeout_ms(case.bytes, case.rate), case.ms, "{} B at {:?}", case.bytes, case.rate);
-        assert_eq!(rule.starved(case.rate), case.starved, "starved at {:?}", case.rate);
+        assert_eq!(
+            rule.timeout_ms(case.bytes, case.rate),
+            case.ms,
+            "{} B at {:?}",
+            case.bytes,
+            case.rate
+        );
+        assert_eq!(
+            rule.starved(case.rate),
+            case.starved,
+            "starved at {:?}",
+            case.rate
+        );
     }
 }
 
@@ -132,6 +152,11 @@ fn crc_table() {
 #[test]
 fn upload_id_table() {
     for case in table().upload_id {
-        assert_eq!(upload_id(&case.key, case.size, case.modified_ms, case.chunk_size), case.id, "{}", case.key);
+        assert_eq!(
+            upload_id(&case.key, case.size, case.modified_ms, case.chunk_size),
+            case.id,
+            "{}",
+            case.key
+        );
     }
 }

@@ -16,7 +16,11 @@ pub struct LimiterConfig {
 
 impl Default for LimiterConfig {
     fn default() -> Self {
-        Self { start: 4, min: 1, max: 6 }
+        Self {
+            start: 4,
+            min: 1,
+            max: 6,
+        }
     }
 }
 
@@ -40,7 +44,11 @@ impl Limiter {
                 cfg.min, cfg.start, cfg.max
             )));
         }
-        Ok(Self { cfg, limit: cfg.start, streak: 0 })
+        Ok(Self {
+            cfg,
+            limit: cfg.start,
+            streak: 0,
+        })
     }
 
     /// Current parallelism.

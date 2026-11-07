@@ -25,13 +25,23 @@ fn jitter_outside_zero_to_one_is_clamped() {
 #[test]
 fn retry_delay_is_the_larger_of_retry_after_and_backoff_capped_at_an_hour() {
     let p = Policy::default();
-    let r = |after| SendOutcome::Retry { after_ms: after, network: false, reason: "503".into() };
+    let r = |after| SendOutcome::Retry {
+        after_ms: after,
+        network: false,
+        reason: "503".into(),
+    };
     assert_eq!(p.retry_delay_ms(&r(Some(7000)), 0, 0.5), 7000);
     assert_eq!(p.retry_delay_ms(&r(Some(10)), 2, 0.5), 2000);
     assert_eq!(p.retry_delay_ms(&r(None), 2, 0.5), 2000);
-    assert_eq!(p.retry_delay_ms(&r(Some(10 * 3_600_000)), 0, 0.5), 3_600_000);
+    assert_eq!(
+        p.retry_delay_ms(&r(Some(10 * 3_600_000)), 0, 0.5),
+        3_600_000
+    );
     assert_eq!(p.retry_delay_ms(&SendOutcome::Done, 3, 0.5), 0);
-    let held = SendOutcome::Hold { reason: HoldReason::Forbidden, detail: None };
+    let held = SendOutcome::Hold {
+        reason: HoldReason::Forbidden,
+        detail: None,
+    };
     assert_eq!(p.retry_delay_ms(&held, 3, 0.5), 0);
 }
 
@@ -40,7 +50,10 @@ fn retry_after_parses_seconds_and_dates_and_rejects_garbage() {
     use mbr_offline::parse_retry_after;
     assert_eq!(parse_retry_after("120", 0).unwrap(), 120_000);
     assert_eq!(parse_retry_after(" 0 ", 0).unwrap(), 0);
-    assert_eq!(parse_retry_after("Sun, 06 Nov 1994 08:49:37 GMT", 784_111_777_000 - 1000).unwrap(), 1000);
+    assert_eq!(
+        parse_retry_after("Sun, 06 Nov 1994 08:49:37 GMT", 784_111_777_000 - 1000).unwrap(),
+        1000
+    );
     assert!(parse_retry_after("-5", 0).is_err());
     assert!(parse_retry_after("Sun, 31 Feb 1994 08:49:37 GMT", 0).is_err());
     assert!(parse_retry_after("Sunday, 06-Nov-94 08:49:37 GMT", 0).is_err());

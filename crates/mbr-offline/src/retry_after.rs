@@ -1,6 +1,8 @@
 use crate::OfflineError;
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// Parse `Retry-After` (delta-seconds or IMF-fixdate, RFC 9110 §10.2.3) into milliseconds from
@@ -11,7 +13,10 @@ const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 pub fn parse_retry_after(value: &str, now_ms: i64) -> Result<u64, OfflineError> {
     let v = value.trim();
     if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) {
-        return v.parse::<u64>().map(|s| s.saturating_mul(1000)).map_err(|_| OfflineError::InvalidRetryAfter);
+        return v
+            .parse::<u64>()
+            .map(|s| s.saturating_mul(1000))
+            .map_err(|_| OfflineError::InvalidRetryAfter);
     }
     let at = imf_fixdate_ms(v).ok_or(OfflineError::InvalidRetryAfter)?;
     Ok(u64::try_from(at.saturating_sub(now_ms)).unwrap_or(0))
@@ -31,7 +36,9 @@ fn imf_fixdate_ms(v: &str) -> Option<i64> {
         return None;
     }
     let parts: Vec<&str> = rest.split(' ').collect();
-    let [day, month, year, time, "GMT"] = parts.as_slice() else { return None };
+    let [day, month, year, time, "GMT"] = parts.as_slice() else {
+        return None;
+    };
     if day.len() != 2 || year.len() != 4 || time.len() != 8 {
         return None;
     }
@@ -39,12 +46,17 @@ fn imf_fixdate_ms(v: &str) -> Option<i64> {
     let month = i64::try_from(MONTHS.iter().position(|m| m == month)? + 1).ok()?;
     let year = num(year)?;
     let hms: Vec<&str> = time.split(':').collect();
-    let [h, m, s] = hms.as_slice() else { return None };
+    let [h, m, s] = hms.as_slice() else {
+        return None;
+    };
     let (h, m, s) = (num(h)?, num(m)?, num(s)?);
     if h > 23 || m > 59 || s > 60 || day < 1 || day > days_in_month(year, month) {
         return None;
     }
-    ((days_from_civil(year, month, day) * 24 + h) * 60 + m).checked_mul(60)?.checked_add(s)?.checked_mul(1000)
+    ((days_from_civil(year, month, day) * 24 + h) * 60 + m)
+        .checked_mul(60)?
+        .checked_add(s)?
+        .checked_mul(1000)
 }
 
 const fn days_in_month(y: i64, m: i64) -> i64 {

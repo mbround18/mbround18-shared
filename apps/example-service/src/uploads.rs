@@ -54,9 +54,10 @@ pub async fn routes(dir: &Path) -> io::Result<Router> {
         .merge(check))
 }
 
-/// The default same-origin gate, except that `PUT /api/uploads/{id}/chunks/{n}` may send a
-/// binary body. The origin checks still apply to it, and a non-JSON, non-form content type
-/// still forces a CORS preflight cross-site.
+/// The default same-origin gate, with binary bodies allowed on chunk uploads.
+///
+/// Only `PUT /api/uploads/{id}/chunks/{n}` may send a non-JSON body. The origin checks still
+/// apply to it, and a non-JSON, non-form content type still forces a CORS preflight cross-site.
 #[must_use]
 pub fn origin_policy() -> Arc<dyn OriginPolicy> {
     Arc::new(UploadAwarePolicy {
