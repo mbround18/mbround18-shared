@@ -3,7 +3,7 @@ import type { HoldReason, UploadStatus } from "./generated";
 import { Gate } from "./limiter";
 import type { AttemptInit, Meter, Policy } from "./policy";
 import { type Ports, realPorts } from "./ports";
-import type { PolicyState, QueueStats } from "./stats";
+import type { PolicyState, QueueStats, SendEvent } from "./stats";
 import { exchange } from "./transport";
 
 /** `POST /` body (contracts/resumable-http.md). */
@@ -112,6 +112,10 @@ export interface UploadQueue {
   readonly stats: () => QueueStats;
   /** Called after every change; returns the unsubscribe. */
   readonly subscribe: (fn: (stats: QueueStats) => void) => () => void;
+  /** Called after each classified request (chunks carry their bytes); returns the unsubscribe. */
+  readonly onSend: (fn: (event: SendEvent) => void) => () => void;
+  /** Chunks allowed in flight now (the AIMD limit). */
+  readonly parallel: () => number;
   /** Aborts everything in flight. Stored files stay for `restore()`. */
   readonly stop: () => void;
 }
@@ -146,6 +150,7 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
   const poll = options.poll ?? 1500;
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
   const listeners = new Set<(s: QueueStats) => void>();
+  const sendListeners = new Set<(e: SendEvent) => void>();
   let entries: Entry[] = [];
   let nextUid = 1;
   let running = 0;
@@ -217,6 +222,7 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
     tries: number,
     timeoutMs: () => number,
     gated = false,
+    bytes = 0,
   ): Promise<Reply<T>> {
     let failures = 0;
     let refusals = 0;
@@ -241,6 +247,7 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
       }
       const outcome = policy.classify({ ...facts, nowMs: now() });
       if (gated) gate?.release(outcome.kind === "done");
+      for (const fn of sendListeners) fn({ outcome: outcome.kind, bytes: outcome.kind === "done" ? bytes : 0 });
       switch (outcome.kind) {
         case "done":
           if (reply === undefined) throw new Refused("no response");
@@ -288,6 +295,7 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
       5,
       () => policy.chunkTimeoutMs(len, rate()),
       true,
+      len,
     );
     meter?.add(now(), len);
     entry.item.sent += len;
@@ -546,6 +554,13 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
         listeners.delete(fn);
       };
     },
+    onSend(fn) {
+      sendListeners.add(fn);
+      return () => {
+        sendListeners.delete(fn);
+      };
+    },
+    parallel: () => gate?.limit ?? options.parallel ?? 4,
     stop() {
       stopped = true;
       for (const e of entries) e.run?.abort();

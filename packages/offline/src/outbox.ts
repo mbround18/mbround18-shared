@@ -4,7 +4,7 @@ import { uuidv7 } from "./id";
 import type { Lock } from "./lock";
 import type { AttemptInit, Policy } from "./policy";
 import { type Ports, realPorts } from "./ports";
-import type { PolicyState, QueueStats } from "./stats";
+import type { PolicyState, QueueStats, SendEvent } from "./stats";
 import type { Sender } from "./transport";
 
 /** One queued mutation (data-model.md). */
@@ -75,6 +75,8 @@ export interface Outbox<P> {
   readonly stats: () => QueueStats;
   /** Called after every change; returns the unsubscribe. */
   readonly subscribe: (fn: (stats: QueueStats) => void) => () => void;
+  /** Called after each classified send; returns the unsubscribe. */
+  readonly onSend: (fn: (event: SendEvent) => void) => () => void;
   readonly items: () => Promise<OutboxItem<P>[]>;
   readonly rejected: () => Promise<RejectedItem<P>[]>;
   readonly dismiss: (id: string) => Promise<void>;
@@ -103,6 +105,7 @@ export function createOutbox<P>(options: OutboxOptions<P>): Outbox<P> {
   const interval = options.interval ?? 20_000;
   const life = new AbortController();
   const listeners = new Set<(s: QueueStats) => void>();
+  const sendListeners = new Set<(e: SendEvent) => void>();
   let snapshot: QueueStats = EMPTY;
   let policyState: PolicyState = "loading";
   let sending = 0;
@@ -208,6 +211,7 @@ export function createOutbox<P>(options: OutboxOptions<P>): Outbox<P> {
         vetoed || stale
           ? policy.classify({ nowMs: ports.clock.now(), allowed: !vetoed, staleContract: stale })
           : await sendOne(item);
+      for (const fn of sendListeners) fn({ outcome: outcome.kind, bytes: 0 });
       switch (outcome.kind) {
         case "done":
           failures = 0;
@@ -336,6 +340,12 @@ export function createOutbox<P>(options: OutboxOptions<P>): Outbox<P> {
         listeners.delete(fn);
       };
     },
+    onSend(fn) {
+      sendListeners.add(fn);
+      return () => {
+        sendListeners.delete(fn);
+      };
+    },
     items: () => store.list<OutboxItem<P>>("outbox"),
     rejected: () => store.list<RejectedItem<P>>("rejected"),
     async dismiss(id) {
@@ -365,6 +375,7 @@ export function createOutbox<P>(options: OutboxOptions<P>): Outbox<P> {
       retryTimer?.abort();
       channel?.close();
       listeners.clear();
+      sendListeners.clear();
     },
   };
 }

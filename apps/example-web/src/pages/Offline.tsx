@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 import {
   createOutbox,
@@ -8,6 +8,8 @@ import {
   wasmPolicy,
   webLock,
 } from "@mbround18/offline";
+import { useLeaveWarning, usePersistentStorage, useQueue, useWakeLock } from "@mbround18/offline/react";
+import { createTelemetryBuffer, instrumentQueue, otlpTransport } from "@mbround18/offline/telemetry";
 
 interface Note {
   readonly text: string;
@@ -23,8 +25,22 @@ const outbox = createOutbox<Note>({
   send: httpSender({ url: () => "/api/notes" }),
 });
 
+// Queue metrics go to the same-origin `/otel/` proxy, never straight to a collector.
+const telemetry = createTelemetryBuffer({
+  transport: otlpTransport({ logs: "/otel/v1/logs", metrics: "/otel/v1/metrics" }),
+  resource: { "service.name": "example-web" },
+});
+instrumentQueue(telemetry, outbox, "notes");
+
+const seconds = (ms: number): string => `${String(Math.floor(ms / 1000))} s`;
+const rate = (bps: number | null): string => (bps === null ? "–" : `${(bps / 1024).toFixed(1)} KiB/s`);
+
 export default function Offline(): ReactNode {
-  const stats = useSyncExternalStore(outbox.subscribe, outbox.stats);
+  const stats = useQueue(outbox);
+  const persisted = usePersistentStorage();
+  const waiting = stats.pending + stats.held;
+  useWakeLock(stats.sending > 0);
+  useLeaveWarning(waiting > 0);
   const [text, setText] = useState("");
   const [rejected, setRejected] = useState<RejectedItem<Note>[]>([]);
 
@@ -64,7 +80,19 @@ export default function Offline(): ReactNode {
         <button type="submit">Save</button>
       </form>
       <p data-testid="waiting">
-        {stats.pending + stats.held} waiting to send{stats.policy === "unavailable" ? " (sync unavailable)" : ""}
+        {waiting} waiting to send{stats.policy === "unavailable" ? " (sync unavailable)" : ""}
+      </p>
+      <p data-testid="queue-detail">
+        Oldest {seconds(stats.oldestAgeMs)} · {rate(stats.rateBps)}
+      </p>
+      <p data-testid="storage">
+        Device storage: {persisted}
+        {persisted === "denied" && (
+          <span role="note">
+            {" "}
+            — the browser may clear unsent notes under storage pressure. Stay online until they send.
+          </span>
+        )}
       </p>
       {rejected.length > 0 && (
         <ul aria-label="Not sent">
