@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@mbround18/offline-wasm": ["./src/wasm-stub.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "*.ts"
+  ]
+}

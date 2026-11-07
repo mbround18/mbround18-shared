@@ -18,3 +18,5 @@ packages/*/coverage
 apps/example-web/.e2e-env/*.env
 !apps/example-web/.e2e-env/default.env
 **/pkg/
+packages/offline/wasm/
+packages/offline/wasm-node/

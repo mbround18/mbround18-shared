@@ -1,0 +1,54 @@
+[package]
+name = "mbr-offline"
+description = "Offline-sync policy core: response classification, backoff, AIMD limiter, throughput meter, chunk timeouts, CRC-32 and upload ids; no IO, builds for wasm32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["offline", "sync", "retry", "wasm", "upload"]
+categories = ["web-programming", "wasm"]
+
+[lib]
+# cdylib for `make offline-wasm` (wasm-pack); rlib for the server crates.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+## wasm-bindgen exports (`classify`, `backoffMs`, `Limiter`, `Meter`, `Crc32`, `uploadId`, ...)
+## for `@mbround18/offline`, built by `make offline-wasm`.
+wasm = ["mbr-contract-kit/wasm", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
+## `ts_rs::TS` on the wire types; `tests/export_bindings.rs` writes `packages/offline/src/generated`.
+ts = ["mbr-contract-kit/ts", "dep:ts-rs"]
+
+[dependencies]
+thiserror = { workspace = true }
+serde = { workspace = true }
+crc32fast = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+serde-wasm-bindgen = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[[test]]
+name = "wasm"
+required-features = ["wasm"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

@@ -1,0 +1,799 @@
+{
+  "classify": [
+    {
+      "name": "1 not allowed holds before anything else",
+      "attempt": {
+        "nowMs": 0,
+        "status": 200,
+        "allowed": false,
+        "expect": "any"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "hold",
+        "reason": "notAllowed",
+        "detail": null
+      }
+    },
+    {
+      "name": "2 stale contract holds",
+      "attempt": {
+        "nowMs": 0,
+        "status": 503,
+        "staleContract": true
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "hold",
+        "reason": "staleContract",
+        "detail": null
+      }
+    },
+    {
+      "name": "3 network error retries without spending tries",
+      "attempt": {
+        "nowMs": 0,
+        "status": null
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "network"
+      }
+    },
+    {
+      "name": "4 timeout is network-class",
+      "attempt": {
+        "nowMs": 0,
+        "status": null,
+        "timedOut": true
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "timeout"
+      }
+    },
+    {
+      "name": "4 starved timeout keeps network-class",
+      "attempt": {
+        "nowMs": 0,
+        "status": null,
+        "timedOut": true,
+        "starved": true
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "timeout-starved"
+      }
+    },
+    {
+      "name": "5 redirect is a captive portal",
+      "attempt": {
+        "nowMs": 0,
+        "status": 302
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "redirect"
+      }
+    },
+    {
+      "name": "6 html 200 when json expected is a captive portal",
+      "attempt": {
+        "nowMs": 0,
+        "status": 200,
+        "expect": "json",
+        "contentType": "text/html; charset=utf-8"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "captive-portal"
+      }
+    },
+    {
+      "name": "6 missing content type when json expected",
+      "attempt": {
+        "nowMs": 0,
+        "status": 200,
+        "expect": "json"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "captive-portal"
+      }
+    },
+    {
+      "name": "7 json 201 is done",
+      "attempt": {
+        "nowMs": 0,
+        "status": 201,
+        "expect": "json",
+        "contentType": "application/json; charset=utf-8"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "7 vendor +json accepted",
+      "attempt": {
+        "nowMs": 0,
+        "status": 200,
+        "expect": "json",
+        "contentType": "application/vnd.x+json"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "7 expect none with 204",
+      "attempt": {
+        "nowMs": 0,
+        "status": 204,
+        "expect": "none"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "7 204 with json expected has no body",
+      "attempt": {
+        "nowMs": 0,
+        "status": 204,
+        "expect": "json"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "7 any 2xx with expect any",
+      "attempt": {
+        "nowMs": 0,
+        "status": 202,
+        "expect": "any",
+        "contentType": "text/plain"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "8 401 holds unauthenticated",
+      "attempt": {
+        "nowMs": 0,
+        "status": 401
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "hold",
+        "reason": "unauthenticated",
+        "detail": null
+      }
+    },
+    {
+      "name": "9 403 holds forbidden",
+      "attempt": {
+        "nowMs": 0,
+        "status": 403
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "hold",
+        "reason": "forbidden",
+        "detail": null
+      }
+    },
+    {
+      "name": "10 408 retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 408
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "408"
+      }
+    },
+    {
+      "name": "10 425 retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 425
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "425"
+      }
+    },
+    {
+      "name": "10 429 with Retry-After seconds",
+      "attempt": {
+        "nowMs": 0,
+        "status": 429,
+        "retryAfter": "7"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 7000,
+        "network": false,
+        "reason": "429"
+      }
+    },
+    {
+      "name": "10 429 with Retry-After HTTP-date",
+      "attempt": {
+        "nowMs": 1445412470000,
+        "status": 429,
+        "retryAfter": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 10000,
+        "network": false,
+        "reason": "429"
+      }
+    },
+    {
+      "name": "10 Retry-After date in the past is zero",
+      "attempt": {
+        "nowMs": 1445412490000,
+        "status": 429,
+        "retryAfter": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 0,
+        "network": false,
+        "reason": "429"
+      }
+    },
+    {
+      "name": "10 invalid Retry-After is ignored",
+      "attempt": {
+        "nowMs": 0,
+        "status": 429,
+        "retryAfter": "soon"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "429"
+      }
+    },
+    {
+      "name": "11 409 in progress retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 409,
+        "problemCode": "idempotency-in-progress",
+        "retryAfter": "1"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 1000,
+        "network": false,
+        "reason": "conflict-in-progress"
+      }
+    },
+    {
+      "name": "11 409 locked retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 409,
+        "problemCode": "locked"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "conflict-in-progress"
+      }
+    },
+    {
+      "name": "11 409 without a problem code retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 409
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "conflict-in-progress"
+      }
+    },
+    {
+      "name": "12 409 duplicate is rejected",
+      "attempt": {
+        "nowMs": 0,
+        "status": 409,
+        "problemCode": "duplicate",
+        "detail": "already exists"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "rejected",
+        "status": 409,
+        "code": "duplicate",
+        "reason": "already exists"
+      }
+    },
+    {
+      "name": "12 422 rejected with server detail",
+      "attempt": {
+        "nowMs": 0,
+        "status": 422,
+        "problemCode": "validation",
+        "detail": "text is too long"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "rejected",
+        "status": 422,
+        "code": "validation",
+        "reason": "text is too long"
+      }
+    },
+    {
+      "name": "12 400 without detail uses the code",
+      "attempt": {
+        "nowMs": 0,
+        "status": 400,
+        "problemCode": "bad-input"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "rejected",
+        "status": 400,
+        "code": "bad-input",
+        "reason": "bad-input"
+      }
+    },
+    {
+      "name": "12 404 without detail or code uses the status",
+      "attempt": {
+        "nowMs": 0,
+        "status": 404
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "rejected",
+        "status": 404,
+        "code": null,
+        "reason": "404"
+      }
+    },
+    {
+      "name": "12 idempotency key reused is rejected",
+      "attempt": {
+        "nowMs": 0,
+        "status": 422,
+        "problemCode": "idempotency-key-reused"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "rejected",
+        "status": 422,
+        "code": "idempotency-key-reused",
+        "reason": "idempotency-key-reused"
+      }
+    },
+    {
+      "name": "13 503 retries with Retry-After seconds",
+      "attempt": {
+        "nowMs": 0,
+        "status": 503,
+        "retryAfter": "7",
+        "expect": "json",
+        "contentType": "application/problem+json"
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 7000,
+        "network": false,
+        "reason": "503"
+      }
+    },
+    {
+      "name": "13 500 retries",
+      "attempt": {
+        "nowMs": 0,
+        "status": 500
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "500"
+      }
+    },
+    {
+      "name": "14 1xx is unexpected",
+      "attempt": {
+        "nowMs": 0,
+        "status": 103
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "unexpected-status"
+      }
+    },
+    {
+      "name": "14 above 599 is unexpected",
+      "attempt": {
+        "nowMs": 0,
+        "status": 600
+      },
+      "overrides": [],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": true,
+        "reason": "unexpected-status"
+      }
+    },
+    {
+      "name": "override turns 404 into hold with its reason",
+      "attempt": {
+        "nowMs": 0,
+        "status": 404
+      },
+      "overrides": [
+        {
+          "status": 404,
+          "outcome": "hold",
+          "reason": "feature not deployed yet"
+        }
+      ],
+      "expect": {
+        "kind": "hold",
+        "reason": "policy",
+        "detail": "feature not deployed yet"
+      }
+    },
+    {
+      "name": "override turns 400 into retry with its reason",
+      "attempt": {
+        "nowMs": 0,
+        "status": 400,
+        "retryAfter": "3"
+      },
+      "overrides": [
+        {
+          "status": 400,
+          "outcome": "retry",
+          "reason": "validation backend warming up"
+        }
+      ],
+      "expect": {
+        "kind": "retry",
+        "afterMs": 3000,
+        "network": false,
+        "reason": "validation backend warming up"
+      }
+    },
+    {
+      "name": "override turns 503 into rejected with its reason",
+      "attempt": {
+        "nowMs": 0,
+        "status": 503,
+        "problemCode": "gone"
+      },
+      "overrides": [
+        {
+          "status": 503,
+          "outcome": "rejected",
+          "reason": "endpoint retired"
+        }
+      ],
+      "expect": {
+        "kind": "rejected",
+        "status": 503,
+        "code": "gone",
+        "reason": "endpoint retired"
+      }
+    },
+    {
+      "name": "override does not apply to other statuses",
+      "attempt": {
+        "nowMs": 0,
+        "status": 500
+      },
+      "overrides": [
+        {
+          "status": 404,
+          "outcome": "hold",
+          "reason": "x"
+        }
+      ],
+      "expect": {
+        "kind": "retry",
+        "afterMs": null,
+        "network": false,
+        "reason": "500"
+      }
+    },
+    {
+      "name": "not allowed wins over an override",
+      "attempt": {
+        "nowMs": 0,
+        "status": 404,
+        "allowed": false
+      },
+      "overrides": [
+        {
+          "status": 404,
+          "outcome": "rejected",
+          "reason": "x"
+        }
+      ],
+      "expect": {
+        "kind": "hold",
+        "reason": "notAllowed",
+        "detail": null
+      }
+    }
+  ],
+  "backoff": [
+    {
+      "failures": 0,
+      "jitter": 0,
+      "delayMs": 250
+    },
+    {
+      "failures": 0,
+      "jitter": 0.5,
+      "delayMs": 500
+    },
+    {
+      "failures": 1,
+      "jitter": 0.5,
+      "delayMs": 1000
+    },
+    {
+      "failures": 3,
+      "jitter": 0.5,
+      "delayMs": 4000
+    },
+    {
+      "failures": 4,
+      "jitter": 0,
+      "delayMs": 4000
+    },
+    {
+      "failures": 5,
+      "jitter": 0,
+      "delayMs": 7500
+    },
+    {
+      "failures": 5,
+      "jitter": 0.5,
+      "delayMs": 15000
+    },
+    {
+      "failures": 6,
+      "jitter": 0.5,
+      "delayMs": 15000
+    },
+    {
+      "failures": 10,
+      "jitter": 0.999,
+      "delayMs": 22485
+    },
+    {
+      "failures": 100,
+      "jitter": 0.25,
+      "delayMs": 11250
+    }
+  ],
+  "limiter": [
+    {
+      "name": "offroad: four successes grow 4 to 5, one failure halves to 2",
+      "config": {
+        "start": 4,
+        "min": 1,
+        "max": 6
+      },
+      "events": "ssssf",
+      "limits": [
+        4,
+        4,
+        4,
+        5,
+        2
+      ]
+    },
+    {
+      "name": "grows to max and stops",
+      "config": {
+        "start": 5,
+        "min": 1,
+        "max": 6
+      },
+      "events": "ssssssssssss",
+      "limits": [
+        5,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    {
+      "name": "failures floor at min",
+      "config": {
+        "start": 4,
+        "min": 1,
+        "max": 6
+      },
+      "events": "ffff",
+      "limits": [
+        2,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "a failure resets the streak",
+      "config": {
+        "start": 2,
+        "min": 1,
+        "max": 6
+      },
+      "events": "sfss",
+      "limits": [
+        2,
+        1,
+        2,
+        2
+      ]
+    }
+  ],
+  "timeout": [
+    {
+      "bytes": 1048576,
+      "rate": null,
+      "ms": 300000,
+      "starved": false
+    },
+    {
+      "bytes": 1048576,
+      "rate": 3500,
+      "ms": 300000,
+      "starved": false
+    },
+    {
+      "bytes": 1048576,
+      "rate": 1000000,
+      "ms": 30000,
+      "starved": false
+    },
+    {
+      "bytes": 1048576,
+      "rate": 100000,
+      "ms": 41943,
+      "starved": false
+    },
+    {
+      "bytes": 1048576,
+      "rate": 1000,
+      "ms": 300000,
+      "starved": true
+    },
+    {
+      "bytes": 65536,
+      "rate": 50000,
+      "ms": 30000,
+      "starved": false
+    },
+    {
+      "bytes": 0,
+      "rate": 10000,
+      "ms": 30000,
+      "starved": false
+    }
+  ],
+  "crc": [
+    {
+      "text": "123456789",
+      "hex": "cbf43926"
+    },
+    {
+      "text": "",
+      "hex": "00000000"
+    },
+    {
+      "text": "The quick brown fox jumps over the lazy dog",
+      "hex": "414fa339"
+    }
+  ],
+  "uploadId": [
+    {
+      "key": "events/2026/photo.jpg",
+      "size": 5242880,
+      "modifiedMs": 1762531200000,
+      "chunkSize": 1048576,
+      "id": "2298ee67378a9f44e4b388d4"
+    },
+    {
+      "key": "events/2026/photo.jpg",
+      "size": 5242881,
+      "modifiedMs": 1762531200000,
+      "chunkSize": 1048576,
+      "id": "a1e027d8cd79ad5b1b1bc623"
+    },
+    {
+      "key": "events/2026/photo.jpg",
+      "size": 5242880,
+      "modifiedMs": 1762531200001,
+      "chunkSize": 1048576,
+      "id": "8d80b7afd6f30e025cc4076a"
+    },
+    {
+      "key": "events/2026/photo.jpg",
+      "size": 5242880,
+      "modifiedMs": 1762531200000,
+      "chunkSize": 2097152,
+      "id": "f0144c8a57d35b213c3d8da6"
+    },
+    {
+      "key": "a/b",
+      "size": 1,
+      "modifiedMs": -1,
+      "chunkSize": 1048576,
+      "id": "668d27db5ddb6f6487f198e7"
+    }
+  ]
+}

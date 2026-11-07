@@ -1,0 +1,20 @@
+[package]
+name = "mbr-resumable"
+description = "Resumable chunked uploads (offroad protocol): out-of-order CRC-checked chunks, staging manifest, store retries, sweep and an Axum router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["upload", "resumable", "chunked", "axum", "offline"]
+categories = ["web-programming::http-server"]
+
+[features]
+default = []
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

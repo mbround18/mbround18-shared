@@ -1,0 +1,20 @@
+[package]
+name = "mbr-idempotency"
+description = "Idempotency-Key Tower layer with replayed responses, an in-memory store and a Postgres store, plus idempotent_insert for natural-key creates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["idempotency", "tower", "axum", "postgres", "retry"]
+categories = ["web-programming::http-server"]
+
+[features]
+default = []
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

@@ -14,10 +14,14 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 
 # 012 contract kit: `bindings`, `bindings-check`, `wasm-check` (crates/mbr-contract-kit/mk/bindings.mk).
 # wasm-check also covers 010's contract module and the mbr-flags core.
-WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags
+WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
+WASM_FEATURES_mbr-offline       := wasm
+# 014: mbr-offline exports its wire types to packages/offline/src/generated as well.
+BINDINGS_CRATES := example-contracts mbr-offline
+BINDINGS_PATHS  := packages/contracts/src/generated-ts packages/contracts/src/generated packages/contracts/src/contract-hash.ts packages/contracts/schema.graphql packages/offline/src/generated
 include crates/mbr-contract-kit/mk/bindings.mk
 
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
@@ -25,7 +29,7 @@ NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cach
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental clean-house integration integration-events test-integration \
-        web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
+        web-install web-check offline-wasm offline-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -190,7 +194,24 @@ web-install: ## pnpm install (frozen lockfile)
 web-check: ## Typecheck, lint and test every package
 	pnpm run check && pnpm run lint && pnpm run test
 
-e2e: ## Playwright suites (apps/example-web against the built example service)
+# 014: the mbr-offline policy core as WASM for @mbround18/offline (gitignored output).
+# --no-opt: wasm-pack's bundled wasm-opt rejects the bulk-memory ops rustc now emits; cargo
+# already optimises (opt-level "s", fat LTO).
+OFFLINE_WASM_FLAGS := --no-pack --no-opt --out-name mbr_offline --profile wasm-release
+
+offline-wasm: ## Build mbr-offline to packages/offline/wasm (browser) and wasm-node (vitest)
+	wasm-pack build crates/mbr-offline --target web --out-dir ../../packages/offline/wasm $(OFFLINE_WASM_FLAGS) -- --features wasm
+	wasm-pack build crates/mbr-offline --target nodejs --out-dir ../../packages/offline/wasm-node $(OFFLINE_WASM_FLAGS) -- --features wasm
+	@# --no-pack writes no package.json: name the web build (viteWasmAlias looks for it) and mark the
+	@# node build CommonJS, since packages/offline is "type": "module".
+	printf '%s\n' '{ "name": "@mbround18/offline-wasm", "type": "module", "main": "mbr_offline.js", "types": "mbr_offline.d.ts", "sideEffects": false }' > packages/offline/wasm/package.json
+	printf '%s\n' '{ "name": "@mbround18/offline-wasm", "type": "commonjs", "main": "mbr_offline.js", "types": "mbr_offline.d.ts" }' > packages/offline/wasm-node/package.json
+
+offline-wasm-test: offline-wasm ## Policy fixtures through WASM: wasm-bindgen tests, then the @mbround18/offline suite
+	wasm-pack test --node crates/mbr-offline --features wasm
+	pnpm --filter @mbround18/offline test
+
+e2e: offline-wasm ## Playwright suites (apps/example-web against the built example service)
 	pnpm e2e
 
 docker: ## Build the container for BIN (default example-service)

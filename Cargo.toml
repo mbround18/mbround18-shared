@@ -139,6 +139,9 @@ minijinja = { version = "3", default-features = false, features = ["builtins", "
 include_dir = "0.7.4"
 toml_edit = "0.25"
 etcetera = "0.11"
+# 014 offline sync: CRC-32 for chunk checks; wasm-bindgen-test for the policy core on wasm32.
+crc32fast = "1.5"
+wasm-bindgen-test = "0.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
