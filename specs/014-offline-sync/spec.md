@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-06
 
-**Status**: Draft (spec only; no plan, tasks or code until the user approves building it)
+**Status**: Approved for build (2026-11-07); open questions resolved below
 
 **Input**: User: "event leads is all about badge scanning and how we can build sustainable apps that work on limited network connections. That's what all of that offroad repo is about: everything offline that syncs when conference wifi finally gives you a crumb of service."
 
@@ -222,9 +222,9 @@ The UI shows pending count, oldest age, live rate, and dropped items with reason
 - Last-writer-wins for human edits that sync later. CRDT or merge semantics are out of scope until a real conflict appears. Conflicts are surfaced through `Hold` and are never silently merged.
 - Background Sync and Background Fetch are progressive enhancements only. They are not on iOS Safari, so correctness never depends on them.
 
-## Open Questions (for the user before `/speckit-plan`)
+## Decisions (resolved with the user, 2026-11-07)
 
-1. Should the policy run in the browser as WASM, or as generated TS checked against shared fixtures? WASM is one source of truth; TS is lighter on the outbox's hot path.
-2. tus 1.0, or keep offroad's out-of-order chunk protocol (FR-033)?
-3. Should device data stay unencrypted in browsers (FR-070), or is a passkey-derived key (WebAuthn PRF) worth the complexity for leads?
-4. Should offroad migrate onto these packages once they exist, or keep its own copy?
+1. **Policy in the browser: WASM.** `mbr-offline` is the one implementation of the response policy, backoff, the AIMD limiter model, the chunk plan, CRC-32 and id derivation. It reaches the browser through 012's WASM path. Enqueue never waits on the WASM init; only flushing does. The shared fixture table (SC-001) still runs on both sides.
+2. **Upload protocol: offroad's.** `start` / `put_chunk` / `status` / `complete`, with out-of-order parallel CRC-32 chunks, as proven at SEMA 2026. tus 1.0 is not adopted: its core uploads sequentially by offset, so parallel out-of-order chunks need the concatenation extension, and checksums need the checksum extension. The plan records the comparison (FR-033).
+3. **Device data: unencrypted in browsers, documented** (FR-070 as written). A WebAuthn PRF key is not used: it only protects data while signed out, and PRF support is still uneven.
+4. **Offroad: migrates later, separately.** 014 is built and shipped here. Moving offroad onto these packages is its own task in that repo.
