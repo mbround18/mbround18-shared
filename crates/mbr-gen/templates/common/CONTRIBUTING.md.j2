@@ -20,6 +20,7 @@
 | `make check` | `fmt-check`, `lint` (clippy, `-D warnings`) and `test`: what CI runs |
 | `make build` | `gc`, then a workspace build |
 | `make gc` | prunes `target/` output older than `GC_DAYS` (14) and Docker build cache above `GC_DOCKER_KEEP` (40GB); never fails |
+| `make gc-incremental` | runs before `build`, `test` and `lint`: keeps the newest `GC_INCREMENTAL_KEEP` (2) incremental builds per crate, then trims each profile under `GC_INCREMENTAL_MAX_MB` (20480); skips a profile cargo is building; never fails |
 {% if has_binary %}
 | `make docker` | builds the image from the multi-stage `Dockerfile` |
 {% endif %}

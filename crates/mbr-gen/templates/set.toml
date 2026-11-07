@@ -9,7 +9,7 @@
 #          replace placeholder → template, for verbatim files shared with ../../templates.
 
 [set]
-revision = 2
+revision = 3
 
 # --- common -----------------------------------------------------------------------------
 [[file]]
@@ -18,6 +18,10 @@ owner = "user"
 
 [[file]]
 src = "common/Makefile.j2"
+
+[[file]]
+# Shared verbatim with ../../scripts (tests/shared_templates.rs); run with `bash`, so no mode bit.
+src = "common/scripts/gc-incremental.sh"
 
 [[file]]
 src = "common/clippy.toml"

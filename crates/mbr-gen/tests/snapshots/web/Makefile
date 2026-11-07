@@ -4,9 +4,11 @@ CARGO_FLAGS ?= --locked
 # gc: target/ output older than GC_DAYS, Docker build cache above GC_DOCKER_KEEP.
 GC_DAYS ?= 14
 GC_DOCKER_KEEP ?= 40GB
+# gc-incremental: scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (2 per crate)
+# and GC_INCREMENTAL_MAX_MB (20480 per profile).
 IMAGE ?= roanoke
 
-.PHONY: help build check ci test lint fmt fmt-check gc docker web-install web-build
+.PHONY: help build check ci test lint fmt fmt-check gc gc-incremental docker web-install web-build
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
@@ -22,10 +24,10 @@ ci: ## The CI pipeline, in containers through paws (https://github.com/mbround18
 	paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- cargo deny check
 	paws docker --image $(IMAGE)
 
-test: ## Run every test
+test: gc-incremental ## Run every test
 	cargo test $(CARGO_FLAGS) --workspace
 
-lint: ## Clippy with warnings as errors
+lint: gc-incremental ## Clippy with warnings as errors
 	cargo clippy $(CARGO_FLAGS) --workspace --all-targets -- -D warnings
 
 fmt: ## Format
@@ -34,7 +36,10 @@ fmt: ## Format
 fmt-check: ## Check formatting
 	cargo fmt --all -- --check
 
-gc: ## Prune stale target/ output and Docker build cache; never fails
+gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
+	@bash scripts/gc-incremental.sh
+
+gc: gc-incremental ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \
 		cargo sweep --time $(GC_DAYS) >/dev/null || true; \
 	else \
