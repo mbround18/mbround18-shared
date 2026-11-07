@@ -8,6 +8,8 @@ The `mbr` binary: a project generator and toolchain doctor whose subcommands are
 ## Features
 - `integration`: enables `tests/generated.rs`, which generates every kind and runs its `make check` (`make test-integration`).
 
+Generated CI runs through paws (`paws ci`/`paws run`/`paws docker`); `make ci` in a generated project runs the same pipeline locally, and `paws.toml` pins its toolchains.
+
 ## Environment
 | Variable | Effect |
 |---|---|

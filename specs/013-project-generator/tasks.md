@@ -455,6 +455,16 @@
 
 ---
 
+## Phase 9: Generated CI through paws
+
+[paws](https://github.com/mbround18/paws) (Dagger) runs CI for all of the owner's repos, so generated projects use it rather than hand-written GitHub Actions steps.
+
+- [x] T061 Rewrite `crates/mbr-gen/templates/common/ci.yml.j2`: every job is checkout + `mbround18/paws/actions/paws-up@main` + one paws command (`paws ci --toolchain rust --workspace --cargo-arg --all-targets`; `paws ci --toolchain node` with `web`; `paws run … cargo deny check`; `paws docker --image <name>` on pull requests for kinds with a binary).
+- [x] T062 Add the generator-owned `common/paws.toml.j2` (`[toolchains]` rust, and node with `web`) and a `make ci` target in `common/Makefile.j2` that runs the same paws pipeline locally. Bump `templates/set.toml` `revision` to 2.
+- [x] T063 Bless the render snapshots, make the `tests/maintain.rs` N+1 fixture revision-agnostic, and update `docs/guides/generator.md`.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -551,3 +561,6 @@ T025 tests/server.rs   T026 tests/read_only.rs        (all after T021 fixture-cl
   - **T058:** `apps/mbr/llms.md` is picked up by `xtask llms` as an `apps/*` fragment, so it appears in `llms.txt`.
   - **T059:** the `reqwest` assertion was added to `make deps-check` with mbr-toolchain (eb820fb). `make doc` was failing on a 007 broken intra-doc link (`migrate!` in `mbr-store-postgres/src/macros.rs`); fixed separately in 3abc4c8.
   - **T060:** `make check` failed at `cargo deny` bans: `apps/mbr` path dependencies had no `version` (wildcard, and the crate is publishable). They now carry `version = "0.1.0"`, as `mbr-probe` does. SC-003: `mbr doctor --offline` took 0.34 s cold and 0.08 s warm (debug build). Quickstart steps 1, 2 and 5 were run by hand. Steps 3 and 4 are covered by `make test-integration` (`tests/generated.rs`) and `tests/maintain.rs`.
+  - **T061:** the `image` job runs only on `pull_request`. `paws docker` pushes on a push to the default branch or a tag, and the job has only `contents: read`, so publishing is left out until the registry flow is decided. `CARGO_TERM_COLOR`/`CARGO_INCREMENTAL` went with the old steps; paws sets up its own containers.
+  - **T062:** `rust-toolchain.toml` still wins over `paws.toml` for Rust, and both carry `versions.rust`. Existing projects get `paws.toml` as `new` and the rewritten `ci.yml`/`Makefile` as `update` on the next `mbr sync --apply`. `make check` stays host-only; `make ci` exits with the install command when paws is missing.
+  - **T063:** the fixture reads the current `revision = N` and writes N+1, so later bumps don't break it. Gate: `cargo fmt --check`, clippy for `mbr`/`mbr-gen` with `integration`, `cargo test -p mbr-gen -p mbr`, and the 16 `tests/generated.rs` builds all pass. Not run: `make ci` in a generated project under Dagger, because the containers can't reach a `path=` mbr source and the 013 crates aren't pushed for the default git source yet.

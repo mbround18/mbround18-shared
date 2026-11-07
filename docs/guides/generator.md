@@ -82,12 +82,30 @@ one row per tool, with its version, where the release data came from, and a verd
 - `--strict` turns any warning into exit code 3. Other failures exit 1; usage errors exit 2.
 - `mbr doctor --json` prints the same rows as JSON.
 
+## CI
+
+Generated projects run CI through [paws](https://github.com/mbround18/paws), which runs each
+step in a Dagger container. `.github/workflows/ci.yml` installs it with
+`mbround18/paws/actions/paws-up` and runs:
+
+| Job | Command | When |
+|---|---|---|
+| `check` | `paws ci --toolchain rust --workspace --cargo-arg --all-targets` (fmt, clippy `-D warnings`, build, test) | always |
+| `web` | `paws ci --toolchain node` (pnpm install, build, test, lint) | with `web` |
+| `deny` | `paws run --toolchain rust … -- cargo deny check` | always |
+| `image` | `paws docker --image <name>` | pull requests, for kinds with a binary |
+
+`make ci` runs the same pipeline on your machine; `make check` runs fmt, clippy and tests on the
+host without containers. Toolchain versions for paws come from `paws.toml` (`rust-toolchain.toml`
+takes precedence for Rust), and `mbr sync --apply` moves both after an `mbr upgrade`. The
+`image` job only proves the image builds; publishing is not set up.
+
 ## Ownership: sync, add, upgrade
 
 `mbr.toml` at the project root records the kind, the capabilities, the template set revision,
 and a hash of every file the generator owns. Files are either:
 
-- **generator-owned** (Makefile, CI, Dockerfile, compose, `deploy/k8s`, …): `mbr sync` keeps
+- **generator-owned** (Makefile, CI, `paws.toml`, Dockerfile, compose, `deploy/k8s`, …): `mbr sync` keeps
   them in step with the templates, as long as you have not edited them;
 - **user-owned** (`Cargo.toml`, `src/`, …): written once, then yours.
 

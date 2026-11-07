@@ -1,0 +1,7 @@
+# Toolchain versions for `paws ci` / `paws run` (CI and `make ci`). `rust-toolchain.toml`, when
+# present, takes precedence for Rust. After `mbr upgrade`, `mbr sync --apply` updates them.
+[toolchains]
+rust = "{{ versions.rust }}"
+{% if "web" in with %}
+node = "{{ versions.node_major }}"
+{% endif %}

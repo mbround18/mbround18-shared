@@ -157,8 +157,16 @@ fn sync_with_newer_templates_reports_a_locally_edited_makefile_as_conflict() {
     );
     let set = templates.join("set.toml");
     let text = std::fs::read_to_string(&set).unwrap();
-    let bumped = text.replacen("revision = 1\n", "revision = 2\n", 1);
-    assert_ne!(text, bumped, "set.toml is at revision 1");
+    let current: u32 = text
+        .lines()
+        .find_map(|l| l.strip_prefix("revision = "))
+        .and_then(|v| v.trim().parse().ok())
+        .expect("set.toml has a revision");
+    let bumped = text.replacen(
+        &format!("revision = {current}\n"),
+        &format!("revision = {}\n", current + 1),
+        1,
+    );
     std::fs::write(&set, bumped).unwrap();
     let makefile_j2 = templates.join("common/Makefile.j2");
     let mut tpl = std::fs::read_to_string(&makefile_j2).unwrap();

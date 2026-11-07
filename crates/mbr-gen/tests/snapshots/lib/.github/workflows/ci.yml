@@ -1,5 +1,8 @@
 name: ci
 
+# Every job runs through paws (https://github.com/mbround18/paws), so `make ci` runs the same
+# pipeline locally. Toolchain versions come from `paws.toml` (or `rust-toolchain.toml`).
+
 on:
   push:
     branches: [main]
@@ -13,10 +16,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
-
 jobs:
   check:
     name: fmt, clippy, test
@@ -24,12 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: "1.99.1"
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: make check
+      - uses: mbround18/paws/actions/paws-up@main
+      - run: paws ci --toolchain rust --workspace --cargo-arg --all-targets
 
   deny:
     name: deny
@@ -37,6 +32,5 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
-        with:
-          rust-version: "1.99.1"
+      - uses: mbround18/paws/actions/paws-up@main
+      - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- cargo deny check

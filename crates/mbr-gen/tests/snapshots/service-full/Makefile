@@ -6,14 +6,21 @@ GC_DAYS ?= 14
 GC_DOCKER_KEEP ?= 40GB
 IMAGE ?= roanoke
 
-.PHONY: help build check test lint fmt fmt-check gc docker web-install web-build
+.PHONY: help build check ci test lint fmt fmt-check gc docker web-install web-build
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 build: gc ## Build every crate (runs gc first)
 	cargo build $(CARGO_FLAGS) --workspace
 	$(MAKE) --no-print-directory web-build
-check: fmt-check lint test ## fmt-check, lint and test: what CI runs
+check: fmt-check lint test ## fmt-check, lint and test on the host
+
+ci: ## The CI pipeline, in containers through paws (https://github.com/mbround18/paws)
+	@command -v paws >/dev/null || { echo "ci: paws is not installed (curl -fsSL https://raw.githubusercontent.com/mbround18/paws/main/scripts/install.sh | sh)" >&2; exit 1; }
+	paws ci --toolchain rust --workspace --cargo-arg --all-targets
+	paws ci --toolchain node
+	paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- cargo deny check
+	paws docker --image $(IMAGE)
 
 test: ## Run every test
 	cargo test $(CARGO_FLAGS) --workspace --all-targets

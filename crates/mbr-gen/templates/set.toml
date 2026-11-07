@@ -9,7 +9,7 @@
 #          replace placeholder → template, for verbatim files shared with ../../templates.
 
 [set]
-revision = 1
+revision = 2
 
 # --- common -----------------------------------------------------------------------------
 [[file]]
@@ -69,6 +69,9 @@ when = "pin_toolchain"
 [[file]]
 src = "common/ci.yml.j2"
 dest = ".github/workflows/ci.yml"
+
+[[file]]
+src = "common/paws.toml.j2"
 
 [[file]]
 src = "common/Dockerfile.j2"
