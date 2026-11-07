@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-      - run: paws ci --toolchain rust --workspace --cargo-arg --all-targets
+      - run: paws run --toolchain rust -- make fmt-check lint test
 {% if "web" in with %}
 
   web:

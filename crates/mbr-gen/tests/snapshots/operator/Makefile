@@ -16,12 +16,12 @@ check: fmt-check lint test ## fmt-check, lint and test on the host
 
 ci: ## The CI pipeline, in containers through paws (https://github.com/mbround18/paws)
 	@command -v paws >/dev/null || { echo "ci: paws is not installed (curl -fsSL https://raw.githubusercontent.com/mbround18/paws/main/scripts/install.sh | sh)" >&2; exit 1; }
-	paws ci --toolchain rust --workspace --cargo-arg --all-targets
+	paws run --toolchain rust -- make fmt-check lint test
 	paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- cargo deny check
 	paws docker --image $(IMAGE)
 
 test: ## Run every test
-	cargo test $(CARGO_FLAGS) --workspace --all-targets
+	cargo test $(CARGO_FLAGS) --workspace
 
 lint: ## Clippy with warnings as errors
 	cargo clippy $(CARGO_FLAGS) --workspace --all-targets -- -D warnings

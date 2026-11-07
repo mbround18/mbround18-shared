@@ -90,7 +90,7 @@ step in a Dagger container. `.github/workflows/ci.yml` installs it with
 
 | Job | Command | When |
 |---|---|---|
-| `check` | `paws ci --toolchain rust --workspace --cargo-arg --all-targets` (fmt, clippy `-D warnings`, build, test) | always |
+| `check` | `paws run --toolchain rust -- make fmt-check lint test` (clippy `-D warnings` on all targets, tests and doctests) | always |
 | `web` | `paws ci --toolchain node` (pnpm install, build, test, lint) | with `web` |
 | `deny` | `paws run --toolchain rust … -- cargo deny check` | always |
 | `image` | `paws docker --image <name>` | pull requests, for kinds with a binary |
