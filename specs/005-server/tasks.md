@@ -10,19 +10,19 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Create `crates/mbr-server/Cargo.toml` (workspace-inherited fields, `lints.workspace = true`, deps per plan.md table, features `default = ["health", "telemetry"]`, `health`, `telemetry`, `tls` (optional `tokio-rustls`, `rustls`, `rustls-pki-types`, `ipnet`), dev-deps `mbr-testkit-http`, `reqwest`, `rcgen`, `tempfile`) and `src/lib.rs` with crate docs + `#![forbid(unsafe_code)]` module skeleton
-- [ ] T002 [P] Create `crates/mbr-server-layers/Cargo.toml` (features `default = ["rate-limit"]`, `rate-limit` → optional `lru`; deps tower, tower-http `cors,compression-gzip,compression-br,set-header`, mbr-errors, mbr-config, mbr-telemetry `axum`, mbr-metrics-text, mbr-testkit; dev-deps mbr-testkit-http, insta) and `src/lib.rs` skeleton
-- [ ] T003 [P] Create `crates/mbr-spa/Cargo.toml` (features `default = []`, `clap` → `mbr-config/clap`; deps tower, tower-http `fs`, mime_guess, percent-encoding, mbr-errors, mbr-config; dev-deps mbr-testkit-http) and `src/lib.rs` skeleton
-- [ ] T004 [P] Add the new workspace deps to root `Cargo.toml` `[workspace.dependencies]` (hyper-util 0.1 with `server-auto,server-graceful,tokio,service`, tokio-rustls 0.26 `default-features = false, features = ["ring"]`, rustls 0.23 `default-features = false, features = ["ring","std"]`, rustls-pki-types `pem`, ipnet, lru, mime_guess, percent-encoding, rcgen, reqwest 0.13 `rustls-tls,http2`) and verify `make lint` still passes with the three empty crates
-- [ ] T005 [P] Create `crates/mbr-spa/tests/fixtures/dist/` and `dist-no-404/` per `contracts/spa-semantics.md` (generate `.br`/`.gz` siblings with `brotli`/`gzip` CLI once; commit the bytes)
+- [x] T001 Create `crates/mbr-server/Cargo.toml` (workspace-inherited fields, `lints.workspace = true`, deps per plan.md table, features `default = ["health", "telemetry"]`, `health`, `telemetry`, `tls` (optional `tokio-rustls`, `rustls`, `rustls-pki-types`, `ipnet`), dev-deps `mbr-testkit-http`, `reqwest`, `rcgen`, `tempfile`) and `src/lib.rs` with crate docs + `#![forbid(unsafe_code)]` module skeleton
+- [x] T002 [P] Create `crates/mbr-server-layers/Cargo.toml` (features `default = ["rate-limit"]`, `rate-limit` → optional `lru`; deps tower, tower-http `cors,compression-gzip,compression-br,set-header`, mbr-errors, mbr-config, mbr-telemetry `axum`, mbr-metrics-text, mbr-testkit; dev-deps mbr-testkit-http, insta) and `src/lib.rs` skeleton
+- [x] T003 [P] Create `crates/mbr-spa/Cargo.toml` (features `default = []`, `clap` → `mbr-config/clap`; deps tower, tower-http `fs`, mime_guess, percent-encoding, mbr-errors, mbr-config; dev-deps mbr-testkit-http) and `src/lib.rs` skeleton
+- [x] T004 [P] Add the new workspace deps to root `Cargo.toml` `[workspace.dependencies]` (hyper-util 0.1 with `server-auto,server-graceful,tokio,service`, tokio-rustls 0.26 `default-features = false, features = ["ring"]`, rustls 0.23 `default-features = false, features = ["ring","std"]`, rustls-pki-types `pem`, ipnet, lru, mime_guess, percent-encoding, rcgen, reqwest 0.13 `rustls-tls,http2`) and verify `make lint` still passes with the three empty crates
+- [x] T005 [P] Create `crates/mbr-spa/tests/fixtures/dist/` and `dist-no-404/` per `contracts/spa-semantics.md` (generate `.br`/`.gz` siblings with `brotli`/`gzip` CLI once; commit the bytes)
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [ ] T006 Write `crates/mbr-server/src/error.rs`: `ServeError` with `code()` and `From<ServeError> for StartError` per data-model.md; unit tests for code strings and exit-code mapping
-- [ ] T007 [P] Write `crates/mbr-server-layers/src/error.rs`: `HardeningError` + `From` for `StartError`; unit tests
-- [ ] T008 [P] Write `crates/mbr-spa/src/error.rs`: `SiteError` + `From` for `StartError`; unit tests
-- [ ] T009 Write `crates/mbr-server/src/accept.rs`: `Accept` trait, `impl Accept for TcpListener`, `AcceptBackoff` pure state machine with unit tests (`tests/accept_backoff.rs` or inline `#[cfg(test)]`): delay sequence, connection-kind errors → `None`, reset on success, EMFILE message
-- [ ] T010 [P] Write `crates/mbr-server/src/crypto.rs`: `install_crypto_provider()` real under `tls` (ring, ignore already-installed), no-op otherwise
+- [x] T006 Write `crates/mbr-server/src/error.rs`: `ServeError` with `code()` and `From<ServeError> for StartError` per data-model.md; unit tests for code strings and exit-code mapping
+- [x] T007 [P] Write `crates/mbr-server-layers/src/error.rs`: `HardeningError` + `From` for `StartError`; unit tests
+- [x] T008 [P] Write `crates/mbr-spa/src/error.rs`: `SiteError` + `From` for `StartError`; unit tests
+- [x] T009 Write `crates/mbr-server/src/accept.rs`: `Accept` trait, `impl Accept for TcpListener`, `AcceptBackoff` pure state machine with unit tests (`tests/accept_backoff.rs` or inline `#[cfg(test)]`): delay sequence, connection-kind errors → `None`, reset on success, EMFILE message
+- [x] T010 [P] Write `crates/mbr-server/src/crypto.rs`: `install_crypto_provider()` real under `tls` (ring, ignore already-installed), no-op otherwise
 
 **Checkpoint**: three crates compile, error types and accept primitives unit-tested.
 
@@ -31,14 +31,14 @@
 **Goal**: `serve`, `serve_with`, `shutdown_signal`, `ServeOptions`, `HealthRoutes`, graceful drain with readiness and telemetry sequencing.
 **Independent test**: `cargo test -p mbr-server` — `serve_graceful`, `header_timeout`, `signal` green.
 
-- [ ] T011 [US1] Write failing integration test `crates/mbr-server/tests/serve_graceful.rs` per `contracts/serve-api.md` obligations 1-2 (in-flight completes, new connection refused, `Ok(())`, `/readyz` flips, drain timeout warn with `tokio::time::pause`, `capture_logs` for the `listening`/`draining`/`stopped` lines)
-- [ ] T012 [P] [US1] Write failing test `crates/mbr-server/tests/header_timeout.rs` (silent client dropped after `header_read_timeout`, next connection works)
-- [ ] T013 [P] [US1] Write failing test `crates/mbr-server/tests/signal.rs` (`#[cfg(unix)]`: `shutdown_signal()` resolves after `std::process::Command::new("kill").args(["-TERM", &pid])`; log line `signal = "SIGTERM"` captured)
-- [ ] T014 [P] [US1] Write failing test `crates/mbr-server/tests/connect_info.rs` (handler with `ConnectInfo<SocketAddr>` extractor returns the client ip through `serve`)
-- [ ] T015 [US1] Implement `crates/mbr-server/src/spec.rs`: `ServeOptions` (defaults, builders, `from_lookup` reading `SHUTDOWN_DRAIN_TIMEOUT`) and `HealthRoutes` (feature `health`; `Readiness` flag `serving`, merges `mbr_health::health_router`)
-- [ ] T016 [US1] Implement `crates/mbr-server/src/serve.rs`: accept loop with hyper-util `auto::Builder` + `GracefulShutdown`, per-connection `MapRequest` inserting `ConnectInfo`, `AcceptBackoff`, header read timeout, shutdown sequence (serving=false → stop → drain ≤ timeout → hooks → telemetry guard), `info!/warn!` lines exactly as the contract names them
-- [ ] T017 [US1] Implement `crates/mbr-server/src/signal.rs`: `shutdown_signal()` (ctrl_c + SIGTERM on unix, `pending()` elsewhere; registration error → `error!` and that arm pends)
-- [ ] T018 [US1] Make T011-T014 pass; run `cargo test -p mbr-server` and `cargo clippy -p mbr-server --all-features -- -D warnings`
+- [x] T011 [US1] Write failing integration test `crates/mbr-server/tests/serve_graceful.rs` per `contracts/serve-api.md` obligations 1-2 (in-flight completes, new connection refused, `Ok(())`, `/readyz` flips, drain timeout warn with `tokio::time::pause`, `capture_logs` for the `listening`/`draining`/`stopped` lines)
+- [x] T012 [P] [US1] Write failing test `crates/mbr-server/tests/header_timeout.rs` (silent client dropped after `header_read_timeout`, next connection works)
+- [x] T013 [P] [US1] Write failing test `crates/mbr-server/tests/signal.rs` (`#[cfg(unix)]`: `shutdown_signal()` resolves after `std::process::Command::new("kill").args(["-TERM", &pid])`; log line `signal = "SIGTERM"` captured)
+- [x] T014 [P] [US1] Write failing test `crates/mbr-server/tests/connect_info.rs` (handler with `ConnectInfo<SocketAddr>` extractor returns the client ip through `serve`)
+- [x] T015 [US1] Implement `crates/mbr-server/src/spec.rs`: `ServeOptions` (defaults, builders, `from_lookup` reading `SHUTDOWN_DRAIN_TIMEOUT`) and `HealthRoutes` (feature `health`; `Readiness` flag `serving`, merges `mbr_health::health_router`)
+- [x] T016 [US1] Implement `crates/mbr-server/src/serve.rs`: accept loop with hyper-util `auto::Builder` + `GracefulShutdown`, per-connection `MapRequest` inserting `ConnectInfo`, `AcceptBackoff`, header read timeout, shutdown sequence (serving=false → stop → drain ≤ timeout → hooks → telemetry guard), `info!/warn!` lines exactly as the contract names them
+- [x] T017 [US1] Implement `crates/mbr-server/src/signal.rs`: `shutdown_signal()` (ctrl_c + SIGTERM on unix, `pending()` elsewhere; registration error → `error!` and that arm pends)
+- [x] T018 [US1] Make T011-T014 pass; run `cargo test -p mbr-server` and `cargo clippy -p mbr-server --all-features -- -D warnings`
 
 **Checkpoint**: US1 complete — an adopter can call `serve(listener, router, shutdown_signal())`.
 
