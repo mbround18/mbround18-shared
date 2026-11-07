@@ -42,15 +42,18 @@ jobs:
 
   test:
     name: test
+    # On the runner: `--all-features` turns on mbr-auth-store-postgres `integration`, whose
+    # conformance tests start Postgres through the Docker socket, which `paws run` doesn't have.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
-      - run: >-
-          paws run --toolchain rust
-          --step "make test doc"
-          --step 'test "$(cargo tree -p mbr-server -e normal --no-default-features --features health,telemetry | grep -c rustls)" = 0'
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; reads rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: make test
+      - run: make doc
+      - name: mbr-server without `tls` pulls no rustls
+        run: test "$(cargo tree -p mbr-server -e normal --no-default-features --features health,telemetry | grep -c rustls)" = 0
 
   integration:
     name: integration (postgres store)
