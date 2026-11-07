@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { Provider } from "urql";
 import { AuthGate } from "@mbround18/auth-client";
+import { registerOfflineShell } from "@mbround18/offline";
 
 import { client, store } from "./client";
 
@@ -10,6 +11,11 @@ import { client, store } from "./client";
 const Home = lazy(() => import("./pages/Home"));
 const Wasm = lazy(() => import("./pages/Wasm"));
 const Offline = lazy(() => import("./pages/Offline"));
+
+// Offline app shell (build only: `offlineShell()` emits `/sw.js`). Online-only if it fails.
+registerOfflineShell().catch((err: unknown) => {
+  console.warn("[example-web] offline shell not registered", err);
+});
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root missing from index.html");

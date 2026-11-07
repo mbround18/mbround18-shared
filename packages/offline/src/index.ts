@@ -17,7 +17,7 @@ export {
   type RejectedItem,
   UnsentItemsError,
 } from "./outbox";
-export type { PolicyState, QueueStats } from "./stats";
+export type { PolicyState, QueueStats, SendEvent } from "./stats";
 export { httpSender, type HttpSenderOptions, MARKER_HEADER, MARKER_VALUE, type SendRequest, type Sender } from "./transport";
 export {
   createUploadQueue,
@@ -32,3 +32,4 @@ export {
   type UploadTransport,
 } from "./uploads";
 export { Gate } from "./limiter";
+export { registerOfflineShell, type RegisterOfflineShellOptions } from "./register";

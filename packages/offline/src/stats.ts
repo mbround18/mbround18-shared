@@ -1,6 +1,13 @@
 /** Whether the policy core has loaded. `unavailable`: it failed to load; nothing is sent, nothing is lost. */
 export type PolicyState = "loading" | "ready" | "unavailable";
 
+/** One classified request, for metrics (`offline_send_total`, `upload_bytes_total`). */
+export interface SendEvent {
+  readonly outcome: "done" | "retry" | "hold" | "rejected";
+  /** Payload bytes the server accepted (upload chunks); 0 otherwise. */
+  readonly bytes: number;
+}
+
 /** A queue's counts, as `useQueue` and the metrics read them. */
 export interface QueueStats {
   /** Waiting to send. */

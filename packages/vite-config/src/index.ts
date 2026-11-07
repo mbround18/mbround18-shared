@@ -6,6 +6,8 @@ import { cspCheckPlugin } from "./csp-check.ts";
 export { brotliDir, brotliPlugin, BROTLI_EXTENSIONS } from "./brotli.ts";
 export type { BrotliOptions, BrotliSummary } from "./brotli.ts";
 export { cspCheckPlugin, findCspViolations } from "./csp-check.ts";
+export { DEFAULT_SHELL_EXCLUDE, offlineShell } from "./offline-shell.ts";
+export type { OfflineShellOptions } from "./offline-shell.ts";
 
 export interface VitePresetOptions {
   /** Where the dev server proxies API traffic, e.g. `http://localhost:8080`. */
