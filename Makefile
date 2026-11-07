@@ -6,6 +6,7 @@ SHELL := /bin/bash
 
 GC_DAYS        ?= 14
 GC_DOCKER_KEEP ?= 40GB
+# scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (default 2 per crate) and GC_INCREMENTAL_MAX_MB (default 20480 per profile).
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
@@ -23,7 +24,7 @@ include crates/mbr-contract-kit/mk/bindings.mk
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc clean-house integration integration-events test-integration \
+.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental clean-house integration integration-events test-integration \
         web-install web-check docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -33,7 +34,7 @@ help: ## List targets
 build: gc ## Build every crate (runs gc first)
 	cargo build $(CARGO_FLAGS)
 
-test: ## Run all tests (removes this repo's test containers afterwards)
+test: gc-incremental ## Run all tests (removes this repo's test containers afterwards)
 	cargo test $(CARGO_FLAGS) --all-features; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration: ## Postgres store tests against a Dockerised database (needs Docker)
@@ -95,7 +96,7 @@ probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl
 	  size=$$(stat -c %s "$$bin"); echo "mbr-probe: $$size bytes, static"; \
 	  test $$size -lt 2097152 || { echo "mbr-probe exceeds 2 MiB"; exit 1; }
 
-lint: ## Clippy, warnings are errors
+lint: gc-incremental ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings
 
 fmt: ## Format
@@ -168,7 +169,10 @@ clean-house: ## Remove this repo's test containers, then gc (safe while other pr
 	@$(CLEAN_HOUSE)
 	@$(MAKE) --no-print-directory gc
 
-gc: ## Prune stale target/ output and Docker build cache; never fails
+gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
+	@scripts/gc-incremental.sh
+
+gc: gc-incremental ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \
 		cargo sweep --time $(GC_DAYS) >/dev/null || true; \
 	else \
