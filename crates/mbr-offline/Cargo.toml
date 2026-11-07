@@ -18,9 +18,9 @@ crate-type = ["cdylib", "rlib"]
 default = []
 ## wasm-bindgen exports (`classify`, `backoffMs`, `Limiter`, `Meter`, `Crc32`, `uploadId`, ...)
 ## for `@mbround18/offline`, built by `make offline-wasm`.
-wasm = ["mbr-contract-kit/wasm", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
+wasm = ["dep:mbr-contract-kit", "mbr-contract-kit/wasm", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
 ## `ts_rs::TS` on the wire types; `tests/export_bindings.rs` writes `packages/offline/src/generated`.
-ts = ["mbr-contract-kit/ts", "dep:ts-rs"]
+ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs"]
 
 [dependencies]
 thiserror = { workspace = true }

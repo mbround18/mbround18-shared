@@ -85,9 +85,9 @@ jobs:
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
           paws run --toolchain rust
-          --setup "curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && apt-get install -y nodejs && npm install -g corepack && corepack enable"
+          --setup "curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && apt-get install -y nodejs && npm install -g corepack && corepack enable && curl -fsSL https://github.com/drager/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C /usr/local/bin wasm-pack-v0.15.0-x86_64-unknown-linux-musl/wasm-pack"
           --step "git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm checkout"
-          -- make web-install bindings-check wasm-check
+          -- make web-install bindings-check wasm-check offline-wasm-test
 
   deny:
     name: deny
@@ -170,6 +170,8 @@ jobs:
           cache: pnpm
       - run: make web-install
       - run: pnpm exec playwright install --with-deps chromium
+      # `make e2e` builds the mbr-offline WASM first. Pinned release, as in `bindings`.
+      - run: curl -fsSL https://github.com/drager/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C "$HOME/.cargo/bin" wasm-pack-v0.15.0-x86_64-unknown-linux-musl/wasm-pack
       - run: make e2e
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

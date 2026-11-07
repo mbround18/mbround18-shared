@@ -14,6 +14,7 @@ and [`llms-full.txt`](../../llms-full.txt) carries all of them.
 | `@mbround18/vite-config` | `vite.config.ts` proxy, vendor chunks, Brotli, CSP check | [`llms.md`](../../packages/vite-config/llms.md) |
 | `@mbround18/playwright-config` | `playwright.config.ts` projects, env files, web server | [`llms.md`](../../packages/playwright-config/llms.md) |
 | `@mbround18/wasm-loader` | the memoised `import()` + `init` loader and the "no WASM yet" alias | [`llms.md`](../../packages/wasm-loader/llms.md) |
+| `@mbround18/offline` | hand-rolled retry queues, service-worker registration, upload chunking | [`llms.md`](../../packages/offline/llms.md), [offline guide](offline.md) |
 
 The Rust side, `mbr-contract-kit`, is covered in its
 [README](../../crates/mbr-contract-kit/README.md).
@@ -64,6 +65,7 @@ Peer dependencies you install yourself:
 | `vite-config` | `vite` ^8.3.6, `@vitejs/plugin-react` ^6.2.1 |
 | `wasm-loader` | `vite` ^8.3.6 (for the `./vite` subpath) |
 | `playwright-config` | `@playwright/test` ^1.65 |
+| `offline` | `react` 19 (optional, for the hooks) |
 
 ## TypeScript settings
 

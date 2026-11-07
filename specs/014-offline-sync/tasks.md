@@ -158,10 +158,10 @@
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T053 [P] Write the full `llms.md` for `crates/mbr-offline`, `crates/mbr-idempotency`, `crates/mbr-resumable` and `packages/offline` (six sections, in order), and README doctests for each crate's wiring example; `make llms` and `make llms-check` pass.
+- [X] T053 [P] Write the full `llms.md` for `crates/mbr-offline`, `crates/mbr-idempotency`, `crates/mbr-resumable` and `packages/offline` (six sections, in order), and README doctests for each crate's wiring example; `make llms` and `make llms-check` pass.
 - [ ] T054 [P] Write `docs/guides/offline.md`: the five design rules, adding an outbox (one import, one layer, one `enqueue`), uploads, the offline shell, the device-data-is-unencrypted statement and sign-out warning (FR-070), building the WASM (`make offline-wasm`), the `/otel/` proxy, and the `NULL` conflict-column caveat.
-- [ ] T055 [P] CI: in `.github/workflows/ci.yml` and `templates/ci.yml` (kept identical by `make templates-check`), add `offline-wasm-test` to the `bindings + wasm` job (wasm-pack via pinned `taiki-e/install-action`) and install wasm-pack in the `e2e` job; `make templates-check` passes.
-- [ ] T056 [P] `CHANGELOG.md` (Added: 014 crates, package, `offlineShell`, Make targets) and `CONTRIBUTING.md` (crate/package table rows, `make offline-wasm`).
+- [X] T055 [P] CI: in `.github/workflows/ci.yml` and `templates/ci.yml` (kept identical by `make templates-check`), add `offline-wasm-test` to the `bindings + wasm` job (wasm-pack via pinned `taiki-e/install-action`) and install wasm-pack in the `e2e` job; `make templates-check` passes.
+- [X] T056 [P] `CHANGELOG.md` (Added: 014 crates, package, `offlineShell`, Make targets) and `CONTRIBUTING.md` (crate/package table rows, `make offline-wasm`).
 - [ ] T057 Run the quickstart (`specs/014-offline-sync/quickstart.md`) end to end and fix anything it finds; then the batch-end gate `make check web-check e2e`. Record what ran and anything deferred here.
 
 ---

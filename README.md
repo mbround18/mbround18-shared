@@ -15,6 +15,7 @@ mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
 Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
 Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
+Need writes and uploads that survive a bad connection? See [docs/guides/offline.md](docs/guides/offline.md).
 
 The TypeScript packages ship source (no build step) and install from the same git tag:
 
@@ -26,6 +27,7 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/vite-config`](packages/vite-config/llms.md) | `vitePreset`: API proxy, vendor chunks, Brotli, CSP check |
 | [`@mbround18/playwright-config`](packages/playwright-config/llms.md) | `definePlaywrightConfig`: one project per feature area, env files, web server |
 | [`@mbround18/wasm-loader`](packages/wasm-loader/llms.md) | `createLazyWasm` and `viteWasmAlias` for wasm-pack output |
+| [`@mbround18/offline`](packages/offline/llms.md) | Offline outbox and resumable upload queue, React hooks, `registerOfflineShell` |
 
 ```json
 "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.1.0&path:packages/api-client"

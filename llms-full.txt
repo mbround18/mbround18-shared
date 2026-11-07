@@ -1304,6 +1304,59 @@ Implementing a check: `impl HealthCheck for PgHealth { fn name(&self) -> &str { 
 `StaticCheck::new("db", Status::down("db unreachable"))` is a check with a fixed answer; `Readiness::flags(&["synced"])` flips at runtime via `set`. Every adapter's test suite calls `mbr_health::testkit::assert_check_contract(&check).await`, which asserts a stable non-empty name, resolution within 5 s, idempotence and `Status` round-tripping. Aggregation is tested without HTTP through `HealthChecks::run().await` (`report.overall`, `report.text()`, `report.json()`); use `.now_fn(|| fixed)` to pin the JSON `timestamp` and `#[tokio::test(start_paused = true)]` for timeouts.
 
 
+## mbr-idempotency (0.1.0)
+
+### Purpose
+`Idempotency-Key` Tower layer for Axum. `IdempotencyLayer::new(store)` claims `(principal, key)` before an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, …) reaches the handler, stores the first response, and replays it to retries with `Idempotent-Replayed: true` (status, `content-type`/`location`/`etag`, body). A retry while the first is still running gets 409 `idempotency-in-progress` with `Retry-After: 1`; the same key on a different request (SHA-256 of `method \n path?query \n body`) gets 422 `idempotency-key-reused`; a key that is not 1–255 bytes of visible ASCII gets 400 `idempotency-key-invalid`; a body over `max_body` gets 413 `idempotency-body-too-large`; a store outage gets 503 `idempotency-store-unavailable` (nothing ran). 2xx and 4xx are stored; 5xx, 401, 403, 408, 409, 425, 429, handler errors and responses over `max_body` are released so the retry runs the handler again. Builder: `.ttl(24 h)`, `.lease(60 s)`, `.max_body(1 MiB)`, `.require(false)`, `.clock(Arc<dyn Clock>)`, `.metrics(IdempotencyMetrics::register(&registry)?)` (`idempotent_replay_total`). Span `idempotency.claim` records `outcome = fresh|replay|in_flight|mismatch|released`. Stores implement the RPITIT port `IdempotencyStore` (`claim`, `complete`, `release`, `sweep`): `MemIdempotencyStore` always, `PgIdempotencyStore` with `postgres`. With `postgres`, `idempotent_insert(table, columns, conflict)` builds `INSERT … ON CONFLICT (…) DO UPDATE SET k = EXCLUDED.k RETURNING *, (xmax <> 0) AS again` for natural-key creates read as `Created<T> { value, again }`. Problem codes are `pub const`s in `codes`.
+
+### When not to use
+- Do not use it on safe methods; `GET`/`HEAD`/`OPTIONS`/`TRACE` pass through untouched by design.
+- Do not use `MemIdempotencyStore` with more than one replica; records are per process. Use `PgIdempotencyStore`.
+- Do not put it outside the auth layer when `auth` is on: without `CurrentPrincipal` every caller shares the `anonymous` namespace.
+- Do not use it for streaming or very large responses; anything over `max_body` is passed through and never replayed.
+- Do not use the generic layer when the endpoint can dedupe by a natural key and wants `again` in its own body; use `idempotent_insert`.
+- Do not run `MIGRATOR` next to your own migrator; copy `migrations/0001_mbr_idempotency.sql` into your chain (every migrator shares `_sqlx_migrations`).
+- Do not rely on `idempotent_insert` for rows with `NULL` in a conflict column; NULLs never conflict. Use `NOT NULL` or a `NULLS NOT DISTINCT` index (Postgres 15+).
+
+### Features
+- (default): the layer, `MemIdempotencyStore`, metrics. No sqlx (`make deps-check` asserts it).
+- `postgres`: `PgIdempotencyStore`, `MIGRATOR` (`0001_mbr_idempotency.sql`), `TABLE`, `idempotent_insert`, `Created<T>`, `IdempotencyError::Database`.
+- `auth`: key records by `mbr_auth_axum::CurrentPrincipal::id()` instead of `anonymous`.
+- `integration`: Docker-backed Postgres tests (`make integration`); containers come from `mbr-store-testkit/integration`.
+
+### Environment
+None. TTL, lease, body limit and `require` are builder settings.
+
+### Wiring example
+```rust
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+use mbr_idempotency::{Created, IdempotencyLayer, IdempotencyMetrics, IdempotencyStore, PgIdempotencyStore, MIGRATOR, idempotent_insert};
+
+store.migrate_with(&MIGRATOR).await?;              // or copy the SQL into your chain
+let idem = PgIdempotencyStore::new(store.pool().clone());
+let app = Router::new()
+    .route("/api/notes", post(create_note))
+    .layer(IdempotencyLayer::new(idem.clone())
+        .require(true)
+        .metrics(IdempotencyMetrics::register(&registry)?))
+    .layer(PrincipalLayer::new(auth_state));       // auth outside, so CurrentPrincipal is set
+// periodically: idem.sweep(SystemTime::now()).await?;
+
+// natural-key create (FR-041): build the SQL once, read `again`
+static INSERT_LEAD: LazyLock<String> = LazyLock::new(|| {
+    idempotent_insert("leads", &["team", "event", "raw", "scanned_at"], &["team", "event", "raw"]).expect("valid identifiers")
+});
+let Created { value: lead, again } = sqlx::query_as::<_, Created<Lead>>(INSERT_LEAD.as_str())
+    .bind(team).bind(event).bind(raw).bind(scanned_at)
+    .fetch_one(&pool).await?;
+let status = if again { StatusCode::OK } else { StatusCode::CREATED };
+```
+
+### Test adapter
+`MemIdempotencyStore::default()` (clones share state; `len()`, `is_empty()`, `get()` for assertions) with `.clock(Arc::new(FakeClock::epoch()))` drives every rule deterministically through `tower::ServiceExt::oneshot`: advance the clock past `lease` to reclaim an abandoned claim, past `ttl` to expire, then `store.sweep(clock.now())`. `tests/support/cases.rs` is the store-level conformance suite run against both stores.
+
+
 ## mbr-k8s-auth (0.1.0)
 
 ### Purpose
@@ -1933,6 +1986,104 @@ let app: axum::Router = axum::Router::new().merge(metrics_router(registry.clone(
 
 ### Test adapter
 No fake is needed: `Registry::new()` is in-memory. Assert on `registry.render()` (exact text, stable ordering; use `insta` snapshots) or on `registry.snapshot()` (`Vec<Family>` with `Sample { suffix, labels, value }`). Handles are `Clone` and `Send + Sync`, so a test can hold one and read `handle.get()` after exercising the code under test. For the axum route, `mbr_testkit_http::get_bytes(&app, "/metrics")`.
+
+
+## mbr-offline (0.1.0)
+
+### Purpose
+The pure offline-sync policy core, shared by the server crates and, compiled to WASM, by `@mbround18/offline` in the browser. Nothing here does IO, reads a clock or draws randomness: callers pass `now_ms` and a `jitter` in `[0, 1)`, so the server, the browser and the tests get the same answer from the same inputs (`fixtures/policy.json` pins it for all three). `Policy::classify(&Attempt)` turns one HTTP attempt (`status`, where `None` is a network error; `Retry-After`; problem code; content type; what the caller `Expect`ed; timeout; starvation) into a `SendOutcome`: `Done`, `Retry { after_ms, network, reason }`, `Hold { reason: HoldReason, detail }` (`Unauthenticated`, `Forbidden`, `NotAllowed`, `StaleContract`, `Policy`) or `Rejected { status, code, reason }`. `Policy::builder().override_status(status, OverrideOutcome, reason).backoff(..).build()` changes the verdict for a status. `Policy::retry_delay_ms` honours `Retry-After` (capped at `MAX_RETRY_DELAY_MS`, one hour), else `Backoff` (500 ms base, 15 s cap, full jitter). `Limiter` is AIMD parallelism (`LimiterConfig { start: 4, min: 1, max: 6 }`: `limit` successes in a row add one, a failure halves it). `Meter` measures throughput over a window. `TimeoutRule` sizes a chunk's timeout from the measured rate (floor 3.5 kB/s, slack 4, 30 s–300 s) and reports `starved`. `ChunkPlan`, `Crc32`/`crc32_hex`, `upload_id(key, size, modified_ms, chunk_size)` and `UploadStatus`/`UploadState` (`Receiving`, `Storing`, `Done`, `Failed`) describe the resumable upload protocol `mbr-resumable` serves. Errors are `OfflineError`.
+
+### When not to use
+- Do not use it to send anything: it only decides. The browser side is `@mbround18/offline`; the upload server is `mbr-resumable`; replay safety is `mbr-idempotency`.
+- Do not call it with the real clock or `rand` inside the core; pass `now_ms` and `jitter` in from the edge so tests stay deterministic.
+- Do not hand-write the TypeScript wire types; they come from the `ts` feature (`tests/export_bindings.rs`), and `make bindings-check` fails on drift.
+
+### Features
+- (default): the policy, backoff, limiter, meter, timeout rule, chunk plan, CRC-32 and upload ID. No IO dependencies.
+- `wasm`: wasm-bindgen exports for `@mbround18/offline` (`classify`, `retryDelayMs`, `backoffMs`, `chunkTimeoutMs`, `starved`, `chunkPlan`, `crc32`, `uploadId`, and the `Crc32`, `Limiter`, `Meter` classes). Numbers cross as `f64`. Built by `make offline-wasm`.
+- `ts`: `ts_rs::TS` on the wire types; `tests/export_bindings.rs` writes `packages/offline/src/generated`.
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_offline::{Attempt, Expect, Limiter, LimiterConfig, Policy, SendOutcome};
+
+let policy = Policy::default();
+let attempt = Attempt {
+    status: Some(503),
+    retry_after: Some("7".into()),
+    expect: Expect::Json,
+    ..Attempt::default()
+};
+match policy.classify(&attempt) {
+    SendOutcome::Done => {}
+    outcome @ SendOutcome::Retry { .. } => {
+        let wait = policy.retry_delay_ms(&outcome, 1, jitter); // jitter in [0, 1) from the caller
+        schedule(wait);
+    }
+    SendOutcome::Hold { reason, .. } => hold_until_released(reason),
+    SendOutcome::Rejected { status, reason, .. } => show_rejected(status, &reason),
+}
+
+let mut limiter = Limiter::new(LimiterConfig::default())?;
+limiter.success();
+let parallel = limiter.limit();
+```
+
+### Test adapter
+None needed: every function is pure. Pass fixed `now_ms` and `jitter` values. `fixtures/policy.json` is the shared conformance table; `tests/fixtures.rs` runs it here and `packages/offline` runs the same file against the WASM build.
+
+
+## mbr-resumable (0.1.0)
+
+### Purpose
+Server half of the resumable upload protocol (spec 014, `contracts/resumable-http.md`): large files arrive as CRC-checked chunks, in any order and in parallel, survive page reloads, server restarts and a change of device, and are handed to a `Store` exactly once. `Uploads::builder(staging_root, store)` stages chunks on local disk (`<root>/<id>/<n>.part`, written to a temp file, synced, then renamed; `manifest.json` written by temp file and rename). `start(StartRequest { scope, name, size, modified })` returns an `UploadStatus` (`mbr_offline`) whose `id` is `mbr_offline::upload_id("{scope}/{name}", size, modified, chunk_size)`, so the same file finds the same upload anywhere. If the store already holds the key at the same size the upload is `done` with `skipped: true`; at a different size `stored_key` becomes `name-2.ext`, `-3`, … `-999`, then 400. `put_chunk(id, n, bytes, crc32)` (no-op once `storing`/`done`), `status(id)` (sorted `received`), `complete(id)` (400 listing up to 20 missing chunks; otherwise joins the parts and stores in the background with `store_attempts` (5) tries and doubling `store_backoff` (2 s, 4 s, 8 s, …); after the last failure the state is `failed` with `error`, the parts are kept, and the next `complete` retries). On `done` only `manifest.json` stays. `sweep(now)` / `sweep_every(period)` delete uploads older than `sweep_after` (14 d), never one that is `storing`. Builder: `.chunk_size(1 MiB)` (clamped to 1–64 MiB; a resumed upload keeps its own whole-MiB chunk size), `.max_size(20 GiB)`, `.store_attempts`, `.store_backoff`, `.sweep_after`, `.clock(Arc<dyn Clock>)`, `.metrics(UploadMetrics::register(&registry)?)` (`upload_bytes_total`, counting accepted chunk bytes). Spans `resumable.start|chunk|complete|store` record `outcome`. With `axum`, `router(uploads)` / `router_with(uploads, RouterOptions::default().authorize(|parts, scope| ..))` serves `POST /`, `GET /{id}`, `PUT /{id}/chunks/{n}` (raw body, `x-crc32: <8 hex>`, 204), `POST /{id}/complete`; every error is `application/problem+json` with a code from `codes` (`upload-invalid` 400, `upload-not-found` 404, `upload-chunk-too-large` 413 for bodies over the upload's chunk size + 64 KiB, `upload-store-unavailable` 502, `upload-internal` 500).
+
+### When not to use
+- Do not use it for small files that fit one request; a plain `POST` (with `mbr-idempotency`) is simpler.
+- Do not point more than one replica at different staging roots for the same uploads; the staging directory and its lock are per process. Run one writer per staging root (or a shared volume with one replica).
+- Do not put the staging root on tmpfs or an ephemeral volume if uploads must survive a pod restart.
+- Do not use `MemStore` in production; it holds every stored file in memory and exists for tests.
+- Do not rely on `authorize` alone for authentication; it checks a request against an upload's scope, after your own auth layer.
+- Do not expect content-type sniffing or virus scanning; the bytes are stored as received.
+
+### Features
+- (default): `Uploads`, the `Store` port, staging, sweep, metrics. No Axum (`make deps-check` asserts it).
+- `mem`: `MemStore` (clones share state; `insert`, `get`, `puts(key)`, `attempts()`, failure injection with `fail_puts(n)` / `fail_sizes(n)`).
+- `blob`: `BlobStoreSink<B: BlobStore>`, storing through any `mbr-blob-core` store (`head` for size, streamed `put` with the exact size).
+- `axum`: `router`, `router_with`, `RouterOptions`, `From<ResumableError> for ApiError`.
+
+### Environment
+None. The staging root, chunk size, limits, retries and sweep age are builder settings.
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use std::time::Duration;
+use axum::Router;
+use mbr_errors::ApiError;
+use mbr_resumable::{BlobStoreSink, RouterOptions, UploadMetrics, Uploads, router_with};
+
+let uploads = Uploads::builder("/var/lib/app/uploads", BlobStoreSink::new(blobs.clone()))
+    .chunk_size(1 << 20)
+    .max_size(20 << 30)
+    .metrics(UploadMetrics::register(&registry)?)
+    .build()?;
+tokio::spawn(uploads.clone().sweep_every(Duration::from_secs(3600)));
+
+let options = RouterOptions::default().authorize(|parts, scope| {
+    let principal = parts.extensions.get::<CurrentPrincipal>().ok_or_else(|| ApiError::unauthorized("auth-required", "sign in"))?;
+    if principal.can_write(scope) { Ok(()) } else { Err(ApiError::forbidden("upload-forbidden", "not your scope")) }
+});
+let app = Router::new()
+    .nest("/api/uploads", router_with(uploads, options))
+    .layer(PrincipalLayer::new(auth_state)); // auth outside, so the principal is set
+```
+
+### Test adapter
+`MemStore::new()` with `Uploads::builder(tempfile::tempdir()?.path(), store.clone())` covers every rule: `store.fail_puts(n)` / `store.fail_sizes(n)` inject store failures, `#[tokio::test(start_paused = true)]` makes the 2 s / 4 s / 8 s backoff instant and exact, and `.clock(Arc::new(FakeClock::epoch()))` with `uploads.sweep(clock.now())` drives the sweep. Build a new `Uploads` over the same staging root to simulate a restart. HTTP tests drive `router(uploads)` with `tower::ServiceExt::oneshot`. `tests/simulation.rs` runs 1,000 seeded sequences of shuffled, duplicated, dropped and corrupt chunks, restarts and flaky stores.
 
 
 ## mbr-seal (0.1.0)
@@ -2691,6 +2842,58 @@ export default defineCodegen({ schema: "schema.graphql", documents: ["src/**/*.g
 
 ### Test adapter
 None needed: everything is plain types and constants. `src/canonical.test.ts` checks `canonicalSdl` against the Rust golden fixtures in `crates/mbr-contract-kit/tests/fixtures/contract-hash` and 010's frozen hash; `src/generated.test.ts` asserts no `bigint` and no `any` in generated code.
+
+
+## @mbround18/offline (0.1.0)
+
+### Purpose
+Browser offline sync for React apps: writes and uploads made offline are kept on the device and sent when the network returns, safely, exactly once. `createOutbox({ name, store, policy, lock, send })` is a durable, ordered queue of small JSON writes: `enqueue({ key, kind, payload })` stores the item in IndexedDB with a UUIDv7 `Idempotency-Key`, and a single tab (Web Locks) flushes it on `online`, on an interval and on `flush()`. Each attempt is classified by the Rust policy core (`mbr-offline`, loaded as WASM by `wasmPolicy()` on the first send) into done, retry (backoff or `Retry-After`), hold (signed out, forbidden, stale contract; resumed by `release()`) or rejected (kept for the user to see and `dismiss`). `createUploadQueue({ transport, store, policy, scope })` uploads `File`s in out-of-order CRC-checked chunks against `mbr-resumable` (`httpUploadTransport("/api/uploads")`), resumes after a reload from the device copy, adapts chunk parallelism (AIMD, 1–6) and holds new files while the link is starved. Both queues expose `stats()` / `subscribe()` (`QueueStats`: pending, held, rejected, oldest age, sending, rate, parallel, policy state) and `onSend()` (`SendEvent`). `@mbround18/offline/react` adds `useQueue`, `useOnline`, `usePersistentStorage`, `useWakeLock` and `useLeaveWarning`. `@mbround18/offline/telemetry` buffers logs and metrics (`createTelemetryBuffer`, `otlpTransport`, `instrumentQueue`) and sends OTLP/JSON to a same-origin `/otel/` proxy. `registerOfflineShell()` registers the service worker that `@mbround18/vite-config`'s `offlineShell()` plugin emits.
+
+### When not to use
+- Do not use it for data that must stay secret on a shared device: queued items and file copies are stored unencrypted in IndexedDB. Clear them on sign-out with `clear({ confirm: true })`.
+- Do not use the outbox for large bodies; use the upload queue for files.
+- Do not point it at endpoints without `mbr-idempotency` (or a natural-key `idempotent_insert`); a retry after a lost response would create a duplicate.
+- Do not send telemetry straight to a collector; post to a same-origin proxy that adds auth and limits.
+- Do not run two outboxes with the same `name` and different stores; the name keys the lock and the store.
+
+### Features
+- `.`: `createOutbox`, `createUploadQueue`, `httpSender`, `httpUploadTransport`, `indexedDbStore`, `memoryStore`, `webLock`, `noLock()`, `wasmPolicy`, `uuidv7`, `registerOfflineShell` and the generated wire types.
+- `./react`: the hooks (React 19, optional peer).
+- `./telemetry`: the telemetry buffer, OTLP/JSON encoding and queue instrumentation. Attribute keys are allow-listed; values are cut to 64 characters; when full, the oldest entries are dropped and counted as `offline_telemetry_dropped_total`.
+- `./testing`: `FakeClock`, `scriptedPolicy`, `mulberry32` for deterministic tests.
+
+### Environment
+None. The WASM is built by `make offline-wasm`; the service worker is enabled by the Vite plugin.
+
+### Wiring example
+```ts
+import { createOutbox, httpSender, indexedDbStore, wasmPolicy, webLock } from "@mbround18/offline";
+import { useLeaveWarning, useQueue } from "@mbround18/offline/react";
+import { createTelemetryBuffer, instrumentQueue, otlpTransport } from "@mbround18/offline/telemetry";
+
+const outbox = createOutbox<{ text: string }>({
+  name: "notes",
+  store: indexedDbStore("notes"),
+  policy: wasmPolicy(),
+  lock: webLock("notes"),
+  send: httpSender({ url: () => "/api/notes" }),
+});
+instrumentQueue(
+  createTelemetryBuffer({ transport: otlpTransport({ logs: "/otel/v1/logs", metrics: "/otel/v1/metrics" }) }),
+  outbox,
+  "notes",
+);
+
+export function Notes() {
+  const stats = useQueue(outbox);
+  useLeaveWarning(stats.pending + stats.held > 0);
+  const save = (text: string) => outbox.enqueue({ key: "notes", kind: "note", payload: { text } });
+  return <p>{stats.pending + stats.held} waiting to send</p>;
+}
+```
+
+### Test adapter
+`memoryStore()`, `noLock()`, and from `@mbround18/offline/testing` a `FakeClock` passed as `ports` (`advance(ms)` fires due sleeps) and `scriptedPolicy()` (classifies without WASM). With a fake `send`, every retry, hold and rejection path runs deterministically in Vitest; `outbox.sim.test.ts` is a seeded simulation over `mulberry32`.
 
 
 ## @mbround18/playwright-config (0.1.0)
