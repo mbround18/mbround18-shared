@@ -38,6 +38,9 @@ const fakeIdp: WebServer = {
 
 export default defineConfig({
   ...preset,
+  // Every context signs in through the fake IdP as the same user, and the service keeps at most
+  // 10 sessions per user (oldest evicted). More parallel workers than that turn into random 401s.
+  workers: 8,
   webServer: [
     fakeIdp,
     {
