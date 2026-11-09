@@ -4852,6 +4852,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-tenancy"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "mbr-config",
+ "mbr-contract-kit",
+ "mbr-store-postgres",
+ "mbr-store-testkit",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "ts-rs",
+ "uuid",
+]
+
+[[package]]
 name = "mbr-testkit"
 version = "0.1.0"
 dependencies = [

@@ -99,6 +99,8 @@ testcontainers-modules = { version = "0.15", features = ["postgres", "mongo", "r
 
 # 007 storage
 chrono = { version = "0.4", features = ["serde"] }
+# 015: IANA time zones for gatherings and places; pure, builds for wasm32.
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
 mongodb = "3"
 bson = { version = "2", features = ["chrono-0_4", "uuid-1"] }
 object_store = { version = "0.14", default-features = false, features = ["aws-base", "reqwest", "ring"] }

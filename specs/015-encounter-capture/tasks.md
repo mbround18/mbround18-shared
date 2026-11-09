@@ -6,16 +6,16 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `chrono-tz = { version = "0.10", default-features = false }` to `[workspace.dependencies]` in `Cargo.toml` (R1)
+- [x] T001 Add `chrono-tz = { version = "0.10", default-features = false }` to `[workspace.dependencies]` in `Cargo.toml` (R1)
 - [ ] T002 Create crate skeletons (Cargo.toml with workspace metadata and lints, `src/lib.rs` with `#![forbid(unsafe_code)]`, `src/error.rs` with a `#[non_exhaustive]` `Error` and `Result`, README.md) for `crates/mbr-tenancy`, `crates/mbr-codes`, `crates/mbr-people`, `crates/mbr-encounters`, `crates/mbr-gatherings`, `crates/mbr-annotations`, `crates/mbr-export`; features `ts`, `wasm` (012 convention, `dep:` syntax) and, for store crates, `postgres` and `integration`
 - [ ] T003 Register the seven crates in the workspace `members` list in `Cargo.toml` and confirm `cargo check --workspace` passes
 
 ## Phase 2: Foundational (mbr-tenancy reference types; blocks every story)
 
-- [ ] T004 [P] Tests for ids, `ContextRef::new` / `SubjectRef::new` (kind `^[a-z][a-z0-9_]{0,31}$`, id 1-200 chars) and serde round-trips in `crates/mbr-tenancy/src/ids.rs`
-- [ ] T005 Implement `TenantId`, `MemberId`, `PersonId`, `EncounterId`, `GatheringId`, `PlaceId` (UUID newtypes, `Display`, `FromStr`), `ContextRef`, `SubjectRef` in `crates/mbr-tenancy/src/ids.rs`
-- [ ] T006 [P] Tests then implementation of `Role`, `Action`, `authorize` ("viewer reads; member reads, captures, edits; owner everything") in `crates/mbr-tenancy/src/role.rs`
-- [ ] T007 Shared text helper `clean(Option<&str>) -> Option<String>` (collapse whitespace, empty = absent) and `check_cap(field, value, max)` rejecting over-cap values in `crates/mbr-tenancy/src/text.rs`
+- [x] T004 [P] Tests for ids, `ContextRef::new` / `SubjectRef::new` (kind `^[a-z][a-z0-9_]{0,31}$`, id 1-200 chars) and serde round-trips in `crates/mbr-tenancy/src/ids.rs`
+- [x] T005 Implement `TenantId`, `MemberId`, `PersonId`, `EncounterId`, `GatheringId`, `PlaceId` (UUID newtypes, `Display`, `FromStr`), `ContextRef`, `SubjectRef` in `crates/mbr-tenancy/src/ids.rs`
+- [x] T006 [P] Tests then implementation of `Role`, `Action`, `authorize` ("viewer reads; member reads, captures, edits; owner everything") in `crates/mbr-tenancy/src/role.rs`
+- [x] T007 Shared text helper `clean(Option<&str>) -> Option<String>` (collapse whitespace, empty = absent) and `check_cap(field, value, max)` rejecting over-cap values in `crates/mbr-tenancy/src/text.rs`
 
 ## Phase 3: User Story 1 - Code reading (P1) 🎯 MVP
 
@@ -94,9 +94,9 @@
 **Goal**: roles, per-person export and delete, retention purge across stores.
 **Independent test**: `cargo test -p mbr-tenancy`.
 
-- [ ] T044 [P] [US7] Tests: `Privacy::export` / `delete` gather every source's records; bulk actions need `Owner`; `purge` uses `RetentionPolicy::cutoff` (calendar months), in `crates/mbr-tenancy/tests/privacy.rs`
-- [ ] T045 [US7] `RetentionPolicy`, `PersonalData` (boxed futures), `Privacy` builder in `crates/mbr-tenancy/src/privacy.rs`
-- [ ] T046 [US7] `Tenant`, `Member`, `TenantStore`, `MemTenantStore`; `postgres` feature with `migrations/1501_mbr_tenancy.sql` and `PgTenantStore`
+- [x] T044 [P] [US7] Tests: `Privacy::export` / `delete` gather every source's records; bulk actions need `Owner`; `purge` uses `RetentionPolicy::cutoff` (calendar months), in `crates/mbr-tenancy/tests/privacy.rs`
+- [x] T045 [US7] `RetentionPolicy`, `PersonalData` (boxed futures), `Privacy` builder in `crates/mbr-tenancy/src/privacy.rs`
+- [x] T046 [US7] `Tenant`, `Member`, `TenantStore`, `MemTenantStore`; `postgres` feature with `migrations/1501_mbr_tenancy.sql` and `PgTenantStore`
 - [ ] T047 [US7] `PersonalData` impls for the mem stores of people, encounters and annotations, and a cross-crate test (in `crates/mbr-encounters/tests/privacy.rs`, feature `people`) that deleting a person removes encounters and the person
 
 ## Phase 10: Browser (A1 composition: C1 via WASM, FR-107)
