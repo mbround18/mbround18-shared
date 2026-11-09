@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "SEMA 2026 badge",
+      "raw": "299987$AAIW1126$Michael$Bruno$Guangzhou LOYO Electronic Technology Co., Ltd.",
+      "expect": { "id": "299987", "name": "Michael Bruno", "organization": "Guangzhou LOYO Electronic Technology Co., Ltd.", "format": "sema2026" }
+    },
+    {
+      "name": "empty first name and $ in company",
+      "raw": " 12$X$$Cher$Big $ Small LLC ",
+      "expect": { "id": "12", "name": "Cher", "organization": "Big $ Small LLC", "format": "sema2026" }
+    },
+    {
+      "name": "empty company",
+      "raw": "1$X$A$B$",
+      "expect": { "id": "1", "name": "A B", "format": "sema2026" }
+    },
+    { "name": "non-digit badge", "raw": "abc$X$A$B$C", "expect": { "format": "unknown" } },
+    { "name": "too few fields", "raw": "1$X$A$B", "expect": { "format": "unknown" } },
+    { "name": "empty input", "raw": "", "expect": { "format": "unknown" } },
+    { "name": "whitespace only", "raw": "  \n\t ", "expect": { "format": "unknown" } },
+    { "name": "opaque or encrypted", "raw": "U2FsdGVkX1+vupppZksvRf5pq5g5XjFRlipRkwB0K1Y=", "expect": { "format": "unknown" } },
+    {
+      "name": "URL",
+      "raw": "https://example.com/badge/42",
+      "expect": { "url": "https://example.com/badge/42", "format": "url" }
+    },
+    {
+      "name": "vCard with N, ORG, typed EMAIL and TEL",
+      "raw": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Bruno;Michael;;;\r\nORG:Offroad;Media\r\nEMAIL;TYPE=work:michael@example.com\r\nEMAIL:second@example.com\r\nTEL;TYPE=cell:+1 555 0100\r\nEND:VCARD\r\n",
+      "expect": { "name": "Michael Bruno", "organization": "Offroad Media", "email": "michael@example.com", "phone": "+1 555 0100", "format": "vcard" }
+    },
+    {
+      "name": "vCard FN beats N",
+      "raw": "BEGIN:VCARD\nVERSION:4.0\nN:Bruno;Michael;;;\nFN:Mike  Bruno\nitem1.URL:https://example.com\nEND:VCARD",
+      "expect": { "name": "Mike Bruno", "url": "https://example.com", "format": "vcard" }
+    },
+    {
+      "name": "vCard folded line and escapes",
+      "raw": "BEGIN:VCARD\nFN:Ann\n  Lee\nORG:Smith\\, Jones;Sales\nEND:VCARD",
+      "expect": { "name": "Ann Lee", "organization": "Smith, Jones Sales", "format": "vcard" }
+    },
+    {
+      "name": "MECARD",
+      "raw": "MECARD:N:Bruno,Michael;ORG:Offroad;TEL:+15550100;EMAIL:m@example.com;URL:https\\://example.com;;",
+      "expect": { "name": "Michael Bruno", "organization": "Offroad", "email": "m@example.com", "phone": "+15550100", "url": "https://example.com", "format": "mecard" }
+    }
+  ]
+}

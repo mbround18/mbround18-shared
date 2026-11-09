@@ -22,14 +22,14 @@
 **Goal**: one pure, infallible `read` for SEMA 2026, vCard, MECARD, URL and opaque codes; re-read; resolver port.
 **Independent test**: `cargo test -p mbr-codes` with the spec's C1 test cases.
 
-- [ ] T008 [P] [US1] Fixture tests from the spec's "Test cases" C1 list (SEMA, `Cher`, `$` in company, non-digit badge, too few fields, URL, empty, vCard four fields, FN beats N, MECARD) in `crates/mbr-codes/tests/fixtures.rs`
-- [ ] T009 [P] [US1] Policy tests: issuer recognisers first then sniffing order; `decode: false` reads nothing and keeps the raw value (FR-102, FR-110) in `crates/mbr-codes/tests/policy.rs`
-- [ ] T010 [US1] `Reading`, `Format` (kebab-case serde) with whitespace normalisation in `crates/mbr-codes/src/reading.rs`
-- [ ] T011 [US1] Recognisers `sema2026` (≥ 5 `$` fields, all-digit field 0, fields 4.. rejoined with `$`), `vcard` (FN over N, ORG `;`→space, first EMAIL/TEL, strip params), `mecard`, `url` in `crates/mbr-codes/src/recognise.rs`
-- [ ] T012 [US1] `read`, `read_with`, `ReadPolicy`, `reread` in `crates/mbr-codes/src/lib.rs`
-- [ ] T013 [P] [US1] `CodeId`, `CodeResolver` port and `MemResolver` with tests in `crates/mbr-codes/src/resolve.rs`
-- [ ] T014 [P] [US1] `CodeMetrics` (`code_reads_total{format}`) on an `mbr-metrics-text` registry in `crates/mbr-codes/src/metrics.rs`
-- [ ] T015 [US1] `wasm` feature exports `read`, `readWith` and `ts` feature `Bindings` in `crates/mbr-codes/src/wasm.rs`; `tests/wasm.rs` runs the fixtures through wasm-bindgen-test
+- [x] T008 [P] [US1] Fixture tests from the spec's "Test cases" C1 list (SEMA, `Cher`, `$` in company, non-digit badge, too few fields, URL, empty, vCard four fields, FN beats N, MECARD) in `crates/mbr-codes/tests/fixtures.rs`
+- [x] T009 [P] [US1] Policy tests: issuer recognisers first then sniffing order; `decode: false` reads nothing and keeps the raw value (FR-102, FR-110) in `crates/mbr-codes/tests/policy.rs`
+- [x] T010 [US1] `Reading`, `Format` (kebab-case serde) with whitespace normalisation in `crates/mbr-codes/src/reading.rs`
+- [x] T011 [US1] Recognisers `sema2026` (≥ 5 `$` fields, all-digit field 0, fields 4.. rejoined with `$`), `vcard` (FN over N, ORG `;`→space, first EMAIL/TEL, strip params), `mecard`, `url` in `crates/mbr-codes/src/recognise.rs`
+- [x] T012 [US1] `read`, `read_with`, `ReadPolicy`, `reread` in `crates/mbr-codes/src/lib.rs`
+- [x] T013 [P] [US1] `CodeId`, `CodeResolver` port and `MemResolver` with tests in `crates/mbr-codes/src/resolve.rs`
+- [x] T014 [P] [US1] `CodeMetrics` (`code_reads_total{format}`) on an `mbr-metrics-text` registry in `crates/mbr-codes/src/metrics.rs`
+- [x] T015 [US1] `wasm` feature exports `read`, `readWith` and `ts` feature `Bindings` in `crates/mbr-codes/src/wasm.rs`; `tests/wasm.rs` runs the fixtures through wasm-bindgen-test
 
 ## Phase 4: User Story 2 - People and provenance (P1)
 
