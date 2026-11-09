@@ -4160,6 +4160,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-capture-wasm"
+version = "0.1.0"
+dependencies = [
+ "mbr-annotations",
+ "mbr-codes",
+ "mbr-encounters",
+ "mbr-export",
+ "mbr-gatherings",
+ "mbr-people",
+]
+
+[[package]]
 name = "mbr-codes"
 version = "0.1.0"
 dependencies = [

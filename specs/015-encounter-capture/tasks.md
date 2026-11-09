@@ -101,11 +101,11 @@
 
 ## Phase 10: Browser (A1 composition: C1 via WASM, FR-107)
 
-- [ ] T048 Create `crates/mbr-capture-wasm` (cdylib; depends on codes, people, encounters, annotations, export with `wasm`), documented reason in its README (R9)
-- [ ] T049 `make capture-wasm` and `make capture-wasm-test` in `Makefile` (wasm-pack web + nodejs into `packages/capture/wasm{,-node}`, `--no-opt`, then `wasm-pack test --node` per crate and the package vitest); add the crates to `WASM_CRATES`/`WASM_FEATURES_*` and `BINDINGS_CRATES`/`BINDINGS_PATHS`
-- [ ] T050 Create `packages/capture` (`@mbround18/capture`): package.json, tsconfig, vitest config, `src/generated` via `bindings`, wasm loader with a stub (`src/wasm.ts`, `src/wasm-stub.ts`)
-- [ ] T051 [P] Vitest: `RepeatWindow` suppresses the same raw for 5000 ms with an injected clock; `fakeScanSource`; `encounterMutation` key equals `encounterKey` in `packages/capture/src/*.test.ts`
-- [ ] T052 Implement `read`, `encounterKey`, `ScanSource`, `barcodeDetectorSource` (formats `["qr_code"]`, 120 ms polling), `fakeScanSource`, `RepeatWindow`, `buzz`, `encounterMutation` in `packages/capture/src/`
+- [x] T048 Create `crates/mbr-capture-wasm` (cdylib; depends on codes, people, encounters, annotations, export with `wasm`), documented reason in its README (R9)
+- [x] T049 `make capture-wasm` and `make capture-wasm-test` in `Makefile` (wasm-pack web + nodejs into `packages/capture/wasm{,-node}`, `--no-opt`, then `wasm-pack test --node` per crate and the package vitest); add the crates to `WASM_CRATES`/`WASM_FEATURES_*` and `BINDINGS_CRATES`/`BINDINGS_PATHS`
+- [x] T050 Create `packages/capture` (`@mbround18/capture`): package.json, tsconfig, vitest config, `src/generated` via `bindings`, wasm loader with a stub (`src/wasm.ts`, `src/wasm-stub.ts`)
+- [x] T051 [P] Vitest: `RepeatWindow` suppresses the same raw for 5000 ms with an injected clock; `fakeScanSource`; `encounterMutation` key equals `encounterKey` in `packages/capture/src/*.test.ts`
+- [x] T052 Implement `read`, `encounterKey`, `ScanSource`, `barcodeDetectorSource` (formats `["qr_code"]`, 120 ms polling), `fakeScanSource`, `RepeatWindow`, `buzz`, `encounterMutation` in `packages/capture/src/`
 
 ## Phase 11: Reference wiring
 

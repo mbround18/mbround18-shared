@@ -21,3 +21,5 @@ apps/example-web/.e2e-env/*.env
 **/pkg/
 packages/offline/wasm/
 packages/offline/wasm-node/
+packages/capture/wasm/
+packages/capture/wasm-node/

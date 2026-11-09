@@ -1,5 +1,46 @@
 # mbround18-shared — full reference
 
+## mbr-annotations (0.1.0)
+
+### Purpose
+Tags, a note and a follow-up on any subject (spec 015, C5). Annotations point at a `mbr_tenancy::SubjectRef { kind, id }`, so this crate never depends on the subject's crate (FR-501). `TagSet::new(tenant, subject_kind, tags)` is a tenant's ordered tag list for one subject kind (tags unique, `^[a-z0-9][a-z0-9_-]{0,31}$`); `LEAD_PRESET` is `hot, samples, collab, shoot, quote`. `TagSet::normalise(&input)` returns the tags in set order without duplicates (`[hot, samples, hot]` gives `[hot, samples]`) and rejects an unknown tag with `AnnotationsError::UnknownTag` (FR-502); `normalise_tags(&set, &input)` is the same over a bare list. `Annotations::new(subject)` then `set_tags(&set, &input)` (a tag dropped from the set stays on subjects that already carry it; new values must come from the set), `set_note(Option<String>)` (trimmed, blank is `None`, over `NOTE_MAX` = 4000 characters rejected, never truncated; FR-503), `mark_done(now)` (keeps the first `done_at`) and `reopen()` (FR-504). `AnnotationStore` (RPITIT: `tag_set`, `put_tag_set`, `get`, `put(tenant, annotations, now)`) is tenant-scoped; `MemAnnotationStore` and `PgAnnotationStore` also implement `mbr_tenancy::PersonalData` (kind `annotation`): export and delete cover subjects of kind `person`, and `purge_before` removes any annotation last updated before the cutoff.
+
+### When not to use
+- Do not use it for free-form labels; tags must come from the tenant's set. Store ad-hoc text in the note.
+- Do not validate tags in the store; call `set_tags` in the core, then `put`. Stores save what they are given.
+- Do not run `MIGRATOR` next to your own migrator; copy `migrations/1505_mbr_annotations.sql` into your chain.
+
+### Features
+- (default): `TagSet`, `Annotations`, `FollowUp`, `MemAnnotationStore`. No sqlx; builds for wasm32.
+- `ts`: ts-rs derives and `Bindings` (`packages/capture/src/generated/annotations`, with `LEAD_PRESET` in `constants.ts`).
+- `wasm`: `wasm::normalise_tags` (`normaliseTags(set, input)` in JS), bundled by `mbr-capture-wasm`.
+- `postgres`: `PgAnnotationStore`, `MIGRATOR` (`1505_mbr_annotations.sql`: `mbr_tag_sets`, `mbr_annotations`).
+- `integration`: Docker-backed Postgres tests (`make integration`).
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use mbr_annotations::{AnnotationStore, Annotations, LEAD_PRESET, TagSet};
+use mbr_tenancy::{Privacy, SubjectRef};
+
+store.put_tag_set(TagSet::new(tenant, "encounter", LEAD_PRESET)?).await?;
+let set = store.tag_set(tenant, "encounter").await?.expect("tag set");
+let subject = SubjectRef::encounter(encounter_id);
+let mut a = store.get(tenant, &subject).await?.unwrap_or_else(|| Annotations::new(subject));
+a.set_tags(&set, &body.tags)?;
+a.set_note(body.note)?;
+if body.done { a.mark_done(now) } else { a.reopen() }
+store.put(tenant, a, now).await?;
+let privacy = Privacy::new().source(Arc::new(store.clone()));
+```
+
+### Test adapter
+`MemAnnotationStore::default()`. `fixtures/tags.json` holds the tag cases shared by `tests/rules.rs` and `tests/wasm.rs`.
+
+
 ## mbr-auth-axum (0.1.0)
 
 ### Purpose
@@ -715,6 +756,38 @@ async fn demo() -> mbr_cache_redis::Result<()> {
 `MemoryCache::new(service, FakeClock)` (feature `mem`; `MemoryCache::new("billing", SystemClock)` also serves single-replica development) expires values and locks against the fake clock and exposes `raw`/`set_raw`/`lock_held` to plant poisoned values or inspect locks. `mbr_store_testkit::cache_conformance!(|| async { (cache, clock) })` runs 11 rows: round-trip, miss, TTL, delete, single-flight under 10 tasks, error propagation releasing the lock, exclusive locks, compare-and-delete release, FIFO queue with timeout, poisoned value, key validation. Against a real server, `mbr_store_testkit::containers::redis()` (feature `integration`) starts Redis 7 and `RedisCache::builder("t-1").connect(RedisConfig::new(redis.url.clone()))` runs the same rows; give every factory call its own service name so concurrent tests do not share keys.
 
 
+## mbr-capture-wasm (0.1.0)
+
+### Purpose
+The one WASM module behind `@mbround18/capture` (spec 015, R9). A cdylib with no code of its own: it links `mbr-codes`, `mbr-people`, `mbr-encounters`, `mbr-gatherings`, `mbr-annotations` and `mbr-export`, each with its `wasm` feature, so their wasm-bindgen exports land in one module (`read`, `readWith`, `createPerson`, `fillPerson`, `encounterKey`, `validateEncounter`, `onNow`, `formatLocal`, `normaliseTags`, `csvCell`). `make capture-wasm` builds it with wasm-pack into `packages/capture/wasm` (browser) and `packages/capture/wasm-node` (vitest); both are gitignored.
+
+### When not to use
+- Do not depend on it from Rust; use the owning crate (`mbr_codes::read`, `mbr_encounters::key`, ...).
+- Do not add exports here; put them in the crate that owns the logic, behind its `wasm` feature, and they appear in the bundle.
+- Do not build one module per crate for the browser; each would carry its own serde and allocator.
+
+### Features
+None. The six crates are always built with `wasm`.
+
+### Environment
+None.
+
+### Wiring example
+```sh
+make capture-wasm        # packages/capture/wasm{,-node}
+make capture-wasm-test   # wasm-bindgen tests per crate, then the @mbround18/capture suite
+```
+```ts
+import { encounterMutation, loadCapture } from "@mbround18/capture";
+
+await loadCapture(); // optional warm-up; every call loads lazily
+await outbox.enqueue(await encounterMutation({ tenant, context, raw, occurred_at: new Date().toISOString() }));
+```
+
+### Test adapter
+None of its own. The exports are tested in their crates (`tests/wasm.rs` in mbr-codes, mbr-annotations and mbr-export) and through this module by `packages/capture/src/mutation.test.ts`, which skips with a warning when `make capture-wasm` has not run.
+
+
 ## mbr-codes (0.1.0)
 
 ### Purpose
@@ -889,6 +962,68 @@ check: ... bindings-check wasm-check
 
 ### Test adapter
 `export_ts` takes any directory, so tests write to a `tempfile::tempdir()` and read the files back; it keeps no global state and can run many times per process. `tests/fixtures/contract-hash/*.graphql` with `.canonical.txt` and `.sha256` goldens are shared with the TypeScript `canonicalSdl` tests.
+
+
+## mbr-encounters (0.1.0)
+
+### Purpose
+Encounters: who was met, in which context and when (spec 015, C3). An `Encounter` has `context: ContextRef` (for example a gathering), the trimmed `raw` scan (at most 2000 characters), the `reading` from `mbr-codes`, an optional `person`, `occurred_at`, an optional `ended_at`, `recorded_by: Option<MemberId>`, `created_at` and `updated_at`.
+
+**Rules**
+- `NewEncounter { context, raw?, name?, organization?, occurred_at, ended_at? }` is what a client sends. `validate()` needs a raw value, a name or an organization. Name and organization are capped at 200 characters, and `ended_at` may not be before `occurred_at`.
+- `prepare(id, tenant, new, &ReadPolicy, recorded_by, now)` validates, reads the raw value and clamps future times to `now`.
+- `key(tenant, &new, client_id)` gives the FR-305 idempotency key: `enc:<tenant>:<kind>:<id>:<sha256(raw) hex>` for a scan, `enc:client:<uuid>` for a typed entry. Send it as the 014 `Idempotency-Key`.
+
+**Stores**
+- `EncounterStore` is RPITIT and tenant-scoped. `record(e) -> Recorded { encounter, again }`: the same raw value in the same tenant and context is one encounter, and a repeat returns it with `again: true`. Typed encounters never collapse.
+- It also has `get`, `set_ended`, `relink`, and `by_person`, `by_member` and `by_context` with a half-open `Window { from?, to? }` on `occurred_at`. Lists are ordered by `(occurred_at, id)`.
+- `Arc<S>` is a store too.
+- Both stores implement `mbr_tenancy::PersonalData` (kind `encounter`). Deleting a person deletes their encounters; purge goes by `created_at`.
+
+**Capture**
+- `Capture::new(people, encounters).record(CaptureRequest { tenant, member, new, issuer, encounter, person, now }, &policy)`. It records first, so a repeat touches no person.
+- A new encounter is linked to the person who holds its code id (`issuer` plus the reading's id). That person's empty fields are filled from the reading, and typed values overwrite.
+- When no one holds the code id, a new person is created from the reading and the typed values. A capture that names nobody stays unlinked.
+- `record_pg(&store, req, &policy)` does all of it in one Postgres transaction, with the outbox event when the store has one.
+
+**Events and metrics**
+- `EncounterEvent::recorded(&rec)` is `Some(Recorded)` only for a new encounter. `EncounterEvent::Updated` follows an edit. Subjects are `encounter.recorded` and `encounter.updated`, and `.envelope(at)` picks the subject per variant.
+- `EncounterMetrics::register(&registry)` registers `encounters_recorded_total{how="read"|"typed"}` and the `scan_to_saved_seconds` histogram. `observe(&rec)` skips repeats.
+
+### When not to use
+- Do not dedupe typed encounters. Two people with the same name are two encounters, and merges are suggestions in `mbr-people`.
+- Do not trust client times. `prepare` clamps them to the server's `now`.
+- It is not an event log of every scan. A repeat scan is not stored again; count repeats at the edge if you need them.
+
+### Features
+- (default): the pure core, `MemEncounterStore` and `conformance`. No sqlx, no RNG, no clock; builds for wasm32.
+- `ts`: ts-rs derives and `Bindings` (generated into `packages/capture/src/generated/encounters`).
+- `wasm`: `encounterKey(tenant, kind, id, raw?, clientId)` and `validateEncounter(json)`.
+- `people`: `Capture` and `CaptureRequest`.
+- `events`: `EncounterEvent`, `RECORDED`, `UPDATED`.
+- `metrics`: `EncounterMetrics`, on `mbr-metrics-text`.
+- `postgres`: `PgEncounterStore` and `MIGRATOR` (`1503_mbr_encounters.sql`), plus the transaction-level `record_in` and `relink_in`. With `people`, it also brings `record_pg`.
+- `outbox`: `PgEncounterStore::with_outbox()` enqueues each event in the same transaction. Run `mbr_events_outbox::MIGRATOR` as well.
+- `integration`: Docker-backed Postgres tests (`make integration`).
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_encounters::{CaptureRequest, EncounterEvent, NewEncounter, PgEncounterStore, key, record_pg};
+
+let encounters = PgEncounterStore::new(pool.clone()).with_outbox();
+let idempotency_key = key(tenant, &new, client_id).to_string(); // what the client sent
+let rec = record_pg(&encounters, CaptureRequest {
+    tenant, member: Some(member), new, issuer: gathering.issuer.clone(),
+    encounter: EncounterId(Uuid::now_v7()), person: PersonId(Uuid::now_v7()), now: Utc::now(),
+}, &ReadPolicy::default()).await?;
+metrics.observe(&rec);
+```
+
+### Test adapter
+`MemEncounterStore::new()`. `mbr_encounters::conformance::suite(&store)` runs the shared cases; a new adapter should pass it.
 
 
 ## mbr-errors (0.1.0)
@@ -1126,6 +1261,47 @@ async fn nats_conforms() {
 This crate is the test adapter; it has none of its own.
 
 
+## mbr-export (0.1.0)
+
+### Purpose
+Safe CSV and a delivery port (spec 015, C6). `csv::cell(value)` defuses then quotes one cell: a value starting with `=`, `+`, `-`, `@`, tab or CR (`csv::FORMULA_LEADS`, OWASP) gets a leading `'`, and a value containing `,`, `"`, CR or LF is quoted with quotes doubled (`=1,2` gives `"'=1,2"`; FR-601). `csv::defuse(value)` is the first half alone; both return `Cow::Borrowed` when nothing changes. `csv::write(&columns, &rows)` writes the header and one line per row, every line (the last included) ending in CRLF, UTF-8 without BOM; `Column::new(header, fn(&R) -> String)` is one product-defined column and `ColumnSpec<R>` a list of them. `ExportSink<R>` (RPITIT: `name`, `deliver(&R) -> Result<()>`) is the CRM/webhook port; `Sinks::new(enabled).add(sink).dispatch(&record).await` calls each sink whose name `enabled(name)` allows (checked per call, so wire it to runtime flags) once, in order, and returns a `Delivery { sink, outcome: Delivered | Skipped | Failed(msg) }` per sink; a failing sink never fails the others or the call (FR-602). `Arc<S>` is a sink when `S` is.
+
+### When not to use
+- Do not call `Sinks::dispatch` inside a capture request; run it from a JetStream consumer of the domain events and `nak` with backoff on `Failed`.
+- Do not use it to parse CSV; it only writes.
+- Do not pre-escape or pre-defuse cell values; `write` does both, and doing it twice adds a second `'`.
+
+### Features
+- (default): `csv`, `Column`, `ExportSink`, `Sinks`, `Delivery`, `MemSink`, `FailingSink`. No IO; builds for wasm32.
+- `ts`: ts-rs derives and `Bindings` (`packages/capture/src/generated/export`: `Delivery`, `DeliveryOutcome`).
+- `wasm`: `wasm::csv_cell` (`csvCell(value)` in JS), bundled by `mbr-capture-wasm`.
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_export::{Column, Sinks, csv};
+
+let columns = [
+    Column::new("met_at", |l: &LeadRow| l.met_at.clone()),
+    Column::new("name", |l: &LeadRow| l.name.clone()),
+    Column::new("follow", |l: &LeadRow| l.tags.join(" ")),
+    Column::new("done", |l: &LeadRow| if l.done { "yes".into() } else { String::new() }),
+];
+let body = csv::write(&columns, &rows);
+
+let flags = flags.clone();
+let sinks = Sinks::new(move |name| flags.enabled(&format!("export.{name}"))).add(hubspot);
+for d in sinks.dispatch(&encounter).await {
+    if !d.is_ok() { return Err(Nak::with_backoff(d.sink)); }
+}
+```
+
+### Test adapter
+`MemSink::new(name)` records deliveries (clones share them; `delivered()`); `FailingSink::new(name, message)` always fails and counts `calls()`. `fixtures/csv.json` holds the contracts/csv.md table shared by `tests/csv.rs` and `tests/wasm.rs`.
+
+
 ## mbr-flags (0.1.0)
 
 ### Purpose
@@ -1164,6 +1340,42 @@ let app = Router::new().route("/api/flags", get(handler)).layer(FlagsLayer::new(
 
 ### Test adapter
 `MemSource::new()` with `set(key, value)`, `clear(key)` and `replace(partial)`, then `store.reload().await` to apply; no files or env needed. `EnvSource::for_flags_with::<F>(HashMap)` takes the `mbr-config` `Lookup` seam. A custom `FlagsSource` should pass `testkit::assert_source_contract(source, key, value, mutate)`.
+
+
+## mbr-gatherings (0.1.0)
+
+### Purpose
+Gatherings (shows, conferences) and places for encounter capture (spec 015, C4). `Gathering::new(id, tenant, name, tz, hours)` checks the name (1-200 chars, whitespace collapsed) and resolves `tz` as an IANA name (`parse_tz`; unknown names are rejected); `.with_place(PlaceId)`, `.with_issuer(&str)?` and `.with_read_policy(ReadPolicy)` fill the optional fields. `OpeningHours::new(vec![Interval::new(start, end)?])?` holds one or more half-open `[start, end)` intervals of local `NaiveDateTime`. `on_now(&gatherings, now)` is pure (the clock is the caller's) and returns every gathering open at `now`, correct across DST: in a spring-forward gap a bound moves to the first valid instant after it; in a fall-back fold a start takes the earlier instant and an end the later, so an interval never shrinks. `select_now` returns `Some` only when exactly one gathering is open. `format_local(t, tz)` gives `YYYY-MM-DD HH:MM:SS`; `Gathering::local(t)` gives the `NaiveDateTime`. `Place::new(id, tenant, name, address, coords, tz)` checks address (up to 400 chars), latitude (-90..=90) and longitude (-180..=180). `GatheringStore` (RPITIT) has `put_gathering`, `gatherings(tenant)`, `put_place`, `places(tenant)`; puts re-run `validate()` and refuse an id held by another tenant.
+
+### When not to use
+- Do not use it for recurring schedules ("every Tuesday"); hours are explicit dated intervals.
+- Do not use `on_now` to pick a context silently when several gatherings overlap; `select_now` returns `None` so the user chooses.
+- Do not run `MIGRATOR` next to your own migrator; copy `migrations/1504_mbr_gatherings.sql` into your chain.
+
+### Features
+- (default): types, `on_now`, `select_now`, `format_local`, `MemGatheringStore`. No sqlx; builds for wasm32 (the tz database is compiled in).
+- `ts`: ts-rs derives and `Bindings` (zones and local times are strings).
+- `wasm`: wasm-bindgen `onNow(gatherings, nowRfc3339)` and `formatLocal(nowRfc3339, tz)`.
+- `postgres`: `PgGatheringStore`, `MIGRATOR` (`1504_mbr_gatherings.sql`).
+- `integration`: Docker-backed Postgres tests (`make integration`).
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_gatherings::{GatheringStore, PgGatheringStore, format_local, select_now};
+
+let store = PgGatheringStore::new(pool.clone());
+let shows = store.gatherings(tenant).await?;
+let context = select_now(&shows, clock.now());          // None: ask the user to pick
+if let Some(g) = context {
+    println!("{} at {}", g.name, format_local(occurred_at, g.tz));
+}
+```
+
+### Test adapter
+`MemGatheringStore::default()`. Build fixtures with fixed `NaiveDateTime`s and pass a fixed `DateTime<Utc>` to `on_now`; `tests/on_now.rs` shows instants across the 2026 Los Angeles and Auckland transitions.
 
 
 ## mbr-gen (0.1.0)
@@ -2071,6 +2283,57 @@ let parallel = limiter.limit();
 
 ### Test adapter
 None needed: every function is pure. Pass fixed `now_ms` and `jitter` values. `fixtures/policy.json` is the shared conformance table; `tests/fixtures.rs` runs it here and `packages/offline` runs the same file against the WASM build.
+
+
+## mbr-people (0.1.0)
+
+### Purpose
+People met at encounters (spec 015, C2), with provenance on every field. `Person` has `name`, `organization`, `email` and `phone`, each an `Option<FieldValue { value, source, set_at }>`. `source` is `Source::Typed`, `Source::Read(Format)` or `Source::Resolved(name)`. The caps are name, organization and email 200 characters, and phone 60. Values are whitespace-collapsed and never truncated.
+
+**Creating and editing**
+- `Person::create(id, tenant, PersonInput, Option<(&Reading, Option<issuer>)>, now)`: typed values beat the reading's. With an issuer, the reading's `id` becomes a strong key in `code_ids`.
+- `apply_typed(PersonInput, now)`: a person's edit. It overwrites; a blank value clears; it is all or nothing.
+- `fill(&Reading, &Source, now) -> bool`: machine values only fill empty fields. A machine value over a cap is skipped, not an error.
+- `strong_email()`: the trimmed, lowercased email.
+
+**Merging**
+- `suggest_merges(&people, &dismissed)` suggests merges on strong keys only: a shared `CodeId`, or a shared normalised email. It never suggests on names. You get one `MergeSuggestion { keep, other, reason }` per pair, and `keep` is the older person.
+- `merge(keep, other, now)` runs once a member confirms. Per field, typed beats machine and the earlier value wins. Code ids are united, and `other` becomes an alias.
+
+**Stores**
+- `PersonStore` (RPITIT, tenant-scoped): `get` (also resolves aliases), `find_by_code`, `insert`, `update`, `list`, `merge`, `dismiss`, `dismissed`.
+- A code id belongs to one person per tenant; a second owner is `PeopleError::CodeTaken`.
+- `suggestions(&store, tenant)` combines `list` and `dismissed`.
+- Both stores implement `mbr_tenancy::PersonalData` (kind `person`); purge goes by `created_at`.
+
+### When not to use
+- Do not auto-merge. Suggestions are for a member to confirm or dismiss (FR-203).
+- Do not match people by name; names are not strong keys.
+- Do not use it as a CRM or address book with history. It keeps the current value and its source per field, not an edit log.
+
+### Features
+- (default): the pure core, `MemPersonStore`. No sqlx, no RNG, no clock; builds for wasm32.
+- `ts`: ts-rs derives and `Bindings` (generated into `packages/capture/src/generated/people`).
+- `wasm`: `createPerson(id, tenant, typed, reading, issuer, nowRfc3339)` and `fillPerson(person, reading, nowRfc3339)`.
+- `postgres`: `PgPersonStore` and `MIGRATOR` (`1502_mbr_people.sql`), plus the transaction-level `get_in`, `find_by_code_in`, `insert_in` and `update_in` for callers that capture in one transaction.
+- `integration`: Docker-backed Postgres conformance (`make integration`).
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_people::{PgPersonStore, Person, PersonInput, PersonStore, suggestions};
+
+let people = PgPersonStore::new(pool.clone());
+let p = Person::create(PersonId(Uuid::now_v7()), tenant, PersonInput::default(),
+    Some((&reading, gathering.issuer.as_deref())), now)?;
+people.insert(p).await?;
+for s in suggestions(&people, tenant).await? { /* show; on confirm: */ people.merge(tenant, s.keep, s.other, now).await?; }
+```
+
+### Test adapter
+`MemPersonStore::new()`. `tests/support/cases.rs` holds the shared conformance cases; a new adapter should pass all of them.
 
 
 ## mbr-resumable (0.1.0)

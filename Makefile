@@ -18,14 +18,23 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 
 # 012 contract kit: `bindings`, `bindings-check`, `wasm-check` (crates/mbr-contract-kit/mk/bindings.mk).
 # wasm-check also covers 010's contract module and the mbr-flags core.
-WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline
+WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline \
+               mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
 WASM_FEATURES_mbr-offline       := wasm
+WASM_FEATURES_mbr-codes := wasm
+WASM_FEATURES_mbr-people := wasm
+WASM_FEATURES_mbr-encounters := wasm
+WASM_FEATURES_mbr-gatherings := wasm
+WASM_FEATURES_mbr-annotations := wasm
+WASM_FEATURES_mbr-export := wasm
 # 014: mbr-offline exports its wire types to packages/offline/src/generated as well.
-BINDINGS_CRATES := example-contracts mbr-offline
-BINDINGS_PATHS  := packages/contracts/src/generated-ts packages/contracts/src/generated packages/contracts/src/contract-hash.ts packages/contracts/schema.graphql packages/offline/src/generated
+# 015: the capture crates export to packages/capture/src/generated/<crate>.
+BINDINGS_CRATES := example-contracts mbr-offline mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export
+BINDINGS_PATHS  := packages/contracts/src/generated-ts packages/contracts/src/generated packages/contracts/src/contract-hash.ts packages/contracts/schema.graphql packages/offline/src/generated \
+                   packages/capture/src/generated
 include crates/mbr-contract-kit/mk/bindings.mk
 
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
@@ -33,7 +42,7 @@ NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cach
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental clean-house integration integration-events test-integration \
-        web-install web-check offline-wasm offline-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
+        web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -225,7 +234,22 @@ offline-wasm-test: offline-wasm ## Policy fixtures through WASM: wasm-bindgen te
 	wasm-pack test --node crates/mbr-offline --features wasm
 	pnpm --filter @mbround18/offline test
 
-e2e: offline-wasm ## Playwright suites (apps/example-web against the built example service)
+# 015: the capture crates as one WASM module for @mbround18/capture (crates/mbr-capture-wasm, R9).
+CAPTURE_WASM_FLAGS := --no-pack --no-opt --out-name mbr_capture --profile wasm-release
+# Crates with wasm-bindgen tests (tests/wasm.rs).
+CAPTURE_WASM_TESTED := mbr-codes mbr-annotations mbr-export
+
+capture-wasm: ## Build mbr-capture-wasm to packages/capture/wasm (browser) and wasm-node (vitest)
+	wasm-pack build crates/mbr-capture-wasm --target web --out-dir ../../packages/capture/wasm $(CAPTURE_WASM_FLAGS)
+	wasm-pack build crates/mbr-capture-wasm --target nodejs --out-dir ../../packages/capture/wasm-node $(CAPTURE_WASM_FLAGS)
+	printf '%s\n' '{ "name": "@mbround18/capture-wasm", "type": "module", "main": "mbr_capture.js", "types": "mbr_capture.d.ts", "sideEffects": false }' > packages/capture/wasm/package.json
+	printf '%s\n' '{ "name": "@mbround18/capture-wasm", "type": "commonjs", "main": "mbr_capture.js", "types": "mbr_capture.d.ts" }' > packages/capture/wasm-node/package.json
+
+capture-wasm-test: capture-wasm ## Capture fixtures through WASM: wasm-bindgen tests per crate, then the @mbround18/capture suite
+	$(foreach c,$(CAPTURE_WASM_TESTED),wasm-pack test --node crates/$(c) --features wasm &&) true
+	pnpm --filter @mbround18/capture test
+
+e2e: offline-wasm capture-wasm ## Playwright suites (apps/example-web against the built example service)
 	pnpm e2e
 
 docker: ## Build the container for BIN (default example-service)

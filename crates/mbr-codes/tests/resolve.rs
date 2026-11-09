@@ -1,4 +1,5 @@
 //! T013: `MemResolver`.
+#![cfg(not(target_arch = "wasm32"))]
 #![allow(clippy::unwrap_used, missing_docs)]
 
 use mbr_codes::{CodeId, CodeResolver, Format, MemResolver, Reading};

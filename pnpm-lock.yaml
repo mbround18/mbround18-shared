@@ -320,6 +320,15 @@ importers:
         specifier: ^6.3.6
         version: 6.3.6
 
+  packages/capture:
+    dependencies:
+      '@mbround18/offline':
+        specifier: workspace:*
+        version: link:../offline
+      '@mbround18/wasm-loader':
+        specifier: workspace:*
+        version: link:../wasm-loader
+
   packages/contracts:
     dependencies:
       '@graphql-typed-document-node/core':

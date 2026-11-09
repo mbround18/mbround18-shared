@@ -1,0 +1,22 @@
+{
+  "name": "@mbround18/capture",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mbround18/offline": "workspace:*",
+    "@mbround18/wasm-loader": "workspace:*"
+  }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "mbr-capture-wasm"
+description = "One WASM module for @mbround18/capture: the wasm-bindgen exports of mbr-codes, mbr-people, mbr-encounters, mbr-gatherings, mbr-annotations and mbr-export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["wasm", "capture", "qr", "encounters"]
+categories = ["wasm"]
+
+[lib]
+# cdylib for `make capture-wasm` (wasm-pack); rlib so the workspace builds and lints it.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mbr-codes = { path = "../mbr-codes", version = "0.1.0", features = ["wasm"] }
+mbr-people = { path = "../mbr-people", version = "0.1.0", default-features = false, features = ["wasm"] }
+mbr-encounters = { path = "../mbr-encounters", version = "0.1.0", default-features = false, features = ["wasm"] }
+mbr-gatherings = { path = "../mbr-gatherings", version = "0.1.0", default-features = false, features = ["wasm"] }
+mbr-annotations = { path = "../mbr-annotations", version = "0.1.0", default-features = false, features = ["wasm"] }
+mbr-export = { path = "../mbr-export", version = "0.1.0", default-features = false, features = ["wasm"] }
+
+[lints]
+workspace = true
