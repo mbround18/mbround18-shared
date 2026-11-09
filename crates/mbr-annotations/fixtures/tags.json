@@ -1,0 +1,11 @@
+{
+  "set": ["hot", "samples", "collab", "shoot", "quote"],
+  "cases": [
+    { "name": "duplicates dropped, set order kept", "input": ["hot", "samples", "hot"], "expect": ["hot", "samples"] },
+    { "name": "input order does not matter", "input": ["quote", "hot"], "expect": ["hot", "quote"] },
+    { "name": "surrounding whitespace ignored", "input": [" collab "], "expect": ["collab"] },
+    { "name": "empty input", "input": [], "expect": [] },
+    { "name": "unknown tag rejected", "input": ["hot", "cold"], "error": "cold" },
+    { "name": "case matters", "input": ["Hot"], "error": "Hot" }
+  ]
+}

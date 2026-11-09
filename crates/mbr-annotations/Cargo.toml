@@ -1,0 +1,62 @@
+[package]
+name = "mbr-annotations"
+description = "Tags from an ordered per-tenant tag set, a capped note and a follow-up toggle on any subject reference; pure core with mem and Postgres stores"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["tags", "notes", "follow-up", "annotations", "crm"]
+categories = ["data-structures"]
+
+[features]
+default = []
+## `ts_rs::TS` on the wire types and `Bindings`.
+ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs", "mbr-tenancy/ts"]
+## wasm-bindgen export `normaliseTags` (bundled by `mbr-capture-wasm`).
+wasm = ["dep:wasm-bindgen", "mbr-tenancy/wasm"]
+## `PgAnnotationStore` and `MIGRATOR` over `mbr-store-postgres` (sqlx).
+postgres = ["dep:mbr-store-postgres", "dep:sqlx"]
+## Testcontainers-backed Postgres tests (run with `make integration`).
+integration = ["postgres"]
+
+[dependencies]
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+# No `v4`/`v7`: ids come from the caller, so the core needs no RNG or clock and builds for wasm32.
+uuid = { version = "1", default-features = false, features = ["serde"] }
+mbr-tenancy = { path = "../mbr-tenancy", version = "0.1.0" }
+
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+ts-rs = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", optional = true }
+sqlx = { workspace = true, features = ["postgres", "chrono", "uuid"], optional = true }
+
+# Native only: the workspace tokio enables `net`, and testcontainers needs a host; neither
+# builds for wasm32, where `tests/wasm.rs` and `tests/rules.rs` need none of them.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[[test]]
+name = "wasm"
+required-features = ["wasm"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

@@ -73,10 +73,10 @@
 **Goal**: tag sets, notes, follow-ups on any `SubjectRef`.
 **Independent test**: `cargo test -p mbr-annotations`.
 
-- [ ] T035 [P] [US5] Tests: `[hot, samples, hot]` gives `[hot, samples]` in set order; unknown tag rejected; removed tag kept on existing subjects; note ≤ 4000; done twice keeps the first `done_at`; reopen clears, in `crates/mbr-annotations/tests/rules.rs`
-- [ ] T036 [US5] `TagSet`, `LEAD_PRESET`, `Annotations`, `FollowUp` in `crates/mbr-annotations/src/lib.rs`
-- [ ] T037 [US5] `AnnotationStore`, `MemAnnotationStore`; `postgres` feature with `migrations/1505_mbr_annotations.sql`, `PgAnnotationStore` and `PersonalData` (subjects of kind `person`)
-- [ ] T038 [US5] `wasm`/`ts` features: `normaliseTags` export and `Bindings`
+- [x] T035 [P] [US5] Tests: `[hot, samples, hot]` gives `[hot, samples]` in set order; unknown tag rejected; removed tag kept on existing subjects; note ≤ 4000; done twice keeps the first `done_at`; reopen clears, in `crates/mbr-annotations/tests/rules.rs`
+- [x] T036 [US5] `TagSet`, `LEAD_PRESET`, `Annotations`, `FollowUp` in `crates/mbr-annotations/src/lib.rs`
+- [x] T037 [US5] `AnnotationStore`, `MemAnnotationStore`; `postgres` feature with `migrations/1505_mbr_annotations.sql`, `PgAnnotationStore` and `PersonalData` (subjects of kind `person`)
+- [x] T038 [US5] `wasm`/`ts` features: `normaliseTags` export and `Bindings`
 
 ## Phase 8: User Story 6 - Export (P2)
 
