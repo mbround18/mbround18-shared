@@ -2540,7 +2540,7 @@ Drive `Hardening::new().apply(router)` with `mbr_testkit_http::oneshot` / `get_j
 ## mbr-spa (0.1.0)
 
 ### Purpose
-Serve a built single-page app from the API's port as the router fallback. `StaticSite::new(dir)?` (requires `dir/index.html`) → `router.fallback_service(site.into_service())`. Per `GET`/`HEAD`: hidden or `..` segments → 404; API prefixes (`/api/`, `/graphql`, ... `DEFAULT_API_PREFIXES`) → JSON 404 `route_not_found`, never HTML; existing file → served with `Cache-Control` (`/assets/` immutable one year, others 1 h), precompressed `.br`/`.gz` siblings when `Accept-Encoding` allows; missing file with an extension → 404; otherwise `<path>.html`, then `404.html` (status 404), then `index.html` (history fallback). Other methods → 405. Paths are canonicalised, so symlinks cannot escape `dir`.
+Serve a built single-page app from the API's port as the router fallback. `StaticSite::new(dir)?` (requires `dir/index.html`) → `router.fallback_service(site.into_service())`. Per `GET`/`HEAD`: hidden or `..` segments → 404; API prefixes (`/api/`, `/graphql`, ... `DEFAULT_API_PREFIXES`) → JSON 404 `route_not_found`, never HTML; existing file → served with `Cache-Control` (`/assets/` immutable one year; HTML and service workers `sw.js`/`service-worker.js` `no-cache`; others 1 h), precompressed `.br`/`.gz` siblings when `Accept-Encoding` allows; missing file with an extension → 404; otherwise `<path>.html`, then `404.html` (status 404), then `index.html` (history fallback). Other methods → 405. Paths are canonicalised, so symlinks cannot escape `dir`.
 
 ### When not to use
 - Do not use it for user uploads or anything written at runtime; it is for an immutable build output.

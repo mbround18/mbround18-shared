@@ -151,6 +151,21 @@ async fn row4_files_are_served_with_cache_class() {
 }
 
 #[tokio::test]
+async fn service_workers_always_revalidate() {
+    // A cached service worker keeps an old app shell alive, so it is never served stale.
+    let app = app("dist");
+    for path in ["/sw.js", "/app/service-worker.js"] {
+        let (status, headers, _) = get_bytes(&app, path).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(
+            header(&headers, CACHE_CONTROL.as_str()),
+            "no-cache",
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn row4_precompressed_siblings() {
     let app = app("dist");
     let plain = std::fs::read(fixture("dist/assets/app-abc123.js")).unwrap();

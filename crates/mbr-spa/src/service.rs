@@ -28,6 +28,9 @@ pub const ROUTE_NOT_FOUND: &str = "route_not_found";
 
 const IMMUTABLE: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
 const NO_CACHE: HeaderValue = HeaderValue::from_static("no-cache");
+/// Service worker file names. A cached worker keeps serving the old app shell, so these
+/// always revalidate, wherever they sit (`registerOfflineShell` takes any path).
+const SERVICE_WORKERS: &[&str] = &["sw.js", "service-worker.js"];
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 
 type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
@@ -172,7 +175,7 @@ impl SiteService {
             .any(|p| path.starts_with(p.as_str()))
         {
             IMMUTABLE
-        } else if is_html(&response) {
+        } else if is_html(&response) || is_service_worker(path) {
             NO_CACHE
         } else {
             let secs = self.site.other_max_age.as_secs();
@@ -218,6 +221,11 @@ fn is_html(response: &Response) -> bool {
         .get(CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|ct| ct.starts_with("text/html"))
+}
+
+fn is_service_worker(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    SERVICE_WORKERS.contains(&name)
 }
 
 fn no_store(mut response: Response) -> Response {
