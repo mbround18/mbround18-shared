@@ -109,7 +109,7 @@ A product author creates or updates a person from typed input, a reading, or a r
 1. **Given** a typed name and a reading with a different name at creation, **When** the person is created, **Then** the typed name is kept with source `typed`.
 2. **Given** a person with a typed email, **When** a resolver supplies a different email, **Then** the typed email is unchanged; **Given** an empty phone, **Then** the resolver's phone is stored with source `resolved`.
 3. **Given** a field value over its cap, **When** it is submitted, **Then** it is rejected, never truncated.
-4. **Given** two people sharing a strong key (same issuer and code id, or the same normalised email), **When** dedupe runs, **Then** they are merged, each field keeps the value the provenance rule selects, and both former ids resolve to the survivor *(generalised, unverified)*.
+4. **Given** two people sharing a strong key (same issuer and code id, or the same normalised email), **When** dedupe runs, **Then** a merge suggestion is raised; when a member confirms it, each field keeps the value the provenance rule selects and both former ids resolve to the survivor, and when the member dismisses it the two stay apart and the pair is not suggested again (Decision 5).
 5. **Given** two typed people with the same name and no strong key, **When** dedupe runs, **Then** they stay two people. Names alone never merge.
 
 ### User Story 3 - Recording an encounter is safe to retry (C3 Encounters) (Priority: P1)
@@ -161,7 +161,7 @@ A product author exports records as RFC 4180 CSV with product-defined columns, o
 **Acceptance Scenarios**:
 
 1. **Given** records and a column spec, **When** they are exported, **Then** the CSV uses RFC 4180 quoting, CRLF line endings, and times in the context's time zone.
-2. **Given** a cell starts with `=`, `+`, `-` or `@`, **When** it is exported, **Then** it is prefixed with `'`.
+2. **Given** a cell starts with `=`, `+`, `-`, `@`, tab or carriage return, **When** it is exported, **Then** it is prefixed with `'`.
 3. **Given** a new record or a human edit, **When** its domain event is published, **Then** each enabled sink is called once; a repeat scan (`again: true`) produces no sink call.
 4. **Given** a sink is failing, **When** an encounter is recorded, **Then** recording succeeds; delivery is retried by the sink consumer, not by the capture request.
 
@@ -264,7 +264,7 @@ What this spec adds on top of 014 is only the key and payload (FR-305, FR-306) a
 **C7 Tenancy and privacy** (`mbr-tenancy`) *(product, unverified)*
 - **FR-701**: The hierarchy is tenant, then members (owner, member, viewer), then contexts, then records. Every query MUST be scoped by tenant, and only owners may export or delete in bulk. Members reference 006 identities; product role names (e.g. "scanner") map onto these roles.
 - **FR-702**: Codes, people, encounters and notes are personal data. The library MUST support export and deletion for each person across every capability, and a purge after a per-tenant retention period (e.g. 24 months).
-- **FR-703**: Devices hold session tokens, never passwords, and passkeys are preferred for sign-in (006). Device data at rest follows 014 FR-070; revision 1 required device encryption, which conflicts with 014 (see Dpen Questions).
+- **FR-703**: Devices hold session tokens, never passwords, and passkeys are preferred for sign-in (006). Device data at rest follows 014 FR-070; revision 1 required device encryption, which conflicts with 014; 014 wins (Decision 4).
 - **FR-704**: Reading a code without the person presenting it, for example with a long-range camera, is out of scope and MUST NOT be supported.
 
 ### Key Entities
