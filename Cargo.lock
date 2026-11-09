@@ -4214,6 +4214,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-encounters"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "hex",
+ "mbr-codes",
+ "mbr-config",
+ "mbr-contract-kit",
+ "mbr-events-core",
+ "mbr-events-outbox",
+ "mbr-idempotency",
+ "mbr-metrics-text",
+ "mbr-people",
+ "mbr-store-postgres",
+ "mbr-store-testkit",
+ "mbr-tenancy",
+ "serde",
+ "serde-wasm-bindgen",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "ts-rs",
+ "uuid",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+]
+
+[[package]]
 name = "mbr-errors"
 version = "0.1.0"
 dependencies = [

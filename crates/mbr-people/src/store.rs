@@ -50,6 +50,56 @@ pub trait PersonStore: Send + Sync {
     ) -> impl Future<Output = Result<Vec<(PersonId, PersonId)>>> + Send;
 }
 
+/// A shared store is a store, so one adapter can back `Capture` and `Privacy` at once.
+impl<T: PersonStore + ?Sized> PersonStore for std::sync::Arc<T> {
+    fn get(
+        &self,
+        tenant: TenantId,
+        id: PersonId,
+    ) -> impl Future<Output = Result<Option<Person>>> + Send {
+        (**self).get(tenant, id)
+    }
+    fn find_by_code(
+        &self,
+        tenant: TenantId,
+        code: &CodeId,
+    ) -> impl Future<Output = Result<Option<Person>>> + Send {
+        (**self).find_by_code(tenant, code)
+    }
+    fn insert(&self, person: Person) -> impl Future<Output = Result<()>> + Send {
+        (**self).insert(person)
+    }
+    fn update(&self, person: Person) -> impl Future<Output = Result<()>> + Send {
+        (**self).update(person)
+    }
+    fn list(&self, tenant: TenantId) -> impl Future<Output = Result<Vec<Person>>> + Send {
+        (**self).list(tenant)
+    }
+    fn merge(
+        &self,
+        tenant: TenantId,
+        keep: PersonId,
+        other: PersonId,
+        now: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Person>> + Send {
+        (**self).merge(tenant, keep, other, now)
+    }
+    fn dismiss(
+        &self,
+        tenant: TenantId,
+        a: PersonId,
+        b: PersonId,
+    ) -> impl Future<Output = Result<()>> + Send {
+        (**self).dismiss(tenant, a, b)
+    }
+    fn dismissed(
+        &self,
+        tenant: TenantId,
+    ) -> impl Future<Output = Result<Vec<(PersonId, PersonId)>>> + Send {
+        (**self).dismissed(tenant)
+    }
+}
+
 /// [`suggest_merges`] over a store's people and dismissals.
 ///
 /// # Errors

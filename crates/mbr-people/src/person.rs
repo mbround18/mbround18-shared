@@ -187,7 +187,7 @@ impl Person {
                         value,
                         source: Source::Typed,
                         set_at: now,
-                    })
+                    });
                 }
             }
             changed = true;

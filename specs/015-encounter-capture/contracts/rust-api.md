@@ -63,11 +63,16 @@ pub fn prepare(id, tenant, new: NewEncounter, policy: &ReadPolicy, recorded_by, 
 pub trait EncounterStore {
     fn record(&self, e: Encounter) -> impl Future<Output = Result<Recorded>> + Send;  // idempotent
     get, set_ended, by_person, by_member, by_context, relink
-}
+}                                                                      // also for Arc<S>
 pub struct MemEncounterStore; pub struct PgEncounterStore;            // postgres; impl PersonalData
+impl PgEncounterStore { new(pool); pool(); with_outbox() }             // with_outbox: feature `outbox`
+pub async fn record_in(conn, &Encounter) -> Result<Recorded>; pub async fn relink_in(conn, tenant, id, person, now);
 pub enum EncounterEvent { Recorded { encounter }, Updated { encounter } }  // `events`: impl Event
-#[cfg(feature = "people")] pub struct Capture<P, E>;  // record(tenant, member, new, policy, now, ids) -> Result<Recorded>
-#[cfg(all(feature = "people", feature = "postgres"))] pub async fn record_pg(pool, ...) -> Result<Recorded>; // one transaction, outbox
+impl EncounterEvent { recorded(&Recorded) -> Option<Self>; envelope(self, at) -> Envelope<Self> }
+pub struct CaptureRequest { tenant, member, new, issuer, encounter, person, now }  // `people`
+impl<P: PersonStore, E: EncounterStore> Capture<P, E> { async fn record(&self, CaptureRequest, &ReadPolicy) -> Result<Recorded> }
+#[cfg(all(feature = "people", feature = "postgres"))]
+pub async fn record_pg(&PgEncounterStore, CaptureRequest, &ReadPolicy) -> Result<Recorded>; // one transaction, outbox when enabled
 pub struct EncounterMetrics;                                           // encounters_recorded_total{how}, scan_to_saved_seconds
 // wasm: encounterKey(tenant, kind, id, raw?, clientId) -> String; validateEncounter(json) -> Result
 ```

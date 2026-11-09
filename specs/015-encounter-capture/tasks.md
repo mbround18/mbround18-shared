@@ -49,15 +49,15 @@
 **Goal**: record on `(tenant, context, raw)`; clamp; events only when new; queries by person, member, context.
 **Independent test**: `cargo test -p mbr-encounters`; `make integration` for the Postgres store.
 
-- [ ] T023 [P] [US3] Tests: whitespace-only name with no raw rejected; raw ≤ 2000; `ended_at` before `occurred_at` rejected; future `occurred_at` clamped; key strings for raw and client ids, in `crates/mbr-encounters/tests/rules.rs`
-- [ ] T024 [P] [US3] Store conformance tests (same raw twice gives one encounter and `again: true`; two typed give two; same raw in two contexts gives two; tenant isolation; window queries) as a reusable `conformance` module in `crates/mbr-encounters/src/conformance.rs`
-- [ ] T025 [US3] `NewEncounter::validate`, `clamp`, `EncounterKey`/`key`, `prepare` in `crates/mbr-encounters/src/encounter.rs`
-- [ ] T026 [US3] `EncounterStore` port, `Recorded`, `Window`, `MemEncounterStore` in `crates/mbr-encounters/src/store.rs` and `src/mem.rs`
-- [ ] T027 [US3] `EncounterEvent` and the `events` feature (`impl mbr_events_core::Event`, subjects `encounter.recorded` / `encounter.updated`) in `crates/mbr-encounters/src/events.rs`
-- [ ] T028 [US3] `people` feature: `Capture` orchestration (link by code id, else create person; record; event only when new) with tests in `crates/mbr-encounters/src/capture.rs`
-- [ ] T029 [US3] `postgres` feature: migration `migrations/1503_mbr_encounters.sql` (partial unique index `WHERE raw IS NOT NULL`), `PgEncounterStore` via `idempotent_insert`, outbox enqueue only when new, `PersonalData` impl; `tests/pg.rs` runs the conformance module (`#[ignore]`)
-- [ ] T030 [P] [US3] `EncounterMetrics` (`encounters_recorded_total{how=read|typed}`, `scan_to_saved_seconds`) in `crates/mbr-encounters/src/metrics.rs`
-- [ ] T031 [US3] `wasm`/`ts` features: `encounterKey`, `validateEncounter` exports and `Bindings` in `crates/mbr-encounters/src/wasm.rs`
+- [x] T023 [P] [US3] Tests: whitespace-only name with no raw rejected; raw ≤ 2000; `ended_at` before `occurred_at` rejected; future `occurred_at` clamped; key strings for raw and client ids, in `crates/mbr-encounters/tests/rules.rs`
+- [x] T024 [P] [US3] Store conformance tests (same raw twice gives one encounter and `again: true`; two typed give two; same raw in two contexts gives two; tenant isolation; window queries) as a reusable `conformance` module in `crates/mbr-encounters/src/conformance.rs`
+- [x] T025 [US3] `NewEncounter::validate`, `clamp`, `EncounterKey`/`key`, `prepare` in `crates/mbr-encounters/src/encounter.rs`
+- [x] T026 [US3] `EncounterStore` port, `Recorded`, `Window`, `MemEncounterStore` in `crates/mbr-encounters/src/store.rs` and `src/mem.rs`
+- [x] T027 [US3] `EncounterEvent` and the `events` feature (`impl mbr_events_core::Event`, subjects `encounter.recorded` / `encounter.updated`) in `crates/mbr-encounters/src/events.rs`
+- [x] T028 [US3] `people` feature: `Capture` orchestration (link by code id, else create person; record; event only when new) with tests in `crates/mbr-encounters/src/capture.rs`
+- [x] T029 [US3] `postgres` feature: migration `migrations/1503_mbr_encounters.sql` (plain unique index; NULL raws are distinct, see data-model.md), `PgEncounterStore` via `idempotent_insert`, outbox enqueue only when new, `PersonalData` impl; `tests/pg.rs` runs the conformance module (`#[ignore]`)
+- [x] T030 [P] [US3] `EncounterMetrics` (`encounters_recorded_total{how=read|typed}`, `scan_to_saved_seconds`) in `crates/mbr-encounters/src/metrics.rs`
+- [x] T031 [US3] `wasm`/`ts` features: `encounterKey`, `validateEncounter` exports and `Bindings` in `crates/mbr-encounters/src/wasm.rs`
 
 ## Phase 6: User Story 4 - Gatherings (P2)
 
@@ -97,7 +97,7 @@
 - [x] T044 [P] [US7] Tests: `Privacy::export` / `delete` gather every source's records; bulk actions need `Owner`; `purge` uses `RetentionPolicy::cutoff` (calendar months), in `crates/mbr-tenancy/tests/privacy.rs`
 - [x] T045 [US7] `RetentionPolicy`, `PersonalData` (boxed futures), `Privacy` builder in `crates/mbr-tenancy/src/privacy.rs`
 - [x] T046 [US7] `Tenant`, `Member`, `TenantStore`, `MemTenantStore`; `postgres` feature with `migrations/1501_mbr_tenancy.sql` and `PgTenantStore`
-- [ ] T047 [US7] `PersonalData` impls for the mem stores of people, encounters and annotations, and a cross-crate test (in `crates/mbr-encounters/tests/privacy.rs`, feature `people`) that deleting a person removes encounters and the person
+- [x] T047 [US7] `PersonalData` impls for the mem stores of people, encounters and annotations, and a cross-crate test (in `crates/mbr-encounters/tests/privacy.rs`, feature `people`) that deleting a person removes encounters and the person
 
 ## Phase 10: Browser (A1 composition: C1 via WASM, FR-107)
 
