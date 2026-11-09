@@ -64,9 +64,9 @@
 **Goal**: IANA zones, opening hours, pure `on_now` across DST.
 **Independent test**: `cargo test -p mbr-gatherings`.
 
-- [ ] T032 [P] [US4] Tests: `on_now` with fixed instants in `America/Los_Angeles` across 2026-03-08 and 2026-11-01, `Pacific/Auckland`, UTC; none or several open gives `select_now == None`; bad zone name rejected, in `crates/mbr-gatherings/tests/on_now.rs`
-- [ ] T033 [US4] `Interval`, `OpeningHours::contains` (gap → first valid instant; fold → start earlier, end later), `Gathering`, `Place` (lat/lon ranges, address ≤ 400), `on_now`, `select_now`, `format_local` in `crates/mbr-gatherings/src/lib.rs`
-- [ ] T034 [US4] `GatheringStore` port, `MemGatheringStore`; `postgres` feature with `migrations/1504_mbr_gatherings.sql` and `PgGatheringStore`
+- [x] T032 [P] [US4] Tests: `on_now` with fixed instants in `America/Los_Angeles` across 2026-03-08 and 2026-11-01, `Pacific/Auckland`, UTC; none or several open gives `select_now == None`; bad zone name rejected, in `crates/mbr-gatherings/tests/on_now.rs`
+- [x] T033 [US4] `Interval`, `OpeningHours::contains` (gap → first valid instant; fold → start earlier, end later), `Gathering`, `Place` (lat/lon ranges, address ≤ 400), `on_now`, `select_now`, `format_local` in `crates/mbr-gatherings/src/lib.rs`
+- [x] T034 [US4] `GatheringStore` port, `MemGatheringStore`; `postgres` feature with `migrations/1504_mbr_gatherings.sql` and `PgGatheringStore`
 
 ## Phase 7: User Story 5 - Annotations (P2)
 

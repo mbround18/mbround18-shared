@@ -1,0 +1,69 @@
+[package]
+name = "mbr-gatherings"
+description = "Gatherings and places with IANA time zones and local opening hours; pure, DST-correct on_now, mem and Postgres stores, builds for wasm32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["timezone", "opening-hours", "dst", "events", "venues"]
+categories = ["date-and-time"]
+
+[features]
+default = []
+## `ts_rs::TS` on the wire types and `Bindings` (zones and local times are strings).
+ts = [
+    "dep:mbr-contract-kit",
+    "mbr-contract-kit/ts",
+    "dep:ts-rs",
+    "mbr-tenancy/ts",
+    "mbr-codes/ts",
+]
+## wasm-bindgen exports `onNow` and `formatLocal` (bundled by `mbr-capture-wasm`).
+wasm = [
+    "dep:mbr-contract-kit",
+    "mbr-contract-kit/wasm",
+    "dep:wasm-bindgen",
+    "dep:serde-wasm-bindgen",
+    "mbr-tenancy/wasm",
+]
+## `PgGatheringStore` and `MIGRATOR` over `mbr-store-postgres` (sqlx).
+postgres = ["dep:mbr-store-postgres", "dep:sqlx"]
+## Testcontainers-backed Postgres tests (run with `make integration`).
+integration = ["postgres"]
+
+[dependencies]
+chrono = { workspace = true }
+chrono-tz = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+thiserror = { workspace = true }
+# No `v4`/`v7`: ids come from the caller, so the core needs no RNG or clock and builds for wasm32.
+uuid = { version = "1", default-features = false, features = ["serde"] }
+mbr-tenancy = { path = "../mbr-tenancy", version = "0.1.0" }
+mbr-codes = { path = "../mbr-codes", version = "0.1.0" }
+
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+ts-rs = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+serde-wasm-bindgen = { workspace = true, optional = true }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", optional = true }
+sqlx = { workspace = true, features = ["postgres", "json", "uuid"], optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros"] }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+uuid = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
