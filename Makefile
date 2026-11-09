@@ -39,6 +39,9 @@ include crates/mbr-contract-kit/mk/bindings.mk
 
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
 NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
+# 015: the encounter-capture crates; without `postgres` none of them pulls sqlx.
+CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export
+CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental clean-house integration integration-events test-integration \
@@ -54,9 +57,12 @@ build: gc ## Build every crate (runs gc first)
 test: gc-incremental ## Run all tests (removes this repo's test containers afterwards)
 	cargo test $(CARGO_FLAGS) --all-features; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
-integration: ## Postgres store tests against a Dockerised database (needs Docker)
+integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
 	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \
 		if [ $$rc -eq 0 ]; then cargo test -p mbr-idempotency --locked --features integration -- --ignored; rc=$$?; fi; \
+		if [ $$rc -eq 0 ]; then cargo test --locked $(foreach c,$(CAPTURE_PG_CRATES),-p $(c)) \
+			--features "$(foreach c,$(CAPTURE_PG_CRATES),$(c)/integration)" --test pg -- --ignored; rc=$$?; fi; \
+		if [ $$rc -eq 0 ]; then cargo test --locked -p example-service --test migrations -- --ignored; rc=$$?; fi; \
 		$(CLEAN_HOUSE) --quiet; exit $$rc
 
 integration-events: ## NATS JetStream, KV and outbox tests against Docker containers (needs Docker)
@@ -174,6 +180,12 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 	@if cargo tree --locked -p mbr-toolchain -e normal | grep -q reqwest; then \
 		echo "deps-check: mbr-toolchain without fetch pulls reqwest" >&2; exit 1; \
 	fi
+	@# 015 T059: each capture crate without default features carries no sqlx.
+	@for c in $(CAPTURE_CRATES); do \
+		if cargo tree --locked -p $$c --no-default-features -e normal,build -i sqlx 2>/dev/null | grep -q .; then \
+			echo "deps-check: $$c --no-default-features pulls sqlx" >&2; exit 1; \
+		fi; \
+	done
 	@echo "deps-check: ok"
 
 schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema

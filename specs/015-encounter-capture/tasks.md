@@ -117,8 +117,8 @@
 ## Phase 12: Polish
 
 - [x] T057 [P] `llms.md` (six sections, Wiring example) for each of the eight crates and `packages/capture`; `make llms`
-- [ ] T058 [P] `docs/guides/encounter-capture.md` (adopting one capability alone, the provenance rule, keys, CSV safety, device data unencrypted per 014 FR-070)
-- [ ] T059 `make deps-check`: no sqlx in any capability crate with `--no-default-features`
-- [ ] T060 `make integration` runs the capture Postgres tests
-- [ ] T061 CHANGELOG entry; CONTRIBUTING crate table
+- [x] T058 [P] `docs/guides/encounter-capture.md` (adopting one capability alone, the provenance rule, keys, CSV safety, device data unencrypted per 014 FR-070)
+- [x] T059 `make deps-check`: no sqlx in any capability crate with `--no-default-features`
+- [x] T060 `make integration` runs the capture Postgres tests
+- [x] T061 CHANGELOG entry; CONTRIBUTING crate table
 - [ ] T062 Batch gate: `make check web-check`, `make capture-wasm-test`, `make integration`, `make e2e`; fix findings

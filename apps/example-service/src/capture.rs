@@ -39,7 +39,7 @@ pub const GATHERING: GatheringId =
 /// The demo gathering's badge issuer: its badges link to one person per badge id.
 pub const ISSUER: &str = "sema2026";
 /// The demo tag set for encounters.
-pub const TAGS: [&str; 5] = ["hot", "samples", "collab", "shoot", "quote"];
+pub const TAGS: [&str; 5] = mbr_annotations::LEAD_PRESET;
 
 type People = Arc<MemPersonStore>;
 type Encounters = Arc<MemEncounterStore>;
