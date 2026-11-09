@@ -83,11 +83,11 @@
 **Goal**: defused RFC 4180 CSV; sinks off the capture path behind runtime flags.
 **Independent test**: `cargo test -p mbr-export`.
 
-- [ ] T039 [P] [US6] Tests from contracts/csv.md (quoted comma, doubled quotes, `=`, `+`, `-`, `@`, tab, CR, `=1,2`, CRLF incl. last line) in `crates/mbr-export/tests/csv.rs`
-- [ ] T040 [P] [US6] Tests: `Sinks::dispatch` calls each enabled sink once, skips disabled, reports a failing sink without failing the others, in `crates/mbr-export/tests/sinks.rs`
-- [ ] T041 [US6] `csv::{defuse, cell, write}` and `Column` in `crates/mbr-export/src/csv.rs`
-- [ ] T042 [US6] `ExportSink`, `Sinks`, `Delivery`, `MemSink`, `FailingSink` in `crates/mbr-export/src/sink.rs`
-- [ ] T043 [US6] `wasm` feature: `csvCell` export; `tests/wasm.rs` runs the CSV fixtures
+- [x] T039 [P] [US6] Tests from contracts/csv.md (quoted comma, doubled quotes, `=`, `+`, `-`, `@`, tab, CR, `=1,2`, CRLF incl. last line) in `crates/mbr-export/tests/csv.rs`
+- [x] T040 [P] [US6] Tests: `Sinks::dispatch` calls each enabled sink once, skips disabled, reports a failing sink without failing the others, in `crates/mbr-export/tests/sinks.rs`
+- [x] T041 [US6] `csv::{defuse, cell, write}` and `Column` in `crates/mbr-export/src/csv.rs`
+- [x] T042 [US6] `ExportSink`, `Sinks`, `Delivery`, `MemSink`, `FailingSink` in `crates/mbr-export/src/sink.rs`
+- [x] T043 [US6] `wasm` feature: `csvCell` export; `tests/wasm.rs` runs the CSV fixtures
 
 ## Phase 9: User Story 7 - Tenancy and privacy (P3)
 

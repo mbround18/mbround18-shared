@@ -1,0 +1,49 @@
+[package]
+name = "mbr-export"
+description = "RFC 4180 CSV with OWASP formula defusing and product-defined columns, plus an ExportSink port with runtime-enabled fan-out; pure, builds for wasm32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["csv", "export", "csv-injection", "crm", "sink"]
+categories = ["encoding"]
+
+[features]
+default = []
+## `ts_rs::TS` on the wire types and `Bindings`.
+ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs"]
+## wasm-bindgen export `csvCell` (bundled by `mbr-capture-wasm`).
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+ts-rs = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+# The workspace tokio enables `net`, which does not build for wasm32; `tests/wasm.rs` needs none.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[[test]]
+name = "wasm"
+required-features = ["wasm"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

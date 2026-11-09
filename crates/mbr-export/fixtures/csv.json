@@ -1,0 +1,89 @@
+{
+  "cases": [
+    {
+      "name": "plain",
+      "input": "Acme",
+      "cell": "Acme"
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "cell": ""
+    },
+    {
+      "name": "quoted comma",
+      "input": "Acme, Inc.",
+      "cell": "\"Acme, Inc.\""
+    },
+    {
+      "name": "doubled quotes",
+      "input": "say \"hi\"",
+      "cell": "\"say \"\"hi\"\"\""
+    },
+    {
+      "name": "formula =",
+      "input": "=HYPERLINK(1)",
+      "cell": "'=HYPERLINK(1)"
+    },
+    {
+      "name": "formula +",
+      "input": "+1 555",
+      "cell": "'+1 555"
+    },
+    {
+      "name": "formula -",
+      "input": "-2",
+      "cell": "'-2"
+    },
+    {
+      "name": "formula @",
+      "input": "@cmd",
+      "cell": "'@cmd"
+    },
+    {
+      "name": "leading tab, unquoted",
+      "input": "\tx",
+      "cell": "'\tx"
+    },
+    {
+      "name": "leading CR, defused then quoted",
+      "input": "\rx",
+      "cell": "\"'\rx\""
+    },
+    {
+      "name": "defused then quoted",
+      "input": "=1,2",
+      "cell": "\"'=1,2\""
+    },
+    {
+      "name": "line feed quoted",
+      "input": "a\nb",
+      "cell": "\"a\nb\""
+    },
+    {
+      "name": "CRLF inside quoted",
+      "input": "a\r\nb",
+      "cell": "\"a\r\nb\""
+    },
+    {
+      "name": "formula char later is fine",
+      "input": "a=b",
+      "cell": "a=b"
+    },
+    {
+      "name": "leading space is not defused",
+      "input": " =x",
+      "cell": " =x"
+    },
+    {
+      "name": "unicode kept",
+      "input": "Zoë Šťastná",
+      "cell": "Zoë Šťastná"
+    },
+    {
+      "name": "defuse and double quotes",
+      "input": "=HYPERLINK(\"http://x\",\"y\")",
+      "cell": "\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\""
+    }
+  ]
+}
