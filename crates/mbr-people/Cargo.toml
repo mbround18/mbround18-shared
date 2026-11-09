@@ -1,0 +1,58 @@
+[package]
+name = "mbr-people"
+description = "People with per-field provenance (typed beats read), strong-key merge suggestions a human confirms, and a tenant-scoped store; pure core with mem and Postgres adapters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["contacts", "people", "provenance", "dedupe", "crm"]
+categories = ["data-structures"]
+
+[features]
+default = []
+## `ts_rs::TS` on the wire types and `Bindings`.
+ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs", "mbr-tenancy/ts", "mbr-codes/ts"]
+## wasm-bindgen exports `createPerson` and `fillPerson` (bundled by `mbr-capture-wasm`).
+wasm = ["dep:mbr-contract-kit", "mbr-contract-kit/wasm", "dep:wasm-bindgen", "dep:serde-wasm-bindgen", "mbr-codes/wasm"]
+## `PgPersonStore` and `MIGRATOR` over `mbr-store-postgres` (sqlx).
+postgres = ["dep:mbr-store-postgres", "dep:sqlx", "mbr-tenancy/postgres"]
+## Testcontainers-backed Postgres tests (run with `make integration`).
+integration = ["postgres"]
+
+[dependencies]
+mbr-tenancy = { path = "../mbr-tenancy", version = "0.1.0" }
+mbr-codes = { path = "../mbr-codes", version = "0.1.0" }
+chrono = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { version = "1", default-features = false, features = ["serde"] }
+
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+ts-rs = { workspace = true, optional = true, features = ["chrono-impl"] }
+wasm-bindgen = { workspace = true, optional = true }
+serde-wasm-bindgen = { workspace = true, optional = true }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", optional = true }
+sqlx = { workspace = true, features = ["postgres", "chrono", "uuid", "json"], optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+uuid = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[[test]]
+name = "export_bindings"
+required-features = ["ts"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

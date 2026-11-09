@@ -44,11 +44,11 @@ pub struct CodeMetrics;                                      // code_reads_total
 impl Person {
     pub fn create(id, tenant, typed: PersonInput, reading: Option<(&Reading, Option<&str /*issuer*/>)>, now) -> Result<Person>;
     pub fn apply_typed(&mut self, edit: PersonInput, now) -> Result<()>;   // typed overwrites
-    pub fn fill(&mut self, reading: &Reading, source: Source, now) -> Result<bool>;  // empty fields only
+    pub fn fill(&mut self, reading: &Reading, source: &Source, now) -> bool;  // empty fields only; over-cap machine values skipped
     pub fn strong_email(&self) -> Option<String>;
 }
 pub fn suggest_merges(people: &[Person], dismissed: &[(PersonId, PersonId)]) -> Vec<MergeSuggestion>;
-pub fn merge(keep: Person, other: Person, now) -> Person;
+pub fn merge(keep: Person, other: Person, now) -> Result<Person>;  // TenantMismatch across tenants
 pub trait PersonStore { get, find_by_code, insert, update, list, merge, dismiss, dismissed }
 pub struct MemPersonStore; pub struct PgPersonStore;   // postgres; also impl PersonalData
 ```

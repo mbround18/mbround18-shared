@@ -36,13 +36,13 @@
 **Goal**: typed wins, machines fill gaps, strong-key merge suggestions only.
 **Independent test**: `cargo test -p mbr-people`.
 
-- [ ] T016 [P] [US2] Tests: typed beats read at creation; resolver fills an empty phone only; caps "name, organization, email 200; phone 60" rejected not truncated; whitespace-only absent, in `crates/mbr-people/tests/provenance.rs`
-- [ ] T017 [P] [US2] Tests: strong-key suggestions (shared `(issuer, id)`, shared normalised email), names never, dismissed pairs never again, `merge` keeps FR-202 values and records the alias, in `crates/mbr-people/tests/merge.rs`
-- [ ] T018 [US2] `Source`, `FieldValue`, `PersonInput`, `Person::{create, apply_typed, fill, strong_email}` in `crates/mbr-people/src/person.rs`
-- [ ] T019 [US2] `MergeSuggestion`, `suggest_merges`, `merge` in `crates/mbr-people/src/merge.rs`
-- [ ] T020 [US2] `PersonStore` port and `MemPersonStore` (tenant-scoped, `find_by_code`, `dismiss`) with conformance tests in `crates/mbr-people/src/store.rs` and `src/mem.rs`
-- [ ] T021 [US2] `postgres` feature: migration `migrations/1502_mbr_people.sql`, `PgPersonStore`, `MIGRATOR`, `PersonalData` impl; integration test `tests/pg.rs` (`#[ignore]`, testcontainers)
-- [ ] T022 [US2] `wasm`/`ts` features: `createPerson`, `fillPerson` exports and `Bindings` in `crates/mbr-people/src/wasm.rs`
+- [x] T016 [P] [US2] Tests: typed beats read at creation; resolver fills an empty phone only; caps "name, organization, email 200; phone 60" rejected not truncated; whitespace-only absent, in `crates/mbr-people/tests/provenance.rs`
+- [x] T017 [P] [US2] Tests: strong-key suggestions (shared `(issuer, id)`, shared normalised email), names never, dismissed pairs never again, `merge` keeps FR-202 values and records the alias, in `crates/mbr-people/tests/merge.rs`
+- [x] T018 [US2] `Source`, `FieldValue`, `PersonInput`, `Person::{create, apply_typed, fill, strong_email}` in `crates/mbr-people/src/person.rs`
+- [x] T019 [US2] `MergeSuggestion`, `suggest_merges`, `merge` in `crates/mbr-people/src/merge.rs`
+- [x] T020 [US2] `PersonStore` port and `MemPersonStore` (tenant-scoped, `find_by_code`, `dismiss`) with conformance tests in `crates/mbr-people/src/store.rs` and `src/mem.rs`
+- [x] T021 [US2] `postgres` feature: migration `migrations/1502_mbr_people.sql`, `PgPersonStore`, `MIGRATOR`, `PersonalData` impl; integration test `tests/pg.rs` (`#[ignore]`, testcontainers)
+- [x] T022 [US2] `wasm`/`ts` features: `createPerson`, `fillPerson` exports and `Bindings` in `crates/mbr-people/src/wasm.rs`
 
 ## Phase 5: User Story 3 - Idempotent encounters (P1)
 

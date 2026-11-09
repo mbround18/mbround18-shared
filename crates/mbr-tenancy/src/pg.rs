@@ -31,7 +31,7 @@ fn role_of(s: &str) -> Result<Role> {
     }
 }
 
-/// [`TenantStore`] on `mbr_tenant` and `mbr_tenant_member`. Cheap to clone.
+/// [`TenantStore`] on `mbr_tenants` and `mbr_members`. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct PgTenantStore {
     pool: PgPool,
@@ -48,7 +48,7 @@ impl PgTenantStore {
 impl TenantStore for PgTenantStore {
     async fn put_tenant(&self, t: Tenant) -> Result<()> {
         sqlx::query(
-            "INSERT INTO mbr_tenant (id, name, retention_months) VALUES ($1, $2, $3) \
+            "INSERT INTO mbr_tenants (id, name, retention_months) VALUES ($1, $2, $3) \
              ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, retention_months = EXCLUDED.retention_months",
         )
         .bind(t.id.0)
@@ -61,7 +61,7 @@ impl TenantStore for PgTenantStore {
     }
 
     async fn tenant(&self, id: TenantId) -> Result<Option<Tenant>> {
-        let row = sqlx::query("SELECT name, retention_months FROM mbr_tenant WHERE id = $1")
+        let row = sqlx::query("SELECT name, retention_months FROM mbr_tenants WHERE id = $1")
             .bind(id.0)
             .fetch_optional(&self.pool)
             .await
@@ -80,7 +80,7 @@ impl TenantStore for PgTenantStore {
 
     async fn put_member(&self, m: Member) -> Result<()> {
         sqlx::query(
-            "INSERT INTO mbr_tenant_member (tenant, user_id, role) VALUES ($1, $2, $3) \
+            "INSERT INTO mbr_members (tenant, user_id, role) VALUES ($1, $2, $3) \
              ON CONFLICT (tenant, user_id) DO UPDATE SET role = EXCLUDED.role",
         )
         .bind(m.tenant.0)
@@ -94,7 +94,7 @@ impl TenantStore for PgTenantStore {
 
     async fn member(&self, tenant: TenantId, user: &str) -> Result<Option<Member>> {
         let row =
-            sqlx::query("SELECT role FROM mbr_tenant_member WHERE tenant = $1 AND user_id = $2")
+            sqlx::query("SELECT role FROM mbr_members WHERE tenant = $1 AND user_id = $2")
                 .bind(tenant.0)
                 .bind(user)
                 .fetch_optional(&self.pool)
@@ -112,7 +112,7 @@ impl TenantStore for PgTenantStore {
 
     async fn members(&self, tenant: TenantId) -> Result<Vec<Member>> {
         let rows = sqlx::query(
-            "SELECT user_id, role FROM mbr_tenant_member WHERE tenant = $1 ORDER BY user_id",
+            "SELECT user_id, role FROM mbr_members WHERE tenant = $1 ORDER BY user_id",
         )
         .bind(tenant.0)
         .fetch_all(&self.pool)
