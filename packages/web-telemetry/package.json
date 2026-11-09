@@ -1,0 +1,38 @@
+{
+  "name": "@mbround18/web-telemetry",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./browser": {
+      "types": "./src/browser.ts",
+      "default": "./src/browser.ts"
+    },
+    "./faro": {
+      "types": "./src/faro.ts",
+      "default": "./src/faro.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@grafana/faro-web-sdk": "^2.13.0"
+  },
+  "peerDependenciesMeta": {
+    "@grafana/faro-web-sdk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@grafana/faro-web-sdk": "^2.13.0",
+    "jsdom": "^31.0.0"
+  }
+}

@@ -71,6 +71,7 @@
 - [@mbround18/playwright-config](packages/playwright-config/llms.md): Playwright suites split by feature area, from one call.
 - [@mbround18/vite-config](packages/vite-config/llms.md): The shared Vite 8 (Rolldown) config for mbround18 React apps.
 - [@mbround18/wasm-loader](packages/wasm-loader/llms.md): Lazy loading for wasm-pack (`--target web`) packages, plus a Vite plugin that keeps the app building before the WASM exists.
+- [@mbround18/web-telemetry](packages/web-telemetry/llms.md): Visitor telemetry for websites without cookies or personal data.
 
 ## Apps (reference wiring)
 - [@mbround18/example-web](apps/example-web/llms.md): The reference app for the TypeScript packages.
