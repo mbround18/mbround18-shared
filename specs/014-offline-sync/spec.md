@@ -22,7 +22,7 @@
 
 **Depends on**: 001, 003 (errors, problem bodies), 004 (OpenTelemetry), 005 (server, Tower layers), 007-storage (Postgres via `sqlx`, object store port), 012-ts-packages (`api-client`, `vite-config`, WASM, contracts)
 
-**Consumers**: 015-event-leads (first), offroad's photo/video uploads, any future field app.
+**Consumers**: 015-encounter-capture (first), offroad's photo/video uploads, any future field app.
 
 ## Context
 
@@ -139,7 +139,7 @@ The UI shows pending count, oldest age, live rate, and dropped items with reason
 
 **Outbox (small mutations)**
 - **FR-020**: `outbox.enqueue({ key, kind, payload })` MUST persist before resolving. The storage is IndexedDB in browsers, behind a `DeviceStore` port, so native or Tauri apps use SQLite.
-- **FR-021**: Every item MUST carry an idempotency key, either derived from content (for example a lead's `(team, event, raw)`) or a client UUID v7. The key is sent as `Idempotency-Key`.
+- **FR-021**: Every item MUST carry an idempotency key, either derived from content (for example an encounter's `(tenant, context, raw)`) or a client UUID v7. The key is sent as `Idempotency-Key`.
 - **FR-022**: Flushing MUST be serialised per outbox (one flusher across tabs), with FIFO order per key. Triggers are start, `online`, `visibilitychange` to visible, enqueue, and an interval.
 - **FR-023**: Dropped items MUST be kept in a "rejected" list with the reason until the person dismisses them.
 

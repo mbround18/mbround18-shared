@@ -185,7 +185,7 @@ Within a story: tests first (must fail) → crate/core → adapters → wiring �
 
 ## Implementation Strategy
 
-1. **MVP** = Phases 1–3: shared policy + outbox + idempotency layer, demonstrated by the notes page and `outbox.spec`. This is what 015-event-leads needs first.
+1. **MVP** = Phases 1–3: shared policy + outbox + idempotency layer, demonstrated by the notes page and `outbox.spec`. This is what 015-encounter-capture needs first.
 2. Add US2 (uploads), then US3 (shell), US4, US5 — each ends at a checkpoint and a commit.
 3. Minimum viable verification per task (crate/package tests touched); the full `make check web-check e2e` runs once in T057.
 
