@@ -93,13 +93,12 @@ impl TenantStore for PgTenantStore {
     }
 
     async fn member(&self, tenant: TenantId, user: &str) -> Result<Option<Member>> {
-        let row =
-            sqlx::query("SELECT role FROM mbr_members WHERE tenant = $1 AND user_id = $2")
-                .bind(tenant.0)
-                .bind(user)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(store)?;
+        let row = sqlx::query("SELECT role FROM mbr_members WHERE tenant = $1 AND user_id = $2")
+            .bind(tenant.0)
+            .bind(user)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(store)?;
         row.map(|r| {
             Ok(Member {
                 tenant,
@@ -111,13 +110,12 @@ impl TenantStore for PgTenantStore {
     }
 
     async fn members(&self, tenant: TenantId) -> Result<Vec<Member>> {
-        let rows = sqlx::query(
-            "SELECT user_id, role FROM mbr_members WHERE tenant = $1 ORDER BY user_id",
-        )
-        .bind(tenant.0)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(store)?;
+        let rows =
+            sqlx::query("SELECT user_id, role FROM mbr_members WHERE tenant = $1 ORDER BY user_id")
+                .bind(tenant.0)
+                .fetch_all(&self.pool)
+                .await
+                .map_err(store)?;
         rows.into_iter()
             .map(|r| {
                 Ok(Member {

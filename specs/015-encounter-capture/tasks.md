@@ -7,8 +7,8 @@
 ## Phase 1: Setup
 
 - [x] T001 Add `chrono-tz = { version = "0.10", default-features = false }` to `[workspace.dependencies]` in `Cargo.toml` (R1)
-- [ ] T002 Create crate skeletons (Cargo.toml with workspace metadata and lints, `src/lib.rs` with `#![forbid(unsafe_code)]`, `src/error.rs` with a `#[non_exhaustive]` `Error` and `Result`, README.md) for `crates/mbr-tenancy`, `crates/mbr-codes`, `crates/mbr-people`, `crates/mbr-encounters`, `crates/mbr-gatherings`, `crates/mbr-annotations`, `crates/mbr-export`; features `ts`, `wasm` (012 convention, `dep:` syntax) and, for store crates, `postgres` and `integration`
-- [ ] T003 Register the seven crates in the workspace `members` list in `Cargo.toml` and confirm `cargo check --workspace` passes
+- [x] T002 Create crate skeletons (Cargo.toml with workspace metadata and lints, `src/lib.rs` with `#![forbid(unsafe_code)]`, `src/error.rs` with a `#[non_exhaustive]` `Error` and `Result`, README.md) for `crates/mbr-tenancy`, `crates/mbr-codes`, `crates/mbr-people`, `crates/mbr-encounters`, `crates/mbr-gatherings`, `crates/mbr-annotations`, `crates/mbr-export`; features `ts`, `wasm` (012 convention, `dep:` syntax) and, for store crates, `postgres` and `integration`
+- [x] T003 Register the seven crates in the workspace `members` list in `Cargo.toml` and confirm `cargo check --workspace` passes
 
 ## Phase 2: Foundational (mbr-tenancy reference types; blocks every story)
 
@@ -121,4 +121,4 @@
 - [x] T059 `make deps-check`: no sqlx in any capability crate with `--no-default-features`
 - [x] T060 `make integration` runs the capture Postgres tests
 - [x] T061 CHANGELOG entry; CONTRIBUTING crate table
-- [ ] T062 Batch gate: `make check web-check`, `make capture-wasm-test`, `make integration`, `make e2e`; fix findings
+- [x] T062 Batch gate: `make check web-check`, `make capture-wasm-test`, `make integration`, `make e2e`; fix findings
