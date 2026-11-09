@@ -8,6 +8,7 @@
 - Docker, for `docker compose up -d` (services in `compose.yaml`). Every service uses
   `restart: ${RESTART_POLICY:-no}`; set `RESTART_POLICY=unless-stopped` only on a server.
 - Optional: `cargo install cargo-sweep --locked` so `make gc` can prune `target/`.
+- Optional: install `sccache` yourself; when it is on `PATH`, `make` sets `RUSTC_WRAPPER=sccache`.
 
 ## Everyday commands
 

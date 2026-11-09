@@ -6,6 +6,7 @@
   toolchain and warns when it falls behind.
 - Node 26 and pnpm 12.4.2 (`packageManager` in `package.json`).
 - Optional: `cargo install cargo-sweep --locked` so `make gc` can prune `target/`.
+- Optional: install `sccache` yourself; when it is on `PATH`, `make` sets `RUSTC_WRAPPER=sccache`.
 
 ## Everyday commands
 

@@ -98,7 +98,8 @@ step in a Dagger container. `.github/workflows/ci.yml` installs it with
 `make ci` runs the same pipeline on your machine; `make check` runs fmt, clippy and tests on the
 host without containers. Toolchain versions for paws come from `paws.toml` (`rust-toolchain.toml`
 takes precedence for Rust), and `mbr sync --apply` moves both after an `mbr upgrade`. The
-`image` job only proves the image builds; publishing is not set up.
+`image` job only proves the image builds; publishing is not set up. The Makefile uses
+`sccache` as `RUSTC_WRAPPER` when it is on `PATH` (install it yourself; nothing installs it).
 
 ## Ownership: sync, add, upgrade
 

@@ -10,6 +10,10 @@ GC_DOCKER_KEEP ?= 40GB
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
+# sccache, opt-in: RUSTC_WRAPPER=sccache only when sccache is on PATH (an existing RUSTC_WRAPPER wins).
+ifneq ($(shell command -v sccache 2>/dev/null),)
+export RUSTC_WRAPPER ?= sccache
+endif
 CLEAN_HOUSE ?= ./scripts/clean-house.sh
 
 # 012 contract kit: `bindings`, `bindings-check`, `wasm-check` (crates/mbr-contract-kit/mk/bindings.mk).

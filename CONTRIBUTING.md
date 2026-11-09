@@ -4,6 +4,7 @@
 
 - `rustup` installs the pinned toolchain (1.99.1, edition 2024, `wasm32-unknown-unknown`) from `rust-toolchain.toml` on first `cargo` call.
 - `cargo install cargo-deny --locked`; optionally `cargo install cargo-sweep --locked` for `make gc`.
+- Optional: install `sccache` yourself; when it is on `PATH`, `make` sets `RUSTC_WRAPPER=sccache` (an existing `RUSTC_WRAPPER` wins). CI does not install it.
 - Node 24+ and pnpm (`corepack enable`; the version is pinned in `package.json`).
 - Docker for `make docker`.
 
