@@ -109,8 +109,8 @@
 
 ## Phase 11: Reference wiring
 
-- [ ] T053 `apps/example-service/src/capture.rs` per contracts/capture-http.md on mem stores (demo tenant and gathering), behind `IdempotencyLayer`; route tests in the same file
-- [ ] T054 Copy the five migrations into `apps/example-service/migrations/0003`-`0007` (R8)
+- [x] T053 `apps/example-service/src/capture.rs` per contracts/capture-http.md on mem stores (demo tenant and gathering), behind `IdempotencyLayer`; route tests in the same file
+- [x] T054 Copy the five migrations into `apps/example-service/migrations/0003`-`0007` (R8)
 - [ ] T055 `apps/example-web/src/pages/Capture.tsx` (lazy route): typed-code input and camera via `barcodeDetectorSource`, name shown from the client-side read, tag chips, CSV link
 - [ ] T056 Playwright area `capture` in `apps/example-web/tests/capture/capture.spec.ts`: name before server answer, repeat within 5 s ignored, tag saved, CSV defused
 

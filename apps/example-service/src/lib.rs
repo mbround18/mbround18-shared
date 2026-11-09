@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod capture;
 pub mod db;
 pub mod events;
 pub mod flags;
@@ -26,13 +27,14 @@ pub const SLOW_REQUEST: Duration = Duration::from_millis(500);
 /// The API routes.
 ///
 /// `/api/hello`, `/api/slow`, a route that demonstrates log-and-hide errors, the idempotent
-/// `/api/notes` (see [`notes`]) and the `/otel/v1/*` telemetry sink (see [`otel`]).
+/// `/api/notes` (see [`notes`]), the `/api/capture/*` demo (see [`capture`]) and the `/otel/v1/*` telemetry sink (see [`otel`]).
 pub fn api() -> Router {
     Router::new()
         .route("/api/hello", get(hello))
         .route("/api/slow", get(slow))
         .route("/api/boom", get(boom))
         .merge(notes::routes())
+        .merge(capture::routes())
         .merge(otel::routes())
 }
 
