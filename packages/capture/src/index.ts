@@ -1,4 +1,6 @@
+export type { Annotations, FollowUp } from "./generated/annotations";
 export type { ContextRef, Encounter, EncounterId, NewEncounter, Recorded } from "./generated/encounters";
+export type { Gathering } from "./generated/gatherings";
 export type { Format, Reading, ReadPolicy } from "./generated/codes";
 export type { Person, PersonInput, MergeSuggestion } from "./generated/people";
 export { type EncounterInput, type EncounterPayload, encounterMutation } from "./mutation";

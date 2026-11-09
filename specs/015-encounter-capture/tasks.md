@@ -111,12 +111,12 @@
 
 - [x] T053 `apps/example-service/src/capture.rs` per contracts/capture-http.md on mem stores (demo tenant and gathering), behind `IdempotencyLayer`; route tests in the same file
 - [x] T054 Copy the five migrations into `apps/example-service/migrations/0003`-`0007` (R8)
-- [ ] T055 `apps/example-web/src/pages/Capture.tsx` (lazy route): typed-code input and camera via `barcodeDetectorSource`, name shown from the client-side read, tag chips, CSV link
-- [ ] T056 Playwright area `capture` in `apps/example-web/tests/capture/capture.spec.ts`: name before server answer, repeat within 5 s ignored, tag saved, CSV defused
+- [x] T055 `apps/example-web/src/pages/Capture.tsx` (lazy route): typed-code input and camera via `barcodeDetectorSource`, name shown from the client-side read, tag chips, CSV link
+- [x] T056 Playwright area `capture` in `apps/example-web/tests/e2e/capture/capture.spec.ts` (repo layout): name before server answer, repeat within 5 s ignored, tag saved, CSV defused
 
 ## Phase 12: Polish
 
-- [ ] T057 [P] `llms.md` (six sections, Wiring example) for each of the eight crates and `packages/capture`; `make llms`
+- [x] T057 [P] `llms.md` (six sections, Wiring example) for each of the eight crates and `packages/capture`; `make llms`
 - [ ] T058 [P] `docs/guides/encounter-capture.md` (adopting one capability alone, the provenance rule, keys, CSV safety, device data unencrypted per 014 FR-070)
 - [ ] T059 `make deps-check`: no sqlx in any capability crate with `--no-default-features`
 - [ ] T060 `make integration` runs the capture Postgres tests

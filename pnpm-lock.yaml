@@ -193,6 +193,9 @@ importers:
       '@mbround18/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
+      '@mbround18/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@mbround18/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
