@@ -21,6 +21,10 @@ pub enum ChallengeKind {
     PasskeyRegister,
     /// A passkey authentication ceremony.
     PasskeyLogin,
+    /// A pending per-route passkey approval (016).
+    PasskeyApproval,
+    /// A granted approval window for one session and route (016).
+    ApprovalWindow,
 }
 
 impl ChallengeKind {
@@ -31,6 +35,8 @@ impl ChallengeKind {
             Self::OidcLogin => "oidc_login",
             Self::PasskeyRegister => "passkey_register",
             Self::PasskeyLogin => "passkey_login",
+            Self::PasskeyApproval => "passkey_approval",
+            Self::ApprovalWindow => "approval_window",
         }
     }
 }
@@ -66,6 +72,26 @@ pub trait ChallengeStore: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Challenge>, StoreError>> + Send;
     /// Delete expired challenges; returns how many.
     fn sweep(&self, now: SystemTime) -> impl Future<Output = Result<u64, StoreError>> + Send;
+    /// Read without consuming: same matching rules as [`Self::take`], but a live row stays.
+    ///
+    /// The provided implementation takes and re-inserts, so it is not atomic against a
+    /// concurrent `take`; stores that can read in place should override it.
+    fn peek(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> impl Future<Output = Result<Option<Challenge>, StoreError>> + Send {
+        async move {
+            let Some(c) = self.take(id, kind, now).await? else {
+                return Ok(None);
+            };
+            match self.insert(&c).await {
+                Ok(()) | Err(StoreError::Conflict) => Ok(Some(c)),
+                Err(e) => Err(e),
+            }
+        }
+    }
 }
 
 type BoxFut<'a, T> = Pin<Box<dyn Future<Output = Result<T, StoreError>> + Send + 'a>>;
@@ -83,6 +109,13 @@ pub trait DynChallengeStore: Send + Sync {
     ) -> BoxFut<'a, Option<Challenge>>;
     /// See [`ChallengeStore::sweep`].
     fn sweep(&self, now: SystemTime) -> BoxFut<'_, u64>;
+    /// See [`ChallengeStore::peek`].
+    fn peek<'a>(
+        &'a self,
+        id: &'a str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> BoxFut<'a, Option<Challenge>>;
 }
 
 impl<T: ChallengeStore> DynChallengeStore for T {
@@ -99,6 +132,14 @@ impl<T: ChallengeStore> DynChallengeStore for T {
     }
     fn sweep(&self, now: SystemTime) -> BoxFut<'_, u64> {
         Box::pin(ChallengeStore::sweep(self, now))
+    }
+    fn peek<'a>(
+        &'a self,
+        id: &'a str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> BoxFut<'a, Option<Challenge>> {
+        Box::pin(ChallengeStore::peek(self, id, kind, now))
     }
 }
 
@@ -145,5 +186,13 @@ impl ChallengeStore for SharedChallengeStore {
     }
     async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
         self.0.sweep(now).await
+    }
+    async fn peek(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        self.0.peek(id, kind, now).await
     }
 }

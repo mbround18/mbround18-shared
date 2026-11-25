@@ -191,6 +191,23 @@ impl ChallengeStore for MemoryAuthStore {
         s.challenges.retain(|_, c| c.expires_at > now);
         Ok((before - s.challenges.len()) as u64)
     }
+
+    async fn peek(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        let mut s = self.lock();
+        let Some(c) = s.challenges.get(id) else {
+            return Ok(None);
+        };
+        if c.expires_at <= now {
+            s.challenges.remove(id);
+            return Ok(None);
+        }
+        Ok((c.kind == kind).then(|| c.clone()))
+    }
 }
 
 impl mbr_health::HealthCheck for MemoryAuthStore {

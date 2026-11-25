@@ -1,5 +1,5 @@
 //! `session_store_conformance!`: rows S1–S12, U1–U2, C1–C6, H1 of
-//! `specs/006-auth/contracts/session-store.md`.
+//! `specs/006-auth/contracts/session-store.md`, plus C7 (016 `peek`).
 
 use std::collections::BTreeSet;
 use std::time::{Duration, SystemTime};
@@ -414,6 +414,41 @@ pub async fn challenge_payload_roundtrip<S: SessionAdapter>(store: &S, clock: &F
     );
 }
 
+/// C7 (016): `peek` follows `take`'s rules but leaves a live row in place.
+pub async fn challenge_peek_keeps_row<S: SessionAdapter>(store: &S, clock: &FakeClock) {
+    let now = clock.now();
+    let c = challenge("c7", ChallengeKind::OidcLogin, now);
+    unwrap(ChallengeStore::insert(store, &c).await);
+    assert_eq!(
+        unwrap(store.peek("c7", ChallengeKind::OidcLogin, now).await),
+        Some(c.clone())
+    );
+    assert_eq!(
+        unwrap(store.peek("c7", ChallengeKind::PasskeyLogin, now).await),
+        None,
+        "wrong kind"
+    );
+    assert_eq!(
+        unwrap(store.take("c7", ChallengeKind::OidcLogin, now).await),
+        Some(c.clone()),
+        "peek did not consume"
+    );
+    assert_eq!(
+        unwrap(store.peek("c7", ChallengeKind::OidcLogin, now).await),
+        None
+    );
+    unwrap(ChallengeStore::insert(store, &c).await);
+    assert_eq!(
+        unwrap(
+            store
+                .peek("c7", ChallengeKind::OidcLogin, c.expires_at)
+                .await
+        ),
+        None,
+        "expired"
+    );
+}
+
 /// H1.
 pub async fn health_up<S: SessionAdapter>(store: &S, _clock: &FakeClock) {
     mbr_health::testkit::assert_check_contract(store).await;
@@ -444,7 +479,7 @@ macro_rules! session_store_conformance {
                 epoch_read_in_insert_txn, user_upsert_replace, user_find_missing,
                 challenge_single_use, challenge_kind_mismatch_keeps_row,
                 challenge_expired_is_deleted, challenge_conflict, challenge_sweep,
-                challenge_payload_roundtrip, health_up
+                challenge_payload_roundtrip, challenge_peek_keeps_row, health_up
             }
         }
     };

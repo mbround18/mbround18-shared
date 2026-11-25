@@ -32,6 +32,8 @@ fn parse_kind(s: &str) -> Result<ChallengeKind, StoreError> {
         "oidc_login" => Ok(ChallengeKind::OidcLogin),
         "passkey_register" => Ok(ChallengeKind::PasskeyRegister),
         "passkey_login" => Ok(ChallengeKind::PasskeyLogin),
+        "passkey_approval" => Ok(ChallengeKind::PasskeyApproval),
+        "approval_window" => Ok(ChallengeKind::ApprovalWindow),
         other => Err(corrupt(format!("unknown challenge kind {other:?}"))),
     }
 }
