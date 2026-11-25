@@ -10,6 +10,7 @@
 //! | GitHub | `GET /user` | the staged claims as a GitHub user (`id`, `login`, `name`, `email`, extras) |
 //! | GitHub | `GET /user/emails` | `emails` claim verbatim, else one primary verified `email` |
 //! | GitHub | `GET /user/orgs` | `orgs` claim (array of logins) as `[{login}]` |
+//! | GitHub | `GET /user/teams` | `teams` claim (array of `"<org>/<slug>"`) as `[{slug, organization: {login}}]` |
 //! | Discord | `GET /oauth2/authorize` | as GitHub's |
 //! | Discord | `POST /api/oauth2/token` | `authorization_code` and `refresh_token` grants |
 //! | Discord | `GET /api/v10/users/@me` | the staged claims as a Discord user (`id`, `username`, `global_name`, `email`, `verified`, extras) |
@@ -19,7 +20,7 @@
 //! Codes, refresh tokens and their outcomes are staged on the fake exactly as for
 //! [`crate::wiremock_issuer::start`]; the access token the mock issues carries the staged claims,
 //! so the profile endpoints answer from the bearer alone. Claims a real provider never sends
-//! (`roles`, `orgs`, `guilds`, `guild_roles`) pass straight through, which is how the conformance
+//! (`roles`, `orgs`, `teams`, `guilds`, `guild_roles`) pass straight through, which is how the conformance
 //! suite's role mapping and the gating tests drive these adapters.
 
 use std::sync::Arc;
@@ -68,6 +69,7 @@ pub async fn start_oauth(fake: &FakeProvider, flavor: Flavor) -> MockIssuer {
             mount(&server, "GET", "/user", GitHubUser).await;
             mount(&server, "GET", "/user/emails", GitHubEmails).await;
             mount(&server, "GET", "/user/orgs", GitHubOrgs).await;
+            mount(&server, "GET", "/user/teams", GitHubTeams).await;
         }
         Flavor::Discord => {
             mount(
@@ -164,6 +166,29 @@ impl Respond for GitHubOrgs {
                 .map(|a| a.iter().map(|o| json!({ "login": o })).collect())
                 .unwrap_or_default();
             ResponseTemplate::new(200).set_body_json(orgs)
+        })
+    }
+}
+
+struct GitHubTeams;
+
+impl Respond for GitHubTeams {
+    fn respond(&self, req: &Request) -> ResponseTemplate {
+        with_bearer(req, |claims| {
+            let teams: Vec<Value> = claims
+                .get("teams")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .filter_map(|t| t.split_once('/'))
+                        .map(
+                            |(org, slug)| json!({ "slug": slug, "organization": { "login": org } }),
+                        )
+                        .collect()
+                })
+                .unwrap_or_default();
+            ResponseTemplate::new(200).set_body_json(teams)
         })
     }
 }

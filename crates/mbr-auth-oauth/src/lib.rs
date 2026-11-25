@@ -27,5 +27,8 @@ pub use discord::{
 pub use env::DEFAULT_CALLBACK_PATH;
 pub use error::OAuthError;
 #[cfg(feature = "github")]
-pub use github::{DEFAULT_GITHUB_SCOPES, GITHUB_ISSUER, GitHub, GitHubConfig, GitHubConfigBuilder};
+pub use github::{
+    DEFAULT_GITHUB_SCOPES, GITHUB_GROUPS_CLAIM, GITHUB_ISSUER, GitHub, GitHubConfig,
+    GitHubConfigBuilder,
+};
 pub use http::{HttpError, MAX_BODY_BYTES, OAuthClient, TIMEOUT};
