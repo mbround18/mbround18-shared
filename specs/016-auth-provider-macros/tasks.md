@@ -109,7 +109,7 @@ description: "Task list for 016 declarative auth provider wiring"
 **Independent test**: with mapping on, wiremock org/team/guild responses become groups and scoped roles. With mapping off, there are no extra calls or scopes.
 
 - [X] T043 [P] [US6] Implement GitHub `map_memberships` and `membership_orgs` (scope `read:org`, `/user/orgs` and `/user/teams`, which become `/<org>` and `/<org>/<team>`) in `crates/mbr-auth-oauth/src/github.rs`, with wiremock tests.
-- [ ] T044 [P] [US6] Implement Discord `map_guilds` (scope `guilds.members.read`, `/users/@me/guilds/{id}/member`, which gives group `/<guild_id>` and roles scoped `Resource(guild_id)`) in `crates/mbr-auth-oauth/src/discord.rs`, with wiremock tests.
+- [X] T044 [P] [US6] Implement Discord `map_guilds` (scope `guilds.members.read`, `/users/@me/guilds/{id}/member`, which gives group `/<guild_id>` and roles scoped `Resource(guild_id)`) in `crates/mbr-auth-oauth/src/discord.rs`, with wiremock tests.
 
 ## Phase 11: Polish & cross-cutting
 

@@ -25,6 +25,11 @@ pub const DEFAULT_DISCORD_SCOPES: [&str; 2] = ["identify", "email"];
 /// The claim the member's guild role ids land in when `guild_roles` is on.
 pub const GUILD_ROLES_CLAIM: &str = "guild_roles";
 const DEFAULT_BASE_URL: &str = "https://discord.com";
+/// The claim `map_guilds` writes the `/<guild_id>` groups into.
+pub const DISCORD_GROUPS_CLAIM: &str = "discord_guilds";
+/// The claim `map_guilds` writes `{<guild_id>: {roles: [..]}}` into, read as resource-scoped
+/// roles.
+pub const DISCORD_GUILD_ROLES_CLAIM: &str = "discord_guild_roles";
 
 /// Discord adapter settings. Build with [`DiscordConfig::builder`] or [`DiscordConfig::from_env`].
 #[derive(Clone, Debug)]
@@ -45,6 +50,10 @@ pub struct DiscordConfig {
     /// With `required_guild`, fetch the member's role ids into the [`GUILD_ROLES_CLAIM`] claim;
     /// adds the `guilds.members.read` scope. Point `claims.roles.claim` at it to map them.
     pub guild_roles: bool,
+    /// Map membership of these guilds (snowflake ids) onto group `/<guild_id>` and roles scoped
+    /// to the guild; adds the `guilds` and `guilds.members.read` scopes and makes one member
+    /// call per guild. Empty by default: no extra scope and no extra calls.
+    pub map_guilds: Vec<String>,
     /// Claim-to-identity mapping over the `/users/@me` object. Default [`ClaimsConfig::generic`].
     pub claims: ClaimsConfig,
 }
@@ -64,6 +73,7 @@ impl DiscordConfig {
             scopes: DEFAULT_DISCORD_SCOPES.map(str::to_owned).to_vec(),
             required_guild: None,
             guild_roles: false,
+            map_guilds: Vec::new(),
             claims: ClaimsConfig::generic(),
         }
     }
@@ -79,8 +89,9 @@ impl DiscordConfig {
     /// As [`Self::from_env`] with another variable prefix.
     ///
     /// Variables: `_CLIENT_ID`, `_CLIENT_SECRET` (`_FILE`/`_BASE64` too), `_REDIRECT_URL`,
-    /// `_SCOPES`, `_BASE_URL`, `_REQUIRED_GUILD`, `_GUILD_ROLES` (bool), `_ROLES_CLAIM`,
-    /// `_ROLE_OWNER`, `_ROLE_ADMIN`, `_ROLE_USER`, `_ROLE_REQUIRED`.
+    /// `_SCOPES`, `_BASE_URL`, `_REQUIRED_GUILD`, `_GUILD_ROLES` (bool), `_MAP_GUILDS` (comma
+    /// list of guild ids), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`, `_ROLE_USER`,
+    /// `_ROLE_REQUIRED`.
     ///
     /// # Errors
     /// [`OAuthError::Config`] naming the offending variable.
@@ -102,6 +113,9 @@ impl DiscordConfig {
         b.required_guild = env.string("REQUIRED_GUILD");
         if let Some(v) = env.bool("GUILD_ROLES")? {
             b.guild_roles = v;
+        }
+        if let Some(guilds) = env.list("MAP_GUILDS") {
+            b.map_guilds = guilds;
         }
         env.roles(&mut b.claims);
         b.finish()
@@ -131,6 +145,7 @@ pub struct DiscordConfigBuilder {
     scopes: Vec<String>,
     required_guild: Option<String>,
     guild_roles: bool,
+    map_guilds: Vec<String>,
     claims: ClaimsConfig,
 }
 
@@ -163,6 +178,16 @@ impl DiscordConfigBuilder {
         self
     }
 
+    /// Map membership of these guilds onto groups and roles (see [`DiscordConfig::map_guilds`]).
+    pub fn map_guilds<I, S>(mut self, guilds: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.map_guilds = guilds.into_iter().map(Into::into).collect();
+        self
+    }
+
     /// Claim mapping.
     pub fn claims(mut self, claims: ClaimsConfig) -> Self {
         self.claims = claims;
@@ -173,7 +198,8 @@ impl DiscordConfigBuilder {
     ///
     /// # Errors
     /// [`OAuthError::Config`] when the client id is empty, a URL is not `https` (loopback `http`
-    /// excepted), or `guild_roles` is on without `required_guild`.
+    /// excepted), `guild_roles` is on without `required_guild`, or `map_guilds` is set while the
+    /// claim mapping already reads client roles from another claim.
     pub fn finish(mut self) -> Result<DiscordConfig, OAuthError> {
         if self.client_id.trim().is_empty() {
             return Err(OAuthError::Config("client_id must not be empty".to_owned()));
@@ -195,6 +221,23 @@ impl DiscordConfigBuilder {
                 "guild_roles needs required_guild".to_owned(),
             ));
         }
+        if !self.map_guilds.is_empty() {
+            ensure_scope(&mut self.scopes, "guilds");
+            ensure_scope(&mut self.scopes, "guilds.members.read");
+            let m = &mut self.claims.memberships;
+            match m.client_roles.as_deref() {
+                None => m.client_roles = Some(DISCORD_GUILD_ROLES_CLAIM.to_owned()),
+                Some(DISCORD_GUILD_ROLES_CLAIM) => {}
+                Some(other) => {
+                    return Err(OAuthError::Config(format!(
+                        "map_guilds needs claims.memberships.client_roles unset, not {other:?}"
+                    )));
+                }
+            }
+            if !m.groups.iter().any(|g| g == DISCORD_GROUPS_CLAIM) {
+                m.groups.push(DISCORD_GROUPS_CLAIM.to_owned());
+            }
+        }
         Ok(DiscordConfig {
             client_id: self.client_id,
             client_secret: self.client_secret,
@@ -203,6 +246,7 @@ impl DiscordConfigBuilder {
             scopes: self.scopes,
             required_guild: self.required_guild,
             guild_roles: self.guild_roles,
+            map_guilds: self.map_guilds,
             claims: self.claims,
         })
     }
@@ -356,7 +400,44 @@ impl Discord {
                 );
             }
         }
+        if !self.cfg.map_guilds.is_empty() {
+            self.map_guilds(&mut claims, token).await?;
+        }
         Ok(claims)
+    }
+
+    /// One `/users/@me/guilds/{id}/member` per `map_guilds` entry: a 404 means not a member;
+    /// a member gets group `/<id>` and an entry in [`DISCORD_GUILD_ROLES_CLAIM`].
+    async fn map_guilds(
+        &self,
+        claims: &mut Claims,
+        token: &SecretString,
+    ) -> Result<(), OAuthError> {
+        let mut groups = Vec::new();
+        let mut roles = serde_json::Map::new();
+        for guild in &self.cfg.map_guilds {
+            let value = match self
+                .api(&format!("users/@me/guilds/{guild}/member"), token)
+                .await
+            {
+                Ok(v) => v,
+                Err(OAuthError::Profile(e))
+                    if e.downcast_ref::<HttpError>()
+                        .and_then(HttpError::status)
+                        .is_some_and(|s| s == 404) =>
+                {
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            let member: Member = serde_json::from_value(value)
+                .map_err(|e| OAuthError::profile(HttpError::Json(e)))?;
+            groups.push(Value::String(format!("/{guild}")));
+            roles.insert(guild.clone(), serde_json::json!({ "roles": member.roles }));
+        }
+        claims.insert(DISCORD_GROUPS_CLAIM.to_owned(), Value::Array(groups));
+        claims.insert(DISCORD_GUILD_ROLES_CLAIM.to_owned(), Value::Object(roles));
+        Ok(())
     }
 
     fn verified(

@@ -21,8 +21,8 @@ mod http;
 
 #[cfg(feature = "discord")]
 pub use discord::{
-    DEFAULT_DISCORD_SCOPES, DISCORD_ISSUER, Discord, DiscordConfig, DiscordConfigBuilder,
-    GUILD_ROLES_CLAIM,
+    DEFAULT_DISCORD_SCOPES, DISCORD_GROUPS_CLAIM, DISCORD_GUILD_ROLES_CLAIM, DISCORD_ISSUER,
+    Discord, DiscordConfig, DiscordConfigBuilder, GUILD_ROLES_CLAIM,
 };
 pub use env::DEFAULT_CALLBACK_PATH;
 pub use error::OAuthError;
