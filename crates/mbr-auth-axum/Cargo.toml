@@ -20,6 +20,8 @@ oauth-github = ["dep:mbr-auth-oauth", "mbr-auth-oauth/github"]
 oauth-discord = ["dep:mbr-auth-oauth", "mbr-auth-oauth/discord"]
 ## Passkey registration/authentication routes via `mbr-auth-passkeys`.
 passkeys = ["dep:mbr-auth-passkeys", "dep:uuid"]
+## `AuthStateBuilder::providers(..)` for `#[auth_providers]` declarations (`mbr-auth-providers`).
+providers = ["dep:mbr-auth-providers"]
 ## Re-exports `mbr-auth-store-postgres` as `mbr_auth_axum::store::postgres`.
 postgres = ["dep:mbr-auth-store-postgres"]
 ## Re-exports `mbr-auth-store-sqlite` as `mbr_auth_axum::store::sqlite`.
@@ -50,6 +52,7 @@ uuid = { workspace = true, optional = true }
 
 mbr-auth-oidc = { path = "../mbr-auth-oidc", version = "0.1.0", optional = true }
 mbr-auth-oauth = { path = "../mbr-auth-oauth", version = "0.1.0", optional = true, default-features = false }
+mbr-auth-providers = { path = "../mbr-auth-providers", version = "0.1.0", optional = true, default-features = false }
 mbr-auth-passkeys = { path = "../mbr-auth-passkeys", version = "0.1.0", optional = true }
 mbr-auth-store-postgres = { path = "../mbr-auth-store-postgres", version = "0.1.0", optional = true }
 mbr-auth-store-sqlite = { path = "../mbr-auth-store-sqlite", version = "0.1.0", optional = true }

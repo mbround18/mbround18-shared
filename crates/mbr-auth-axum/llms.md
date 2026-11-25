@@ -14,6 +14,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 | `oidc` | yes | `mbr-auth-oidc` re-export for `OidcProvider` |
 | `oauth-github`, `oauth-discord` | no | `mbr-auth-oauth` providers |
 | `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}` |
+| `providers` | no | `AuthStateBuilder::providers(LoadedProviders)` for `#[auth_providers]` declarations; enables passkeys (defaults) when declared |
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
 | `tower-sessions` | no | `SessionStoreAdapter<S>`: `tower_sessions::SessionStore` over a core store |
 | `webhooks` | no | `WebhookVerifyLayer`, `WebhookVerifyService`, `VerifiedWebhook` |

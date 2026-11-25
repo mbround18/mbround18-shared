@@ -146,6 +146,7 @@ impl AuthState {
             clock: None,
             rng: None,
             api_keys: None,
+            passkeys_declared: false,
             #[cfg(feature = "passkeys")]
             passkeys: None,
             #[cfg(feature = "passkeys")]
@@ -248,6 +249,7 @@ pub struct AuthStateBuilder {
     clock: Option<Arc<dyn Clock>>,
     rng: Option<Arc<dyn RandomSource>>,
     api_keys: Option<SharedApiKeyResolver>,
+    passkeys_declared: bool,
     #[cfg(feature = "passkeys")]
     passkeys: Option<PasskeyConfig>,
     #[cfg(feature = "passkeys")]
@@ -270,6 +272,22 @@ impl AuthStateBuilder {
     /// issuers as `keycloak` and `entra`. The id is checked in [`Self::finish`].
     pub fn provider_as(mut self, id: impl Into<String>, provider: SharedProvider) -> Self {
         self.providers.push((id.into(), provider));
+        self
+    }
+
+    /// Register every provider an `#[auth_providers]` declaration loaded, under its declared
+    /// id. When the declaration includes `passkeys` and `.passkeys(..)` was not called, the
+    /// passkey routes are enabled with [`mbr_auth_passkeys::PasskeyConfig`] defaults for the
+    /// public origin (checked in [`Self::finish`]).
+    #[cfg(feature = "providers")]
+    pub fn providers(mut self, loaded: mbr_auth_providers::LoadedProviders) -> Self {
+        self.passkeys_declared |= loaded.passkeys;
+        self.providers.extend(
+            loaded
+                .providers
+                .into_iter()
+                .filter_map(|p| p.provider.map(|provider| (p.spec.id.to_owned(), provider))),
+        );
         self
     }
 
@@ -409,9 +427,12 @@ impl AuthStateBuilder {
             ));
         };
         #[cfg(feature = "passkeys")]
-        let passkey_login = self.passkeys.is_some();
+        let passkey_config =
+            passkey_config(self.passkeys, self.passkeys_declared, &self.public_origin)?;
+        #[cfg(feature = "passkeys")]
+        let passkey_login = passkey_config.is_some();
         #[cfg(not(feature = "passkeys"))]
-        let passkey_login = false;
+        let passkey_login = passkey_config(self.passkeys_declared)?;
         let providers = ProviderRegistry::new(self.providers)?;
         if providers.is_empty() && !passkey_login {
             return Err(AuthError::Config(
@@ -450,7 +471,7 @@ impl AuthStateBuilder {
             Arc::clone(&clock),
         );
         #[cfg(feature = "passkeys")]
-        let passkeys = match self.passkeys {
+        let passkeys = match passkey_config {
             None => None,
             Some(cfg) => {
                 let Some(store) = self.passkey_store else {
@@ -516,4 +537,35 @@ fn spawn_sweeper(
         }
     });
     Sweeper(Mutex::new(Some(task.abort_handle())))
+}
+
+/// The passkey configuration to use: the explicit one, else defaults for the origin when a
+/// provider declaration includes `passkeys`.
+#[cfg(feature = "passkeys")]
+fn passkey_config(
+    explicit: Option<PasskeyConfig>,
+    declared: bool,
+    origin: &Url,
+) -> Result<Option<PasskeyConfig>, AuthError> {
+    match explicit {
+        Some(cfg) => Ok(Some(cfg)),
+        None if declared => PasskeyConfig::builder(origin.clone())
+            .finish()
+            .map(Some)
+            .map_err(|e| AuthError::Config(format!("passkeys: {e}"))),
+        None => Ok(None),
+    }
+}
+
+/// Without the `passkeys` feature a declaration that includes passkeys cannot be served.
+#[cfg(not(feature = "passkeys"))]
+fn passkey_config(declared: bool) -> Result<bool, AuthError> {
+    if declared {
+        return Err(AuthError::Config(
+            "the provider declaration includes passkeys but the `passkeys` feature of \
+             mbr-auth-axum is off"
+                .to_owned(),
+        ));
+    }
+    Ok(false)
 }
