@@ -25,6 +25,15 @@ A third gap: 006-auth ships passkey sign-in, but it is wired separately from pro
 
 This feature makes provider wiring declarative and gives the verified identity a normalized, provider-agnostic set of roles and groups that route guards can check. Passkeys become a first-class entry in the declaration, and routes can opt in to per-request passkey approval. Keycloak is the primary target (`auth.boop.ninja`, realm `boop-ninja`, per 006-auth). Axum/Tower is the only framework target. The declaration and its generated registry stay framework-agnostic so a different framework adapter could be added later without changing the declaration.
 
+## Clarifications
+
+### Session 2026-11-24
+
+- Q: How should route requirements (roles, groups, passkey approval) be written on Axum handlers? → A: Optional attribute macros on handler functions that expand to extractors; plain extractor types and Tower layers stay public for authors who skip macros.
+- Q: Where should a passkey sign-in get its roles and groups from? → A: A snapshot of the roles and groups from the user's most recent provider sign-in, stored in the user directory, plus any the service assigns itself.
+- Q: Should a per-request passkey approval also be tied to the request body by default? → A: Yes. For non-GET requests the approval covers a digest of the body, buffered up to 1 MiB (configurable); larger bodies are rejected unless the route opts out of body binding.
+- Q: Which way should the provider declaration look? → A: An attribute on a unit struct, e.g. `#[auth_providers(oidc(name = "keycloak", preset = keycloak), github, google, passkeys)] pub struct Auth;`, generating the registry, a settings loader and a router constructor.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Service author declares providers once and gets working login (Priority: P1)
@@ -184,7 +193,7 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 - An approval challenge is started but never finished. It expires with the 006-auth challenge TTL and leaves nothing behind.
 - The authenticator reports a sign count that did not increase (possible cloned key) during an approval. The approval is refused, using the same rule as 006-auth sign-in.
 - A user deletes their only passkey while holding a window-mode approval. The window ends immediately.
-- A request requiring approval has a large body (file upload). The approval binds to a digest of the significant content, not the raw body, and the route declares which parts are significant. By default that is method, matched route and path parameters, plus the body digest for non-GET requests.
+- A request requiring approval has a large body (file upload). By default the approval binds to method, matched route, path parameters and a digest of a body up to 1 MiB. Larger bodies get 413 unless the route opts out of body binding (logged at startup).
 - Bearer-token requests (resource-server mode from 006-auth) carry Keycloak tokens. Roles and groups are extracted from the access token claims with the same mapping, so guards behave the same as for sessions.
 
 ## Requirements *(mandatory)*
@@ -193,7 +202,7 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 
 **Declaration and generated registry**
 
-- **FR-001**: The workspace MUST provide a declarative way to list a service's identity providers once on a configuration type. Supported provider kinds: `github`, `discord`, `google` and named `oidc` (any number, each with a unique name). `keycloak` MUST be available as a named OIDC preset that applies the Keycloak claims mapping by default.
+- **FR-001**: The workspace MUST provide an attribute macro placed on a unit struct that lists a service's identity providers once (e.g. `#[auth_providers(oidc(name = "keycloak", preset = keycloak), github, google, passkeys)] pub struct Auth;`). The struct gains a settings loader (from environment) and a router constructor. Supported provider kinds: `github`, `discord`, `google` and named `oidc` (any number, each with a unique name). `keycloak` MUST be available as a named OIDC preset that applies the Keycloak claims mapping by default.
 - **FR-002**: The declaration MUST generate a provider registry describing every declared provider (identifier, display name, kind) and a loader that builds each provider from configuration. The generated registry MUST NOT reference any HTTP framework types.
 - **FR-003**: Provider settings MUST load from environment variables named `<PROVIDER_ID>_<SETTING>` (e.g. `KEYCLOAK_ISSUER_URL`, `GITHUB_CLIENT_ID`) with `*_FILE` alternatives for secrets, following 002-config conventions. Per-provider overrides MAY be given in the declaration. Secrets MUST be held as redacting secret types end to end.
 - **FR-004**: Configuration loading MUST collect every missing or invalid setting across all providers and report them together in one error, naming variables but never printing secret values.
@@ -219,7 +228,7 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 
 **Guards**
 
-- **FR-018**: Route authors MUST be able to require, on a single route or a route group: a role (optionally scoped), a group, or "any of" / "all of" combinations of these.
+- **FR-018**: Route authors MUST be able to require, through optional attribute macros on handler functions (e.g. `#[require_role(realm = "keel-admin")]`, `#[require_group("/ops")]`) or through the equivalent public extractor types and Tower layers (for route groups and authors who skip macros), on a single route or a route group: a role (optionally scoped), a group, or "any of" / "all of" combinations of these.
 - **FR-019**: A failed requirement MUST answer 401 with the 006-auth `loginUrl` hint when unauthenticated, and 403 with stable error codes `insufficient_role` / `insufficient_group` when authenticated. Responses MUST NOT reveal which roles or groups the caller holds.
 - **FR-020**: An extractor MUST give handlers the authenticated identity, including roles, groups and authenticating provider, without the handler reading raw claims.
 - **FR-021**: At startup the service MUST log every declared route requirement (route pattern, required roles and groups) at info level so operators can audit them against the identity provider.
@@ -240,15 +249,15 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 **Passkeys in the declaration**
 
 - **FR-029**: The declaration MUST accept `passkeys` as an entry, alone or with providers. Declaring it MUST mount the 006-auth passkey routes, load relying-party settings (ID, name, allowed origins) from configuration under the same naming rules as FR-003, and wire the passkey and challenge stores through the same one-call router as FR-007. A service that does not declare `passkeys` MUST NOT compile passkey code.
-- **FR-030**: Passkey sign-in MUST produce the same identity shape as provider sign-in. The identity's roles and groups come from the user directory: what was stored at the user's last provider sign-in, or what the service assigned. The session MUST record `passkey` as the authenticating method.
+- **FR-030**: Passkey sign-in MUST produce the same identity shape as provider sign-in. The identity's roles and groups come from the user directory: a snapshot of the scoped roles and groups recorded at the user's most recent provider sign-in (replaced on every provider sign-in), merged with any roles and groups the service assigned itself. The Postgres and SQLite stores MUST persist this snapshot with an additive migration. The session MUST record `passkey` as the authenticating method.
 - **FR-031**: The provider listing endpoint (FR-009) MUST include passkeys as a sign-in method when declared.
 - **FR-032**: Startup MUST fail when the relying-party ID is not a registrable suffix of every allowed origin, naming the settings.
 
 **Per-route passkey approval** (opt-in)
 
-- **FR-033**: Route authors MUST be able to require passkey approval on a single route or route group, in one of two modes: **per-request** (default: each request needs its own approval) or **window** (an approval in this session within a configured duration, at most 15 minutes, satisfies the requirement). Approval requirements MUST compose with role and group requirements; roles and groups are checked first.
+- **FR-033**: Route authors MUST be able to require passkey approval on a single route or route group (optional `#[require_approval]` / `#[require_approval(window = "5m")]` handler attribute, or the equivalent extractor and Tower layer), in one of two modes: **per-request** (default: each request needs its own approval) or **window** (an approval in this session within a configured duration, at most 15 minutes, satisfies the requirement). Approval requirements MUST compose with role and group requirements; roles and groups are checked first.
 - **FR-034**: An unapproved request MUST be answered 403 `approval_required` with a WebAuthn assertion challenge limited to the caller's own credentials, with user verification required. The handler MUST NOT run.
-- **FR-035**: A per-request approval MUST be bound to the session, the user, and the action: HTTP method, matched route, path parameters and, for requests with a body, a digest of the significant content. Routes MAY narrow or widen what counts as significant. An approval MUST be rejected for any other action, session or user.
+- **FR-035**: A per-request approval MUST be bound to the session, the user, and the action: HTTP method, matched route, path parameters and, for non-GET requests, a digest of the request body. The body is buffered for digesting up to 1 MiB by default (configurable per route); a larger body is rejected with 413 unless the route opts out of body binding, in which case the opt-out is logged at startup. Routes MAY narrow or widen what counts as significant. An approval MUST be rejected for any other action, session or user.
 - **FR-036**: Approvals MUST be single-use, consumed atomically so concurrent replays cannot both succeed, and expire unused after a short TTL (default 2 minutes, configurable up to 10).
 - **FR-037**: Approval ceremonies MUST apply the same assertion checks as 006-auth passkey sign-in (user verification, origin, relying-party ID, sign-count regression).
 - **FR-038**: A signed-in user with no passkey MUST get 403 `passkey_required` with the registration route as a hint. No route requiring approval may run unapproved for any caller, except bearer callers covered by an explicit, startup-logged exemption (FR-039).
@@ -259,7 +268,8 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 
 ### Key Entities
 
-- **Provider declaration**: the service author's list of providers: kind, identifier, display name, preset, per-provider overrides. Checked at compile time.
+- **Provider declaration**: the service author's list of providers, written as an attribute on a unit struct: kind, identifier, display name, preset, per-provider overrides. Checked at compile time.
+- **Membership snapshot**: the scoped roles and groups recorded for a user at their most recent provider sign-in, stored in the user directory and reused by passkey sign-in.
 - **Provider registry**: the generated, framework-agnostic description of declared providers and the loader that builds them from configuration.
 - **Provider settings**: per-provider runtime configuration (client ID, client secret, issuer, scopes, enabled flag, membership mapping options), loaded from env or secret files.
 - **Identity** (extended from 006-auth): subject, issuer, authenticating provider, email, display name, coarse roles, scoped roles, groups, raw claims.
@@ -297,5 +307,5 @@ A route author marks a sensitive route ("delete project", "rotate secret", "appr
 - The existing 006-auth store, cookie, CSRF, session-policy and passkey behaviour is reused unchanged.
 - Passkey approval is user presence plus verification on the user's own authenticator. It is not multi-party approval (one person approving another's action). Multi-party approval would be a later feature.
 - WebAuthn's transaction-confirmation extensions are not reliably supported by browsers, so the action binding is enforced server-side by the approval token, not shown on the authenticator.
-- The user directory from 006-auth can store each user's last known provider roles and groups, so passkey sign-ins (FR-030) can reuse them.
+- The user directory from 006-auth is extended (additively) to store each user's membership snapshot, so passkey sign-ins (FR-030) can reuse it.
 - Actix support is not planned. If it ever is, it will be its own spec adding a framework adapter over the same registry.
