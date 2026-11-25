@@ -50,7 +50,7 @@ description: "Task list for 016 declarative auth provider wiring"
 
 - [X] T022 [P] [US2] Write failing tests in `crates/mbr-auth-core/src/claims.rs` (tests module) with a Keycloak claims fixture in `crates/mbr-auth-testkit`. They cover the realm, client and group mapping, `client_filter`, caps, invalid groups being skipped, and unchanged coarse roles (SC-005).
 - [X] T023 [US2] Implement `MembershipMapping` (`keycloak()`, `generic()`, `none()`) and `ClaimsConfig.memberships` (`#[serde(default)]`), and fill memberships in `map_identity`, in `crates/mbr-auth-core/src/claims.rs`. Fix the struct literals.
-- [ ] T024 [US2] Wire `<P>_MEMBERSHIP_CLIENTS` and the preset memberships in `crates/mbr-auth-oidc/src/config.rs`.
+- [X] T024 [US2] Wire `<P>_MEMBERSHIP_CLIENTS` and the preset memberships in `crates/mbr-auth-oidc/src/config.rs`.
 - [ ] T025 [US2] Add `AuthedUser` (effective memberships = session snapshot merged with `assigned`, then bearer claims via `bearer_memberships`, then API key with empty memberships) in `crates/mbr-auth-axum/src/guard.rs`, plus the `AuthStateBuilder::bearer_memberships` option.
 - [ ] T026 [US2] Add the integration test `crates/mbr-auth-axum/tests/memberships_keycloak.rs`: a wiremock Keycloak login, after which the session and `AuthedUser` carry the expected memberships. A bearer token maps the same way.
 

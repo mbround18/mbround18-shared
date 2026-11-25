@@ -197,3 +197,22 @@ fn builder_requires_openid_scope_and_redirect() {
         .unwrap_err();
     assert!(err.to_string().contains("openid"), "{err}");
 }
+
+#[test]
+fn membership_clients_filter_client_roles() {
+    let cfg = OidcConfig::from_env_prefixed(
+        &env(&[
+            ("KC_ISSUER", "https://idp.test/realms/x"),
+            ("KC_CLIENT_ID", "app"),
+            ("KC_MEMBERSHIP_CLIENTS", "keel, app,"),
+        ]),
+        "KC",
+        &origin(),
+    )
+    .unwrap();
+    assert_eq!(cfg.claims.memberships.client_filter, ["keel", "app"]);
+    assert_eq!(
+        cfg.claims.memberships.client_roles.as_deref(),
+        Some("resource_access")
+    );
+}

@@ -100,7 +100,7 @@ impl OidcConfig {
     /// Variables: `_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (`_FILE`/`_BASE64` too),
     /// `_REDIRECT_URL`, `_SCOPES` (space or comma separated), `_CA_FILE`, `_CLAIMS_PRESET`
     /// (`keycloak` | `generic` | `keycloak-client`), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`,
-    /// `_ROLE_USER`, `_ROLE_REQUIRED` (comma lists), `_SILENT_REAUTH`, `_ORIGIN_LOCKED`,
+    /// `_ROLE_USER`, `_ROLE_REQUIRED`, `_MEMBERSHIP_CLIENTS` (comma lists), `_SILENT_REAUTH`, `_ORIGIN_LOCKED`,
     /// `_LEEWAY_SECS`, and for issuers without discovery `_AUTHORIZATION_URL`, `_TOKEN_URL`,
     /// `_JWKS_URL`, `_END_SESSION_URL`, `_USERINFO_URL`.
     ///
@@ -135,42 +135,7 @@ impl OidcConfig {
                 .collect();
         }
         b.ca_file = env.string("CA_FILE").map(PathBuf::from);
-        b.claims = match env.string("CLAIMS_PRESET").as_deref() {
-            None | Some("keycloak") => ClaimsConfig::keycloak(),
-            Some("generic") => ClaimsConfig::generic(),
-            Some("keycloak-client") => ClaimsConfig::keycloak_client(&b.client_id),
-            Some(other) => {
-                return Err(env.invalid(
-                    "CLAIMS_PRESET",
-                    &format!("unknown preset {other:?} (keycloak | generic | keycloak-client)"),
-                ));
-            }
-        };
-        if let Some(claim) = env.string("ROLES_CLAIM") {
-            b.claims.roles.claim = claim;
-        }
-        let RoleMapping {
-            owner,
-            admin,
-            user,
-            required,
-            ..
-        } = &mut b.claims.roles;
-        for (key, slot) in [
-            ("ROLE_OWNER", owner),
-            ("ROLE_ADMIN", admin),
-            ("ROLE_USER", user),
-            ("ROLE_REQUIRED", required),
-        ] {
-            if let Some(list) = env.string(key) {
-                *slot = list
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_owned)
-                    .collect();
-            }
-        }
+        b.claims = claims_from_env(&env, &b.client_id)?;
         if let Some(v) = env.bool("SILENT_REAUTH")? {
             b.silent_reauth = v;
         }
@@ -409,6 +374,58 @@ impl OidcConfigBuilder {
             leeway: self.leeway,
         })
     }
+}
+
+/// `_CLAIMS_PRESET`, `_ROLES_CLAIM`, `_ROLE_*` and `_MEMBERSHIP_CLIENTS`.
+fn claims_from_env<L: Lookup>(
+    env: &Env<'_, L>,
+    client_id: &str,
+) -> Result<ClaimsConfig, OidcError> {
+    let mut claims = match env.string("CLAIMS_PRESET").as_deref() {
+        None | Some("keycloak") => ClaimsConfig::keycloak(),
+        Some("generic") => ClaimsConfig::generic(),
+        Some("keycloak-client") => ClaimsConfig::keycloak_client(client_id),
+        Some(other) => {
+            return Err(env.invalid(
+                "CLAIMS_PRESET",
+                &format!("unknown preset {other:?} (keycloak | generic | keycloak-client)"),
+            ));
+        }
+    };
+    if let Some(claim) = env.string("ROLES_CLAIM") {
+        claims.roles.claim = claim;
+    }
+    let RoleMapping {
+        owner,
+        admin,
+        user,
+        required,
+        ..
+    } = &mut claims.roles;
+    for (key, slot) in [
+        ("ROLE_OWNER", owner),
+        ("ROLE_ADMIN", admin),
+        ("ROLE_USER", user),
+        ("ROLE_REQUIRED", required),
+    ] {
+        if let Some(list) = env.string(key) {
+            *slot = list
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+        }
+    }
+    if let Some(list) = env.string("MEMBERSHIP_CLIENTS") {
+        claims.memberships.client_filter = list
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    Ok(claims)
 }
 
 /// `localhost`, `127.0.0.0/8` or `::1`.
