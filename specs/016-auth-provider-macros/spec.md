@@ -1,4 +1,4 @@
-# Feature Specification: Declarative Auth Provider Wiring with Roles and Groups
+# Feature Specification: Declarative Auth Provider Wiring with Roles, Groups and Passkey Approval
 
 **Feature Branch**: `016-auth-provider-macros`
 
@@ -6,7 +6,11 @@
 
 **Status**: Draft
 
+**Revised**: 2026-11-24 (revision 2: passkey sign-in in the declaration, and opt-in per-route passkey approval)
+
 **Input**: User description: "Declarative, macro-driven OAuth 2.0 / OIDC provider wiring for Axum/Tower services, with roles and groups integration. A new proc-macro crate (e.g. mbr-auth-macros) lets a service declare its identity providers once on a config struct (e.g. `#[auth_providers(github, discord, google, oidc(name = \"keycloak\"))]`) and generates the provider registry, env/config loading, and login/callback/logout route wiring on top of the existing mbr-auth-core port, mbr-auth-oauth (GitHub, Discord), and mbr-auth-oidc adapters, plugging into mbr-auth-axum with a one-call router/layer hook. Add a Google adapter. Keycloak is the first-class OIDC target: map realm roles, client roles, and groups claims into a normalized, provider-agnostic roles/groups model on the authenticated identity, with configurable claim mapping for other OIDC providers (and GitHub org/team, Discord guild/role where feasible). Provide Axum extractors and Tower layers / extractor guards for requiring roles or groups on routes. Misconfiguration should fail at compile time where possible and at startup with clear errors otherwise. Generated code must stay framework-agnostic in the macro crate; Axum/Tower is the only framework target. Actix is out of scope."
+
+**Revision 2 input**: "Also support through axum password less/ passkey authentication and like per route approval through pass key if we can as an optional macros"
 
 **Depends on**: 006-auth (`mbr-auth-core` identity provider port, `Identity`, `ClaimsConfig`/`RoleMapping`, `mbr-auth-oauth`, `mbr-auth-oidc`, `mbr-auth-axum` routes, extractors and `AuthState`), 002-config (env and `*_FILE` secret loading), 004-telemetry (spans and metrics), 005-server (router composition).
 
@@ -17,7 +21,9 @@
 1. **One provider per service.** `AuthState` holds a single browser login provider and the routes are `/auth/login` and `/auth/callback`. A service that offers "Sign in with Keycloak or GitHub" has to hand-build a second state and route tree.
 2. **Roles are collapsed and groups are absent.** `RoleMapping` reads one claim and folds its values into `Owner | Admin | User`. The original role names, Keycloak client roles alongside realm roles, and group membership are not available to authorization code. Each service re-parses raw claims to get them.
 
-This feature makes provider wiring declarative and gives the verified identity a normalized, provider-agnostic set of roles and groups that route guards can check. Keycloak is the primary target (`auth.boop.ninja`, realm `boop-ninja`, per 006-auth). Axum/Tower is the only framework target. The declaration and its generated registry stay framework-agnostic so a different framework adapter could be added later without changing the declaration.
+A third gap: 006-auth ships passkey sign-in, but it is wired separately from providers, and it only ever authenticates a whole session. A logged-in session that is hijacked, or left open on a shared machine, can perform any action. There is no way to say "this route needs the user to confirm with their passkey right now."
+
+This feature makes provider wiring declarative and gives the verified identity a normalized, provider-agnostic set of roles and groups that route guards can check. Passkeys become a first-class entry in the declaration, and routes can opt in to per-request passkey approval. Keycloak is the primary target (`auth.boop.ninja`, realm `boop-ninja`, per 006-auth). Axum/Tower is the only framework target. The declaration and its generated registry stay framework-agnostic so a different framework adapter could be added later without changing the declaration.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -124,6 +130,47 @@ A service author opts in to mapping GitHub organization and team membership, or 
 
 ---
 
+### User Story 7 - Service offers passwordless passkey sign-in from the same declaration (Priority: P2)
+
+A service author adds `passkeys` to the same declaration that lists the identity providers. Passkey registration, sign-in and management routes, the relying-party settings and the passkey store wiring come with the one router call from Story 1. A service may declare passkeys alone (passwordless only, no external identity provider) or alongside providers. In the second case, a user who first signed in with Keycloak can register a passkey and later use it instead.
+
+**Why this priority**: Passkeys are the owner's preferred primary credential (006-auth), and Story 8 depends on them. The ceremonies already exist in 006-auth, so the work is wiring.
+
+**Independent Test**: An example service that declares only `passkeys` registers a passkey with a virtual authenticator, signs out, signs back in with it, and `/auth/me` reports the passkey as the sign-in method. A second example declares `keycloak` and `passkeys` and shows a Keycloak user registering a passkey and signing in with it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a declaration with only `passkeys`, **When** the service starts with relying-party ID and origin configured, **Then** the 006-auth passkey routes are mounted, the provider listing shows passkeys as an available sign-in method, and no external provider settings are required.
+2. **Given** a declaration with `passkeys` but a relying-party ID that is not a registrable suffix of the configured origin, **When** the service starts, **Then** it fails with an error naming both settings.
+3. **Given** a user who signed in with Keycloak and then registered a passkey, **When** they later sign in with the passkey, **Then** they get the same user identity, with the roles and groups stored for that user at their last provider sign-in, and the session records `passkey` as the authenticating method.
+4. **Given** a passkey-only service, **When** a route requires a role or group, **Then** the requirement is checked against roles and groups the service assigns to users itself (through the user directory), because there is no provider to supply them.
+5. **Given** a service that does not declare `passkeys`, **When** it is built, **Then** none of the passkey code or dependencies are compiled in.
+
+---
+
+### User Story 8 - Route author requires passkey approval for a sensitive action (Priority: P2)
+
+A route author marks a sensitive route ("delete project", "rotate secret", "approve deploy") as needing passkey approval. Being signed in is not enough for these routes: the user must confirm this specific request with a passkey assertion (user verification required). The approval covers the exact action (method, route, and the request's significant content), can be used once, and expires quickly. Optionally a route accepts a recent approval for a short window instead, so a burst of related actions needs one confirmation. Approval works for users who signed in with any method, including Keycloak, as long as they have a registered passkey.
+
+**Why this priority**: The user asked for it explicitly ("if we can"). It is feasible with the existing WebAuthn ceremonies and challenge store, and it materially reduces the damage from a stolen session. It is optional per route.
+
+**Independent Test**: Mount a route requiring approval. Call it with a signed-in session and no approval (expect 403 `approval_required` with a challenge), complete the assertion with a virtual authenticator, retry with the approval (expect 200), replay the same approval (expect 403), and use the approval on a different route or with changed request content (expect 403).
+
+**Acceptance Scenarios**:
+
+1. **Given** a route requiring passkey approval and a signed-in user with a registered passkey, **When** they call it without an approval, **Then** the response is 403 with error code `approval_required` and a WebAuthn challenge restricted to that user's credentials. Nothing about the action is executed.
+2. **Given** that challenge, **When** the user completes a passkey assertion with user verification and resubmits the same request with the resulting approval, **Then** the request runs once, and the approval is consumed.
+3. **Given** a consumed or expired approval, **When** it is presented again, **Then** the response is 403 `approval_invalid` and the action does not run.
+4. **Given** an approval obtained for `DELETE /projects/42`, **When** it is presented on `DELETE /projects/43` or on a different route, or with different significant request content, **Then** it is rejected. Approvals are bound to the action they were issued for.
+5. **Given** an approval obtained in one session, **When** it is presented from another session (even of the same user), **Then** it is rejected.
+6. **Given** a route configured with a 5-minute approval window, **When** the user approved any window-mode route within the last 5 minutes in this session, **Then** the request proceeds without a new ceremony. After the window it requires approval again.
+7. **Given** a signed-in user with no registered passkey, **When** they call a route requiring approval, **Then** the response is 403 `passkey_required` with a hint to the passkey registration route. The route never falls back to running unapproved.
+8. **Given** a bearer-token (machine) request to a route requiring approval, **When** it arrives, **Then** it is rejected with 403 `approval_required`, because machine credentials cannot approve. A route may explicitly exempt bearer callers holding a listed role, and that exemption is logged at startup.
+9. **Given** an approved request, **When** it completes, **Then** an audit record is emitted naming the user, the credential used, the action and the outcome.
+10. **Given** a browser application using the shared TypeScript auth client, **When** a request returns `approval_required`, **Then** the client can run the passkey prompt and retry the request with the approval in one call.
+
+---
+
 ### Edge Cases
 
 - A user signs in with GitHub, then with Keycloak, using the same email. Identities stay separate, keyed by provider and subject. This feature does not link accounts.
@@ -133,6 +180,11 @@ A service author opts in to mapping GitHub organization and team membership, or 
 - A provider identifier collides with an existing auth route segment (`passkeys`, `me`, `logout`). Compilation is rejected.
 - A callback arrives for a provider other than the one that started the flow (state mismatch). It is rejected as CSRF/state failure.
 - A provider is declared but disabled at runtime by configuration. Its routes return 404 and it is omitted from the provider listing. The service still starts if at least one provider is enabled, and startup fails if none are.
+- Two approval-required requests are made in parallel with one approval. Exactly one succeeds. Consumption is atomic.
+- An approval challenge is started but never finished. It expires with the 006-auth challenge TTL and leaves nothing behind.
+- The authenticator reports a sign count that did not increase (possible cloned key) during an approval. The approval is refused, using the same rule as 006-auth sign-in.
+- A user deletes their only passkey while holding a window-mode approval. The window ends immediately.
+- A request requiring approval has a large body (file upload). The approval binds to a digest of the significant content, not the raw body, and the route declares which parts are significant. By default that is method, matched route and path parameters, plus the body digest for non-GET requests.
 - Bearer-token requests (resource-server mode from 006-auth) carry Keycloak tokens. Roles and groups are extracted from the access token claims with the same mapping, so guards behave the same as for sessions.
 
 ## Requirements *(mandatory)*
@@ -181,9 +233,29 @@ A service author opts in to mapping GitHub organization and team membership, or 
 
 **Cross-cutting**
 
-- **FR-026**: Login, callback, membership lookup and guard decisions MUST emit tracing spans and OpenTelemetry metrics (logins by provider and outcome, guard denials by rule). Subjects, emails, roles and groups MUST NOT appear as metric labels.
+- **FR-026**: Login, callback, membership lookup, approval and guard decisions MUST emit tracing spans and OpenTelemetry metrics (logins by provider and outcome, guard denials by rule). Subjects, emails, roles and groups MUST NOT appear as metric labels.
 - **FR-027**: All new behaviour MUST be testable offline with mocked identity providers. Compile-failure behaviour MUST be covered by compile-fail tests.
 - **FR-028**: Actix-web and any framework other than Axum/Tower are out of scope. Nothing in the declaration or the registry may make adding one later require changing a service's declaration.
+
+**Passkeys in the declaration**
+
+- **FR-029**: The declaration MUST accept `passkeys` as an entry, alone or with providers. Declaring it MUST mount the 006-auth passkey routes, load relying-party settings (ID, name, allowed origins) from configuration under the same naming rules as FR-003, and wire the passkey and challenge stores through the same one-call router as FR-007. A service that does not declare `passkeys` MUST NOT compile passkey code.
+- **FR-030**: Passkey sign-in MUST produce the same identity shape as provider sign-in. The identity's roles and groups come from the user directory: what was stored at the user's last provider sign-in, or what the service assigned. The session MUST record `passkey` as the authenticating method.
+- **FR-031**: The provider listing endpoint (FR-009) MUST include passkeys as a sign-in method when declared.
+- **FR-032**: Startup MUST fail when the relying-party ID is not a registrable suffix of every allowed origin, naming the settings.
+
+**Per-route passkey approval** (opt-in)
+
+- **FR-033**: Route authors MUST be able to require passkey approval on a single route or route group, in one of two modes: **per-request** (default: each request needs its own approval) or **window** (an approval in this session within a configured duration, at most 15 minutes, satisfies the requirement). Approval requirements MUST compose with role and group requirements; roles and groups are checked first.
+- **FR-034**: An unapproved request MUST be answered 403 `approval_required` with a WebAuthn assertion challenge limited to the caller's own credentials, with user verification required. The handler MUST NOT run.
+- **FR-035**: A per-request approval MUST be bound to the session, the user, and the action: HTTP method, matched route, path parameters and, for requests with a body, a digest of the significant content. Routes MAY narrow or widen what counts as significant. An approval MUST be rejected for any other action, session or user.
+- **FR-036**: Approvals MUST be single-use, consumed atomically so concurrent replays cannot both succeed, and expire unused after a short TTL (default 2 minutes, configurable up to 10).
+- **FR-037**: Approval ceremonies MUST apply the same assertion checks as 006-auth passkey sign-in (user verification, origin, relying-party ID, sign-count regression).
+- **FR-038**: A signed-in user with no passkey MUST get 403 `passkey_required` with the registration route as a hint. No route requiring approval may run unapproved for any caller, except bearer callers covered by an explicit, startup-logged exemption (FR-039).
+- **FR-039**: Bearer-token requests MUST be rejected from approval-required routes unless the route explicitly exempts bearer callers holding listed roles. Every exemption MUST be logged at startup alongside FR-021's requirement audit.
+- **FR-040**: Every approval decision (granted, consumed, rejected, expired) MUST emit an audit event with the user, credential ID, action and outcome, and MUST NOT include request bodies or secrets.
+- **FR-041**: The shared TypeScript auth client MUST provide a helper that, given a request that came back `approval_required`, runs the passkey prompt and retries the request with the approval attached, surfacing cancellation as a distinct, non-error outcome.
+- **FR-042**: Passkey approval MUST be available without the provider declaration (usable by a service that wires 006-auth by hand). Declaring it in the declaration MUST be optional. Approval requirements MUST stay usable on any route regardless of how the user signed in.
 
 ### Key Entities
 
@@ -194,7 +266,10 @@ A service author opts in to mapping GitHub organization and team membership, or 
 - **Scoped role**: a role name plus its scope (realm/provider-wide, or a named resource such as a Keycloak client, Discord guild or GitHub org).
 - **Group**: a normalized hierarchical path, e.g. `/ops/oncall`.
 - **Claims mapping**: per-provider rules locating roles, client roles and groups in claims, plus caps and the 006-auth coarse `RoleMapping`.
-- **Access requirement**: a rule attached to a route or route group: a role, group or any/all combination, with an inheritance option for groups.
+- **Access requirement**: a rule attached to a route or route group: a role, group or any/all combination, with an inheritance option for groups, and optionally a passkey approval requirement.
+- **Approval requirement**: a per-route rule: mode (per-request or window), window length, what request content is significant, and any bearer exemption.
+- **Approval**: a single-use, short-lived grant created by a verified passkey assertion, bound to a user, session, credential and action digest. Consumed on use.
+- **Authentication method**: how a session was established: a named provider, or `passkey`.
 
 ## Success Criteria *(mandatory)*
 
@@ -206,6 +281,9 @@ A service author opts in to mapping GitHub organization and team membership, or 
 - **SC-004**: A deployment missing any number of required settings fails at startup with one message naming all of them. No secret value appears in any log line or error, which the tests check.
 - **SC-005**: For a recorded set of Keycloak claims from the `boop-ninja` realm, the coarse roles match 006-auth's results exactly, and all realm roles, client roles and groups are present on the identity.
 - **SC-006**: Every guard scenario in Story 3 passes for both browser sessions and bearer tokens, and no 403 response body contains the caller's roles or groups.
+- **SC-008**: A route author makes an existing route require passkey approval with one annotation and no handler change. The browser client gains approval with one helper call.
+- **SC-009**: In tests, 100% of replayed, cross-route, cross-session, altered-content and expired approvals are rejected. Of N concurrent requests sharing one approval, exactly one runs.
+- **SC-010**: A passkey-only example service with no external identity provider configured supports registration, sign-in and approval end to end in Playwright with a virtual authenticator.
 - **SC-007**: At least one sibling repo service using Keycloak login can switch to the declaration with a diff that only removes code (constitution "done" criterion), keeping existing redirect URIs (single-provider paths).
 
 ## Assumptions
@@ -217,4 +295,7 @@ A service author opts in to mapping GitHub organization and team membership, or 
 - Memberships reflect the token or provider state at login or token refresh. Live membership revocation is handled by existing session invalidation (`authz_epoch`, session lifetimes), not by per-request provider calls.
 - The default cap of 256 roles and 256 groups is enough for realistic realms. Operators can raise it.
 - The existing 006-auth store, cookie, CSRF, session-policy and passkey behaviour is reused unchanged.
+- Passkey approval is user presence plus verification on the user's own authenticator. It is not multi-party approval (one person approving another's action). Multi-party approval would be a later feature.
+- WebAuthn's transaction-confirmation extensions are not reliably supported by browsers, so the action binding is enforced server-side by the approval token, not shown on the authenticator.
+- The user directory from 006-auth can store each user's last known provider roles and groups, so passkey sign-ins (FR-030) can reuse them.
 - Actix support is not planned. If it ever is, it will be its own spec adding a framework adapter over the same registry.
