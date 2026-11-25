@@ -27,6 +27,7 @@ pub fn routes<S>(state: AuthState) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
+    crate::audit::log_registered();
     let router = Router::new()
         .route("/login", get(login::login))
         .route("/callback", get(callback::callback))

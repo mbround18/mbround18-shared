@@ -25,7 +25,7 @@ The macro adds the first parameter `_: ::mbr_auth_axum::Guard<__mbr_req_<fn>_<n>
 ```rust
 Router::new()
     .route("/admin", get(h))
-    .route_layer(RequireLayer::new(Requirement::role("admin")).named("/admin"));
+    .route_layer(RequireLayer::new(auth.clone(), Requirement::role("admin")).named("/admin"));
 ```
 
 ## Principal resolution (FR-018/FR-019)
@@ -47,4 +47,4 @@ The body uses the standard `mbr-errors` shape: `{code, message, requestId?}`. On
 
 ## Startup audit (FR-021)
 
-`AuthState::router()` emits one `info!` (target `mbr_auth::audit`) per entry: `handler=<module::fn> requirement=<display> approval=<mode|none>`. Entries added by layers carry `route=<label>`.
+`mbr_auth_axum::routes()` emits one `info!` (target `mbr_auth::audit`) per entry: `handler=<module::fn> requirement=<display> approval=<mode|none>`. `RequireLayer::named(label)` logs its own line, carrying `route=<label>`, when it is called.

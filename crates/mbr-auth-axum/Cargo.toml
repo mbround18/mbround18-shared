@@ -22,6 +22,9 @@ oauth-discord = ["dep:mbr-auth-oauth", "mbr-auth-oauth/discord"]
 passkeys = ["dep:mbr-auth-passkeys", "dep:uuid"]
 ## `AuthStateBuilder::providers(..)` for `#[auth_providers]` declarations (`mbr-auth-providers`).
 providers = ["dep:mbr-auth-providers"]
+## `#[require_role]`, `#[require_group]`, `#[require_any]` and `#[require_all]` route guards,
+## plus their startup audit.
+macros = ["dep:mbr-auth-macros", "dep:inventory"]
 ## Re-exports `mbr-auth-store-postgres` as `mbr_auth_axum::store::postgres`.
 postgres = ["dep:mbr-auth-store-postgres"]
 ## Re-exports `mbr-auth-store-sqlite` as `mbr_auth_axum::store::sqlite`.
@@ -57,6 +60,8 @@ mbr-auth-passkeys = { path = "../mbr-auth-passkeys", version = "0.1.0", optional
 mbr-auth-store-postgres = { path = "../mbr-auth-store-postgres", version = "0.1.0", optional = true }
 mbr-auth-store-sqlite = { path = "../mbr-auth-store-sqlite", version = "0.1.0", optional = true }
 tower-sessions = { workspace = true, optional = true }
+mbr-auth-macros = { path = "../mbr-auth-macros", version = "0.1.0", optional = true }
+inventory = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 
 [dev-dependencies]

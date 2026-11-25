@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod declare;
+mod guard;
 mod parse;
 
 use proc_macro::TokenStream;
@@ -20,4 +21,34 @@ pub fn auth_providers(attr: TokenStream, item: TokenStream) -> TokenStream {
     declare::expand(attr.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+fn guard(kind: guard::Kind, attr: TokenStream, item: TokenStream) -> TokenStream {
+    guard::expand(kind, attr.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Require a role. See `mbr_auth_axum::require_role`.
+#[proc_macro_attribute]
+pub fn require_role(attr: TokenStream, item: TokenStream) -> TokenStream {
+    guard(guard::Kind::Role, attr, item)
+}
+
+/// Require a group. See `mbr_auth_axum::require_group`.
+#[proc_macro_attribute]
+pub fn require_group(attr: TokenStream, item: TokenStream) -> TokenStream {
+    guard(guard::Kind::Group, attr, item)
+}
+
+/// Require any of several requirements. See `mbr_auth_axum::require_any`.
+#[proc_macro_attribute]
+pub fn require_any(attr: TokenStream, item: TokenStream) -> TokenStream {
+    guard(guard::Kind::Any, attr, item)
+}
+
+/// Require all of several requirements. See `mbr_auth_axum::require_all`.
+#[proc_macro_attribute]
+pub fn require_all(attr: TokenStream, item: TokenStream) -> TokenStream {
+    guard(guard::Kind::All, attr, item)
 }

@@ -29,6 +29,7 @@
 
 #![forbid(unsafe_code)]
 
+mod audit;
 mod bearer;
 mod cookie;
 mod error;
@@ -48,10 +49,12 @@ pub use bearer::{
 pub use cookie::{CookieConfig, SameSite, cookie_value};
 pub use error::{AuthRejection, no_store};
 pub use extract::{ManagementUser, OptionalUser, SessionUser};
-pub use guard::AuthedUser;
+pub use guard::{AuthedUser, Guard, RequireLayer, RequireService, RequirementMarker};
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
 #[cfg(feature = "webhooks")]
 pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
+#[cfg(feature = "macros")]
+pub use mbr_auth_macros::{require_all, require_any, require_group, require_role};
 pub use registry::ProviderRegistry;
 pub use routes::routes;
 pub use state::{AuthState, AuthStateBuilder, RoutePaths};
@@ -74,3 +77,22 @@ pub mod store {
 
 /// Header the CSRF token travels in on state-changing requests.
 pub const CSRF_HEADER: &str = "x-csrf-token";
+
+/// Items the `require_*` macros expand to. Not public API.
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::audit::AuditEntry;
+    #[cfg(feature = "macros")]
+    pub use inventory;
+    pub use mbr_auth_core::{GroupPath, Requirement};
+
+    /// A group path the macro already validated.
+    ///
+    /// # Panics
+    /// Never for macro output, which is checked at compile time.
+    #[must_use]
+    #[allow(clippy::expect_used)]
+    pub fn group(path: &str) -> GroupPath {
+        GroupPath::parse(path).expect("group path validated by the require_* macro")
+    }
+}
