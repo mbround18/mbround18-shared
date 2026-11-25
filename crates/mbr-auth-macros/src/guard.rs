@@ -25,7 +25,7 @@ pub(crate) enum Req {
 }
 
 impl Req {
-    fn tokens(&self) -> TokenStream {
+    pub(crate) fn tokens(&self) -> TokenStream {
         let p = quote!(::mbr_auth_axum::__private);
         match self {
             Self::Role { name, client: None } => quote!(#p::Requirement::role(#name)),
@@ -138,7 +138,7 @@ fn finish(input: ParseStream<'_>, req: Req) -> syn::Result<Req> {
 }
 
 /// One item of an `any`/`all` list: `role(..)`, `group(..)`, `any(..)` or `all(..)`.
-struct Item(Req);
+pub(crate) struct Item(pub(crate) Req);
 
 impl Parse for Item {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
@@ -181,7 +181,7 @@ pub(crate) enum Kind {
     All,
 }
 
-fn parse_attr(kind: Kind, attr: TokenStream) -> syn::Result<Req> {
+pub(crate) fn parse_attr(kind: Kind, attr: TokenStream) -> syn::Result<Req> {
     let span = Span::call_site();
     let parser = move |input: ParseStream<'_>| match kind {
         Kind::Role => finish(input, parse_role(input)?),
@@ -252,7 +252,9 @@ pub(crate) fn expand(kind: Kind, attr: TokenStream, item: TokenStream) -> syn::R
         #p::inventory::submit! {
             #p::AuditEntry {
                 handler: ::core::concat!(::core::module_path!(), "::", #handler),
-                requirement: <#marker as ::mbr_auth_axum::RequirementMarker>::requirement,
+                requirement: || ::core::option::Option::Some(
+                    <#marker as ::mbr_auth_axum::RequirementMarker>::requirement(),
+                ),
                 approval: ::core::option::Option::None,
             }
         }

@@ -1,5 +1,5 @@
 //! 016 T039: per-route passkey approval (contracts/http-approval.md).
-#![cfg(feature = "passkeys")]
+#![cfg(all(feature = "passkeys", feature = "macros"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
@@ -15,7 +15,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::header::{CONTENT_TYPE, COOKIE, LOCATION};
 use http::{Request, StatusCode};
 use mbr_auth_axum::approval::{APPROVAL_HEADER, ApprovalLayer, ApprovalSpec};
-use mbr_auth_axum::{ApiKeyId, AuthState, AuthedUser, Principal, routes};
+use mbr_auth_axum::{
+    ApiKeyId, AuthState, AuthedUser, Principal, require_approval, require_role, routes,
+};
 use mbr_auth_core::{ClaimsConfig, Memberships, MemoryAuthStore, Requirement, ScopedRole};
 use mbr_auth_passkeys::PasskeyConfig;
 use mbr_auth_passkeys::proto::{CreationChallengeResponse, RequestChallengeResponse};
@@ -35,6 +37,20 @@ struct Fx {
 }
 
 async fn echo(body: Bytes) -> Bytes {
+    body
+}
+
+// The macro form, with the guard outside the approval (its `Guard` parameter is lifted)...
+#[require_role("deployer")]
+#[require_approval]
+async fn deploy(body: Bytes) -> Bytes {
+    body
+}
+
+// ...and inside it (the attribute is absorbed). Either way the role check runs first.
+#[require_approval(window = "60s")]
+#[require_role("deployer")]
+async fn windowed(body: Bytes) -> Bytes {
     body
 }
 
@@ -86,17 +102,8 @@ fn fixture() -> Fx {
         )
         .layer(middleware::from_fn(api_key));
     let app = Router::new()
-        .route(
-            "/deploy/{id}",
-            post(echo).route_layer(layer(ApprovalSpec::per_request(), "/deploy/{id}")),
-        )
-        .route(
-            "/window",
-            post(echo).route_layer(layer(
-                ApprovalSpec::window(Duration::from_secs(60)),
-                "/window",
-            )),
-        )
+        .route("/deploy/{id}", post(deploy))
+        .route("/window", post(windowed))
         .route(
             "/small",
             post(echo).route_layer(layer(

@@ -101,7 +101,7 @@ description: "Task list for 016 declarative auth provider wiring"
   - 10 concurrent replays give exactly 1 success;
   - the guard runs before approval.
 - [X] T040 [US8] Implement the action digest, `ApprovalSpec` validation (TTL ≤ 10 min, window ≤ 15 min), `approval::check` and `ApprovalLayer` in `crates/mbr-auth-axum/src/approval/{mod,digest,layer}.rs`. Add audit events.
-- [ ] T041 [US8] Implement the `#[require_approval]` expansion (absorbing sibling guards, the Handler wrapper, a compile error for generic handlers and `self`) in `crates/mbr-auth-macros/src/approval.rs`, add trybuild cases, and switch part of `approval_flow.rs` to the macro.
+- [X] T041 [US8] Implement the `#[require_approval]` expansion (absorbing sibling guards, the Handler wrapper, a compile error for generic handlers and `self`) in `crates/mbr-auth-macros/src/approval.rs`, add trybuild cases, and switch part of `approval_flow.rs` to the macro.
 - [ ] T042 [P] [US8] Add `withApproval` to `packages/auth-client/src/approval.ts`, export it from the index, and add Vitest coverage in `packages/auth-client/src/approval.test.ts`.
 
 ## Phase 10: User Story 6 - GitHub and Discord memberships (P3)

@@ -9,8 +9,8 @@ use mbr_auth_core::Requirement;
 pub struct AuditEntry {
     /// `module::path::handler`.
     pub handler: &'static str,
-    /// The handler's requirement.
-    pub requirement: fn() -> &'static Requirement,
+    /// The handler's requirement; `None` means any signed-in caller.
+    pub requirement: fn() -> Option<&'static Requirement>,
     /// The approval mode, for `#[require_approval]`.
     pub approval: Option<&'static str>,
 }
@@ -22,10 +22,12 @@ inventory::collect!(AuditEntry);
 #[cfg(feature = "macros")]
 pub(crate) fn log_registered() {
     for entry in inventory::iter::<AuditEntry> {
+        let requirement =
+            (entry.requirement)().map_or_else(|| "authenticated".to_owned(), ToString::to_string);
         tracing::info!(
             target: "mbr_auth::audit",
             handler = entry.handler,
-            requirement = %(entry.requirement)(),
+            requirement = %requirement,
             approval = entry.approval.unwrap_or("none"),
             "route requirement"
         );

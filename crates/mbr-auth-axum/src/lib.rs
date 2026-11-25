@@ -55,6 +55,20 @@ pub use guard::{AuthedUser, Guard, RequireLayer, RequireService, RequirementMark
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
 #[cfg(feature = "webhooks")]
 pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
+/// Require passkey approval on a handler (`passkeys` + `macros` features).
+///
+/// ```ignore
+/// #[require_group("/ops")]
+/// #[require_approval(window = "10m")]
+/// async fn deploy(Json(req): Json<Value>) -> String { .. }
+/// // Router::new().route("/deploy", post(deploy))
+/// ```
+///
+/// Options: `window = "10m"` (max 15m), `ttl = "5m"` (max 10m), `body_limit = "4MiB"`,
+/// `unbound_body`, `exempt_bearer(role("automation"))`. Sibling `#[require_*]` guards run
+/// before any challenge is issued. See `approval::ApprovalSpec` for the semantics.
+#[cfg(all(feature = "macros", feature = "passkeys"))]
+pub use mbr_auth_macros::require_approval;
 #[cfg(feature = "macros")]
 pub use mbr_auth_macros::{require_all, require_any, require_group, require_role};
 pub use registry::ProviderRegistry;
@@ -83,10 +97,14 @@ pub const CSRF_HEADER: &str = "x-csrf-token";
 /// Items the `require_*` macros expand to. Not public API.
 #[doc(hidden)]
 pub mod __private {
+    #[cfg(feature = "passkeys")]
+    pub use crate::approval;
     pub use crate::audit::AuditEntry;
+    pub use crate::state::AuthState;
+    pub use axum;
     #[cfg(feature = "macros")]
     pub use inventory;
-    pub use mbr_auth_core::{GroupPath, Requirement};
+    pub use mbr_auth_core::{GroupPath, Requirement, ScopedRole};
 
     /// A group path the macro already validated.
     ///

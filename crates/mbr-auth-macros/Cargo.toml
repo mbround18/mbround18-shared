@@ -23,7 +23,7 @@ trybuild = { workspace = true }
 # trybuild fixtures: the runtime crates the expansions name. Default features only, so the
 # feature-gate errors for `github` and `passkeys` are exercised.
 mbr-auth-providers = { path = "../mbr-auth-providers" }
-mbr-auth-axum = { path = "../mbr-auth-axum", default-features = false, features = ["macros"] }
+mbr-auth-axum = { path = "../mbr-auth-axum", default-features = false, features = ["macros", "passkeys"] }
 
 [lints]
 workspace = true

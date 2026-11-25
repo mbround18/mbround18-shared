@@ -1,0 +1,23 @@
+error: #[require_approval] applies to `async fn` handlers
+ --> tests/ui/approval_misuse.rs:4:1
+  |
+4 | fn not_async() {}
+  | ^^
+
+error: #[require_approval] does not apply to generic handlers
+ --> tests/ui/approval_misuse.rs:7:17
+  |
+7 | async fn generic<T: Send>(_t: T) {}
+  |                 ^^^^^^^^^
+
+error: #[require_approval] does not apply to generic handlers
+  --> tests/ui/approval_misuse.rs:10:23
+   |
+10 | async fn impl_arg(_t: impl Send) {}
+   |                       ^^^^^^^^^
+
+error: #[require_approval] does not apply to methods
+  --> tests/ui/approval_misuse.rs:15:21
+   |
+15 |     async fn method(&self) {}
+   |                     ^^^^^

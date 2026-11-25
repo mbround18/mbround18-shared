@@ -1,0 +1,35 @@
+error: window must be between 1s and 15m
+ --> tests/ui/approval_bad_options.rs:3:29
+  |
+3 | #[require_approval(window = "1h")]
+  |                             ^^^^
+
+error: ttl must be between 1s and 10m
+ --> tests/ui/approval_bad_options.rs:6:26
+  |
+6 | #[require_approval(ttl = "0s")]
+  |                          ^^^^
+
+error: expected a duration like "90s" or "10m" (units: s, m, h)
+ --> tests/ui/approval_bad_options.rs:9:26
+  |
+9 | #[require_approval(ttl = "5 fortnights")]
+  |                          ^^^^^^^^^^^^^^
+
+error: expected a size like "512KiB" or "4MiB" (units: B, KiB, MiB)
+  --> tests/ui/approval_bad_options.rs:12:33
+   |
+12 | #[require_approval(body_limit = "4GB")]
+   |                                 ^^^^^
+
+error: exempt_bearer takes roles: `exempt_bearer(role("automation"))`
+  --> tests/ui/approval_bad_options.rs:15:20
+   |
+15 | #[require_approval(exempt_bearer(group("/ops")))]
+   |                    ^^^^^^^^^^^^^
+
+error: unknown option: expected `window`, `ttl`, `body_limit`, `unbound_body` or `exempt_bearer(..)`
+  --> tests/ui/approval_bad_options.rs:18:20
+   |
+18 | #[require_approval(forever)]
+   |                    ^^^^^^^

@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+mod approval;
 mod declare;
 mod guard;
 mod parse;
@@ -51,4 +52,12 @@ pub fn require_any(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn require_all(attr: TokenStream, item: TokenStream) -> TokenStream {
     guard(guard::Kind::All, attr, item)
+}
+
+/// Require passkey approval. See `mbr_auth_axum::require_approval`.
+#[proc_macro_attribute]
+pub fn require_approval(attr: TokenStream, item: TokenStream) -> TokenStream {
+    approval::expand(attr.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }
