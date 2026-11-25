@@ -55,6 +55,8 @@ export default defineConfig({
       env: {
         OIDC_CLIENT_ID: "test-client",
         OIDC_CLAIMS_PRESET: "generic",
+        // 016 approval.spec: `#[require_approval]` needs passkeys on.
+        PASSKEYS_ENABLED: "true",
         PUBLIC_ORIGIN: `http://localhost:${String(port)}`,
         UPLOADS_DIR: uploadsDir,
       },

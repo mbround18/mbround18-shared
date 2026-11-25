@@ -1,5 +1,5 @@
 ## Purpose
-The reference app for the TypeScript packages. It is not a library. Copy its wiring. It shows `@mbround18/contracts` (`MeDocument`, `CONTRACT_SDL_HASH`), `@mbround18/api-client` (`createApiClient`, lite `request`), `@mbround18/auth-client` (`AuthGate`, `useMe`, `signOut`), `@mbround18/wasm-loader` (`createLazyWasm`, `viteWasmAlias`), `@mbround18/vite-config` and `@mbround18/playwright-config`. It runs against `example-service`, which serves `dist/` with `--static-dir`.
+The reference app for the TypeScript packages. It is not a library. Copy its wiring. It shows `@mbround18/contracts` (`MeDocument`, `CONTRACT_SDL_HASH`), `@mbround18/api-client` (`createApiClient`, lite `request`), `@mbround18/auth-client` (`AuthGate`, `useMe`, `signOut`, `withApproval`; `/passkeys`: `registerPasskey`, `fetchSession`), `@mbround18/wasm-loader` (`createLazyWasm`, `viteWasmAlias`), `@mbround18/vite-config` and `@mbround18/playwright-config`. It runs against `example-service`, which serves `dist/` with `--static-dir`.
 
 ## When not to use
 - Do not depend on it. It is `private` and is never published.
@@ -11,7 +11,8 @@ The reference app for the TypeScript packages. It is not a library. Copy its wir
 - `src/client.ts`: one `createUnauthenticatedStore()`. The urql client is `createApiClient({ events: accessEventsFor(store), request: { contractHash: CONTRACT_SDL_HASH } })` with the default exchanges, where `errorExchange` sends GraphQL `UNAUTHENTICATED` to the store. A `liteFetch` gives the lite client the same transport.
 - Home: `useMe()` (the contract `MeDocument`). A "Storm" button sends ten concurrent lite `request(MeDocument)` calls, and `AuthGate` navigates to sign-in once (SC-006). "Sign out" calls `signOut()` and then shows a "Sign in again" link.
 - GraphQL `me` is `null` when login is off. With login on and no session it is `null` with an `UNAUTHENTICATED` error, and the gate redirects to `/auth/login?return_to=…`.
-- E2E feature areas: `smoke`, `auth`, `api`, `wasm` (`tests/e2e/<area>`).
+- E2E feature areas: `smoke`, `auth`, `api`, `wasm`, `offline`, `capture` (`tests/e2e/<area>`).
+- `src/pages/Approve.tsx` (`/approve`): adds a passkey, then calls `POST /api/deploy` through `withApproval`, so the passkey prompt appears only when the server answers `approval_required`. `tests/e2e/auth/approval.spec.ts` drives it with a CDP virtual authenticator (Chromium). The e2e service runs with `PASSKEYS_ENABLED=true`.
 
 ## Environment
 - `API_ORIGIN`: the dev-server proxy target. Default `http://localhost:8080`.

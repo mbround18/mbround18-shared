@@ -12,6 +12,7 @@ const Home = lazy(() => import("./pages/Home"));
 const Wasm = lazy(() => import("./pages/Wasm"));
 const Offline = lazy(() => import("./pages/Offline"));
 const Capture = lazy(() => import("./pages/Capture"));
+const Approve = lazy(() => import("./pages/Approve"));
 
 // Offline app shell (build only: `offlineShell()` emits `/sw.js`). Online-only if it fails.
 registerOfflineShell().catch((err: unknown) => {
@@ -28,7 +29,7 @@ createRoot(root).render(
         <BrowserRouter>
           <nav>
             <Link to="/">Home</Link> · <Link to="/wasm">WASM</Link> · <Link to="/offline">Offline</Link> ·{" "}
-            <Link to="/capture">Capture</Link>
+            <Link to="/capture">Capture</Link> · <Link to="/approve">Approve</Link>
           </nav>
           <main>
             <Suspense fallback={<p>Loading…</p>}>
@@ -37,6 +38,7 @@ createRoot(root).render(
                 <Route path="/wasm" element={<Wasm />} />
                 <Route path="/offline" element={<Offline />} />
                 <Route path="/capture" element={<Capture />} />
+                <Route path="/approve" element={<Approve />} />
               </Routes>
             </Suspense>
           </main>

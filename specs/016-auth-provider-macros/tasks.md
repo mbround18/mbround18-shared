@@ -120,7 +120,7 @@ description: "Task list for 016 declarative auth provider wiring"
   - CHANGELOG entries;
   - README.md and llms.md updates for mbr-auth-core, -axum, -oidc, -oauth, -passkeys, -providers and -macros;
   - the lib.rs doctest wiring example.
-- [ ] T047 Wire the declaration, a guarded route and an approval route into `apps/example-service`. Add the Playwright approval spec in `apps/example-web` (SC-010); run it if the environment allows, otherwise report it as deferred.
+- [X] T047 Wire the declaration, a guarded route and an approval route into `apps/example-service`. Add the Playwright approval spec in `apps/example-web` (SC-010); run it if the environment allows, otherwise report it as deferred.
 - [ ] T048 Batch-end gate: `cargo fmt --all --check`, `cargo clippy --workspace --all-features --all-targets -- -D warnings`, `cargo test --workspace --all-features`, and `pnpm --filter @mbround18/auth-client test`.
 
 ## Dependencies

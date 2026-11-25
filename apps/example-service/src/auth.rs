@@ -1,6 +1,6 @@
 //! Login for the example service.
 //!
-//! `mbr-auth-oidc` is the browser provider and/or `mbr-auth-passkeys` handles passkeys;
+//! [`Providers`] declares the OIDC browser provider and/or `mbr-auth-passkeys` handles passkeys;
 //! `mbr-auth-axum` adds cookies, CSRF and the `/auth/*` routes over the store [`AuthStore`]
 //! picks from `DATABASE_URL`: Postgres, SQLite, or memory when unset.
 //!
@@ -9,23 +9,27 @@
 //!
 //! Machine clients are separate: `BEARER_ISSUER` + `BEARER_JWKS_URL` put `/api/admin` behind
 //! `mbr-auth-jwt`'s [`BearerLayer`] with the `admin` scope required (see [`bearer_from_env`]).
+//!
+//! Spec 016 routes: `GET /api/ops` needs the `admin` role (`#[require_role]`) and
+//! `POST /api/deploy` needs a passkey approval for that exact request (`#[require_approval]`).
 
 use std::sync::Arc;
 
 use axum::http::request::Parts;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use mbr_auth_axum::store::{PgAuthStore, SqliteAuthStore};
 use mbr_auth_axum::{
-    AuthState, AuthStateBuilder, BearerClaims, BearerLayer, CsrfLayer, SessionUser, routes,
+    AuthState, AuthStateBuilder, AuthedUser, BearerClaims, BearerLayer, CsrfLayer, SessionUser,
+    require_approval, require_role, routes,
 };
 use mbr_auth_core::{AuthError, IdentityProvider, MemoryAuthStore, Session};
 use mbr_auth_jwt::{
     AccessTokenConfig, AccessTokenVerifier, JwksCache, JwksConfig, JwksFetch, JwksHealth,
     ReqwestFetch,
 };
-use mbr_auth_oidc::{OidcConfig, OidcProvider};
 use mbr_auth_passkeys::PasskeyConfig;
+use mbr_auth_providers::{ProviderLoadError, auth_providers};
 use mbr_config::types::DatabaseConfig;
 use mbr_config::{Lookup, StartError};
 use mbr_health::{HealthCheck, Status};
@@ -174,23 +178,41 @@ pub async fn from_env(
         .then(|| PasskeyConfig::from_env(lookup, &origin))
         .transpose()
         .map_err(StartError::other)?;
-    let provider = if oidc {
-        let cfg = OidcConfig::from_env(lookup, &origin).map_err(StartError::other)?;
-        let issuer = cfg.issuer.to_string();
+    let providers = if oidc {
         Some(
-            OidcProvider::discover(cfg, Arc::new(SystemClock))
+            Providers::from_lookup(lookup, &origin)
                 .await
-                .map_err(|e| StartError::dependency(format!("OIDC issuer {issuer}"), e))?,
+                .map_err(|e| match &e {
+                    ProviderLoadError::Discovery { id, .. } => {
+                        StartError::dependency(format!("auth provider {id}"), e)
+                    }
+                    _ => StartError::other(e),
+                })?,
         )
     } else {
         None
     };
     let store = AuthStore::connect(database).await?;
     tracing::info!(store = store.kind(), "auth store ready");
-    state_with(store.clone(), provider, passkeys, origin)
+    let mut builder = store.clone().into_builder(AuthState::builder(origin));
+    if let Some(providers) = providers {
+        builder = builder.providers(providers);
+    }
+    if let Some(passkeys) = passkeys {
+        builder = builder.passkeys(passkeys);
+    }
+    builder
+        .finish()
         .map(|state| Some((state, store)))
         .map_err(StartError::other)
 }
+
+/// The identity providers this service accepts (spec 016).
+///
+/// The id `oidc` keeps the `OIDC_*` variable names. The generic claims preset matches the e2e
+/// fake `IdP`; `OIDC_CLAIMS_PRESET=keycloak` switches to Keycloak roles and groups.
+#[auth_providers(oidc(preset = generic))]
+pub struct Providers;
 
 /// The auth state for `provider` and/or `passkeys`, backed by the in-memory store.
 ///
@@ -251,11 +273,26 @@ impl KeyExtractor for SignInKey {
 pub fn with_auth(api: Router, auth: &AuthState) -> Router {
     let protected = Router::new()
         .route("/api/me", get(me))
+        .route("/api/ops", get(ops))
+        .route("/api/deploy", post(deploy))
         .with_state(auth.clone());
     api.merge(protected)
         .nest("/auth", routes(auth.clone()))
         .layer(CsrfLayer::new(auth.clone()))
         .layer(RateLimitLayer::new(SIGN_IN_RATE).with_key(SignInKey))
+}
+
+/// `GET /api/ops`: holders of the `admin` role (or a Keycloak realm role of that name) only.
+#[require_role("admin")]
+async fn ops(user: AuthedUser) -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "user": user.id() }))
+}
+
+/// `POST /api/deploy`: runs only with a fresh passkey approval bound to this exact request.
+#[require_approval]
+async fn deploy(Json(request): Json<serde_json::Value>) -> Json<serde_json::Value> {
+    tracing::info!("deploy approved");
+    Json(serde_json::json!({ "deployed": request }))
 }
 
 async fn me(SessionUser(session): SessionUser) -> Json<example_contracts::Me> {

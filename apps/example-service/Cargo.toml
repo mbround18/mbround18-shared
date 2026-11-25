@@ -17,10 +17,10 @@ mbr-flags = { path = "../../crates/mbr-flags", features = ["axum", "watch"] }
 mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags"] }
 axum = { workspace = true }
 clap = { workspace = true }
-mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite"] }
+mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite", "providers", "macros"] }
+mbr-auth-providers = { path = "../../crates/mbr-auth-providers" }
 mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
 mbr-auth-jwt = { path = "../../crates/mbr-auth-jwt" }
-mbr-auth-oidc = { path = "../../crates/mbr-auth-oidc" }
 mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
 mbr-blob-core = { path = "../../crates/mbr-blob-core" }
 mbr-blob-fs = { path = "../../crates/mbr-blob-fs" }
@@ -65,6 +65,7 @@ mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", default-features = 
 mbr-store-postgres = { path = "../../crates/mbr-store-postgres", default-features = false }
 
 [dev-dependencies]
+base64 = { workspace = true }
 mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags", "contract"] }
 mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys", "wiremock"] }
 mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }

@@ -2250,6 +2250,7 @@ version = "0.1.0"
 dependencies = [
  "async-graphql",
  "axum",
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "clap",
@@ -2260,8 +2261,8 @@ dependencies = [
  "mbr-auth-axum",
  "mbr-auth-core",
  "mbr-auth-jwt",
- "mbr-auth-oidc",
  "mbr-auth-passkeys",
+ "mbr-auth-providers",
  "mbr-auth-testkit",
  "mbr-blob-core",
  "mbr-blob-fs",

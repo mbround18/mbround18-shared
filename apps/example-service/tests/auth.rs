@@ -537,3 +537,107 @@ async fn graphql_me_matches_api_me_when_signed_in() {
     assert_eq!(body["data"]["me"]["userId"], format!("{ISSUER}#grace"));
     assert_eq!(body["data"]["me"]["email"], "grace@example.com");
 }
+
+// ---- 016: declared guard and passkey approval on the example routes ----
+
+fn kc_fixture() -> (FakeProvider, axum::Router) {
+    let fake = FakeProvider::new(Url::parse(ISSUER).unwrap(), Arc::new(SystemClock))
+        .with_claims_config(mbr_auth_core::ClaimsConfig::keycloak());
+    let state = auth::state(Some(fake.clone()), Some(passkeys()), origin()).expect("auth state");
+    (fake, app_with_auth(Readiness::flags(&[]), &state))
+}
+
+async fn kc_login(
+    fake: &FakeProvider,
+    app: &axum::Router,
+    sub: &str,
+    roles: &[&str],
+    code: &str,
+) -> SessionJar {
+    let mut jar = SessionJar::new();
+    let started = jar.get(app, "/auth/login").await;
+    let state = location(&started)
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .unwrap()
+        .1
+        .into_owned();
+    fake.stage_code(
+        code,
+        ClaimsBuilder::new(sub).keycloak(roles, &[], &[]).build(),
+    );
+    let back = jar
+        .get(app, &format!("/auth/callback?code={code}&state={state}"))
+        .await;
+    assert_eq!(back.status(), StatusCode::SEE_OTHER, "{:?}", back.body());
+    jar
+}
+
+#[tokio::test]
+async fn ops_needs_the_admin_role() {
+    let (fake, app) = kc_fixture();
+    let anon = SessionJar::new().get(&app, "/api/ops").await;
+    assert_eq!(anon.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body(&anon)["code"], "unauthenticated");
+
+    let mut bob = kc_login(&fake, &app, "bob", &["viewer"], "b1").await;
+    let denied = bob.get(&app, "/api/ops").await;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    assert_eq!(body(&denied)["code"], "insufficient_role");
+    assert!(
+        !String::from_utf8_lossy(denied.body()).contains("admin"),
+        "denials never name the role"
+    );
+
+    let mut alice = kc_login(&fake, &app, "alice", &["admin"], "a1").await;
+    let ok = alice.get(&app, "/api/ops").await;
+    assert_eq!(ok.status(), StatusCode::OK, "{:?}", ok.body());
+}
+
+fn deploy_request(jar: &SessionJar, approval: Option<&str>) -> Request<Body> {
+    let mut b = Request::builder()
+        .method("POST")
+        .uri("/api/deploy")
+        .header(http::header::CONTENT_TYPE, "application/json")
+        .header("x-csrf-token", jar.csrf().unwrap());
+    if let Some(h) = approval {
+        b = b.header("x-auth-approval", h);
+    }
+    b.body(Body::from(r#"{"release":"v2"}"#)).unwrap()
+}
+
+#[tokio::test]
+async fn deploy_runs_only_with_a_passkey_approval_for_that_request() {
+    use base64::Engine as _;
+    let (fake, app) = kc_fixture();
+    let mut jar = kc_login(&fake, &app, "alice", &[], "d1").await;
+
+    let none = jar.send(&app, deploy_request(&jar, None)).await;
+    assert_eq!(none.status(), StatusCode::FORBIDDEN);
+    assert_eq!(body(&none)["code"], "passkey_required");
+
+    let mut authn = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(16));
+    register(&app, &mut jar, &mut authn).await;
+
+    let challenged = jar.send(&app, deploy_request(&jar, None)).await;
+    assert_eq!(challenged.status(), StatusCode::FORBIDDEN);
+    let approval = &body(&challenged)["approval"];
+    assert_eq!(body(&challenged)["code"], "approval_required");
+    let options: RequestChallengeResponse =
+        serde_json::from_value(json!({"publicKey": approval["publicKey"]})).unwrap();
+    let credential = authn.authenticate(&origin(), &options);
+    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        serde_json::to_vec(
+            &json!({"challengeId": approval["challengeId"], "credential": credential}),
+        )
+        .unwrap(),
+    );
+
+    let ok = jar.send(&app, deploy_request(&jar, Some(&header))).await;
+    assert_eq!(ok.status(), StatusCode::OK, "{:?}", ok.body());
+    assert_eq!(body(&ok)["deployed"]["release"], "v2");
+
+    let replay = jar.send(&app, deploy_request(&jar, Some(&header))).await;
+    assert_eq!(replay.status(), StatusCode::FORBIDDEN);
+    assert_eq!(body(&replay)["code"], "approval_invalid");
+}

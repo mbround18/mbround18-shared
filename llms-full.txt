@@ -3517,7 +3517,7 @@ The core needs no DOM: pass a recording `Transport` (`{ send: (b) => sent.push(b
 ## @mbround18/example-web (0.1.0)
 
 ### Purpose
-The reference app for the TypeScript packages. It is not a library. Copy its wiring. It shows `@mbround18/contracts` (`MeDocument`, `CONTRACT_SDL_HASH`), `@mbround18/api-client` (`createApiClient`, lite `request`), `@mbround18/auth-client` (`AuthGate`, `useMe`, `signOut`), `@mbround18/wasm-loader` (`createLazyWasm`, `viteWasmAlias`), `@mbround18/vite-config` and `@mbround18/playwright-config`. It runs against `example-service`, which serves `dist/` with `--static-dir`.
+The reference app for the TypeScript packages. It is not a library. Copy its wiring. It shows `@mbround18/contracts` (`MeDocument`, `CONTRACT_SDL_HASH`), `@mbround18/api-client` (`createApiClient`, lite `request`), `@mbround18/auth-client` (`AuthGate`, `useMe`, `signOut`, `withApproval`; `/passkeys`: `registerPasskey`, `fetchSession`), `@mbround18/wasm-loader` (`createLazyWasm`, `viteWasmAlias`), `@mbround18/vite-config` and `@mbround18/playwright-config`. It runs against `example-service`, which serves `dist/` with `--static-dir`.
 
 ### When not to use
 - Do not depend on it. It is `private` and is never published.
@@ -3529,7 +3529,8 @@ The reference app for the TypeScript packages. It is not a library. Copy its wir
 - `src/client.ts`: one `createUnauthenticatedStore()`. The urql client is `createApiClient({ events: accessEventsFor(store), request: { contractHash: CONTRACT_SDL_HASH } })` with the default exchanges, where `errorExchange` sends GraphQL `UNAUTHENTICATED` to the store. A `liteFetch` gives the lite client the same transport.
 - Home: `useMe()` (the contract `MeDocument`). A "Storm" button sends ten concurrent lite `request(MeDocument)` calls, and `AuthGate` navigates to sign-in once (SC-006). "Sign out" calls `signOut()` and then shows a "Sign in again" link.
 - GraphQL `me` is `null` when login is off. With login on and no session it is `null` with an `UNAUTHENTICATED` error, and the gate redirects to `/auth/login?return_to=…`.
-- E2E feature areas: `smoke`, `auth`, `api`, `wasm` (`tests/e2e/<area>`).
+- E2E feature areas: `smoke`, `auth`, `api`, `wasm`, `offline`, `capture` (`tests/e2e/<area>`).
+- `src/pages/Approve.tsx` (`/approve`): adds a passkey, then calls `POST /api/deploy` through `withApproval`, so the passkey prompt appears only when the server answers `approval_required`. `tests/e2e/auth/approval.spec.ts` drives it with a CDP virtual authenticator (Chromium). The e2e service runs with `PASSKEYS_ENABLED=true`.
 
 ### Environment
 - `API_ORIGIN`: the dev-server proxy target. Default `http://localhost:8080`.
@@ -3635,7 +3636,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 ```
 
 ### Test adapter
-None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
+None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment; spec 016: `GET /api/ops` behind `#[require_role("admin")]` answers 401/403 `insufficient_role`/200, and `POST /api/deploy` behind `#[require_approval]` walks `passkey_required` → `approval_required` → approved 200 → replayed `approval_invalid`); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
 
 
 ## mbr (0.1.0)
