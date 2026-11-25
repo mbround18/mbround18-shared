@@ -1,0 +1,11 @@
+error: group path must have at least one segment, e.g. "/ops"
+ --> tests/ui/guard_invalid_group.rs:3:17
+  |
+3 | #[require_group("///")]
+  |                 ^^^^^
+
+error: group path has a blank segment
+ --> tests/ui/guard_invalid_group.rs:6:17
+  |
+6 | #[require_group("/ops/ /x")]
+  |                 ^^^^^^^^^^

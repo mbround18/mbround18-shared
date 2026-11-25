@@ -1,0 +1,5 @@
+error: `preset` is only valid for oidc
+ --> tests/ui/decl_preset_on_github.rs:3:25
+  |
+3 | #[auth_providers(github(preset = keycloak))]
+  |                         ^^^^^^

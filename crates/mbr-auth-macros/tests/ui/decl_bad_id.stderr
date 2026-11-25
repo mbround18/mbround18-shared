@@ -1,0 +1,5 @@
+error: provider id must match [a-z][a-z0-9-]{0,31}
+ --> tests/ui/decl_bad_id.rs:3:30
+  |
+3 | #[auth_providers(oidc(name = "Key Cloak"))]
+  |                              ^^^^^^^^^^^

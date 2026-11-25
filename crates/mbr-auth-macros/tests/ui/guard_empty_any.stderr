@@ -1,0 +1,13 @@
+error: `any`/`all` needs at least one requirement
+ --> tests/ui/guard_empty_any.rs:3:1
+  |
+3 | #[require_any()]
+  | ^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `require_any` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `any`/`all` needs at least one requirement
+ --> tests/ui/guard_empty_any.rs:6:30
+  |
+6 | #[require_all(role("admin"), any())]
+  |                              ^^^

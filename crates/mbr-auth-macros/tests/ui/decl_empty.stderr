@@ -1,0 +1,7 @@
+error: declare at least one provider
+ --> tests/ui/decl_empty.rs:3:1
+  |
+3 | #[auth_providers()]
+  | ^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `auth_providers` (in Nightly builds, run with -Z macro-backtrace for more info)

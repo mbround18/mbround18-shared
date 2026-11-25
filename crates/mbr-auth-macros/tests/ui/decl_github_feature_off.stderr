@@ -1,0 +1,7 @@
+error: provider `github` needs the `github` feature of mbr-auth-providers
+ --> tests/ui/decl_github_feature_off.rs:3:1
+  |
+3 | #[auth_providers(github)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `::mbr_auth_providers::__require_feature_github` which comes from the expansion of the attribute macro `auth_providers` (in Nightly builds, run with -Z macro-backtrace for more info)

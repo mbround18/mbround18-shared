@@ -1,0 +1,5 @@
+error: duplicate provider id `oidc`; give one a `name = "..."`
+ --> tests/ui/decl_duplicate_id.rs:3:24
+  |
+3 | #[auth_providers(oidc, oidc)]
+  |                        ^^^^

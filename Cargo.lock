@@ -3945,6 +3945,8 @@ dependencies = [
 name = "mbr-auth-macros"
 version = "0.1.0"
 dependencies = [
+ "mbr-auth-axum",
+ "mbr-auth-providers",
  "proc-macro2",
  "quote",
  "syn 2.0.119",

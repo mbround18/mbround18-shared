@@ -1,0 +1,19 @@
+error: expected `,`
+ --> tests/ui/guard_bad_syntax.rs:3:1
+  |
+3 | #[require_role(client = "keel")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `require_role` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: expected `exact`
+ --> tests/ui/guard_bad_syntax.rs:6:25
+  |
+6 | #[require_group("/ops", loose)]
+  |                         ^^^^^
+
+error: route guards apply to `async fn` handlers
+  --> tests/ui/guard_bad_syntax.rs:10:1
+   |
+10 | fn not_async() {}
+   | ^^

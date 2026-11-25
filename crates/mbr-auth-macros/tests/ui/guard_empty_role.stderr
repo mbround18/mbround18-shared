@@ -1,0 +1,5 @@
+error: role name must not be empty
+ --> tests/ui/guard_empty_role.rs:3:16
+  |
+3 | #[require_role("")]
+  |                ^^

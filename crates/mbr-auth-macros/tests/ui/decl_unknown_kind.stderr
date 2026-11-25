@@ -1,0 +1,5 @@
+error: unknown provider kind `okta`; expected one of: oidc, github, discord, google, passkeys
+ --> tests/ui/decl_unknown_kind.rs:3:18
+  |
+3 | #[auth_providers(okta)]
+  |                  ^^^^

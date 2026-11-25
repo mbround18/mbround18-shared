@@ -1,0 +1,14 @@
+error: #[auth_providers] goes on a unit struct: `pub struct Auth;`
+ --> tests/ui/decl_not_unit.rs:4:17
+  |
+4 |   pub struct Auth {
+  |  _________________^
+5 | |     field: u8,
+6 | | }
+  | |_^
+
+error: #[auth_providers] goes on a unit struct: `pub struct Auth;`
+ --> tests/ui/decl_not_unit.rs:9:1
+  |
+9 | pub enum Other {}
+  | ^^^^^^^^^^^^^^^^^
