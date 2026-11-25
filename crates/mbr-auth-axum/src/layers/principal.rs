@@ -23,6 +23,10 @@ pub struct ApiKeyId(pub String);
 /// The caller of a request.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "built once per request; boxing `Session` would break every match on it"
+)]
 pub enum Principal {
     /// A browser session.
     Session(Identity),
