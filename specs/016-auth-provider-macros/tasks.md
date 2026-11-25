@@ -61,7 +61,7 @@ description: "Task list for 016 declarative auth provider wiring"
 - [X] T027 [P] [US3] Write a failing test, `crates/mbr-auth-axum/tests/guards.rs`. It covers role, group (inherit and exact), any, all and stacked attributes, `RequireLayer`, response bodies that leak no names, a handler that does not run on denial, and 403 for API keys.
 - [X] T028 [US3] Implement `RequirementMarker`, `Guard<R>` (`FromRequestParts`), `RequireLayer` (`named`) and the denial responses in `crates/mbr-auth-axum/src/guard.rs`.
 - [X] T029 [US3] Implement the `#[require_role]`, `#[require_group]`, `#[require_any]` and `#[require_all]` expansions in `crates/mbr-auth-macros/src/guard.rs`. Re-export them from `mbr_auth_axum` (feature `macros`).
-- [ ] T030 [US3] Implement the startup audit in `crates/mbr-auth-axum/src/audit.rs`: `inventory` `AuditEntry` plus layer registrations, logged once from `router()`. Add a test that captures the tracing output.
+- [X] T030 [US3] Implement the startup audit in `crates/mbr-auth-axum/src/audit.rs`: `inventory` `AuditEntry` plus layer registrations, logged once from `router()`. Add a test that captures the tracing output.
 
 ## Phase 6: User Story 4 - Misconfiguration fails early (P2)
 

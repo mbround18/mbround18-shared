@@ -3893,6 +3893,7 @@ dependencies = [
  "tower",
  "tower-sessions",
  "tracing",
+ "tracing-subscriber",
  "url",
  "uuid",
 ]
