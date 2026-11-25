@@ -46,3 +46,22 @@ pub(crate) fn log_layer(route: &str, requirement: &Requirement) {
         "route requirement"
     );
 }
+
+/// Log a [`crate::approval::ApprovalLayer`] labelled `route`.
+#[cfg(feature = "passkeys")]
+pub(crate) fn log_approval(
+    route: &str,
+    requirement: Option<&Requirement>,
+    spec: &crate::approval::ApprovalSpec,
+) {
+    let requirement = requirement.map_or_else(|| "authenticated".to_owned(), ToString::to_string);
+    tracing::info!(
+        target: "mbr_auth::audit",
+        route,
+        requirement,
+        approval = spec.mode.as_str(),
+        ttl_secs = spec.ttl.as_secs(),
+        unbound_body = spec.unbound_body,
+        "route requirement"
+    );
+}

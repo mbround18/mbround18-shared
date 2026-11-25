@@ -29,6 +29,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "passkeys")]
+pub mod approval;
 mod audit;
 mod bearer;
 mod cookie;

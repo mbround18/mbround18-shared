@@ -85,7 +85,7 @@ Adds `PasskeyApproval` (`passkey_approval`) and `ApprovalWindow` (`approval_wind
 | `window_secs` | `u32` | Present when mode is `window`. |
 | `webauthn` | opaque | The serialized `PasskeyAuthentication` state from `mbr-auth-passkeys`. |
 
-State transitions: `issued`, then either `consumed` (an atomic take, at most once) or `expired` (TTL reached). On window-mode consume, an `ApprovalWindow` record with id `win.<session hash>` is created, with `expires_at = now + window`. It is read with `peek` and expires naturally.
+State transitions: `issued`, then either `consumed` (an atomic take, at most once) or `expired` (TTL reached). On window-mode consume, an `ApprovalWindow` record with id `win.<hex sha256 of the session token hash>.<first 16 hex of sha256(matched route)>` is created (any stale row with that id is taken first), with `user_id` set and `expires_at = now + window`. One window covers one route in one session. It is read with `peek` and expires naturally.
 
 ### PendingLogin (changed)
 

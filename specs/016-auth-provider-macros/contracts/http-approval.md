@@ -47,7 +47,7 @@ For GET, HEAD and `unbound_body`, the body hash is the empty string.
 ```json
 {
   "code": "approval_required",
-  "message": "This action needs passkey approval.",
+  "error": "This action needs passkey approval.",
   "approval": {
     "challengeId": "…",
     "mode": "request",

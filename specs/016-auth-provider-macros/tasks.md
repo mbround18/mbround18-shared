@@ -90,7 +90,7 @@ description: "Task list for 016 declarative auth provider wiring"
 
 - [X] T037 [US8] Spike: hand-write the `Handler` impl that the approval macro will generate, for a `(State, Json<T>)` handler, in `crates/mbr-auth-axum/tests/approval_handler_spike.rs`, to confirm it compiles against axum 0.8. If it does not, fall back to the `ApprovalLayer`-only design (R13) and record that in research.md.
 - [X] T038 [US8] Refactor the shared assertion verification out of `login_finish`, and add `approval_start(user, binding, ttl)` and `approval_finish(challenge_id, credential, expected_user)`, in `crates/mbr-auth-passkeys/src/ceremonies.rs`. Unit tests use `SoftAuthenticator`.
-- [ ] T039 [P] [US8] Write a failing test in `crates/mbr-auth-axum/tests/approval_flow.rs`. It covers:
+- [X] T039 [P] [US8] Write a failing test in `crates/mbr-auth-axum/tests/approval_flow.rs`. It covers:
   - 403 `approval_required`, then 200 on retry;
   - replay gives `approval_invalid`;
   - a changed body is rejected;
@@ -100,7 +100,7 @@ description: "Task list for 016 declarative auth provider wiring"
   - window mode, including expiry via `FakeClock`;
   - 10 concurrent replays give exactly 1 success;
   - the guard runs before approval.
-- [ ] T040 [US8] Implement the action digest, `ApprovalSpec` validation (TTL ≤ 10 min, window ≤ 15 min), `approval::check` and `ApprovalLayer` in `crates/mbr-auth-axum/src/approval/{mod,digest,layer}.rs`. Add audit events.
+- [X] T040 [US8] Implement the action digest, `ApprovalSpec` validation (TTL ≤ 10 min, window ≤ 15 min), `approval::check` and `ApprovalLayer` in `crates/mbr-auth-axum/src/approval/{mod,digest,layer}.rs`. Add audit events.
 - [ ] T041 [US8] Implement the `#[require_approval]` expansion (absorbing sibling guards, the Handler wrapper, a compile error for generic handlers and `self`) in `crates/mbr-auth-macros/src/approval.rs`, add trybuild cases, and switch part of `approval_flow.rs` to the macro.
 - [ ] T042 [P] [US8] Add `withApproval` to `packages/auth-client/src/approval.ts`, export it from the index, and add Vitest coverage in `packages/auth-client/src/approval.test.ts`.
 

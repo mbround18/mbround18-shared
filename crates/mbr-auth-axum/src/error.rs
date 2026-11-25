@@ -27,7 +27,7 @@ pub struct AuthRejection(Box<Inner>);
 #[derive(Debug)]
 struct Inner {
     api: ApiError,
-    login_url: Option<String>,
+    extra: Vec<(&'static str, serde_json::Value)>,
     cookies: Vec<HeaderValue>,
 }
 
@@ -37,7 +37,7 @@ impl AuthRejection {
     pub fn from_api(api: ApiError) -> Self {
         Self(Box::new(Inner {
             api,
-            login_url: None,
+            extra: Vec::new(),
             cookies: Vec::new(),
         }))
     }
@@ -54,8 +54,14 @@ impl AuthRejection {
 
     /// Add the `loginUrl` hint (only meaningful on 401).
     #[must_use]
-    pub fn with_login_url(mut self, url: impl Into<String>) -> Self {
-        self.0.login_url = Some(url.into());
+    pub fn with_login_url(self, url: impl Into<String>) -> Self {
+        self.with_field("loginUrl", serde_json::Value::String(url.into()))
+    }
+
+    /// Add a top-level field to the JSON body, e.g. `approval` or `registerUrl`.
+    #[must_use]
+    pub fn with_field(mut self, key: &'static str, value: serde_json::Value) -> Self {
+        self.0.extra.push((key, value));
         self
     }
 
@@ -96,19 +102,22 @@ impl IntoResponse for AuthRejection {
     fn into_response(self) -> Response {
         let Inner {
             api,
-            login_url,
+            extra,
             cookies,
         } = *self.0;
         let rendered = api.render();
-        let body = match login_url {
-            Some(url) => match serde_json::from_str::<serde_json::Value>(&rendered.body) {
+        let body = if extra.is_empty() {
+            rendered.body
+        } else {
+            match serde_json::from_str::<serde_json::Value>(&rendered.body) {
                 Ok(serde_json::Value::Object(mut map)) => {
-                    map.insert("loginUrl".to_owned(), serde_json::Value::String(url));
+                    for (key, value) in extra {
+                        map.insert(key.to_owned(), value);
+                    }
                     serde_json::Value::Object(map).to_string()
                 }
                 _ => rendered.body,
-            },
-            None => rendered.body,
+            }
         };
         let mut response = (
             rendered.status,
