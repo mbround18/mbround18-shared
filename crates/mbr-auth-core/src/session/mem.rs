@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use crate::challenge::{Challenge, ChallengeKind, ChallengeStore};
 use crate::error::StoreError;
 use crate::identity::{Identity, UserId};
+use crate::memberships::Memberships;
 use crate::passkeys::{CredentialId, PasskeyCredential};
 use crate::session::{Session, SessionStore, UserDirectory};
 use crate::token::TokenHash;
@@ -23,6 +24,7 @@ pub(crate) struct State {
     sessions: HashMap<TokenHash, Session>,
     epochs: HashMap<UserId, u64>,
     users: HashMap<UserId, Identity>,
+    assigned: HashMap<UserId, Memberships>,
     challenges: HashMap<String, Challenge>,
     pub(crate) credentials: BTreeMap<CredentialId, PasskeyCredential>,
     pub(crate) recovery: HashMap<TokenHash, RecoveryRow>,
@@ -149,9 +151,22 @@ impl UserDirectory for MemoryAuthStore {
     async fn remove(&self, user: &UserId) -> Result<bool, StoreError> {
         let mut s = self.lock();
         let existed = s.users.remove(user).is_some();
+        s.assigned.remove(user);
         s.credentials.retain(|_, c| &c.user_id != user);
         s.recovery.retain(|_, r| &r.user_id != user);
         Ok(existed)
+    }
+
+    async fn assigned(&self, user: &UserId) -> Result<Memberships, StoreError> {
+        Ok(self.lock().assigned.get(user).cloned().unwrap_or_default())
+    }
+
+    async fn assign(&self, user: &UserId, memberships: &Memberships) -> Result<(), StoreError> {
+        let mut s = self.lock();
+        if s.users.contains_key(user) {
+            s.assigned.insert(user.clone(), memberships.clone());
+        }
+        Ok(())
     }
 }
 

@@ -17,6 +17,9 @@ pub enum StoreError {
     /// A stored value could not be (de)serialised.
     #[error("serialization failed")]
     Serialization(#[source] Box<dyn Error + Send + Sync>),
+    /// The store does not implement this optional operation.
+    #[error("operation not supported by this store")]
+    Unsupported,
 }
 
 impl StoreError {

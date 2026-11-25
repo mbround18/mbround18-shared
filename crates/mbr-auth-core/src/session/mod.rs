@@ -26,6 +26,7 @@ pub use store::{DynSessionStore, SessionStore, SharedSessionStore};
 
 use crate::error::StoreError;
 use crate::identity::{Identity, UserId};
+use crate::memberships::Memberships;
 use crate::token::TokenHash;
 
 /// What a session may do.
@@ -132,6 +133,25 @@ pub trait UserDirectory: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Identity>, StoreError>> + Send;
     /// Remove a user and (cascade) their passkeys and recovery codes. Returns whether it existed.
     fn remove(&self, user: &UserId) -> impl Future<Output = Result<bool, StoreError>> + Send;
+    /// Memberships assigned to `user` in this service, merged into every session's snapshot
+    /// (016 FR-040). Empty for an unknown user; the provided implementation is always empty.
+    fn assigned(
+        &self,
+        user: &UserId,
+    ) -> impl Future<Output = Result<Memberships, StoreError>> + Send {
+        let _ = user;
+        async { Ok(Memberships::default()) }
+    }
+    /// Replace the assigned set for an existing user; a no-op for an unknown one. `upsert` keeps
+    /// it; `remove` drops it. The provided implementation returns [`StoreError::Unsupported`].
+    fn assign(
+        &self,
+        user: &UserId,
+        memberships: &Memberships,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send {
+        let _ = (user, memberships);
+        async { Err(StoreError::Unsupported) }
+    }
 }
 
 type BoxFut<'a, T> = Pin<Box<dyn Future<Output = Result<T, StoreError>> + Send + 'a>>;
@@ -144,6 +164,10 @@ pub trait DynUserDirectory: Send + Sync {
     fn find<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, Option<Identity>>;
     /// See [`UserDirectory::remove`].
     fn remove<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, bool>;
+    /// See [`UserDirectory::assigned`].
+    fn assigned<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, Memberships>;
+    /// See [`UserDirectory::assign`].
+    fn assign<'a>(&'a self, user: &'a UserId, memberships: &'a Memberships) -> BoxFut<'a, ()>;
 }
 
 impl<T: UserDirectory> DynUserDirectory for T {
@@ -155,6 +179,12 @@ impl<T: UserDirectory> DynUserDirectory for T {
     }
     fn remove<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, bool> {
         Box::pin(UserDirectory::remove(self, user))
+    }
+    fn assigned<'a>(&'a self, user: &'a UserId) -> BoxFut<'a, Memberships> {
+        Box::pin(UserDirectory::assigned(self, user))
+    }
+    fn assign<'a>(&'a self, user: &'a UserId, memberships: &'a Memberships) -> BoxFut<'a, ()> {
+        Box::pin(UserDirectory::assign(self, user, memberships))
     }
 }
 
@@ -196,5 +226,11 @@ impl UserDirectory for SharedUserDirectory {
     }
     async fn remove(&self, user: &UserId) -> Result<bool, StoreError> {
         self.0.remove(user).await
+    }
+    async fn assigned(&self, user: &UserId) -> Result<Memberships, StoreError> {
+        self.0.assigned(user).await
+    }
+    async fn assign(&self, user: &UserId, memberships: &Memberships) -> Result<(), StoreError> {
+        self.0.assign(user, memberships).await
     }
 }

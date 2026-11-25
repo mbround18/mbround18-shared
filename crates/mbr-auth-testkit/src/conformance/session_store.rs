@@ -1,5 +1,6 @@
 //! `session_store_conformance!`: rows S1–S12, U1–U2, C1–C6, H1 of
-//! `specs/006-auth/contracts/session-store.md`, plus C7 (016 `peek`).
+//! `specs/006-auth/contracts/session-store.md`, plus C7 (016 `peek`) and U3 (016
+//! assigned memberships).
 
 use std::collections::BTreeSet;
 use std::time::{Duration, SystemTime};
@@ -320,6 +321,40 @@ pub async fn user_find_missing<S: SessionAdapter>(store: &S, _clock: &FakeClock)
     );
 }
 
+/// U3 (016): `assign` replaces the assigned set, `upsert` keeps it, `remove` drops it, and an
+/// unknown user has none.
+pub async fn user_assigned_memberships<S: SessionAdapter>(store: &S, _clock: &FakeClock) {
+    use mbr_auth_core::{GroupPath, Memberships, ScopedRole};
+    let id = identity("alice");
+    let user = id.user_id();
+    let ghost = identity("ghost").user_id();
+    let mut m = Memberships::default();
+    m.roles.insert(ScopedRole::resource("keel", "deploy"));
+    m.groups
+        .insert(GroupPath::parse("/ops/oncall").expect("valid path"));
+
+    unwrap(store.upsert(&id).await);
+    assert!(unwrap(store.assigned(&user).await).is_empty());
+    unwrap(store.assign(&user, &m).await);
+    assert_eq!(unwrap(store.assigned(&user).await), m);
+    unwrap(store.upsert(&id).await);
+    assert_eq!(unwrap(store.assigned(&user).await), m, "upsert keeps it");
+    unwrap(store.assign(&user, &Memberships::default()).await);
+    assert!(unwrap(store.assigned(&user).await).is_empty(), "replaced");
+    unwrap(store.assign(&user, &m).await);
+    assert!(unwrap(UserDirectory::remove(store, &user).await));
+    unwrap(store.upsert(&id).await);
+    assert!(
+        unwrap(store.assigned(&user).await).is_empty(),
+        "remove dropped it"
+    );
+    unwrap(store.assign(&ghost, &m).await);
+    assert!(
+        unwrap(store.assigned(&ghost).await).is_empty(),
+        "unknown user"
+    );
+}
+
 /// C1.
 pub async fn challenge_single_use<S: SessionAdapter>(store: &S, clock: &FakeClock) {
     let now = clock.now();
@@ -476,7 +511,7 @@ macro_rules! session_store_conformance {
                 roundtrip, insert_conflict, find_missing, touch_updates_only_idle_fields,
                 remove_returns_session, sessions_for_user_ordered, remove_for_user,
                 sweep_deletes_expired_only, epoch_bump, no_plaintext_token, concurrent_inserts,
-                epoch_read_in_insert_txn, user_upsert_replace, user_find_missing,
+                epoch_read_in_insert_txn, user_upsert_replace, user_find_missing, user_assigned_memberships,
                 challenge_single_use, challenge_kind_mismatch_keeps_row,
                 challenge_expired_is_deleted, challenge_conflict, challenge_sweep,
                 challenge_payload_roundtrip, challenge_peek_keeps_row, health_up
