@@ -42,7 +42,7 @@ description: "Task list for 016 declarative auth provider wiring"
 - [X] T018 [US1] TDD the loader `load::<D>(lookup, origin)` in `crates/mbr-auth-providers/src/load.rs`. Prefix derivation, `<P>_ENABLED`, the default redirect rule (contracts/provider-env.md), the `_ISSUER_URL` alias overlay, and delegation to `from_env_prefixed` and discovery.
 - [X] T019 [US1] Add `AuthStateBuilder::providers(LoadedProviders)` in `crates/mbr-auth-axum/src/state.rs`, which enables passkeys when the declaration has them, behind a `providers` feature that pulls in mbr-auth-providers.
 - [X] T020 [US1] Implement `#[auth_providers]` parsing and expansion in `crates/mbr-auth-macros/src/{parse,declare}.rs`: the generated `Declaration` impl plus `specs`, `from_env` and `from_lookup`. Re-export it from `mbr_auth_providers` and add the `__require_feature_*` shims.
-- [ ] T021 [US1] Add an end-to-end test in `crates/mbr-auth-providers/tests/declare_e2e.rs`: `#[auth_providers(oidc(name = "keycloak"), github)]`, a map lookup, a wiremock issuer, then the axum router login redirect for each id.
+- [X] T021 [US1] Add an end-to-end test in `crates/mbr-auth-providers/tests/declare_e2e.rs`: `#[auth_providers(oidc(name = "keycloak"), github)]`, a map lookup, a wiremock issuer, then the axum router login redirect for each id.
 
 ## Phase 4: User Story 2 - Keycloak roles and groups on the identity (P1)
 

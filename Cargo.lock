@@ -4004,6 +4004,10 @@ dependencies = [
 name = "mbr-auth-providers"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "bytes",
+ "http",
+ "mbr-auth-axum",
  "mbr-auth-core",
  "mbr-auth-macros",
  "mbr-auth-oauth",
