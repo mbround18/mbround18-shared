@@ -34,6 +34,10 @@ pub struct PendingLogin {
     pub return_to: String,
     /// When the login started.
     pub created_at: SystemTime,
+    /// The registry id of the provider that issued this login. The callback rejects a state
+    /// issued for another provider. `None` on logins started before 016.
+    #[serde(default)]
+    pub provider: Option<String>,
 }
 
 impl PendingLogin {
@@ -46,7 +50,15 @@ impl PendingLogin {
             pkce_verifier: pkce::Verifier::new(rng),
             return_to: safe_return_path(return_to),
             created_at: clock.now(),
+            provider: None,
         }
+    }
+
+    /// Bind this login to the provider registered as `id`.
+    #[must_use]
+    pub fn for_provider(mut self, id: impl Into<String>) -> Self {
+        self.provider = Some(id.into());
+        self
     }
 
     /// Whether `ttl` has elapsed since `created_at`.
@@ -176,5 +188,18 @@ mod tests {
         assert!(!a.is_expired(clock.now() + Duration::from_secs(599), PENDING_LOGIN_TTL));
         assert!(a.is_expired(clock.now() + PENDING_LOGIN_TTL, PENDING_LOGIN_TTL));
         assert!(format!("{a:?}").contains("REDACTED"));
+    }
+
+    #[test]
+    fn pending_login_provider_binding_round_trips_and_defaults() {
+        let rng = FakeRandom::from_seed(3);
+        let clock = FakeClock::epoch();
+        let p = PendingLogin::new(&rng, &clock, "/").for_provider("keycloak");
+        let mut json = serde_json::to_value(&p).unwrap();
+        let back: PendingLogin = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(back.provider.as_deref(), Some("keycloak"));
+        json.as_object_mut().unwrap().remove("provider");
+        let legacy: PendingLogin = serde_json::from_value(json).unwrap();
+        assert_eq!(legacy.provider, None);
     }
 }
