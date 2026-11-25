@@ -99,6 +99,37 @@ impl PgAuthStore {
         }
     }
 
+    async fn peek_challenge(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        let row = sqlx::query_as::<_, Row>(concat!(
+            "SELECT ",
+            columns!(),
+            " FROM auth_challenges WHERE id = $1 AND kind = $2"
+        ))
+        .bind(id)
+        .bind(kind.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map)?;
+        match row {
+            Some(r) if from_db(r.expires_at) <= now => {
+                sqlx::query("DELETE FROM auth_challenges WHERE id = $1 AND expires_at <= $2")
+                    .bind(id)
+                    .bind(to_db(now))
+                    .execute(&self.pool)
+                    .await
+                    .map_err(map)?;
+                Ok(None)
+            }
+            Some(r) => Challenge::try_from(r).map(Some),
+            None => Ok(None),
+        }
+    }
+
     async fn sweep_challenges(&self, now: SystemTime) -> Result<u64, StoreError> {
         let done = sqlx::query("DELETE FROM auth_challenges WHERE expires_at <= $1")
             .bind(to_db(now))
@@ -130,6 +161,17 @@ impl ChallengeStore for PgAuthStore {
     async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
         self.sweep_challenges(now)
             .instrument(op_span!("challenge_sweep"))
+            .await
+    }
+
+    async fn peek(
+        &self,
+        id: &str,
+        kind: ChallengeKind,
+        now: SystemTime,
+    ) -> Result<Option<Challenge>, StoreError> {
+        self.peek_challenge(id, kind, now)
+            .instrument(op_span!("challenge_peek"))
             .await
     }
 }
