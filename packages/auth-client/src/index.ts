@@ -10,3 +10,5 @@ export { clearSignedInBefore, markSignedInBefore, signedInBefore } from "./signe
 export { MeDocument, useMe } from "./use-me";
 export type { Me, UseMeResult } from "./use-me";
 export { signOut } from "./sign-out";
+export { APPROVAL_HEADER, withApproval } from "./approval";
+export type { ApprovalCancelled } from "./approval";
