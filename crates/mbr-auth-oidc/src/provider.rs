@@ -144,7 +144,24 @@ impl OidcProvider {
         claims: &Claims,
         tokens: TokenResponse,
     ) -> Result<VerifiedIdentity, AuthError> {
-        let identity = map_identity(claims, self.cfg.issuer_str(), &self.cfg.claims)?;
+        let mut identity = map_identity(claims, self.cfg.issuer_str(), &self.cfg.claims)?;
+        if self.cfg.require_verified_email
+            && claims.get("email_verified") != Some(&serde_json::Value::Bool(true))
+        {
+            identity.email = None;
+        }
+        if !self.cfg.allowed_hosted_domains.is_empty() {
+            let hd = claims.get("hd").and_then(serde_json::Value::as_str);
+            let allowed = hd.is_some_and(|hd| {
+                self.cfg
+                    .allowed_hosted_domains
+                    .iter()
+                    .any(|d| d.eq_ignore_ascii_case(hd))
+            });
+            if !allowed {
+                return Err(AuthError::NotAMember);
+            }
+        }
         Ok(VerifiedIdentity {
             identity,
             id_token: tokens.id_token.map(SecretString::from),

@@ -74,8 +74,8 @@ description: "Task list for 016 declarative auth provider wiring"
 
 **Independent test**: the Google preset against a wiremock issuer accepts a verified email and an allowed `hd`, and rejects others with `not_a_member`.
 
-- [ ] T033 [P] [US5] Write failing tests in `crates/mbr-auth-oidc/tests/google.rs`: unverified email dropped, `hd` allow-list, `<P>_ALLOWED_DOMAINS` parsing.
-- [ ] T034 [US5] Implement `allowed_hosted_domains`, `require_verified_email`, the `google` preset and its env in `crates/mbr-auth-oidc/src/{config,provider}.rs`, plus the `google` kind wiring in mbr-auth-providers' loader.
+- [X] T033 [P] [US5] Write failing tests in `crates/mbr-auth-oidc/tests/google.rs`: unverified email dropped, `hd` allow-list, `<P>_ALLOWED_DOMAINS` parsing.
+- [X] T034 [US5] Implement `allowed_hosted_domains`, `require_verified_email`, the `google` preset and its env in `crates/mbr-auth-oidc/src/{config,provider}.rs`, plus the `google` kind wiring in mbr-auth-providers' loader.
 
 ## Phase 8: User Story 7 - Passkey sign-in from the declaration (P2)
 

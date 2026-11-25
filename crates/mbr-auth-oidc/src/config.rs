@@ -12,6 +12,9 @@ use crate::OidcError;
 
 /// Default `scope`.
 pub const DEFAULT_SCOPES: [&str; 3] = ["openid", "profile", "email"];
+
+/// Scopes the `google` claims preset requests.
+pub const GOOGLE_SCOPES: [&str; 3] = ["openid", "email", "profile"];
 /// Default path appended to the public origin for the callback.
 pub const DEFAULT_CALLBACK_PATH: &str = "/auth/callback";
 /// Default clock leeway for ID-token times.
@@ -66,6 +69,11 @@ pub struct OidcConfig {
     pub origin_locked: bool,
     /// Clock leeway for `exp`/`iat`/`nbf`.
     pub leeway: Duration,
+    /// Keep `email` only when the verified ID token says `email_verified: true` (Google).
+    pub require_verified_email: bool,
+    /// When non-empty, the verified `hd` (hosted domain) claim must equal one entry, compared
+    /// case-insensitively; otherwise login fails with `not_a_member`. Stored lowercase.
+    pub allowed_hosted_domains: Vec<String>,
 }
 
 impl OidcConfig {
@@ -84,6 +92,8 @@ impl OidcConfig {
             silent_reauth: false,
             origin_locked: cfg!(feature = "origin-locked"),
             leeway: DEFAULT_LEEWAY,
+            require_verified_email: false,
+            allowed_hosted_domains: Vec::new(),
         }
     }
 
@@ -99,7 +109,8 @@ impl OidcConfig {
     ///
     /// Variables: `_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (`_FILE`/`_BASE64` too),
     /// `_REDIRECT_URL`, `_SCOPES` (space or comma separated), `_CA_FILE`, `_CLAIMS_PRESET`
-    /// (`keycloak` | `generic` | `keycloak-client`), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`,
+    /// (`keycloak` | `generic` | `keycloak-client` | `google`), `_ALLOWED_DOMAINS` (`hd` allow-list),
+    /// `_REQUIRE_VERIFIED_EMAIL` (default true for `google`), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`,
     /// `_ROLE_USER`, `_ROLE_REQUIRED`, `_MEMBERSHIP_CLIENTS` (comma lists), `_SILENT_REAUTH`, `_ORIGIN_LOCKED`,
     /// `_LEEWAY_SECS`, and for issuers without discovery `_AUTHORIZATION_URL`, `_TOKEN_URL`,
     /// `_JWKS_URL`, `_END_SESSION_URL`, `_USERINFO_URL`.
@@ -127,6 +138,28 @@ impl OidcConfig {
                 .join(DEFAULT_CALLBACK_PATH)
                 .map_err(|e| OidcError::Config(format!("PUBLIC_ORIGIN: {e}")))?,
         });
+        let google = env.string("CLAIMS_PRESET").as_deref() == Some("google");
+        if google {
+            b.scopes = GOOGLE_SCOPES.iter().map(|s| (*s).to_owned()).collect();
+            b.require_verified_email = true;
+        }
+        if let Some(v) = env.bool("REQUIRE_VERIFIED_EMAIL")? {
+            b.require_verified_email = v;
+        }
+        if let Some(list) = env.string("ALLOWED_DOMAINS") {
+            b.allowed_hosted_domains = list
+                .split(',')
+                .enumerate()
+                .map(|(i, d)| {
+                    let d = d.trim();
+                    if d.is_empty() {
+                        Err(env.invalid("ALLOWED_DOMAINS", &format!("entry {} is empty", i + 1)))
+                    } else {
+                        Ok(d.to_ascii_lowercase())
+                    }
+                })
+                .collect::<Result<_, _>>()?;
+        }
         if let Some(scopes) = env.string("SCOPES") {
             b.scopes = scopes
                 .split([' ', ','])
@@ -230,6 +263,8 @@ pub struct OidcConfigBuilder {
     silent_reauth: bool,
     origin_locked: bool,
     leeway: Duration,
+    require_verified_email: bool,
+    allowed_hosted_domains: Vec<String>,
 }
 
 impl OidcConfigBuilder {
@@ -319,6 +354,27 @@ impl OidcConfigBuilder {
         self
     }
 
+    /// Keep `email` only when `email_verified` is true in the verified token.
+    #[must_use]
+    pub const fn require_verified_email(mut self, on: bool) -> Self {
+        self.require_verified_email = on;
+        self
+    }
+
+    /// Restrict logins to these hosted domains (the verified `hd` claim). Empty allows any.
+    #[must_use]
+    pub fn allowed_hosted_domains<I, S>(mut self, domains: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.allowed_hosted_domains = domains
+            .into_iter()
+            .map(|d| d.as_ref().trim().to_ascii_lowercase())
+            .collect();
+        self
+    }
+
     /// Validate and build.
     ///
     /// # Errors
@@ -331,6 +387,11 @@ impl OidcConfigBuilder {
             .ok_or_else(|| OidcError::Config("redirect_url is required".into()))?;
         if self.client_id.trim().is_empty() {
             return Err(OidcError::Config("client_id must not be empty".into()));
+        }
+        if self.allowed_hosted_domains.iter().any(String::is_empty) {
+            return Err(OidcError::Config(
+                "allowed hosted domains must not contain empty entries".into(),
+            ));
         }
         if self.scopes.iter().any(|s| s.trim().is_empty()) {
             return Err(OidcError::Config(
@@ -372,6 +433,8 @@ impl OidcConfigBuilder {
             silent_reauth: self.silent_reauth,
             origin_locked: self.origin_locked,
             leeway: self.leeway,
+            require_verified_email: self.require_verified_email,
+            allowed_hosted_domains: self.allowed_hosted_domains,
         })
     }
 }
@@ -383,12 +446,12 @@ fn claims_from_env<L: Lookup>(
 ) -> Result<ClaimsConfig, OidcError> {
     let mut claims = match env.string("CLAIMS_PRESET").as_deref() {
         None | Some("keycloak") => ClaimsConfig::keycloak(),
-        Some("generic") => ClaimsConfig::generic(),
         Some("keycloak-client") => ClaimsConfig::keycloak_client(client_id),
+        Some("generic" | "google") => ClaimsConfig::generic(),
         Some(_) => {
             return Err(env.invalid(
                 "CLAIMS_PRESET",
-                "unknown preset; expected keycloak, generic or keycloak-client",
+                "unknown preset; expected keycloak, generic, keycloak-client or google",
             ));
         }
     };

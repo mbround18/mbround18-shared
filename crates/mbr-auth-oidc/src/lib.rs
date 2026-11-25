@@ -15,7 +15,8 @@ mod origin_locked;
 mod provider;
 
 pub use config::{
-    DEFAULT_CALLBACK_PATH, DEFAULT_LEEWAY, DEFAULT_SCOPES, Endpoints, OidcConfig, OidcConfigBuilder,
+    DEFAULT_CALLBACK_PATH, DEFAULT_LEEWAY, DEFAULT_SCOPES, Endpoints, GOOGLE_SCOPES, OidcConfig,
+    OidcConfigBuilder,
 };
 pub use discovery::ProviderMetadata;
 pub use error::OidcError;

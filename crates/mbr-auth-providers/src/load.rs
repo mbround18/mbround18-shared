@@ -204,7 +204,7 @@ impl<'a, L: Lookup> Overlay<'a, L> {
                     defaults.insert(var(spec, "CLAIMS_PRESET"), "generic".to_owned());
                 }
                 OidcPreset::Google => {
-                    defaults.insert(var(spec, "CLAIMS_PRESET"), "generic".to_owned());
+                    defaults.insert(var(spec, "CLAIMS_PRESET"), "google".to_owned());
                     forced.insert(var(spec, "ISSUER"), GOOGLE_ISSUER.to_owned());
                 }
             }
@@ -535,5 +535,7 @@ mod tests {
         let spoof = env(&[("GOOGLE_ISSUER", "https://evil.example")]);
         let g = Overlay::new(&spoof, &google, &origin(), false);
         assert_eq!(g.get("GOOGLE_ISSUER").unwrap(), GOOGLE_ISSUER);
+        // The google preset (verified email only, email scopes) is the default.
+        assert_eq!(g.get("GOOGLE_CLAIMS_PRESET").unwrap(), "google");
     }
 }
