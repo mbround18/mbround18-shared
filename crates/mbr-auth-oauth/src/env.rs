@@ -127,8 +127,7 @@ pub(crate) fn require_https(url: &Url, what: &str) -> Result<(), OAuthError> {
         "http" if is_loopback(url) => {}
         scheme => {
             return Err(OAuthError::Config(format!(
-                "{what} must use https (got {scheme}://{}); plain http is allowed for loopback only",
-                url.host_str().unwrap_or_default()
+                "{what} must use https (got {scheme}://); plain http is allowed for loopback only"
             )));
         }
     }

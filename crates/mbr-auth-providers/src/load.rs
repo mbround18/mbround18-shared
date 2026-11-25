@@ -420,6 +420,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn adapter_errors_never_echo_values() {
+        // Each case trips a different adapter-level check; the marker must never reach Display.
+        let base = [
+            ("KEYCLOAK_CLIENT_ID", "kc"),
+            ("GIT_HUB_CLIENT_ID", "gh"),
+            ("GIT_HUB_CLIENT_SECRET", "LEAKSECRET"),
+        ];
+        let cases: &[(&str, &str)] = &[
+            ("KEYCLOAK_ISSUER", "not a url LEAKMARK"),
+            ("KEYCLOAK_ISSUER", "ftp://leakmark.example/realms/x"),
+            ("KEYCLOAK_ISSUER", "http://leakmark.example/realms/x"),
+            ("KEYCLOAK_CLAIMS_PRESET", "LEAKMARK"),
+            ("GIT_HUB_REDIRECT_URL", "http://leakmark.example/cb"),
+        ];
+        for (key, value) in cases {
+            let mut pairs = base.to_vec();
+            if !key.ends_with("_ISSUER") {
+                pairs.push(("KEYCLOAK_ISSUER", "https://idp.example/realms/x"));
+            }
+            pairs.push((key, value));
+            pairs.push((
+                "KEYCLOAK_ENABLED",
+                if key.starts_with("GIT_HUB") {
+                    "false"
+                } else {
+                    "true"
+                },
+            ));
+            if key.starts_with("KEYCLOAK") {
+                pairs.push(("GIT_HUB_ENABLED", "false"));
+            }
+            let Err(err) = load::<KcGh>(&env(&pairs), &origin()).await else {
+                panic!("{key}={value} accepted");
+            };
+            let text = err.to_string().to_lowercase();
+            assert!(!text.contains("leakmark"), "{key}: {text}");
+            assert!(!text.contains("leaksecret"), "{key}: {text}");
+            if let ProviderLoadError::Config(p) = &err {
+                assert!(
+                    p.iter()
+                        .all(|p| !p.reason.to_lowercase().contains("leakmark"))
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn disabled_providers_are_not_checked_and_all_disabled_is_an_error() {
         let lookup = env(&[
             ("KEYCLOAK_ENABLED", "false"),

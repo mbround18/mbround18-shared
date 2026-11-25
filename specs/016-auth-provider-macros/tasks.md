@@ -68,7 +68,7 @@ description: "Task list for 016 declarative auth provider wiring"
 **Independent test**: the trybuild suite passes, and missing env vars produce a single aggregated error without values.
 
 - [X] T031 [P] [US4] Add trybuild compile-fail cases for every row of contracts/declaration-macro.md and for guard misuse (empty names, invalid group, empty `any`) in `crates/mbr-auth-macros/tests/ui/` and `crates/mbr-auth-macros/tests/trybuild.rs`.
-- [ ] T032 [US4] Aggregate every missing required var across providers (`ConfigProblem{var, reason}`), plus `NoneEnabled` and discovery errors, in `crates/mbr-auth-providers/src/{env,error}.rs`. Test that the Display output never contains values.
+- [X] T032 [US4] Aggregate every missing required var across providers (`ConfigProblem{var, reason}`), plus `NoneEnabled` and discovery errors, in `crates/mbr-auth-providers/src/{env,error}.rs`. Test that the Display output never contains values.
 
 ## Phase 7: User Story 5 - Google sign-in (P2)
 

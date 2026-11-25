@@ -385,10 +385,10 @@ fn claims_from_env<L: Lookup>(
         None | Some("keycloak") => ClaimsConfig::keycloak(),
         Some("generic") => ClaimsConfig::generic(),
         Some("keycloak-client") => ClaimsConfig::keycloak_client(client_id),
-        Some(other) => {
+        Some(_) => {
             return Err(env.invalid(
                 "CLAIMS_PRESET",
-                &format!("unknown preset {other:?} (keycloak | generic | keycloak-client)"),
+                "unknown preset; expected keycloak, generic or keycloak-client",
             ));
         }
     };
@@ -444,8 +444,7 @@ fn require_https(url: &Url, what: &str) -> Result<(), OidcError> {
         "https" => Ok(()),
         "http" if is_loopback(url) => Ok(()),
         scheme => Err(OidcError::Config(format!(
-            "{what} must use https (got {scheme}://{}); plain http is allowed for loopback only",
-            url.host_str().unwrap_or("")
+            "{what} must use https (got {scheme}://); plain http is allowed for loopback only"
         ))),
     }
 }
