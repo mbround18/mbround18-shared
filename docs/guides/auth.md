@@ -33,10 +33,14 @@ first in `identity.roles` and in `/auth/me`.
 | In memory | `mbr-auth-core` (`MemoryAuthStore`) | one | nothing; sessions die with the process |
 | SQLite | `mbr-auth-store-sqlite` | one | a writable file (`DATABASE_URL=sqlite://data/auth.db`) |
 | PostgreSQL | `mbr-auth-store-postgres` | any | `DATABASE_URL` (and `OWNER_DATABASE_URL` for migrations) |
+| MongoDB | `mbr-auth-store-mongo` | any | `MONGODB_URI`; passkeys and recovery codes not yet |
 
-All three pass the same conformance suite, so switching is a one-line change in the builder.
-Only the token hash is stored; a database dump never contains a usable cookie. Migrations are
-embedded and run at `connect()`; use `connect_skip_migrations` when a job owns the schema.
+All four pass the same conformance suite, so switching is a one-line change in the builder.
+Only the token hash is stored; a database dump never contains a usable cookie. The SQL stores
+embed their migrations and run them at `connect()`; use `connect_skip_migrations` when a job
+owns the schema. The MongoDB store takes the service's existing `MongoStores`
+(`MongoAuthStore::new(&stores)`), which creates its `auth_*` indexes idempotently. It implements
+sessions, users and challenges only, so use it with `.store(..)`, not `.store_with_passkeys(..)`.
 
 ## Environment
 
@@ -47,6 +51,7 @@ embedded and run at `connect()`; use `connect_skip_migrations` when a job owns t
 | `GITHUB_*`, `DISCORD_*` | see crate | `mbr-auth-oauth` | client, scopes, org / guild gates |
 | `PASSKEY_*` | see crate | `mbr-auth-passkeys` | RP id/name, challenge TTL, UV policy |
 | `DATABASE_URL` | required for SQL stores | store crates | `postgres://` or `sqlite://` |
+| `MONGODB_URI` | required for the MongoDB store | `mbr-store-mongo` | `mongodb://` or `mongodb+srv://` URI naming the database; TLS off loopback |
 | `BEARER_ISSUER`, `BEARER_JWKS_URL`, `BEARER_RESOURCE` | unset | service | enables `BearerLayer`; resource defaults to `PUBLIC_ORIGIN` |
 | `GITHUB_APP_*` | see crate | `mbr-github-app` | app credentials for installation tokens |
 

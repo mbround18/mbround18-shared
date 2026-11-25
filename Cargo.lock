@@ -3858,6 +3858,7 @@ dependencies = [
  "mbr-auth-oauth",
  "mbr-auth-oidc",
  "mbr-auth-passkeys",
+ "mbr-auth-store-mongo",
  "mbr-auth-store-postgres",
  "mbr-auth-store-sqlite",
  "mbr-auth-testkit",
@@ -3984,6 +3985,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-auth-store-mongo"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "mbr-auth-core",
+ "mbr-auth-testkit",
+ "mbr-health",
+ "mbr-store-mongo",
+ "mbr-store-testkit",
+ "mbr-testkit",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "mbr-auth-store-postgres"
 version = "0.1.0"
 dependencies = [
@@ -4034,6 +4054,7 @@ dependencies = [
  "jsonwebtoken",
  "mbr-auth-core",
  "mbr-auth-jwt",
+ "mbr-auth-store-mongo",
  "mbr-auth-store-postgres",
  "mbr-auth-store-sqlite",
  "mbr-health",

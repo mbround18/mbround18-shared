@@ -49,7 +49,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 ### When not to use
 - Do not write login handlers or cookie parsing yourself; `routes(auth)` plus one layer stack is the whole surface, and the cookie names, flags and CSRF are the hardened part.
 - Do not run it without a `PUBLIC_ORIGIN` that is `https://` outside loopback; `CookieConfig::from_public_origin` refuses an insecure origin.
-- Do not use `MemoryAuthStore` (`.in_memory()`) behind more than one replica; pick `mbr-auth-store-postgres` or `-sqlite`.
+- Do not use `MemoryAuthStore` (`.in_memory()`) behind more than one replica; pick `mbr-auth-store-postgres`, `-sqlite` or `-mongo`.
 - Do not take `OptionalUser` where the route must be protected; it never rejects. Use `SessionUser` (full scope only) or `ManagementUser` (any scope).
 - Do not protect a GraphQL or JSON API from a browser without `CsrfLayer`; the session cookie alone is not proof of intent.
 
@@ -60,6 +60,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 | `oauth-github`, `oauth-discord` | no | `mbr-auth-oauth` providers |
 | `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}` |
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
+| `mongo` | no | `mbr_auth_axum::store::mongo` re-export (`MongoAuthStore`: sessions, users, challenges; passkeys not yet) |
 | `tower-sessions` | no | `SessionStoreAdapter<S>`: `tower_sessions::SessionStore` over a core store |
 | `webhooks` | no | `WebhookVerifyLayer`, `WebhookVerifyService`, `VerifiedWebhook` |
 
@@ -368,6 +369,51 @@ fn ceremonies(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<Ceremoni
 `mbr_auth_testkit::SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(7))` (feature `passkeys`) is a software P-256 authenticator: `register(&rp_origin, &creation_challenge)` / `authenticate(&rp_origin, &request_challenge)` answer the ceremonies, `clone_authenticator()` replays a cloned counter, and the options `user_verification: false` / `counter: false` produce an unverified assertion or a counter-less key. `passkey_store_conformance!(name, factory)` checks any `PasskeyStore` + `RecoveryCodeStore`; `tests/ceremonies.rs` is the reference for the clone and last-credential rules.
 
 
+## mbr-auth-store-mongo (0.1.0)
+
+### Purpose
+MongoDB implementation of the `mbr-auth-core` `SessionStore`, `UserDirectory` and `ChallengeStore` ports (the bound of `AuthStateBuilder::store`) on the client an `mbr-store-mongo` `MongoStores` already owns. `MongoAuthStore::new(&stores)` reconciles its indexes idempotently and uses four collections: `auth_sessions` (`_id` = token hash, never the plaintext token), `auth_users`, `auth_user_epochs` and `auth_challenges`. Every write is one atomic document operation (challenge `take` is `findOneAndDelete`, `touch` recomputes the TTL field in a pipeline update, epoch bumps are an `$inc` upsert), so a standalone server is enough. Implements `mbr-health` (`auth-store-mongo`). Passkeys: not yet (`PasskeyStore` and `RecoveryCodeStore` are not implemented).
+
+### When not to use
+- Do not use it when the service needs passkeys or recovery codes; `store_with_passkeys` needs `mbr-auth-store-postgres` or `mbr-auth-store-sqlite`.
+- Do not open a second `mongodb::Client` for it; pass the service's existing `MongoStores`.
+- Do not rely on the TTL indexes (`gc_at_ttl`, `expires_at_ttl`) for correctness; the monitor runs about once a minute. `sweep` and the expiry check in challenge `take` are authoritative, and `find` returns a session whatever its expiry (the session manager checks it, as with the other stores).
+- Do not log `debug_dump()`; it holds identities and refresh tokens.
+
+### Features
+- `integration`: the Dockerised conformance tests (`cargo test -p mbr-auth-store-mongo --features integration`) against MongoDB 7 from `mbr_store_testkit::containers::mongo()`.
+
+### Environment
+Read through `mbr-store-mongo` (`MongoConfig::from_env()` or `MongoArgs`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MONGODB_URI` (`_FILE`, `_BASE64`) | required | `mongodb://` or `mongodb+srv://` URI naming the database; TLS is required off loopback |
+
+### Wiring example
+```rust
+use mbr_auth_axum::AuthState;
+use mbr_auth_store_mongo::MongoAuthStore;
+use mbr_store_mongo::{MongoConfig, MongoStores};
+use url::Url;
+
+async fn auth(origin: Url, provider: impl mbr_auth_core::IdentityProvider)
+    -> Result<AuthState, Box<dyn std::error::Error>> {
+    let stores = MongoStores::connect(MongoConfig::from_env()?).await?;  // the service's one client
+    let store = MongoAuthStore::new(&stores).await?;                    // ensures auth_* indexes
+    Ok(AuthState::builder(origin)
+        .provider(provider)
+        .store(store.clone())                                          // sessions, users, challenges
+        .finish()?)
+}
+// store.check() is an mbr-health check named "auth-store-mongo"; register it as hard.
+```
+`mbr_auth_store_mongo::indexes()` lists the `IndexSpec`s for a service that reconciles indexes itself; pair it with `MongoAuthStore::without_indexes`.
+
+### Test adapter
+`tests/conformance.rs` (feature `integration`) runs `session_store_conformance!` against one fresh database per test on the shared MongoDB 7 container and disables the container's TTL monitor, since the suite's fake clock sits in 2023. `mbr-auth-testkit`'s `mongo` feature supplies the `DebugDump` impl. Without Docker, use `MemoryAuthStore` from `mbr-auth-core`.
+
+
 ## mbr-auth-store-postgres (0.1.0)
 
 ### Purpose
@@ -469,7 +515,7 @@ Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` 
 - `wiremock`: `wiremock_issuer::start(&fake) -> MockIssuer`, `start_oauth(&fake, Flavor::{GitHub, Discord})`, `TokenRequest` inspection.
 - `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`.
 - `http`: `SessionJar` (`get`, `post_json`, `send` returning `http::Response<Bytes>`, cookies carried automatically, `csrf()` for the header; with `wiremock` also `login(app, &issuer, claims, "/auth/login")`).
-- `sqlite`, `postgres`: `DebugDump` impls so those stores can run `session_store_conformance!`.
+- `sqlite`, `postgres`, `mongo`: `DebugDump` impls so those stores can run `session_store_conformance!`.
 
 ### Environment
 None.

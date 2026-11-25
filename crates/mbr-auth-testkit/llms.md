@@ -10,7 +10,7 @@ Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` 
 - `wiremock`: `wiremock_issuer::start(&fake) -> MockIssuer`, `start_oauth(&fake, Flavor::{GitHub, Discord})`, `TokenRequest` inspection.
 - `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`.
 - `http`: `SessionJar` (`get`, `post_json`, `send` returning `http::Response<Bytes>`, cookies carried automatically, `csrf()` for the header; with `wiremock` also `login(app, &issuer, claims, "/auth/login")`).
-- `sqlite`, `postgres`: `DebugDump` impls so those stores can run `session_store_conformance!`.
+- `sqlite`, `postgres`, `mongo`: `DebugDump` impls so those stores can run `session_store_conformance!`.
 
 ## Environment
 None.

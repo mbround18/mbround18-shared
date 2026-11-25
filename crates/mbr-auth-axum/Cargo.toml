@@ -24,6 +24,8 @@ passkeys = ["dep:mbr-auth-passkeys", "dep:uuid"]
 postgres = ["dep:mbr-auth-store-postgres"]
 ## Re-exports `mbr-auth-store-sqlite` as `mbr_auth_axum::store::sqlite`.
 sqlite = ["dep:mbr-auth-store-sqlite"]
+## Re-exports `mbr-auth-store-mongo` as `mbr_auth_axum::store::mongo` (sessions, users and challenges; no passkeys).
+mongo = ["dep:mbr-auth-store-mongo"]
 ## `tower_sessions::SessionStore` shim over an `mbr-auth-core` session store.
 tower-sessions = ["dep:tower-sessions", "dep:async-trait"]
 ## `WebhookVerifyLayer` over `mbr-auth-webhooks`: body buffering, HMAC check, delivery dedupe.
@@ -51,6 +53,7 @@ uuid = { workspace = true, optional = true }
 mbr-auth-oidc = { path = "../mbr-auth-oidc", version = "0.1.0", optional = true }
 mbr-auth-oauth = { path = "../mbr-auth-oauth", version = "0.1.0", optional = true, default-features = false }
 mbr-auth-passkeys = { path = "../mbr-auth-passkeys", version = "0.1.0", optional = true }
+mbr-auth-store-mongo = { path = "../mbr-auth-store-mongo", version = "0.1.0", optional = true }
 mbr-auth-store-postgres = { path = "../mbr-auth-store-postgres", version = "0.1.0", optional = true }
 mbr-auth-store-sqlite = { path = "../mbr-auth-store-sqlite", version = "0.1.0", optional = true }
 tower-sessions = { workspace = true, optional = true }
