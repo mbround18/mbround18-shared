@@ -36,7 +36,7 @@ pub mod token;
 pub use challenge::{
     Challenge, ChallengeKind, ChallengeStore, DynChallengeStore, SharedChallengeStore,
 };
-pub use claims::{Claims, ClaimsConfig, RoleMapping};
+pub use claims::{Claims, ClaimsConfig, MembershipMapping, RoleMapping};
 pub use csrf::{CsrfConfig, CsrfError, RequestParts};
 pub use ct::ct_eq;
 pub use error::{AuthError, Result, StoreError};

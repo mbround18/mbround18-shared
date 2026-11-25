@@ -139,6 +139,37 @@ impl ClaimsBuilder {
         self
     }
 
+    /// Set the `groups` claim.
+    #[must_use]
+    pub fn groups<I, S>(self, groups: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.roles("groups", groups)
+    }
+
+    /// Keycloak fixture: realm roles, `resource_access.<client>.roles` for each client, and
+    /// `groups`.
+    #[must_use]
+    pub fn keycloak<'a>(
+        self,
+        realm_roles: &[&str],
+        clients: &[(&'a str, &[&'a str])],
+        groups: &[&str],
+    ) -> Self {
+        let mut b = self
+            .roles("realm_access.roles", realm_roles.iter().copied())
+            .groups(groups.iter().copied());
+        for (client, roles) in clients {
+            b = b.roles(
+                &format!("resource_access.{client}.roles"),
+                roles.iter().copied(),
+            );
+        }
+        b
+    }
+
     /// Set any claim.
     #[must_use]
     pub fn extra(mut self, key: &str, value: impl serde::Serialize) -> Self {
