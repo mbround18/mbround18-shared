@@ -29,7 +29,7 @@ description: "Task list for 016 declarative auth provider wiring"
 - [X] T010 Add `PendingLogin.provider: Option<String>` (`#[serde(default)]`) in `crates/mbr-auth-core/src/provider.rs`.
 - [X] T011 [P] Add migration `crates/mbr-auth-store-postgres/migrations/0003_auth_memberships_approvals.sql`: widen the `auth_challenges.kind` CHECK and add `auth_users.assigned JSONB NOT NULL DEFAULT '{}'`. Implement `peek`, `assigned` and `assign` in the Postgres store, and run its conformance tests (testcontainers; remove the labelled containers afterwards).
 - [X] T012 [P] Add the same migration for SQLite in `crates/mbr-auth-store-sqlite/migrations/0003_auth_memberships_approvals.sql` (rebuild `auth_challenges` with the wider CHECK; `assigned TEXT NOT NULL DEFAULT '{}'`). Implement `peek`, `assigned` and `assign`, and run the conformance tests.
-- [ ] T013 Replace `AuthState.provider` with `ProviderRegistry` (`crates/mbr-auth-axum/src/registry.rs`). `.provider(p)` registers id `p.name()`. Existing tests stay green (`cargo test -p mbr-auth-axum --all-features`).
+- [X] T013 Replace `AuthState.provider` with `ProviderRegistry` (`crates/mbr-auth-axum/src/registry.rs`). `.provider(p)` registers id `p.name()`. Existing tests stay green (`cargo test -p mbr-auth-axum --all-features`).
 
 ## Phase 3: User Story 1 - Declare providers once, get working login (P1) 🎯 MVP
 

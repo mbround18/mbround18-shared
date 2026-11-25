@@ -17,7 +17,7 @@ pub(super) async fn callback(
     State(auth): State<AuthState>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, AuthRejection> {
-    let provider_name = auth.provider.as_ref().map_or("none", |p| p.name());
+    let provider_name = auth.providers.single().map_or("none", |(id, _)| id);
     let span = tracing::info_span!(
         "auth.callback",
         auth.provider = provider_name,
@@ -33,7 +33,7 @@ async fn callback_inner(
     query: Option<&str>,
     span: &tracing::Span,
 ) -> Result<Response, AuthRejection> {
-    let Some(provider) = &auth.provider else {
+    let Some((id, provider)) = auth.providers.single() else {
         return Err(AuthRejection::provider_unavailable());
     };
     let pairs = query_pairs(query);
@@ -74,7 +74,7 @@ async fn callback_inner(
         .map_err(AuthError::from)?;
     let (token, session) = auth
         .sessions
-        .issue(verified, provider.name(), SessionScope::Full)
+        .issue(verified, id, SessionScope::Full)
         .await?;
     let max_age = auth.policy().absolute;
     let mut response = see_other(&pending.return_to);

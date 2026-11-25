@@ -166,7 +166,7 @@ const fn database_label(has_pg: bool, configured: bool) -> &'static str {
 
 fn auth_label(auth: Option<&mbr_auth_axum::AuthState>) -> &'static str {
     match auth {
-        Some(a) if a.provider.is_some() && a.has_passkeys() => "oidc+passkeys",
+        Some(a) if !a.providers.is_empty() && a.has_passkeys() => "oidc+passkeys",
         Some(a) if a.has_passkeys() => "passkeys",
         Some(_) => "oidc",
         None => "off",

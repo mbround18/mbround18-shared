@@ -299,7 +299,7 @@ async fn passkeys_only_from_env_builds_a_state() {
         .await
         .unwrap()
         .expect("state");
-    assert!(state.provider.is_none());
+    assert!(state.providers.is_empty());
     assert!(state.has_passkeys());
     assert_eq!(store.kind(), "memory");
 }

@@ -20,10 +20,9 @@ pub(super) async fn logout(
     State(auth): State<AuthState>,
     mut parts: Parts,
 ) -> Result<Response, AuthRejection> {
-    let provider_name = auth.provider.as_ref().map_or("none", |p| p.name());
     let span = tracing::info_span!(
         "auth.logout",
-        auth.provider = provider_name,
+        auth.provider = tracing::field::Empty,
         enduser.id = tracing::field::Empty
     );
     logout_inner(&auth, &mut parts, &span)
@@ -40,6 +39,7 @@ async fn logout_inner(
         .await
         .map_err(|r| r.clearing(&auth.cookies))?;
     span.record("enduser.id", tracing::field::display(&session.user_id));
+    span.record("auth.provider", session.provider.as_str());
     let csrf = session.csrf_token();
     if let Err(reason) = check_mutation(&request_parts(&parts.headers), &csrf, &auth.csrf) {
         return Err(AuthError::CsrfRejected(reason).into());
@@ -49,9 +49,8 @@ async fn logout_inner(
         .await?;
     let post_logout = auth.post_logout_url();
     let target = auth
-        .provider
-        .as_ref()
-        .filter(|p| p.name() == session.provider)
+        .providers
+        .get(&session.provider)
         .and_then(|p| {
             let verified = VerifiedIdentity {
                 identity: session.identity.clone(),

@@ -13,6 +13,7 @@ use url::Url;
 
 use crate::bearer::{ApiKeyResolver, SharedApiKeyResolver};
 use crate::cookie::{CookieConfig, SameSite};
+use crate::registry::ProviderRegistry;
 #[cfg(feature = "passkeys")]
 use mbr_auth_core::{PasskeyStore, RecoveryCodeStore};
 #[cfg(feature = "passkeys")]
@@ -91,8 +92,8 @@ impl Drop for Sweeper {
 /// Shared authentication state. Cheap to clone; every clone shares the stores and the sweeper.
 #[derive(Clone)]
 pub struct AuthState {
-    /// The browser login provider, when one is configured.
-    pub provider: Option<SharedProvider>,
+    /// The browser login providers, keyed by registry id.
+    pub providers: ProviderRegistry,
     /// Session lifecycle.
     pub sessions: Arc<SessionManager<SharedSessionStore>>,
     /// Known users.
@@ -120,7 +121,7 @@ pub struct AuthState {
 impl std::fmt::Debug for AuthState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AuthState")
-            .field("provider", &self.provider.as_ref().map(|p| p.name()))
+            .field("providers", &self.providers)
             .field("cookies", &self.cookies)
             .field("csrf", &self.csrf)
             .field("routes", &self.routes)
@@ -135,7 +136,7 @@ impl AuthState {
     pub fn builder(public_origin: Url) -> AuthStateBuilder {
         AuthStateBuilder {
             public_origin,
-            provider: None,
+            providers: Vec::new(),
             stores: None,
             policy: SessionPolicy::default(),
             cookie_name: "session".to_owned(),
@@ -169,7 +170,7 @@ impl AuthState {
     /// configured, `<prefix>/passkeys/login/start` for passkey-only deployments.
     #[must_use]
     pub fn login_url(&self) -> String {
-        if self.provider.is_none() && self.has_passkeys() {
+        if self.providers.is_empty() && self.has_passkeys() {
             self.routes.passkey_login_url()
         } else {
             self.routes.login_url()
@@ -237,7 +238,7 @@ struct Stores {
 #[must_use = "call `.finish()` to build the state"]
 pub struct AuthStateBuilder {
     public_origin: Url,
-    provider: Option<SharedProvider>,
+    providers: Vec<(String, SharedProvider)>,
     stores: Option<Stores>,
     policy: SessionPolicy,
     cookie_name: String,
@@ -254,15 +255,21 @@ pub struct AuthStateBuilder {
 }
 
 impl AuthStateBuilder {
-    /// The browser login provider.
-    pub fn provider(mut self, provider: impl IdentityProvider) -> Self {
-        self.provider = Some(Arc::new(provider) as Arc<dyn DynIdentityProvider>);
-        self
+    /// Register a browser login provider under its own `name()`.
+    pub fn provider(self, provider: impl IdentityProvider) -> Self {
+        self.shared_provider(Arc::new(provider) as Arc<dyn DynIdentityProvider>)
     }
 
-    /// An already shared provider.
-    pub fn shared_provider(mut self, provider: SharedProvider) -> Self {
-        self.provider = Some(provider);
+    /// Register an already shared provider under its own `name()`.
+    pub fn shared_provider(self, provider: SharedProvider) -> Self {
+        let id = provider.name().to_owned();
+        self.provider_as(id, provider)
+    }
+
+    /// Register `provider` under registry id `id` (`^[a-z][a-z0-9-]{0,31}$`), e.g. two OIDC
+    /// issuers as `keycloak` and `entra`. The id is checked in [`Self::finish`].
+    pub fn provider_as(mut self, id: impl Into<String>, provider: SharedProvider) -> Self {
+        self.providers.push((id.into(), provider));
         self
     }
 
@@ -405,7 +412,8 @@ impl AuthStateBuilder {
         let passkey_login = self.passkeys.is_some();
         #[cfg(not(feature = "passkeys"))]
         let passkey_login = false;
-        if self.provider.is_none() && !passkey_login {
+        let providers = ProviderRegistry::new(self.providers)?;
+        if providers.is_empty() && !passkey_login {
             return Err(AuthError::Config(
                 "AuthState needs a way to log in: call `.provider(..)` or `.passkeys(..)`"
                     .to_owned(),
@@ -463,7 +471,7 @@ impl AuthStateBuilder {
             }
         };
         Ok(AuthState {
-            provider: self.provider,
+            providers,
             sessions,
             users: stores.users,
             challenges: stores.challenges,

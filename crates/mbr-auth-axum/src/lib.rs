@@ -34,6 +34,7 @@ mod cookie;
 mod error;
 mod extract;
 mod layers;
+mod registry;
 mod routes;
 mod state;
 #[cfg(feature = "tower-sessions")]
@@ -49,6 +50,7 @@ pub use extract::{ManagementUser, OptionalUser, SessionUser};
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
 #[cfg(feature = "webhooks")]
 pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
+pub use registry::ProviderRegistry;
 pub use routes::routes;
 pub use state::{AuthState, AuthStateBuilder, RoutePaths};
 

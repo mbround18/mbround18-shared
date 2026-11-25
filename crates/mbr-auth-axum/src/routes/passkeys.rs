@@ -371,7 +371,7 @@ pub(super) async fn delete(
         span.record("enduser.id", tracing::field::display(&session.user_id));
         let id = parse_credential_id(&credential_id)?;
         ceremonies(&auth)?
-            .delete(&session.user_id, &id, auth.provider.is_some())
+            .delete(&session.user_id, &id, !auth.providers.is_empty())
             .await
             .map_err(reject)?;
         tracing::info!(

@@ -15,13 +15,13 @@ pub(super) async fn login(
     State(auth): State<AuthState>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, AuthRejection> {
-    let provider_name = auth.provider.as_ref().map_or("none", |p| p.name());
+    let provider_name = auth.providers.single().map_or("none", |(id, _)| id);
     let span = tracing::info_span!("auth.login", auth.provider = provider_name);
     login_inner(&auth, query.as_deref()).instrument(span).await
 }
 
 async fn login_inner(auth: &AuthState, query: Option<&str>) -> Result<Response, AuthRejection> {
-    let Some(provider) = &auth.provider else {
+    let Some((id, provider)) = auth.providers.single() else {
         return Err(AuthRejection::provider_unavailable());
     };
     let pairs = query_pairs(query);
@@ -31,7 +31,7 @@ async fn login_inner(auth: &AuthState, query: Option<&str>) -> Result<Response, 
         return_to.push_str("silent=1");
     }
     let now = auth.clock.now();
-    let pending = PendingLogin::new(&*auth.rng, &*auth.clock, &return_to);
+    let pending = PendingLogin::new(&*auth.rng, &*auth.clock, &return_to).for_provider(id);
     let payload = serde_json::to_value(&pending).map_err(|e| {
         AuthRejection::from(mbr_auth_core::AuthError::Store(StoreError::serialization(
             e,
