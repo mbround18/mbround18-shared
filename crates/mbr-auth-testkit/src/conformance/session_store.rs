@@ -49,6 +49,7 @@ pub fn identity(subject: &str) -> Identity {
         display_name: Some(subject.to_owned()),
         roles: BTreeSet::from([Role::User]),
         claims,
+        memberships: mbr_auth_core::Memberships::default(),
     }
 }
 

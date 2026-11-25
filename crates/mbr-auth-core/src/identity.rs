@@ -8,6 +8,8 @@ use std::time::SystemTime;
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
+use crate::memberships::Memberships;
+
 /// `"<issuer>#<subject>"`: stable across logins, unique across providers.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -92,8 +94,8 @@ impl Role {
     }
 }
 
-/// A verified identity with mapped roles and the raw provider claims.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+/// A verified identity with mapped roles, memberships and the raw provider claims.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Identity {
     /// Provider subject.
     pub subject: String,
@@ -108,6 +110,10 @@ pub struct Identity {
     /// Raw, provider-specific claims (never contains tokens).
     #[serde(default)]
     pub claims: serde_json::Map<String, serde_json::Value>,
+    /// Scoped roles and groups after [`crate::claims::MembershipMapping`] (016). Empty for
+    /// identities stored before 016.
+    #[serde(default, skip_serializing_if = "Memberships::is_empty")]
+    pub memberships: Memberships,
 }
 
 impl Identity {
@@ -181,6 +187,15 @@ mod tests {
     }
 
     #[test]
+    fn pre_016_identity_json_deserializes_with_empty_memberships() {
+        let old = r#"{"subject":"s","issuer":"i","email":null,"display_name":null,"roles":["admin"],"claims":{}}"#;
+        let id: Identity = serde_json::from_str(old).unwrap();
+        assert!(id.memberships.is_empty());
+        assert!(id.has_role(Role::Admin));
+        assert!(!serde_json::to_string(&id).unwrap().contains("memberships"));
+    }
+
+    #[test]
     fn verified_identity_debug_redacts() {
         let v = VerifiedIdentity {
             identity: Identity {
@@ -190,6 +205,7 @@ mod tests {
                 display_name: None,
                 roles: BTreeSet::new(),
                 claims: serde_json::Map::new(),
+                memberships: Memberships::default(),
             },
             id_token: Some(SecretString::from("ID-SECRET")),
             access_token: SecretString::from("ACCESS-SECRET"),

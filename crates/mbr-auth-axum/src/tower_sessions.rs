@@ -60,6 +60,7 @@ impl<S: SessionStore + std::fmt::Debug + Clone + 'static> SessionStoreAdapter<S>
             display_name: None,
             roles: BTreeSet::default(),
             claims,
+            memberships: mbr_auth_core::Memberships::default(),
         };
         let expires_at = SystemTime::from(record.expiry_date);
         Ok(Session {

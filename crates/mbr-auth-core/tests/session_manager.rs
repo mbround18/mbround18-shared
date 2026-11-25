@@ -20,6 +20,7 @@ fn identity(subject: &str) -> Identity {
         display_name: Some(subject.to_owned()),
         roles: BTreeSet::from([Role::User]),
         claims: serde_json::Map::new(),
+        memberships: mbr_auth_core::Memberships::default(),
     }
 }
 

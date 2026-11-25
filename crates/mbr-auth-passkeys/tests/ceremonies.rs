@@ -31,6 +31,7 @@ fn identity(sub: &str) -> Identity {
         display_name: Some(sub.to_uppercase()),
         roles: BTreeSet::new(),
         claims: serde_json::Map::new(),
+        memberships: mbr_auth_core::Memberships::default(),
     }
 }
 

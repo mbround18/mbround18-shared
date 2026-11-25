@@ -23,6 +23,7 @@ fn identity() -> Identity {
         display_name: None,
         roles: BTreeSet::from([Role::User, Role::Admin]),
         claims: serde_json::Map::new(),
+        memberships: mbr_auth_core::Memberships::default(),
     }
 }
 

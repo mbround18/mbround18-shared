@@ -147,6 +147,7 @@ pub(crate) fn identity(sub: &str) -> Identity {
         display_name: None,
         roles: BTreeSet::new(),
         claims: serde_json::Map::new(),
+        memberships: mbr_auth_core::Memberships::default(),
     }
 }
 

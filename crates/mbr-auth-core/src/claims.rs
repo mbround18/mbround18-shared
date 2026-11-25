@@ -218,5 +218,6 @@ pub fn map_identity(
         display_name,
         roles,
         claims: claims.clone(),
+        memberships: crate::memberships::Memberships::default(),
     })
 }
