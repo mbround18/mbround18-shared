@@ -541,3 +541,148 @@ async fn a_flagged_credential_does_not_count_as_another_login() {
         .await
         .unwrap();
 }
+
+// 016 T038: step-up approval ceremonies.
+
+#[tokio::test]
+async fn approval_round_trip_returns_the_binding_once() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let reg = register(&fx, &mut auth, "alice", "Laptop").await;
+    let binding = serde_json::json!({"digest": "abc", "session": "s1"});
+
+    let start = fx
+        .ceremonies
+        .approval_start(&user("alice"), binding.clone(), Duration::from_secs(120))
+        .await
+        .unwrap();
+    assert_eq!(start.expires_at, fx.clock.now() + Duration::from_secs(120));
+    let allowed: Vec<_> = start
+        .public_key
+        .public_key
+        .allow_credentials
+        .iter()
+        .map(|c| &c.id[..])
+        .collect();
+    assert_eq!(allowed, [reg.credential.credential_id.as_bytes()]);
+
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let out = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap();
+    assert_eq!(out.binding, binding);
+    assert_eq!(out.credential.sign_count, 2);
+
+    let replay = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&replay), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn approval_needs_a_passkey() {
+    let fx = fixture(|b| b).await;
+    let err = fx
+        .ceremonies
+        .approval_start(
+            &user("alice"),
+            serde_json::Value::Null,
+            Duration::from_secs(60),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(err, PasskeyError::PasskeyRequired));
+    assert_eq!(err.code(), "passkey_required");
+}
+
+#[tokio::test]
+async fn approval_challenges_are_user_kind_and_time_bound() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+    let ttl = Duration::from_secs(60);
+
+    // Another user cannot redeem it, and the attempt burns it.
+    let start = fx
+        .ceremonies
+        .approval_start(&user("alice"), serde_json::Value::Null, ttl)
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let foreign = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("bob"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&foreign), AuthError::InvalidState));
+    let burnt = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&burnt), AuthError::InvalidState));
+
+    // An approval challenge is not a login challenge.
+    let start = fx
+        .ceremonies
+        .approval_start(&user("alice"), serde_json::Value::Null, ttl)
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let crossed = fx
+        .ceremonies
+        .login_finish(&start.challenge_id, &assertion)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&crossed), AuthError::InvalidState));
+
+    // Expired.
+    let start = fx
+        .ceremonies
+        .approval_start(&user("alice"), serde_json::Value::Null, ttl)
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    fx.clock.advance(Duration::from_secs(61));
+    let expired = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&expired), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn approval_rejects_another_users_passkey() {
+    let fx = fixture(|b| b).await;
+    fx.store.upsert(&identity("bob")).await.unwrap();
+    let mut alice = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(1));
+    let mut bob = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    register(&fx, &mut alice, "alice", "A").await;
+    register(&fx, &mut bob, "bob", "B").await;
+
+    // Alice's challenge lists only her passkey; Bob's authenticator ignores that and answers
+    // with his own. The owner check refuses it.
+    let start = fx
+        .ceremonies
+        .approval_start(
+            &user("alice"),
+            serde_json::Value::Null,
+            Duration::from_secs(60),
+        )
+        .await
+        .unwrap();
+    let mut options = start.public_key.clone();
+    options.public_key.allow_credentials.clear();
+    let assertion = bob.authenticate(&fx.origin, &options);
+    let err = fx
+        .ceremonies
+        .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
+}

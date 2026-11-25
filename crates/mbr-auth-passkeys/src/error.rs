@@ -19,6 +19,9 @@ pub enum PasskeyError {
     /// characters (400 `invalid_nickname`).
     #[error("nickname must be 1 to 64 printable characters")]
     InvalidNickname,
+    /// The user has no usable passkey to approve with (403 `passkey_required`).
+    #[error("register a passkey first")]
+    PasskeyRequired,
     /// The relying-party configuration is unusable.
     #[error("passkey configuration: {0}")]
     Config(String),
@@ -32,6 +35,7 @@ impl PasskeyError {
             Self::Auth(e) => e.code(),
             Self::NotFound => "not_found",
             Self::InvalidNickname => "invalid_nickname",
+            Self::PasskeyRequired => "passkey_required",
             Self::Config(_) => "internal",
         }
     }
@@ -64,6 +68,10 @@ impl From<PasskeyError> for ApiError {
             PasskeyError::InvalidNickname => Self::bad_request(
                 "invalid_nickname",
                 "nickname must be 1 to 64 printable characters",
+            ),
+            PasskeyError::PasskeyRequired => Self::forbidden(
+                "passkey_required",
+                "This action needs a registered passkey.",
             ),
             PasskeyError::Config(_) => Self::internal(e),
         }

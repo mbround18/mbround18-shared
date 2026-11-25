@@ -89,7 +89,7 @@ description: "Task list for 016 declarative auth provider wiring"
 **Independent test**: quickstart scenarios 5 and 6 pass.
 
 - [X] T037 [US8] Spike: hand-write the `Handler` impl that the approval macro will generate, for a `(State, Json<T>)` handler, in `crates/mbr-auth-axum/tests/approval_handler_spike.rs`, to confirm it compiles against axum 0.8. If it does not, fall back to the `ApprovalLayer`-only design (R13) and record that in research.md.
-- [ ] T038 [US8] Refactor the shared assertion verification out of `login_finish`, and add `approval_start(user, binding, ttl)` and `approval_finish(challenge_id, credential, expected_user)`, in `crates/mbr-auth-passkeys/src/ceremonies.rs`. Unit tests use `SoftAuthenticator`.
+- [X] T038 [US8] Refactor the shared assertion verification out of `login_finish`, and add `approval_start(user, binding, ttl)` and `approval_finish(challenge_id, credential, expected_user)`, in `crates/mbr-auth-passkeys/src/ceremonies.rs`. Unit tests use `SoftAuthenticator`.
 - [ ] T039 [P] [US8] Write a failing test in `crates/mbr-auth-axum/tests/approval_flow.rs`. It covers:
   - 403 `approval_required`, then 200 on retry;
   - replay gives `approval_invalid`;

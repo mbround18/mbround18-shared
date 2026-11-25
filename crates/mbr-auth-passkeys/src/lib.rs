@@ -14,8 +14,8 @@ mod config;
 mod error;
 
 pub use ceremonies::{
-    Ceremonies, CredentialStore, Listing, LoginOutcome, LoginStart, RegistrationOutcome,
-    RegistrationStart, SharedCredentialStore,
+    ApprovalOutcome, ApprovalStart, Ceremonies, CredentialStore, Listing, LoginOutcome, LoginStart,
+    RegistrationOutcome, RegistrationStart, SharedCredentialStore,
 };
 pub use config::{
     PASSKEY_CHALLENGE_TTL_SECS, PASSKEY_DANGER_UV_PREFERRED, PASSKEY_RP_ID, PASSKEY_RP_NAME,
