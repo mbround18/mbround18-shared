@@ -28,6 +28,7 @@ pub mod passkeys;
 pub mod pkce;
 pub mod provider;
 pub mod recovery;
+pub mod requirement;
 mod secret_serde;
 pub mod session;
 pub mod token;
@@ -48,6 +49,7 @@ pub use provider::{
     DynIdentityProvider, IdentityProvider, PendingLogin, RefreshError, SharedProvider,
 };
 pub use recovery::{RecoveryCode, RecoveryCodeStore, RecoveryCodes};
+pub use requirement::{Denial, DenialKind, Requirement};
 pub use session::{
     DynSessionStore, DynUserDirectory, EndReason, Session, SessionEvent, SessionManager,
     SessionPolicy, SessionScope, SessionStore, SharedSessionStore, SharedUserDirectory,

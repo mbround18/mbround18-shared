@@ -271,7 +271,10 @@ mod tests {
             serde_json::to_value(ScopedRole::resource("keel", "deploy")).unwrap(),
             serde_json::json!({"name": "deploy", "scope": {"resource": "keel"}})
         );
-        assert_eq!(ScopedRole::resource("keel", "deploy").to_string(), "keel:deploy");
+        assert_eq!(
+            ScopedRole::resource("keel", "deploy").to_string(),
+            "keel:deploy"
+        );
         assert_eq!(ScopedRole::provider("admin").to_string(), "realm:admin");
     }
 
