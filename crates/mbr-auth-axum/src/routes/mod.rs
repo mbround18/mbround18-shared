@@ -7,6 +7,7 @@ mod logout;
 mod me;
 #[cfg(feature = "passkeys")]
 mod passkeys;
+mod providers;
 #[cfg(feature = "passkeys")]
 mod recovery;
 
@@ -29,6 +30,9 @@ where
     let router = Router::new()
         .route("/login", get(login::login))
         .route("/callback", get(callback::callback))
+        .route("/providers", get(providers::list))
+        .route("/{provider}/login", get(login::login_for))
+        .route("/{provider}/callback", get(callback::callback_for))
         .route("/logout", post(logout::logout))
         .route("/me", get(me::me));
     #[cfg(feature = "passkeys")]
@@ -51,6 +55,33 @@ where
     router
         .layer(axum::middleware::map_response(apply_no_store))
         .with_state(state)
+}
+
+/// The provider behind the legacy `<prefix>/login` and `<prefix>/callback` routes.
+fn single_provider(
+    auth: &AuthState,
+) -> Result<(&str, &mbr_auth_core::SharedProvider), crate::error::AuthRejection> {
+    if let Some(only) = auth.providers.single() {
+        return Ok(only);
+    }
+    if auth.providers.is_empty() {
+        return Err(crate::error::AuthRejection::provider_unavailable());
+    }
+    Err(mbr_errors::ApiError::bad_request(
+        "provider_required",
+        "several providers are configured: use <prefix>/<provider>/login",
+    )
+    .into())
+}
+
+/// The provider registered as `id`, or 404.
+fn provider_by_id<'a>(
+    auth: &'a AuthState,
+    id: &str,
+) -> Result<&'a mbr_auth_core::SharedProvider, crate::error::AuthRejection> {
+    auth.providers.get(id).ok_or_else(|| {
+        mbr_errors::ApiError::not_found("provider_not_found", "no such login provider").into()
+    })
 }
 
 /// Resolve the session and run the CSRF decision: the preamble of every in-session mutation.

@@ -1,10 +1,11 @@
 //! `GET /callback?code&state` (or `?error&state`): finish the login and set the cookies.
 
-use axum::extract::{RawQuery, State};
+use axum::extract::{Path, RawQuery, State};
 use axum::response::Response;
 use http::header::SET_COOKIE;
 use mbr_auth_core::{
-    AuthError, ChallengeKind, ChallengeStore as _, PendingLogin, SessionScope, UserDirectory as _,
+    AuthError, ChallengeKind, ChallengeStore as _, PendingLogin, SessionScope, SharedProvider,
+    UserDirectory as _,
 };
 use mbr_errors::ApiError;
 use tracing::Instrument as _;
@@ -13,29 +14,48 @@ use crate::error::AuthRejection;
 use crate::routes::{first, query_pairs, see_other};
 use crate::state::AuthState;
 
+/// `<prefix>/callback`: the single registered provider.
 pub(super) async fn callback(
     State(auth): State<AuthState>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, AuthRejection> {
-    let provider_name = auth.providers.single().map_or("none", |(id, _)| id);
+    let (id, provider) = super::single_provider(&auth)?;
+    run(&auth, id, provider, query.as_deref()).await
+}
+
+/// `<prefix>/{id}/callback`.
+pub(super) async fn callback_for(
+    State(auth): State<AuthState>,
+    Path(id): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, AuthRejection> {
+    let provider = super::provider_by_id(&auth, &id)?;
+    run(&auth, &id, provider, query.as_deref()).await
+}
+
+async fn run(
+    auth: &AuthState,
+    id: &str,
+    provider: &SharedProvider,
+    query: Option<&str>,
+) -> Result<Response, AuthRejection> {
     let span = tracing::info_span!(
         "auth.callback",
-        auth.provider = provider_name,
+        auth.provider = %id,
         enduser.id = tracing::field::Empty
     );
-    callback_inner(&auth, query.as_deref(), &span)
+    callback_inner(auth, id, provider, query, &span)
         .instrument(span.clone())
         .await
 }
 
 async fn callback_inner(
     auth: &AuthState,
+    id: &str,
+    provider: &SharedProvider,
     query: Option<&str>,
     span: &tracing::Span,
 ) -> Result<Response, AuthRejection> {
-    let Some((id, provider)) = auth.providers.single() else {
-        return Err(AuthRejection::provider_unavailable());
-    };
     let pairs = query_pairs(query);
     let Some(state) = first(&pairs, "state") else {
         return Err(AuthError::InvalidState.into());
@@ -60,6 +80,20 @@ async fn callback_inner(
     }
     let pending: PendingLogin = serde_json::from_value(challenge.payload)
         .map_err(|_| AuthRejection::from(AuthError::InvalidState))?;
+    // A login started for one provider must finish at that provider's callback. Logins started
+    // before 016 carry no id and are accepted only where a single provider is registered.
+    let bound = pending.provider.as_deref().map_or_else(
+        || auth.providers.single().is_some_and(|(only, _)| only == id),
+        |issued_for| issued_for == id,
+    );
+    if !bound {
+        tracing::info!(
+            target: "mbr_auth",
+            issued_for = pending.provider.as_deref().unwrap_or("-"),
+            "callback state was issued for another provider"
+        );
+        return Err(AuthError::InvalidState.into());
+    }
     let Some(code) = first(&pairs, "code") else {
         return Err(AuthError::InvalidState.into());
     };

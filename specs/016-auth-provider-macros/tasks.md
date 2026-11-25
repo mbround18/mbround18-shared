@@ -35,9 +35,9 @@ description: "Task list for 016 declarative auth provider wiring"
 
 **Independent test**: a declaration plus `from_lookup` with a map lookup and the wiremock issuer gives per-provider login/callback and a session whose provider is the registry id.
 
-- [ ] T014 [P] [US1] Write a failing test, `crates/mbr-auth-axum/tests/multi_provider.rs`. It covers the per-id `login`/`callback` routes, 400 `invalid_state` on a cross-provider state, legacy `/auth/login` and `/auth/callback` with one provider, 400 `provider_required` on bare `/login` with two, `GET /auth/providers` listing, and session provider equal to the id.
-- [ ] T015 [US1] Implement the per-provider routes, the state binding check and the session provider id in `crates/mbr-auth-axum/src/routes/{login,callback}.rs`, and mount them in the router.
-- [ ] T016 [US1] Implement `GET <prefix>/providers` in `crates/mbr-auth-axum/src/routes/providers.rs`, listing passkeys when enabled.
+- [X] T014 [P] [US1] Write a failing test, `crates/mbr-auth-axum/tests/multi_provider.rs`. It covers the per-id `login`/`callback` routes, 400 `invalid_state` on a cross-provider state, legacy `/auth/login` and `/auth/callback` with one provider, 400 `provider_required` on bare `/login` with two, `GET /auth/providers` listing, and session provider equal to the id.
+- [X] T015 [US1] Implement the per-provider routes, the state binding check and the session provider id in `crates/mbr-auth-axum/src/routes/{login,callback}.rs`, and mount them in the router.
+- [X] T016 [US1] Implement `GET <prefix>/providers` in `crates/mbr-auth-axum/src/routes/providers.rs`, listing passkeys when enabled.
 - [ ] T017 [P] [US1] TDD `ProviderSpec`, `ProviderKind`, `Declaration`, `LoadedProviders` and spec validation (id `^[a-z][a-z0-9-]{0,31}$`, unique) in `crates/mbr-auth-providers/src/spec.rs`.
 - [ ] T018 [US1] TDD the loader `load::<D>(lookup, origin)` in `crates/mbr-auth-providers/src/load.rs`. Prefix derivation, `<P>_ENABLED`, the default redirect rule (contracts/provider-env.md), the `_ISSUER_URL` alias overlay, and delegation to `from_env_prefixed` and discovery.
 - [ ] T019 [US1] Add `AuthStateBuilder::providers(LoadedProviders)` in `crates/mbr-auth-axum/src/state.rs`, which enables passkeys when the declaration has them, behind a `providers` feature that pulls in mbr-auth-providers.

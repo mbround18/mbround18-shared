@@ -1,29 +1,49 @@
 //! `GET /login?return_to=<path>`: stash a `PendingLogin` and bounce to the provider.
 
-use axum::extract::{RawQuery, State};
+use axum::extract::{Path, RawQuery, State};
 use axum::response::Response;
 use mbr_auth_core::csrf::safe_return_path;
 use mbr_auth_core::provider::PENDING_LOGIN_TTL;
-use mbr_auth_core::{Challenge, ChallengeKind, ChallengeStore as _, PendingLogin, StoreError};
+use mbr_auth_core::{
+    Challenge, ChallengeKind, ChallengeStore as _, PendingLogin, SharedProvider, StoreError,
+};
 use tracing::Instrument as _;
 
 use crate::error::AuthRejection;
 use crate::routes::{first, query_pairs, see_other};
 use crate::state::AuthState;
 
+/// `<prefix>/login`: the single registered provider.
 pub(super) async fn login(
     State(auth): State<AuthState>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, AuthRejection> {
-    let provider_name = auth.providers.single().map_or("none", |(id, _)| id);
-    let span = tracing::info_span!("auth.login", auth.provider = provider_name);
-    login_inner(&auth, query.as_deref()).instrument(span).await
+    let (id, provider) = super::single_provider(&auth)?;
+    let span = tracing::info_span!("auth.login", auth.provider = id);
+    login_inner(&auth, id, provider, query.as_deref())
+        .instrument(span)
+        .await
 }
 
-async fn login_inner(auth: &AuthState, query: Option<&str>) -> Result<Response, AuthRejection> {
-    let Some((id, provider)) = auth.providers.single() else {
-        return Err(AuthRejection::provider_unavailable());
-    };
+/// `<prefix>/{id}/login`.
+pub(super) async fn login_for(
+    State(auth): State<AuthState>,
+    Path(id): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, AuthRejection> {
+    let provider = super::provider_by_id(&auth, &id)?;
+    let span = tracing::info_span!("auth.login", auth.provider = %id);
+    login_inner(&auth, &id, provider, query.as_deref())
+        .instrument(span)
+        .await
+}
+
+async fn login_inner(
+    auth: &AuthState,
+    id: &str,
+    provider: &SharedProvider,
+    query: Option<&str>,
+) -> Result<Response, AuthRejection> {
     let pairs = query_pairs(query);
     let mut return_to = safe_return_path(first(&pairs, "return_to").unwrap_or("/"));
     if first(&pairs, "silent") == Some("1") && !return_to.contains("silent=1") {
