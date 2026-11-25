@@ -17,6 +17,13 @@ ignore = [
   { id = "RUSTSEC-2026-0387", reason = "ECDSA signing with crypto-bigint 0.5 only in tests; verification is unaffected" },
   # astral-tokio-tar via testcontainers (dev-dependency of the Postgres store only).
   { id = "RUSTSEC-2026-0440", reason = "dev-only, reached through testcontainers for integration tests" },
+  # Unmaintained, not vulnerable: no advisory against the code we run. chrono (and chrono-tz in
+  # mbr-gatherings) is in the public API of a dozen crates, and humantime also comes in through
+  # object_store, so replacing them is a migration of its own (jiff is the likely target).
+  # Revisit when a maintained fork or a vulnerability appears.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no known vulnerability; replacement is a planned migration" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained; no known vulnerability; moves with chrono" },
+  { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; no known vulnerability; also pulled by object_store" },
 ]
 
 [licenses]
