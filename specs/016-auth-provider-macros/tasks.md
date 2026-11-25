@@ -81,8 +81,8 @@ description: "Task list for 016 declarative auth provider wiring"
 
 **Independent test**: a `passkeys`-only declaration starts and its login uses the passkey routes. A passkey sign-in after a Keycloak sign-in carries the snapshot memberships.
 
-- [ ] T035 [P] [US7] Write a failing test in `crates/mbr-auth-axum/tests/passkey_snapshot.rs`: a provider login stores memberships, a passkey login gets the same memberships, and assigned memberships merge in.
-- [ ] T036 [US7] Make passkey `login_finish` return the stored identity (snapshot) and merge `assigned` at session issue, in `crates/mbr-auth-axum/src/routes/passkeys.rs` and `crates/mbr-auth-passkeys/src/ceremonies.rs`.
+- [X] T035 [P] [US7] Write a failing test in `crates/mbr-auth-axum/tests/passkey_snapshot.rs`: a provider login stores memberships, a passkey login gets the same memberships, and assigned memberships merge in.
+- [X] T036 [US7] Make passkey `login_finish` return the stored identity (snapshot) and merge `assigned` at session issue, in `crates/mbr-auth-axum/src/routes/passkeys.rs` and `crates/mbr-auth-passkeys/src/ceremonies.rs`.
 
 ## Phase 9: User Story 8 - Passkey approval for a sensitive action (P2)
 
