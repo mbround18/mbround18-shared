@@ -8,3 +8,5 @@ mbr-auth-oidc = { git = "https://github.com/mbround18/mbround18-shared", tag = "
 ```
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
+
+Keycloak (realm roles, client roles, groups) and Google presets: [`docs/guides/auth-providers.md`](../../docs/guides/auth-providers.md).

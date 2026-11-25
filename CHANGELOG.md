@@ -7,6 +7,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- **Breaking** (016): `mbr-auth-core`'s `Identity` gains a `memberships` field and `ClaimsConfig` gains `memberships`, so struct literals of either type must add the field or end with `..Default::default()`. Both types now derive `Default`. Stored sessions deserialize unchanged. With more than one provider registered, `mbr-auth-axum` serves `/auth/<id>/login` and `/auth/<id>/callback`, and bare `/auth/login` returns 400 `provider_required`. See `docs/guides/auth-migration.md`.
 - Relicensed the repository and every crate and package under Apache-2.0 only (was `MIT OR Apache-2.0`). `LICENSE` holds the Apache 2.0 text; `LICENSE-MIT` is removed.
 
 ### Security
@@ -19,6 +20,22 @@ All notable changes to this repository are recorded here. The format follows
   unaffected; `@mbround18/api-client` already does.
 
 ### Added
+- 016 declared auth providers, route guards and passkey approval:
+  - `mbr-auth-providers`: the `#[auth_providers(oidc(name = "keycloak"), github, discord, google, passkeys)]` declaration. Its env loader reports every missing setting in one error and never prints values; `<ID>_ENABLED` switches a provider off.
+  - `mbr-auth-macros`: the proc macros, used through the runtime crates. Declaration mistakes fail at compile time.
+  - `mbr-auth-core`: `Memberships` (`ScopedRole` at provider or resource scope, normalised `GroupPath` with subgroup matching, capped at 256 entries), `MembershipMapping` with `keycloak` and `generic` presets, and `Requirement` (`Role`, `Group`, `Any`, `All`).
+  - `mbr-auth-oidc`: a Keycloak-first claims preset (realm roles, client roles, groups) plus `google`, with an `hd` allow-list and verified-email check.
+  - `mbr-auth-oauth`: opt-in GitHub org/team mapping (`<P>_MAP_ORGS`, `<P>_MEMBERSHIP_ORGS`) and Discord guild/role mapping (`<P>_MAP_GUILDS`). When off, neither requests extra scopes or makes extra calls.
+  - `mbr-auth-axum`:
+    - `AuthStateBuilder::providers(..)` and per-provider routes;
+    - `GET /auth/providers`;
+    - the `AuthedUser` and `Guard<R>` extractors, `RequireLayer`, and `#[require_role]`, `#[require_group]`, `#[require_any]` and `#[require_all]` (feature `macros`), which return 403 `insufficient_role` / `insufficient_group`;
+    - per-route passkey approval: `#[require_approval]` and `ApprovalLayer`, bound to the user, session, method, path, query and body digest, in `request` or `window` mode, with bearer exemptions;
+    - a startup requirement audit on target `mbr_auth::audit`;
+    - feature `otel` adds the counters `mbr_auth.logins`, `mbr_auth.guard.denials` and `mbr_auth.approvals`, with low-cardinality labels only.
+  - `mbr-auth-passkeys`: `approval_start` and `approval_finish`. Login snapshots carry memberships.
+  - `@mbround18/auth-client`: `withApproval`.
+  - See `docs/guides/auth-providers.md`.
 - `@mbround18/web-telemetry`: visitor telemetry for websites, generalised from offroad's. The core (`createTracker`, `otlpLogs`, `noopTracker`, the `Transport` port) has no DOM and now takes the scope name as an option; `./browser` adds `beaconTransport`, `optedOut`, `visitId`, `autoFlush`, `observeSections` and `referrerAttrs`; `./faro` is `startFaro` with `@grafana/faro-web-sdk` as an optional peer. `docs/guides/web-telemetry.md` has the same-origin nginx intake.
 - 015 encounter capture: `mbr-tenancy` (tenants, members and roles, `authorize`, the shared ids with `ContextRef`/`SubjectRef`, and `Privacy` export, delete and retention purge over every `PersonalData` store), `mbr-codes` (raw scanner text to a `Reading`: SEMA 2026 badges, vCard, MECARD, URLs; `ReadPolicy`, `reread`, the `CodeResolver` port), `mbr-people` (people with per-field provenance where typed values win, and merge suggestions on strong keys only), `mbr-encounters` (encounters keyed one per scanned code per context, `Capture` to link or create the person, `record_pg` in one transaction with its outbox event, `encounters_recorded_total`), `mbr-gatherings` (gatherings with DST-correct opening hours and `select_now`), `mbr-annotations` (tags from a tag set, a note and a follow-up on any `SubjectRef`), `mbr-export` (OWASP formula-defused CSV and the `ExportSink` port), and `mbr-capture-wasm` with the `@mbround18/capture` package (on-device reading, FR-305 keys, outbox mutations, `barcodeDetectorSource`, `RepeatWindow`). Each storage crate has a `postgres` feature and an in-memory store; without `postgres` none pulls sqlx (`make deps-check`). `make capture-wasm` and `make capture-wasm-test` build and test the WASM; `make integration` runs the capture Postgres tests. The example service serves `/api/capture/*` and `/metrics`, with the crate migrations copied in as `0003`–`0007`, and example-web has a Capture page with the Playwright area `capture`. See `docs/guides/encounter-capture.md`.
 - Opt-in sccache: this repo's Makefile and generated Makefiles export `RUSTC_WRAPPER=sccache` when `sccache` is on `PATH` and `RUSTC_WRAPPER` is not already set; nothing installs it, and builds without it are unchanged. Template set revision 4.

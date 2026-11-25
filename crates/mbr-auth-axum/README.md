@@ -9,6 +9,8 @@ mbr-auth-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
 
+Declared providers, `#[require_role]` / `#[require_group]` guards, `RequireLayer` and `#[require_approval]` passkey approval (features `providers`, `macros`, `passkeys`, `otel`): [`docs/guides/auth-providers.md`](../../docs/guides/auth-providers.md).
+
 ## Machine clients
 
 Browsers carry a cookie; machines carry `Authorization: Bearer …`. Two tools cover both kinds:

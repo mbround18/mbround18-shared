@@ -26,6 +26,27 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! Guard a route on a role or group with the Tower layer (or, with feature `macros`, the
+//! `#[require_role]` / `#[require_group]` attributes); see `docs/guides/auth-providers.md`:
+//!
+//! ```no_run
+//! use mbr_auth_axum::{AuthState, AuthedUser, RequireLayer};
+//! use mbr_auth_core::{GroupPath, Requirement};
+//! # fn demo(auth: AuthState) {
+//! let ops = Requirement::Any(vec![
+//!     Requirement::role("admin"),
+//!     Requirement::group(GroupPath::parse("/ops").expect("path")),
+//! ]);
+//! let admin: axum::Router<AuthState> = axum::Router::new()
+//!     .route(
+//!         "/admin",
+//!         axum::routing::get(|user: AuthedUser| async move { user.id() }),
+//!     )
+//!     .route_layer(RequireLayer::new(auth.clone(), ops).named("/admin"));
+//! # let _ = admin;
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 

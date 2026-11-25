@@ -8,3 +8,5 @@ mbr-auth-oauth = { git = "https://github.com/mbround18/mbround18-shared", tag = 
 ```
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
+
+Opt-in GitHub org/team and Discord guild/role mapping: [`docs/guides/auth-providers.md`](../../docs/guides/auth-providers.md#roles-and-groups).

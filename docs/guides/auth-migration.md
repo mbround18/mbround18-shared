@@ -10,6 +10,18 @@ Common ground for every repo:
 4. Ship behind a feature flag or a canary: sessions issued by the old code and the new code can coexist only for fathom (below); everywhere else users log in once more.
 5. Delete the old module and its tests; keep the e2e login spec and point it at `/auth/me`.
 
+## Upgrading to declared providers, guards and approval (016)
+
+This applies to services already on `mbr-auth-*`. Everything here is opt-in except the first point. The new API is in [`auth-providers.md`](auth-providers.md).
+
+- **Breaking struct literals.** `Identity` gains `memberships: Memberships` and `ClaimsConfig` gains `memberships: MembershipMapping`. Code that builds either type with a struct literal must add the field, or end the literal with `..Default::default()`. Serialized sessions are unaffected: both fields default when missing, so 006 sessions load unchanged and nobody has to sign in again.
+- **Coarse roles are unchanged.** `owner`, `admin` and `user` are still mapped by `RoleMapping`, so `ManagementUser` behaves as before. Memberships are added alongside.
+- **One provider: no change.** `/auth/login` and `/auth/callback` keep working.
+- **More than one provider:** each provider gets `/auth/<id>/login` and `/auth/<id>/callback`. Bare `/auth/login` returns 400 `provider_required`. Register the new callback URLs with each identity provider, or set `<ID>_REDIRECT_URL`. A session's `provider` field is now the registry id.
+- **Hand-built providers → declaration.** Replace a chain of `.provider(..)` calls and per-provider `from_env` calls with one `#[auth_providers(..)]` struct plus `.providers(Auth::from_env(&origin).await?)`. Environment variable names follow the provider id, so `oidc(name = "oidc")` keeps reading `OIDC_*`.
+- **Hand-written role checks → guards.** Replace `if !user.roles.contains(..) { return 403 }` with `#[require_role(..)]` or `#[require_group(..)]`. The denial codes are `insufficient_role` and `insufficient_group`; update any client that matched on the old code.
+- **Bearer services.** Set `.bearer_memberships(MembershipMapping::keycloak())` so that guards see roles from access tokens.
+
 ## fathom (`apps/keel`, `apps/depths`, `crates/web-auth`)
 
 keel is the reference implementation most of the shared design came from, so the migration is a schema copy plus renames. Cookies keep resolving across the deploy.
