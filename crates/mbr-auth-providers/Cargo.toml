@@ -1,0 +1,43 @@
+[package]
+name = "mbr-auth-providers"
+description = "Framework-agnostic provider registry and env loader behind #[auth_providers]: declare OIDC (Keycloak, Google), GitHub, Discord and passkeys once"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["auth", "oidc", "keycloak", "oauth", "registry"]
+categories = ["authentication", "web-programming"]
+
+[features]
+default = ["oidc"]
+## OIDC providers (`oidc(..)` and `google`) via mbr-auth-oidc.
+oidc = ["dep:mbr-auth-oidc"]
+## GitHub OAuth via mbr-auth-oauth.
+github = ["dep:mbr-auth-oauth", "mbr-auth-oauth/github"]
+## Discord OAuth via mbr-auth-oauth.
+discord = ["dep:mbr-auth-oauth", "mbr-auth-oauth/discord"]
+## Allow `passkeys` in a declaration (the ceremonies themselves live in mbr-auth-passkeys).
+passkeys = []
+
+[dependencies]
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
+mbr-auth-macros = { path = "../mbr-auth-macros", version = "0.1.0" }
+mbr-auth-oauth = { path = "../mbr-auth-oauth", version = "0.1.0", default-features = false, optional = true }
+mbr-auth-oidc = { path = "../mbr-auth-oidc", version = "0.1.0", optional = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0", features = ["wiremock"] }
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

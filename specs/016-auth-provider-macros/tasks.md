@@ -14,9 +14,9 @@ description: "Task list for 016 declarative auth provider wiring"
 
 ## Phase 1: Setup
 
-- [ ] T001 Add workspace deps `syn = { version = "2", features = ["full"] }`, `quote = "1"`, `proc-macro2 = "1"`, `inventory = "0.3"` and `trybuild = "1"` to the root `Cargo.toml` `[workspace.dependencies]`.
-- [ ] T002 [P] Scaffold the proc-macro crate `crates/mbr-auth-macros` (`proc-macro = true`, workspace lints, `forbid(unsafe_code)`, README.md, llms.md, empty `lib.rs` exporting nothing yet) and add it to the workspace members.
-- [ ] T003 [P] Scaffold the runtime crate `crates/mbr-auth-providers` (features `oidc` (default), `github`, `discord`, `passkeys`; deps mbr-auth-core, mbr-config, optional mbr-auth-oidc/mbr-auth-oauth; README.md, llms.md) and add it to the workspace members.
+- [X] T001 Add workspace deps `syn = { version = "2", features = ["full"] }`, `quote = "1"`, `proc-macro2 = "1"`, `inventory = "0.3"` and `trybuild = "1"` to the root `Cargo.toml` `[workspace.dependencies]`.
+- [X] T002 [P] Scaffold the proc-macro crate `crates/mbr-auth-macros` (`proc-macro = true`, workspace lints, `forbid(unsafe_code)`, README.md, llms.md, empty `lib.rs` exporting nothing yet) and add it to the workspace members.
+- [X] T003 [P] Scaffold the runtime crate `crates/mbr-auth-providers` (features `oidc` (default), `github`, `discord`, `passkeys`; deps mbr-auth-core, mbr-config, optional mbr-auth-oidc/mbr-auth-oauth; README.md, llms.md) and add it to the workspace members.
 
 ## Phase 2: Foundational (blocks every story)
 

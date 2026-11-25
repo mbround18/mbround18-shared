@@ -1,0 +1,25 @@
+[package]
+name = "mbr-auth-macros"
+description = "Attribute macros for mbr-auth: #[auth_providers] declarations, #[require_*] route guards and #[require_approval]"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["auth", "oidc", "macros", "axum", "passkeys"]
+categories = ["authentication", "web-programming"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = { workspace = true }
+quote = { workspace = true }
+syn = { workspace = true }
+
+[dev-dependencies]
+trybuild = { workspace = true }
+
+[lints]
+workspace = true

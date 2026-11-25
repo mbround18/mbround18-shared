@@ -96,6 +96,12 @@ async-trait = "0.1"
 wiremock = "0.6"
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15", features = ["postgres", "mongo", "redis"] }
+# 016: proc-macro crate (mbr-auth-macros) and its startup-audit registry.
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"
+inventory = "0.3"
+trybuild = "1"
 
 # 007 storage
 chrono = { version = "0.4", features = ["serde"] }
