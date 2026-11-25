@@ -125,6 +125,7 @@ Every unknown from the plan's Technical Context is resolved here. Format: Decisi
   A zero-argument handler uses `Handler<((),), __S>`. Generic handlers, and `self` receivers, are a compile error.
 - **Rationale**: Keeps `post(name)` and the handler body unchanged (SC-008). The argument types are known to the macro, and axum's blanket impl discharges the inner bound.
 - **Risk**: This depends on axum 0.8's `Handler<(M, T1..Tn), S>` shape. The first approval task is a spike that compiles this expansion by hand against axum 0.8.9 before the macro is written. Fallback: `ApprovalLayer` via `route_layer`, with the macro limited to emitting a compile error that points to it.
+- **Spike result (T037)**: The hand-written expansion compiles and routes with `post(name)` on axum 0.8.9, for a `(State, Json<T>)` handler and for a zero-argument one (`crates/mbr-auth-axum/tests/approval_handler_spike.rs`). The handler design stands; no fallback is needed.
 
 ## R14. TypeScript helper
 
