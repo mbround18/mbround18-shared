@@ -277,7 +277,7 @@ pub(super) async fn login_finish(
         auth.provider = "passkey",
         enduser.id = tracing::field::Empty
     );
-    async {
+    let result = async {
         anonymous_mutation(&auth, &parts.headers)?;
         let body = body(json)?;
         let outcome = ceremonies(&auth)?
@@ -303,7 +303,12 @@ pub(super) async fn login_finish(
         Ok(response)
     }
     .instrument(span.clone())
-    .await
+    .await;
+    crate::metrics::login(
+        "passkey",
+        if result.is_ok() { "success" } else { "failure" },
+    );
+    result
 }
 
 pub(super) async fn list(

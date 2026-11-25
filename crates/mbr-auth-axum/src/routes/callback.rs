@@ -44,9 +44,11 @@ async fn run(
         auth.provider = %id,
         enduser.id = tracing::field::Empty
     );
-    callback_inner(auth, id, provider, query, &span)
+    let result = callback_inner(auth, id, provider, query, &span)
         .instrument(span.clone())
-        .await
+        .await;
+    crate::metrics::login(id, if result.is_ok() { "success" } else { "failure" });
+    result
 }
 
 async fn callback_inner(

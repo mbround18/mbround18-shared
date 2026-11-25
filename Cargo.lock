@@ -3884,6 +3884,8 @@ dependencies = [
  "mbr-errors",
  "mbr-testkit",
  "mbr-testkit-http",
+ "opentelemetry",
+ "opentelemetry_sdk",
  "secrecy",
  "serde",
  "serde_json",

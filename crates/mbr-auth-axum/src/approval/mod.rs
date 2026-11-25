@@ -463,6 +463,10 @@ impl Attempt<'_> {
 }
 
 fn audit(event: &'static str, user: &str, route: &str, spec: &ApprovalSpec, challenge: &str) {
+    crate::metrics::approval(
+        event.strip_prefix("approval.").unwrap_or(event),
+        spec.mode.as_str(),
+    );
     tracing::info!(
         target: "mbr_auth::audit",
         event,
@@ -475,6 +479,7 @@ fn audit(event: &'static str, user: &str, route: &str, spec: &ApprovalSpec, chal
 }
 
 fn audit_rejected(user: &str, route: &str, spec: &ApprovalSpec, challenge: &str, reason: &str) {
+    crate::metrics::approval("rejected", spec.mode.as_str());
     tracing::info!(
         target: "mbr_auth::audit",
         event = "approval.rejected",

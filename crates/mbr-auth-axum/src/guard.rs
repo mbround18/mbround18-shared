@@ -134,10 +134,11 @@ where
 /// The 403 for a failed requirement. Names only the kind of rule, never a role or group.
 #[must_use]
 pub(crate) fn denied(denial: Denial) -> AuthRejection {
-    let message = match denial.kind {
-        DenialKind::Group => "you are not in a group this action requires",
-        _ => "you do not hold a role this action requires",
+    let (rule, message) = match denial.kind {
+        DenialKind::Group => ("group", "you are not in a group this action requires"),
+        _ => ("role", "you do not hold a role this action requires"),
     };
+    crate::metrics::guard_denied(rule);
     AuthRejection::from_api(ApiError::new(
         StatusCode::FORBIDDEN,
         denial.kind.code(),

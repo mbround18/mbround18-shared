@@ -19,6 +19,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
 | `tower-sessions` | no | `SessionStoreAdapter<S>`: `tower_sessions::SessionStore` over a core store |
 | `webhooks` | no | `WebhookVerifyLayer`, `WebhookVerifyService`, `VerifiedWebhook` |
+| `otel` | no | OpenTelemetry counters `mbr_auth.logins`, `mbr_auth.guard.denials`, `mbr_auth.approvals` (labels: provider, outcome, rule, mode only) |
 
 ## Environment
 None read by the crate; the service composes `PUBLIC_ORIGIN`, `OIDC_*` / `GITHUB_*` / `DISCORD_*`, `PASSKEY_*`, `DATABASE_URL` and `BEARER_*` as `apps/example-service/src/auth.rs` does.

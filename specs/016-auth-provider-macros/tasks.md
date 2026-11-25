@@ -113,7 +113,7 @@ description: "Task list for 016 declarative auth provider wiring"
 
 ## Phase 11: Polish & cross-cutting
 
-- [ ] T045 [P] Add `otel` feature counters (`mbr_auth.logins`, `mbr_auth.guard.denials`, `mbr_auth.approvals`) in `crates/mbr-auth-axum/src/metrics.rs`, labelled only with provider id, outcome, rule kind or mode.
+- [X] T045 [P] Add `otel` feature counters (`mbr_auth.logins`, `mbr_auth.guard.denials`, `mbr_auth.approvals`) in `crates/mbr-auth-axum/src/metrics.rs`, labelled only with provider id, outcome, rule kind or mode.
 - [ ] T046 [P] Write the docs:
   - `docs/guides/auth-providers.md`: declaration, env, guards, approval, and the audit deviation;
   - a migration note in `docs/guides/auth-migration.md`;

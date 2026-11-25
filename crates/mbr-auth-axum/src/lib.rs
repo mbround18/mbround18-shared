@@ -38,6 +38,7 @@ mod error;
 mod extract;
 mod guard;
 mod layers;
+mod metrics;
 mod registry;
 mod routes;
 mod state;
