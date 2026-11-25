@@ -4,9 +4,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use mbr_auth_core::{
-    AuthError, ChallengeStore, CsrfConfig, DynIdentityProvider, IdentityProvider, SessionManager,
-    SessionPolicy, SessionStore, SharedChallengeStore, SharedProvider, SharedSessionStore,
-    SharedUserDirectory, UserDirectory,
+    AuthError, ChallengeStore, CsrfConfig, DynIdentityProvider, IdentityProvider,
+    MembershipMapping, SessionManager, SessionPolicy, SessionStore, SharedChallengeStore,
+    SharedProvider, SharedSessionStore, SharedUserDirectory, UserDirectory,
 };
 use mbr_testkit::{Clock, OsRandom, RandomSource, SystemClock};
 use url::Url;
@@ -112,6 +112,9 @@ pub struct AuthState {
     pub rng: Arc<dyn RandomSource>,
     /// API-key lookup for `Credential` and `PrincipalLayer`, when `.api_keys(..)` was configured.
     pub api_keys: Option<SharedApiKeyResolver>,
+    /// How [`crate::AuthedUser`] maps bearer-token claims to memberships. Maps nothing unless
+    /// `.bearer_memberships(..)` was configured.
+    pub bearer_memberships: Arc<MembershipMapping>,
     /// Passkey ceremonies, when `.passkeys(..)` was configured.
     #[cfg(feature = "passkeys")]
     pub passkeys: Option<Arc<Ceremonies>>,
@@ -146,6 +149,7 @@ impl AuthState {
             clock: None,
             rng: None,
             api_keys: None,
+            bearer_memberships: MembershipMapping::none(),
             passkeys_declared: false,
             #[cfg(feature = "passkeys")]
             passkeys: None,
@@ -249,6 +253,7 @@ pub struct AuthStateBuilder {
     clock: Option<Arc<dyn Clock>>,
     rng: Option<Arc<dyn RandomSource>>,
     api_keys: Option<SharedApiKeyResolver>,
+    bearer_memberships: MembershipMapping,
     passkeys_declared: bool,
     #[cfg(feature = "passkeys")]
     passkeys: Option<PasskeyConfig>,
@@ -288,6 +293,13 @@ impl AuthStateBuilder {
                 .into_iter()
                 .filter_map(|p| p.provider.map(|provider| (p.spec.id.to_owned(), provider))),
         );
+        self
+    }
+
+    /// Map verified bearer-token claims to memberships for [`crate::AuthedUser`], e.g.
+    /// [`MembershipMapping::keycloak`] for Keycloak access tokens.
+    pub fn bearer_memberships(mut self, mapping: MembershipMapping) -> Self {
+        self.bearer_memberships = mapping;
         self
     }
 
@@ -503,6 +515,7 @@ impl AuthStateBuilder {
             clock,
             rng,
             api_keys: self.api_keys,
+            bearer_memberships: Arc::new(self.bearer_memberships),
             #[cfg(feature = "passkeys")]
             passkeys,
             sweeper: Arc::new(sweeper),

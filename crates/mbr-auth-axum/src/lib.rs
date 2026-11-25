@@ -33,6 +33,7 @@ mod bearer;
 mod cookie;
 mod error;
 mod extract;
+mod guard;
 mod layers;
 mod registry;
 mod routes;
@@ -47,6 +48,7 @@ pub use bearer::{
 pub use cookie::{CookieConfig, SameSite, cookie_value};
 pub use error::{AuthRejection, no_store};
 pub use extract::{ManagementUser, OptionalUser, SessionUser};
+pub use guard::AuthedUser;
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
 #[cfg(feature = "webhooks")]
 pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
