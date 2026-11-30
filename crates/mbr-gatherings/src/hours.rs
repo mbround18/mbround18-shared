@@ -1,10 +1,10 @@
 //! Local-time opening hours and their conversion to UTC across DST (R11).
 
-use chrono::{DateTime, LocalResult, NaiveDateTime, TimeDelta, TimeZone, Utc};
-use chrono_tz::Tz;
+use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::{GatheringsError, Result};
+use crate::tz::Resolved;
+use crate::{GatheringsError, Result, Tz};
 
 /// A half-open span `[start, end)` of wall-clock time in a gathering's zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -45,7 +45,7 @@ impl Interval {
     /// A bound in a DST gap moves to the first valid instant after it. In a fold the start takes
     /// the earlier instant and the end the later one, so the interval never shrinks.
     #[must_use]
-    pub fn contains(&self, tz: Tz, now: DateTime<Utc>) -> bool {
+    pub fn contains(&self, tz: &Tz, now: DateTime<Utc>) -> bool {
         to_utc(tz, self.start, Bound::Start) <= now && now < to_utc(tz, self.end, Bound::End)
     }
 }
@@ -90,7 +90,7 @@ impl OpeningHours {
 
     /// Whether any interval contains `now` (see [`Interval::contains`]).
     #[must_use]
-    pub fn contains(&self, tz: Tz, now: DateTime<Utc>) -> bool {
+    pub fn contains(&self, tz: &Tz, now: DateTime<Utc>) -> bool {
         self.0.iter().any(|i| i.contains(tz, now))
     }
 }
@@ -115,39 +115,13 @@ enum Bound {
     End,
 }
 
-/// The instant a local bound stands for, per R11.
-fn to_utc(tz: Tz, local: NaiveDateTime, bound: Bound) -> DateTime<Utc> {
-    match tz.from_local_datetime(&local) {
-        LocalResult::Single(t) => t.with_timezone(&Utc),
-        LocalResult::Ambiguous(a, b) => {
-            let (a, b) = (a.with_timezone(&Utc), b.with_timezone(&Utc));
-            match bound {
-                Bound::Start => a.min(b),
-                Bound::End => a.max(b),
-            }
-        }
-        LocalResult::None => after_gap(tz, local),
+/// The instant a local bound stands for, per R11: a gap moves to the transition, a fold widens.
+fn to_utc(tz: &Tz, local: NaiveDateTime, bound: Bound) -> DateTime<Utc> {
+    match tz.resolve(local) {
+        Resolved::Single(t) => t,
+        Resolved::Fold(a, b) => match bound {
+            Bound::Start => a.min(b),
+            Bound::End => a.max(b),
+        },
     }
-}
-
-/// The first instant whose wall-clock time is later than `local`: for a time in a gap, the
-/// transition itself. Offsets lie within a day, so a binary search over seconds in
-/// `local ± 1 day` (read as UTC) finds it.
-fn after_gap(tz: Tz, local: NaiveDateTime) -> DateTime<Utc> {
-    let later = |s: i64| {
-        let u = DateTime::<Utc>::from_timestamp(s, 0).unwrap_or(DateTime::<Utc>::MAX_UTC);
-        tz.from_utc_datetime(&u.naive_utc()).naive_local() > local
-    };
-    let mid = local.and_utc().timestamp();
-    let day = TimeDelta::days(1).num_seconds();
-    let (mut lo, mut hi) = (mid - day, mid + day);
-    while hi - lo > 1 {
-        let m = lo + (hi - lo) / 2;
-        if later(m) {
-            hi = m;
-        } else {
-            lo = m;
-        }
-    }
-    DateTime::<Utc>::from_timestamp(hi, 0).unwrap_or(DateTime::<Utc>::MAX_UTC)
 }

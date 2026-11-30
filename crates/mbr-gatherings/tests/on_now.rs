@@ -281,20 +281,20 @@ fn bad_zone_names_are_rejected() {
 fn format_local_shows_wall_clock_time() {
     let la = parse_tz("America/Los_Angeles").unwrap();
     assert_eq!(
-        format_local(utc("2026-11-01T08:30:00Z"), la),
+        format_local(utc("2026-11-01T08:30:00Z"), &la),
         "2026-11-01 01:30:00"
     );
     assert_eq!(
-        format_local(utc("2026-11-01T09:30:00Z"), la),
+        format_local(utc("2026-11-01T09:30:00Z"), &la),
         "2026-11-01 01:30:00"
     );
     assert_eq!(
-        format_local(utc("2026-03-08T10:00:00Z"), la),
+        format_local(utc("2026-03-08T10:00:00Z"), &la),
         "2026-03-08 03:00:00"
     );
     let nz = parse_tz("Pacific/Auckland").unwrap();
     assert_eq!(
-        format_local(utc("2026-01-14T20:00:00Z"), nz),
+        format_local(utc("2026-01-14T20:00:00Z"), &nz),
         "2026-01-15 09:00:00"
     );
     let g = gathering(

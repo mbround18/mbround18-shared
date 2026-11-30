@@ -39,5 +39,5 @@ pub fn on_now(gatherings: JsValue, now: &str) -> Result<JsValue, JsError> {
 #[wasm_bindgen(js_name = formatLocal)]
 pub fn format_local(now: &str, tz: &str) -> Result<String, JsError> {
     let tz = parse_tz(tz).map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(crate::format_local(instant(now)?, tz))
+    Ok(crate::format_local(instant(now)?, &tz))
 }

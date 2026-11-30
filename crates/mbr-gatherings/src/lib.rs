@@ -29,7 +29,7 @@
 //! let now = Utc.with_ymd_and_hms(2026, 11, 3, 18, 0, 0).unwrap(); // 10:00 PST
 //! let shows = [sema];
 //! assert_eq!(select_now(&shows, now).map(|g| g.name.as_str()), Some("SEMA 2026"));
-//! assert_eq!(format_local(now, shows[0].tz), "2026-11-03 10:00:00");
+//! assert_eq!(format_local(now, &shows[0].tz), "2026-11-03 10:00:00");
 //! # Ok::<(), mbr_gatherings::GatheringsError>(())
 //! ```
 #![forbid(unsafe_code)]
@@ -38,17 +38,18 @@ mod error;
 mod gathering;
 mod hours;
 mod store;
+mod tz;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
 #[cfg(feature = "postgres")]
 mod pg;
 
-pub use chrono_tz::Tz;
 pub use error::{GatheringsError, Result};
 pub use gathering::{Gathering, Place, format_local, on_now, parse_tz, select_now};
 pub use hours::{Interval, OpeningHours};
 pub use store::{GatheringStore, MemGatheringStore};
+pub use tz::Tz;
 
 #[cfg(feature = "postgres")]
 pub use pg::{MIGRATOR, PgGatheringStore};

@@ -353,7 +353,7 @@ impl Lead {
         let person = c.person.as_ref();
         let a = c.annotations.as_ref();
         Self {
-            met_at: mbr_gatherings::format_local(c.encounter.occurred_at, g.tz),
+            met_at: mbr_gatherings::format_local(c.encounter.occurred_at, &g.tz),
             name: field(
                 person.and_then(|p| p.name.as_ref()),
                 reading.and_then(|r| r.name.as_ref()),

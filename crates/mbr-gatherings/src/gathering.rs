@@ -1,21 +1,19 @@
 //! [`Gathering`], [`Place`] and the pure "what is on now" queries (FR-401..FR-403).
 
 use chrono::{DateTime, NaiveDateTime, Utc};
-use chrono_tz::Tz;
 use mbr_codes::ReadPolicy;
 use mbr_tenancy::text::clean_capped;
 use mbr_tenancy::{GatheringId, PlaceId, TenantId};
 use serde::{Deserialize, Serialize};
 
-use crate::{GatheringsError, OpeningHours, Result};
+use crate::{GatheringsError, OpeningHours, Result, Tz};
 
 /// Resolve an IANA zone name (`America/Los_Angeles`, `UTC`); names are case-sensitive.
 ///
 /// # Errors
 /// `Invalid` on `tz` when the name is not in the compiled-in tz database.
 pub fn parse_tz(name: &str) -> Result<Tz> {
-    name.parse::<Tz>()
-        .map_err(|_| GatheringsError::invalid("tz", format!("unknown IANA time zone {name:?}")))
+    name.parse()
 }
 
 fn required(field: &'static str, value: &str, max: usize) -> Result<String> {
@@ -116,13 +114,13 @@ impl Gathering {
     /// Whether the opening hours contain `now`, correct across DST (FR-402).
     #[must_use]
     pub fn is_open(&self, now: DateTime<Utc>) -> bool {
-        self.hours.contains(self.tz, now)
+        self.hours.contains(&self.tz, now)
     }
 
     /// `t` as wall-clock time in the gathering's zone.
     #[must_use]
     pub fn local(&self, t: DateTime<Utc>) -> NaiveDateTime {
-        t.with_timezone(&self.tz).naive_local()
+        self.tz.local(t)
     }
 }
 
@@ -215,6 +213,6 @@ pub fn select_now(gatherings: &[Gathering], now: DateTime<Utc>) -> Option<&Gathe
 
 /// `t` as `YYYY-MM-DD HH:MM:SS` wall-clock time in `tz`.
 #[must_use]
-pub fn format_local(t: DateTime<Utc>, tz: Tz) -> String {
-    t.with_timezone(&tz).format("%Y-%m-%d %H:%M:%S").to_string()
+pub fn format_local(t: DateTime<Utc>, tz: &Tz) -> String {
+    tz.local(t).format("%Y-%m-%d %H:%M:%S").to_string()
 }
