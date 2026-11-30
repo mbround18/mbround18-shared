@@ -8,16 +8,9 @@ all-features = true
 version = 2
 yanked = "deny"
 ignore = [
-  # rsa 0.9 (jsonwebtoken 11) and rsa 0.10-rc (webauthn-rs attestation): Marvin timing side channel
-  # on private-key operations. The tree uses RSA private keys only to mint GitHub App JWTs and
-  # testkit tokens; verification is public-key only. No fixed release exists. Revisit on each bump.
-  { id = "RUSTSEC-2023-0071", reason = "RSA private-key ops limited to GitHub App JWT minting and test fixtures; no upstream fix" },
-  # crypto-bigint 0.5 via p256 0.13 (jsonwebtoken 11): timing variability in ECDSA signing paths.
-  # Services only verify ES256 tokens (public keys); signing happens in the testkit.
-  { id = "RUSTSEC-2026-0387", reason = "ECDSA signing with crypto-bigint 0.5 only in tests; verification is unaffected" },
-  # curve25519-dalek 4.1.3 via ed25519-dalek 2 (jsonwebtoken 11): AVX-512 scalar-mult bug. On 4.x it
-  # needs a nightly build plus an AVX-512 CPU; rust-toolchain.toml pins stable, so we never compile
-  # that backend. Remove once jsonwebtoken 12 (ed25519-dalek 3, curve25519-dalek 5.1) lands.
+  # curve25519-dalek 4.1.3 via ed25519-dalek 2 (nkeys 0.4, async-nats): AVX-512 scalar-mult bug. On
+  # 4.x it needs a nightly build plus an AVX-512 CPU; rust-toolchain.toml pins stable, so we never
+  # compile that backend. jsonwebtoken already moved to 5.1; drop this once async-nats/nkeys do.
   { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend is nightly-only on 4.x; we build on pinned stable" },
   # astral-tokio-tar via testcontainers (dev-dependency of the Postgres store only).
   { id = "RUSTSEC-2026-0440", reason = "dev-only, reached through testcontainers for integration tests" },

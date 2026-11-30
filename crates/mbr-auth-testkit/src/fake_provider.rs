@@ -419,12 +419,9 @@ impl FakeProvider {
                 let mut header = Header::new(Algorithm::HS256);
                 header.kid = Some(current.kid.clone());
                 let secret = current.jwk().to_string();
-                let token = jsonwebtoken::encode(
-                    &header,
-                    &claims,
-                    &EncodingKey::from_secret(secret.as_bytes()),
-                )
-                .unwrap_or_else(|e| panic!("hs256 forgery: {e}"));
+                let token = EncodingKey::from_secret(secret.as_bytes())
+                    .and_then(|key| jsonwebtoken::encode(&header, &claims, &key))
+                    .unwrap_or_else(|e| panic!("hs256 forgery: {e}"));
                 SecretString::from(token)
             }
             Forgery::WrongKey => {
