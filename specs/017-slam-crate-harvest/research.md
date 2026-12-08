@@ -35,7 +35,7 @@
 
 ## R5 — Text check: no shipped list, caller categories
 - **Decision:**
-  - `WordList::parse(src)` keeps the slam file format (`category: term` lines, `#` comments).
+  - `WordList::parse(src)` keeps the slam file format (`category<TAB>term` lines, `#` comments).
   - Categories are any lowercase label the caller chooses. The slam category constant is dropped.
   - `WordList::shipped()` is removed.
   - `check(text)` runs only the contact and link detectors. `check_with(text, &list)` adds term matching.

@@ -24,7 +24,7 @@
 ## mbr-textcheck
 - **WordList**:
   - Holds `category -> terms`, with categories as lowercase `[a-z0-9_-]+`.
-  - Parse format: one `category: term` per line; `#` starts a comment.
+  - Parse format: one `category<TAB>term` per line; `#` starts a comment.
   - An invalid line is an error that gives its line number, never the term.
 - **Finding**: `Email | Phone | Link | Word { category } | TooLong`. `kind()` and `detail()` never return the matched text.
 

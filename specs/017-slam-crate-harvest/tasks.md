@@ -44,11 +44,11 @@
 
 **Independent test**: `cargo test -p mbr-botcheck`
 
-- [ ] T013 [US2] Create `crates/mbr-botcheck/Cargo.toml`. It depends on `sha2`, `getrandom`, `thiserror`, `tracing` and `mbr-testkit` (for `Clock`).
-- [ ] T014 [P] [US2] Port SLAM `libs/botcheck` tests to `crates/mbr-botcheck/tests/pow.rs`. Add `tests/ledger.rs` covering expiry under a fake clock, single use, a concurrent double verify (only one passes), and eviction at the cap.
-- [ ] T015 [US2] Port `BotCheck`, `Pow`, `Off`, `verify` and `Verdict` into `crates/mbr-botcheck/src/{lib,pow}.rs`, adding `Verdict::Expired`.
-- [ ] T016 [US2] Implement `ChallengeLedger` (TTL 5 min, cap 10,000, take-on-verify) in `crates/mbr-botcheck/src/ledger.rs`.
-- [ ] T017 [US2] Implement `botcheck_from_env()` in `crates/mbr-botcheck/src/select.rs`, reading `BOT_CHECK_PROVIDER` (`pow`|`off`, any other value is an error) and `BOT_CHECK_BITS` (default 18). `off` logs a startup warning.
+- [X] T013 [US2] Create `crates/mbr-botcheck/Cargo.toml`. It depends on `sha2`, `getrandom`, `thiserror`, `tracing` and `mbr-testkit` (for `Clock`).
+- [X] T014 [P] [US2] Port SLAM `libs/botcheck` tests to `crates/mbr-botcheck/tests/pow.rs`. Add `tests/ledger.rs` covering expiry under a fake clock, single use, a concurrent double verify (only one passes), and eviction at the cap.
+- [X] T015 [US2] Port `BotCheck`, `Pow`, `Off`, `verify` and `Verdict` into `crates/mbr-botcheck/src/{lib,pow}.rs`, adding `Verdict::Expired`.
+- [X] T016 [US2] Implement `ChallengeLedger` (TTL 5 min, cap 10,000, take-on-verify) in `crates/mbr-botcheck/src/ledger.rs`.
+- [X] T017 [US2] Implement `botcheck_from_env()` in `crates/mbr-botcheck/src/select.rs`, reading `BOT_CHECK_PROVIDER` (`pow`|`off`, any other value is an error) and `BOT_CHECK_BITS` (default 18). `off` logs a startup warning.
 - [ ] T018 [US2] Write `crates/mbr-botcheck/{README.md,llms.md}` (including the TypeScript reference solver), write `docs/guides/botcheck.md`, and add the README catalogue row.
 
 ## Phase 5: User Story 3, text check (P2)
@@ -57,11 +57,11 @@
 
 **Independent test**: `cargo test -p mbr-textcheck`, and `cargo check -p mbr-textcheck --target wasm32-unknown-unknown`
 
-- [ ] T019 [US3] Create `crates/mbr-textcheck/Cargo.toml` with `regex` and `unicode-normalization`.
-- [ ] T020 [P] [US3] Port SLAM `libs/textcheck` tests to `crates/mbr-textcheck/tests/`.
+- [X] T019 [US3] Create `crates/mbr-textcheck/Cargo.toml` with `regex` and `unicode-normalization`.
+- [X] T020 [P] [US3] Port SLAM `libs/textcheck` tests to `crates/mbr-textcheck/tests/`.
   - Replace every real term with an invented one in the test fixture `tests/fixtures/words.txt`.
   - Add tests that `check` never reports `Word`, that `TooLong` is reported above 4 KiB, and that no `Finding` contains the input text.
-- [ ] T021 [US3] Port the detectors and normalisation into `crates/mbr-textcheck/src/`.
+- [X] T021 [US3] Port the detectors and normalisation into `crates/mbr-textcheck/src/`.
   - Remove `include_str!`, `shipped()` and `CATEGORIES`.
   - Categories are labels chosen by the caller.
   - Do NOT copy `words/flagged.txt`.

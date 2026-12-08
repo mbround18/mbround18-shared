@@ -1,0 +1,6 @@
+# Test-only word list. Every term here is invented and harmless.
+# Format: one entry per line, category<TAB>term. Lines starting with # are comments.
+
+threat	zorblat
+doxxing	plonk vista
+spicy	vexnod
