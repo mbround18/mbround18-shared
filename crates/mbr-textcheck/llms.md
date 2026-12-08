@@ -50,3 +50,6 @@ fn main() {
     assert!(matches!(check_with("x", &WORDS).as_slice(), [] | [Finding::TooLong]));
 }
 ```
+
+## Test adapter
+None needed: `check` and `check_with` are pure functions. Build a `WordList` from a test-only string with `WordList::parse`, using invented terms.

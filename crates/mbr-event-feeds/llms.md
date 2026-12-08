@@ -36,3 +36,6 @@ let found = schemaorg::extract(page);
 assert!(matches!(found.events[0].start, When::Date(_)));
 # Ok::<(), IcalError>(())
 ```
+
+## Test adapter
+None needed: `ical::read` and `schemaorg::extract` are pure functions over a string, with no I/O and no clock. Feed them fixture text directly.

@@ -36,7 +36,7 @@
 - [X] T009 [P] [US1] Implement `SmtpMailer` in `crates/mbr-mail/src/smtp.rs`, using lettre over rustls. Plain `smtp://` without STARTTLS is allowed only to loopback. The password is a `SecretString`.
 - [X] T010 [P] [US1] Implement `ResendMailer` in `crates/mbr-mail/src/resend.rs`. It POSTs `{base_url}/emails` with reqwest and uses an overridable `base_url`.
 - [X] T011 [US1] Implement `mailer_from_env()` in `crates/mbr-mail/src/select.rs`, reading secrets through `mbr-config`.
-- [ ] T012 [US1] Write `crates/mbr-mail/{README.md,llms.md}` with a doctest wiring example, write `docs/guides/mail.md`, and add the README catalogue row.
+- [X] T012 [US1] Write `crates/mbr-mail/{README.md,llms.md}` with a doctest wiring example, write `docs/guides/mail.md`, and add the README catalogue row.
 
 ## Phase 4: User Story 2, bot check (P1)
 
@@ -49,7 +49,7 @@
 - [X] T015 [US2] Port `BotCheck`, `Pow`, `Off`, `verify` and `Verdict` into `crates/mbr-botcheck/src/{lib,pow}.rs`, adding `Verdict::Expired`.
 - [X] T016 [US2] Implement `ChallengeLedger` (TTL 5 min, cap 10,000, take-on-verify) in `crates/mbr-botcheck/src/ledger.rs`.
 - [X] T017 [US2] Implement `botcheck_from_env()` in `crates/mbr-botcheck/src/select.rs`, reading `BOT_CHECK_PROVIDER` (`pow`|`off`, any other value is an error) and `BOT_CHECK_BITS` (default 18). `off` logs a startup warning.
-- [ ] T018 [US2] Write `crates/mbr-botcheck/{README.md,llms.md}` (including the TypeScript reference solver), write `docs/guides/botcheck.md`, and add the README catalogue row.
+- [X] T018 [US2] Write `crates/mbr-botcheck/{README.md,llms.md}` (including the TypeScript reference solver), write `docs/guides/botcheck.md`, and add the README catalogue row.
 
 ## Phase 5: User Story 3, text check (P2)
 
@@ -65,7 +65,7 @@
   - Remove `include_str!`, `shipped()` and `CATEGORIES`.
   - Categories are labels chosen by the caller.
   - Do NOT copy `words/flagged.txt`.
-- [ ] T022 [US3] Write `crates/mbr-textcheck/{README.md,llms.md}`, write `docs/guides/textcheck.md`, and add the README catalogue row.
+- [X] T022 [US3] Write `crates/mbr-textcheck/{README.md,llms.md}`, write `docs/guides/textcheck.md`, and add the README catalogue row.
 
 ## Phase 6: User Story 4, media (P2)
 
@@ -77,7 +77,7 @@
 - [X] T024 [US4] Move `FailureCode`, `Limits` and `Probe` (with their serde shape) from SLAM `libs/proto/src/media.rs` into `crates/mbr-ffmpeg/src/types.rs`. Leave the JetStream constants behind.
 - [X] T025 [P] [US4] Port the SLAM `libs/ffmpeg/tests/*` and unit tests into `crates/mbr-ffmpeg/tests/`. Tests that run ffmpeg are gated on `integration` and skip when the tool is absent.
 - [X] T026 [US4] Port `probe.rs`, `plan.rs`, `location.rs` and `run.rs` into `crates/mbr-ffmpeg/src/`. Replace `ImagePurpose` with `ImageSpec`, which has `avatar()` and `banner()` presets.
-- [ ] T027 [US4] Write `crates/mbr-ffmpeg/{README.md,llms.md}`, write `docs/guides/media.md`, and add the README catalogue row.
+- [X] T027 [US4] Write `crates/mbr-ffmpeg/{README.md,llms.md}`, write `docs/guides/media.md`, and add the README catalogue row.
 
 ## Phase 7: User Story 5, event feeds (P3)
 
@@ -89,7 +89,7 @@
 - [X] T029 [P] [US5] Port the SLAM `libs/ical/src/tests.rs` and `libs/schemaorg/src/tests.rs` tests into `crates/mbr-event-feeds/tests/{ical,schemaorg}.rs`. Add tests for an unknown TZID being skipped, gap and fold handling, and a zone name resolving the same way as in `mbr-gatherings` (`US/Pacific`, `Pacific/Chatham`).
 - [X] T030 [US5] Implement zone resolution in `crates/mbr-event-feeds/src/zone.rs`, mirroring the `crates/mbr-gatherings/src/tz.rs` rules.
 - [X] T031 [US5] Port `crates/mbr-event-feeds/src/{ical,schemaorg}.rs`. `ical` now takes `default_tz: &str` instead of `chrono_tz::Tz`.
-- [ ] T032 [US5] Write `crates/mbr-event-feeds/{README.md,llms.md}`, write `docs/guides/event-feeds.md`, and add the README catalogue row.
+- [X] T032 [US5] Write `crates/mbr-event-feeds/{README.md,llms.md}`, write `docs/guides/event-feeds.md`, and add the README catalogue row.
 
 ## Phase 8: User Story 6, accessibility (P3)
 
@@ -104,10 +104,10 @@
 
 ## Phase 9: Polish
 
-- [ ] T037 Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`.
-- [ ] T038 Run the SC-004 grep from quickstart.md. It must find no slam names.
-- [ ] T039 Run the batch gate once: `make check` plus the a11y pnpm checks.
-- [ ] T040 Write a test ledger in `specs/017-slam-crate-harvest/test-ledger.md` that maps each slam test file to its new home, or gives a reason it was dropped (SC-002).
+- [X] T037 Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`.
+- [X] T038 Run the SC-004 grep from quickstart.md. It must find no slam names.
+- [X] T039 Run the batch gate once: `make check` plus the a11y pnpm checks.
+- [X] T040 Write a test ledger in `specs/017-slam-crate-harvest/test-ledger.md` that maps each slam test file to its new home, or gives a reason it was dropped (SC-002).
 
 ## Dependencies
 

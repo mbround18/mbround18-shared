@@ -766,6 +766,72 @@ async fn upload_flow(store: &S3BlobStore) -> mbr_blob_core::Result<()> {
 `mbr_blob_core::MemoryBlobStore` (feature `mem`) for unit tests; `mbr_store_testkit::containers::minio()` (feature `integration`) starts RustFS with credentials and `S3_BUCKET` `mbr-test` (call `ensure_bucket(true)` once); `tests/minio_integration.rs` runs `blob_store_conformance!` and `presign_conformance!` plus a 20 MiB multipart upload and a presigned PUT via `reqwest`. `tests/config.rs` and `tests/scrub.rs` run offline.
 
 
+## mbr-botcheck (0.1.0)
+
+### Purpose
+Sign-up bot check. `BotCheck` is the driver trait (`challenge`, `check`, `name`); `Pow::new(bits)` is proof of work (the browser finds a decimal nonce so that `SHA-256(salt ‖ nonce)` has `bits` leading zero bits, `bits` in 8..=26) and `Off` passes everything. `verify(salt, bits, nonce)` is the bare check. `ChallengeLedger` stores issued challenges in memory: `issue()` gives `(ChallengeId, Challenge)`, `verify(Some(&id), Some(nonce))` takes the entry atomically, answers `Expired` past the TTL (default 5 min, injected `Clock`) and otherwise asks the driver, so each challenge is judged once and a replay is `Failed`. At most 10,000 entries, oldest evicted. `Verdict` is `Passed | Missing | Failed | Expired`. `botcheck_from_env()` picks the driver at runtime. Each ledger verify runs in a `botcheck.verify` span with `provider` and `verdict`, never the nonce or the id.
+
+### When not to use
+- Do not use it as the only defence for anything but sign-up or similar one-off forms; it raises the cost of bulk abuse, it does not identify people. Pair it with rate limits.
+- Do not run `ChallengeLedger` behind a load balancer without sticky sign-up sessions; it is per process. Keep challenges in a shared store and call `BotCheck::check` yourself instead.
+- Do not set `BOT_CHECK_PROVIDER=off` outside local development and tests.
+- Do not log or trace the nonce yourself; the crate keeps it out of its own span.
+
+### Features
+None. Dependencies are `sha2`, `getrandom`, `hex`, `thiserror`, `tracing` and `mbr-testkit` (for `Clock`).
+
+### Environment
+| Variable | Default | Meaning |
+|---|---|---|
+| `BOT_CHECK_PROVIDER` | `pow` | `pow` or `off`. Any other value is `BotCheckError::UnknownProvider`. `off` logs a warning. Empty counts as unset. |
+| `BOT_CHECK_BITS` | `18` | Difficulty for `pow`, 8 to 26. Anything else is `BotCheckError::InvalidBits`. Ignored by `off`. |
+
+`botcheck_from_lookup(|key| ...)` reads the same variables through a closure, for tests and config layers.
+
+### Wiring example
+```rust
+use std::sync::Arc;
+use std::time::Duration;
+use mbr_botcheck::{BotCheck, ChallengeId, ChallengeLedger, Verdict, botcheck_from_env};
+
+struct SignupState {
+    ledger: ChallengeLedger,
+}
+
+fn build() -> Result<SignupState, mbr_botcheck::BotCheckError> {
+    let check: Arc<dyn BotCheck> = botcheck_from_env()?;  // fails fast on bad config
+    let ledger = ChallengeLedger::new(check)
+        .with_ttl(Duration::from_secs(300))
+        .with_capacity(10_000);
+    Ok(SignupState { ledger })
+}
+
+/// GET /signup → JSON for the form: { id, salt, bits } or null when the check is off.
+fn challenge(state: &SignupState) -> Option<(String, String, u8)> {
+    state.ledger.issue().map(|(id, c)| (id.to_string(), c.salt_hex(), c.bits))
+}
+
+/// POST /signup with the id and nonce the browser sent.
+fn accept(state: &SignupState, id: Option<&str>, nonce: Option<&str>) -> bool {
+    let id: Option<ChallengeId> = id.and_then(|s| s.parse().ok());
+    match state.ledger.verify(id.as_ref(), nonce) {
+        Verdict::Passed => true,
+        Verdict::Missing | Verdict::Failed | Verdict::Expired => false,
+    }
+}
+
+fn main() -> Result<(), mbr_botcheck::BotCheckError> {
+    let state = build()?;
+    let _form = challenge(&state);
+    assert!(!accept(&state, None, Some("not-a-nonce")) || state.ledger.name() == "off");
+    Ok(())
+}
+```
+
+### Test adapter
+`ChallengeLedger::with_clock(check, FakeClock::epoch())` (from `mbr-testkit`) drives expiry without sleeping: `clock.advance(Duration::from_secs(301))` and the next `verify` is `Expired`. Use `Pow::new(8)` in tests so a brute-force solve takes a few hundred hashes, and `Off` when the check is not under test.
+
+
 ## mbr-cache-redis (0.1.0)
 
 ### Purpose
@@ -1135,6 +1201,51 @@ Deep code converts causes with `.map_err(ApiError::internal)?`; the client sees 
 None needed: `ApiError::render()` returns a `Rendered { status, content_type, body, request_id }` you can assert on without HTTP. For end-to-end assertions use `mbr_testkit_http::{oneshot, get_json}` against the router and `mbr_testkit_http::capture_logs()` to prove the cause was logged once (`logs.assert_once(Level::ERROR, "disk on fire")`) and never rendered (`logs.assert_absent` is the inverse).
 
 
+## mbr-event-feeds (0.1.0)
+
+### Purpose
+Parse event listings that venues publish into plain Rust types. `ical::read(feed, default_tz)` turns an `.ics` feed into a `Feed { events: Vec<IcalEvent>, skipped: Vec<Skipped> }` with `chrono::DateTime<Utc>` instants; `ical::parse` returns only the events. `schemaorg::extract(html)` pulls every schema.org `Event` (and subtypes such as `MusicEvent`, `Festival`) out of a page's `application/ld+json` blocks, from single objects, arrays, `@graph`s and `ItemList`s, into `Extracted { events: Vec<SchemaEvent>, skipped: Vec<Skip>, broken_blocks }`; `schemaorg::extract_json` reads one JSON-LD document. Zones come from Jiff's bundled tzdb with the `mbr-gatherings` rules: exact-case names, aliases accepted, `Etc/Unknown` rejected, gaps forward, folds earlier for starts and later for ends.
+
+### When not to use
+- Do not use it to fetch feeds; it does no I/O. Fetch politely yourself and pass the text.
+- Do not use it to expand recurrence. `RRULE`, `RDATE` and `RECURRENCE-ID` events come once with `recurring = true`; expand them elsewhere if you must.
+- Do not use it to store events or zones; it has no domain model. Map `IcalEvent`/`SchemaEvent` into your own types (for venues with opening hours, `mbr-gatherings`).
+- Do not expect it to guess a zone for schema.org times. `When::Local` is wall-clock time and the caller decides.
+
+### Features
+None. The crate always builds with `chrono`, `icalendar` (parser only), `jiff` (bundled tzdb), `scraper`, `serde` and `serde_json`, and compiles for `wasm32-unknown-unknown`.
+
+### Environment
+None. The default zone is an argument, not configuration.
+
+### Wiring example
+```rust
+use mbr_event_feeds::ical::{self, IcalError, SkipReason};
+use mbr_event_feeds::schemaorg::{self, When};
+
+let feed = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//x//EN\n\
+    BEGIN:VEVENT\nUID:a@example.test\nDTSTAMP:20261001T120000Z\n\
+    DTSTART:20260704T210000\nEND:VEVENT\n\
+    BEGIN:VEVENT\nUID:b@example.test\nDTSTAMP:20261001T120000Z\n\
+    DTSTART;TZID=Pacific Standard Time:20260704T210000\nEND:VEVENT\n\
+    END:VCALENDAR\n";
+let read = ical::read(feed, "America/Denver")?;                  // floating times read in Denver
+assert_eq!(read.events[0].starts_at.to_rfc3339(), "2026-07-05T03:00:00+00:00");
+assert_eq!(read.skipped[0].reason, SkipReason::UnknownZone("Pacific Standard Time".into()));
+assert!(matches!(ical::read(feed, "Mars/Base"), Err(IcalError::Zone(_))));
+
+let page = r#"<script type="application/ld+json">
+  {"@type": "Festival", "name": "Harvest Fest", "startDate": "2026-10-24"}
+</script>"#;
+let found = schemaorg::extract(page);
+assert!(matches!(found.events[0].start, When::Date(_)));
+# Ok::<(), IcalError>(())
+```
+
+### Test adapter
+None needed: `ical::read` and `schemaorg::extract` are pure functions over a string, with no I/O and no clock. Feed them fixture text directly.
+
+
 ## mbr-events-core (0.1.0)
 
 ### Purpose
@@ -1364,6 +1475,68 @@ for d in sinks.dispatch(&encounter).await {
 
 ### Test adapter
 `MemSink::new(name)` records deliveries (clones share them; `delivered()`); `FailingSink::new(name, message)` always fails and counts `calls()`. `fixtures/csv.json` holds the contracts/csv.md table shared by `tests/csv.rs` and `tests/wasm.rs`.
+
+
+## mbr-ffmpeg (0.1.0)
+
+### Purpose
+Contained ffprobe and ffmpeg for untrusted uploads. Pure modules turn ffprobe JSON and `Limits` into decisions and argument vectors; `Ffmpeg` runs them.
+- `types`: `Limits` (camelCase serde, `allowed_duration_ms`), `Probe` (camelCase facts out), `FailureCode` (snake_case, `#[non_exhaustive]`, `retryable`, `as_str`, `message`), `Failure { code, detail }` (thiserror), `Result<T>`.
+- `probe`: `args(path)`, `parse(json) -> Source`, `classify(Source, &Limits) -> Media` (refusals in order: unreadable container, no video stream, codec off `CODECS`, too long), `check_duration`. `Media::probe()` gives the `Probe`. Rotation comes from the display matrix or the `rotate` tag; quarter turns swap width and height.
+- `plan`: `ladder(&Media, &Limits, &Encoding) -> LadderPlan` (one ffmpeg run, `split` graph, rungs at or under the source, never upscaled, even sides, H.264 High with per-step CRF/maxrate, HDR tone-mapped once, fps capped at 30 above 31), `poster` (720 short side, JPEG, seek points 1 s, 25 %, 50 %), `image(&ImageSpec, Size, Crop, &Encoding) -> ImagePlan` (crop clamped and trimmed to the first rendition's aspect, WebP renditions), `fit`, `seek_points`. `ImageSpec { renditions: Vec<(String, Size)>, minimum }` with `avatar()` (512, 128; min 256x256), `banner()` (1500x500, 750x250; min 1200x400), `new`, `fits`.
+- `location`: `args`, `parse -> Recorded::{Nothing, Point { lat, lng }, Malformed}` and `iso6709` (decimal-degree ISO 6709 only). Nothing logs the point.
+- `run`: `Ffmpeg { ffmpeg, ffprobe, timeouts }` (`Default` = PATH names; `new`) with `version`, `probe`, `recorded_point`, `transcode`, `poster`, `still_size`, `image`, `measure`, `verify_outputs`; free `check_complete` and `parse_version`. Every run: argument vector (no shell), stdin closed, stdout and stderr drained concurrently into capped buffers (4 MiB / 64 KiB), killed on drop, killed past `Timeouts::ffmpeg` (10 min) or `ffprobe` (1 min) and, for the ladder, when `out_time` stalls for `stall` (60 s): `FailureCode::Timeout`. A binary that cannot be started is `ToolUnavailable`. Each run is a `tracing` span `ffmpeg.run` with `operation`, `program`, `outcome` (`ok`, `exit_nonzero` or a failure code) and `duration_ms`.
+
+### When not to use
+- Do not hand it a shell string or user-chosen arguments: plans build every argument, and the only inputs are paths and numbers.
+- Do not use it for live streaming, HLS/DASH packaging or long-form video; it is shaped for short clips (default ceiling 90 s) processed in one run.
+- Do not run it on the request path of a web handler; a transcode takes seconds to minutes. Run it from a worker fed by a queue (NATS JetStream).
+- Do not treat `Failure::detail` as user-facing; show `FailureCode::message()`.
+- Do not store `location::Recorded` points; turn them into whatever the caller needs (a distance) and drop them.
+
+### Features
+- `integration`: builds the real-ffmpeg tests (`tests/transcode.rs`, `tests/refuse.rs`). They generate inputs with `lavfi` and skip with a message when ffmpeg or ffprobe is not on `PATH`.
+
+### Environment
+None. Binaries come from `PATH` (`Ffmpeg::default()`) or the paths given to `Ffmpeg::new`; read them from your own config if they live elsewhere. Needs ffmpeg 5.1 or newer with libx264, aac and libwebp.
+
+### Wiring example
+```rust,no_run
+use std::{path::{Path, PathBuf}, time::Duration};
+use mbr_ffmpeg::{Crop, Encoding, Failure, Ffmpeg, ImageSpec, Limits, Timeouts, plan, probe};
+
+async fn demo(input: &Path, photo: &Path, out: &Path) -> Result<(), Failure> {
+    let ff = Ffmpeg::new("/usr/bin/ffmpeg", "/usr/bin/ffprobe", Timeouts {
+        ffmpeg: Duration::from_secs(300),                  // whole transcode
+        ffprobe: Duration::from_secs(30),
+        stall: Duration::from_secs(60),                    // out_time standing still
+    });
+    ff.version().await?;                                   // ToolUnavailable at startup, not mid-job
+    let limits = Limits::default();
+    let encoding = Encoding { preset: "faster".into(), threads: Some(4) };
+    // A refusal (!f.code.retryable()) goes back to the uploader as f.code.message();
+    // anything retryable is redelivered later.
+    let media = probe::classify(ff.probe(input).await?, &limits)?;
+    let ladder = ff.transcode(&plan::ladder(&media, &limits, &encoding), input, out).await?;
+    let files: Vec<PathBuf> = ladder.outputs.iter().map(|(_, p)| p.clone()).collect();
+    let _measured = ff.verify_outputs(&media, &files).await?;
+    let _poster = ff.poster(&plan::poster(&media, &limits, &encoding), input, out).await?;
+    let _probe = media.probe();                            // serialise for the record
+
+    let size = ff.still_size(photo).await?;
+    let spec = ImageSpec::banner();
+    if spec.fits(size) {
+        let crop = Crop { x: 0.0, y: 0.1, w: 1.0, h: 0.5 };
+        if crop.is_valid() {
+            ff.image(&plan::image(&spec, size, crop, &encoding), photo, out).await?;
+        }
+    }
+    Ok(())
+}
+```
+
+### Test adapter
+None needed: `probe::parse`, `probe::classify`, every `plan::*` and `location::*` are pure and take captured ffprobe JSON (see `tests/fixtures/probe/`, from ffprobe 5.1 and 6.1). For runs, point `Ffmpeg::new` at a missing path to exercise `ToolUnavailable`.
 
 
 ## mbr-flags (0.1.0)
@@ -1797,6 +1970,59 @@ if !ks.is_ready() { events.warning(&obj_ref, "ConfigNotReady", "roanoke not reco
 
 ### Test adapter
 `testkit::MockApiServer::new().list(items).watch(events).expect_patch(path, |body| ...).status(code).client()` returns a `kube::Client` and a `PatchLog`; each request kind has its own queue, PATCH bodies are merge-applied to the last-seen object, and watches stay open once their events are sent. `mock_client(|req| async { response })` answers every request from a closure. `PodEnv::from_lookup(&HashMap)` and `is_in_cluster_with(&lookup, &MemFs)` take the `mbr-config` seams, so no test touches the process environment or the filesystem. `LeaderElection::clock(Arc::new(FakeClock))` and the single-step `try_acquire_or_renew()` drive election without sleeping; `ControllerRun::gate_on(watch::Receiver<bool>)` flips leadership by hand. `Events::from_lookup` and `Events::with_instance` set the reporting instance without the process env.
+
+
+## mbr-mail (0.1.0)
+
+### Purpose
+Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. `Mailer::send(Message)` delivers one `Message` (1 to 50 `Mailbox` recipients, a subject without CR/LF, a text body, an optional HTML alternative); the sender is adapter config. `mailer_from_env()` reads `MAIL_PROVIDER` and returns a cloneable `DynMailer` that also implements `mbr_health::HealthCheck` (named `mail`). `MailError` is `Config`, `Address`, `Invalid` or `Send { retryable, reason }`; its `Display` never carries a password, an API key, a body or a server reply. Every send runs in a `mail.send` span with `mail.provider`, `mail.recipients` (a count) and `outcome` (`sent`, `retryable`, `failed`), never addresses, subject or body.
+
+### When not to use
+- Do not use it for bulk or marketing mail; a message is capped at 50 recipients and there is no queue, retry or bounce handling. Put sends behind a job queue (NATS JetStream) and retry when `MailError::is_retryable()`.
+- Do not use it to receive or parse mail.
+- Do not put credentials in `SMTP_URL`; they are refused. Use `SMTP_USERNAME` and `SMTP_PASSWORD`.
+- Do not use plain `smtp://` to a remote relay expecting plaintext; off loopback, `smtp://` always requires STARTTLS.
+
+### Features
+- `smtp`: `SmtpMailer`/`SmtpConfig`/`SmtpSecurity` over lettre with rustls (ring). `smtps://` is implicit TLS (port 465), `smtp://` is STARTTLS required (port 587), and plaintext only to `localhost`, `127.0.0.0/8` or `::1` (add `?tls=required` to force STARTTLS there too). The password is a `SecretString`. Health check: connect and `NOOP`.
+- `resend`: `ResendMailer`/`ResendConfig` POSTing JSON to `{base_url}/emails` (default `https://api.resend.com`) with a Bearer key, over reqwest with rustls (ring). HTTP 429 and 5xx are retryable. Health check is config only.
+- `mem`: `MemoryOutbox` with `sent()` and `fail_next(MailError)`, for tests and local development.
+
+No feature is on by default; with none, the crate is only the port and `mailer_from_env` reports which feature to enable.
+
+### Environment
+| Variable | Used by | Meaning |
+|---|---|---|
+| `MAIL_PROVIDER` | all | `smtp`, `resend` or `memory` (any case). Unset or unknown is a `Config` error listing the compiled-in providers; a provider whose feature is off is a `Config` error naming the feature |
+| `MAIL_FROM` | all | Sender mailbox, e.g. `App <noreply@example.org>` |
+| `SMTP_URL` | `smtp` | `smtps://host[:465]` or `smtp://host[:587]`; also `_FILE` / `_BASE64` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | `smtp` | Optional, but set both or neither; the password also accepts `_FILE` / `_BASE64` |
+| `RESEND_API_KEY` | `resend` | API key; also `_FILE` / `_BASE64` |
+
+### Wiring example
+```rust,no_run
+use mbr_mail::{DynMailer, Mailbox, Mailer, Message, mailer_from_env};
+
+// At startup: build once, keep it in your app state, clone it into handlers.
+fn build() -> mbr_mail::Result<DynMailer> {
+    let mailer = mailer_from_env()?; // MAIL_PROVIDER, MAIL_FROM, SMTP_* or RESEND_API_KEY
+    // health.register_soft(mailer.clone()); // mbr-health: `mail` check
+    Ok(mailer)
+}
+
+async fn welcome(mailer: &DynMailer, user: &str) -> mbr_mail::Result<()> {
+    let to: Mailbox = user.parse()?; // "Name <a@b>" or "a@b"
+    let message = Message::new([to], "Welcome", "Thanks for signing up.")?
+        .with_html("<p>Thanks for signing up.</p>");
+    match mailer.send(message).await {
+        Err(e) if e.is_retryable() => Err(e), // let the job queue retry it
+        other => other,
+    }
+}
+```
+
+### Test adapter
+`MemoryOutbox::new()` (feature `mem`) delivers nothing and keeps each sent `Message` in order; clones share one outbox, so hand `DynMailer::new(outbox.clone())` to the code under test and read `outbox.sent()` afterwards. `outbox.fail_next(MailError::Send { retryable: true, reason: "down".into() })` makes the next send fail (calls queue, one failure per send; failed sends are not recorded). Selecting it through `MAIL_PROVIDER=memory` logs a warning because nothing is delivered. For `ResendMailer`, point `ResendConfig::base_url` at a wiremock server; `http://` is accepted only to loopback.
 
 
 ## mbr-mcp-clap (0.1.0)
@@ -3054,6 +3280,65 @@ An empty response body deserialises as JSON `null`, so `get_json::<Value>` works
 This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `events()` are `CapturedEvent { level, target, message, fields }`; `assert_once(Level::ERROR, "disk on fire")` proves a cause was logged exactly once and `assert_absent("disk on fire")` that it was not. Clock and randomness fakes come from the `mbr_testkit` re-export (`FakeClock`, `FakeRandom`).
 
 
+## mbr-textcheck (0.1.0)
+
+### Purpose
+Checks short member text. `check(text)` runs the email, phone and link detectors; `check_with(text, &words)` also matches the terms of a caller-supplied `WordList`. Both return `Vec<Finding>`, deduplicated and ordered: `Email`, `Phone`, `Link`, `Word { category }`, `TooLong`. A finding never holds the matched text; `kind()` gives `email|phone|link|word|too_long` and `detail()` gives the category label of a word finding. `WordList::parse(src)` reads `category<TAB>term` lines with `#` comments; categories are caller-chosen labels matching `[a-z0-9_-]+`, and a bad line is a `WordListError` carrying only its line number. Input over `MAX_INPUT_BYTES` (4096) is checked on its head and also reported as `TooLong`. Pure, no I/O, compiles for `wasm32-unknown-unknown`.
+
+### When not to use
+- Do not expect a term list from this crate; it ships none. Keep yours in your repo as a reviewed file.
+- Do not use it on long documents; it is tuned for comments and bios and stops at 4 KiB.
+- Do not use a finding as proof of intent. It is a signal to hold a post for review or ask the author to rephrase, not an automatic ban.
+- Do not log the input next to the findings; the point is that findings alone are safe to keep.
+
+### Features
+None. Dependencies are `regex`, `unicode-normalization` and `thiserror`.
+
+### Environment
+None. The word list is whatever string you pass to `WordList::parse`.
+
+### Wiring example
+```rust
+use std::sync::LazyLock;
+use mbr_textcheck::{Finding, WordList, check_with};
+
+// In your app: include_str!("../moderation/words.txt"), a reviewed file.
+const WORDS_SRC: &str = "# category<TAB>term\nthreat\tzorblat\ndoxxing\tplonk vista\n";
+
+static WORDS: LazyLock<WordList> = LazyLock::new(|| {
+    // A bad line fails loudly at startup with its line number only.
+    WordList::parse(WORDS_SRC).unwrap_or_else(|e| panic!("word list: {e}"))
+});
+
+/// Hold a comment for review when anything is found; store kinds, not text.
+fn moderate(comment: &str) -> Result<(), Vec<String>> {
+    let found = check_with(comment, &WORDS);
+    if found.is_empty() {
+        return Ok(());
+    }
+    Err(found
+        .iter()
+        .map(|f| match f.detail() {
+            Some(category) => format!("{}:{category}", f.kind()),
+            None => f.kind().to_owned(),
+        })
+        .collect())
+}
+
+fn main() {
+    assert_eq!(moderate("great set tonight"), Ok(()));
+    assert_eq!(
+        moderate("what's your plonk vista? mail ana at example dot com"),
+        Err(vec!["email".to_owned(), "word:doxxing".to_owned()])
+    );
+    assert!(matches!(check_with("x", &WORDS).as_slice(), [] | [Finding::TooLong]));
+}
+```
+
+### Test adapter
+None needed: `check` and `check_with` are pure functions. Build a `WordList` from a test-only string with `WordList::parse`, using invented terms.
+
+
 ## mbr-toolchain (0.1.0)
 
 ### Purpose
@@ -3103,6 +3388,79 @@ for w in &choice.warnings { eprintln!("warning: {w}"); }
 
 ### Test adapter
 Pass `mbr_mcp_runner::ScriptedRunner` (feature `testing`) as the runner: `.ok(&["node", "--version"], "v26.13.0")`; an unscripted tool exits 127 and reads as missing. Use `EmbeddedFeed` or `feed::eol::normalize(product, fixture_bytes, date)` for release data, `FixedClock::on(date!(2026-11-06))` (feature `testing`) or your own `Clock` for today, and `CachedFeed::in_dir(inner, tempdir).clock(..)` for cache behaviour. The network adapters take `with_base_url(mock_server.uri())`.
+
+
+## @mbround18/a11y (0.1.0)
+
+### Purpose
+Accessibility checks for Playwright suites, targeting WCAG 2.2 AA. The pure parts need no browser: `./contrast` (`parseColour(css)` for hex, `rgb()`/`rgba()` and `oklch()`; `contrast(fg, bg)` / `ratio`, the unrounded WCAG 2.x ratio with a translucent `fg` composited over `bg`; `luminance(rgba)`; `meets(value, level = "AA", size = "normal")` against 4.5/3 at AA and 7/4.5 at AAA), `./axe` (`AXE_TAGS`, `tagsFor(level)`, `formatFinding`/`formatViolation`, `formatViolations` and `summaryLine`) and `./exceptions` (an app's `a11y-exceptions.json`: `parseExceptions`, `loadExceptions(path)` (a missing file is `[]`), `routeMatches`, `matchException`, `exceptionKey`, `staleExceptions`, `applyExceptions(findings, exceptions, path)` → `{ failing, excepted, stale }`). `./probes` holds self-contained functions for `page.evaluate` that cover what axe does not: `weakBorders(min = 3)`, `smallTargets(min = 44)`, `semantics()` (one h1, a title, named navs) and `obscuredFocus(stickySelectors)`. `./playwright` is the adapter: `audit(page, { touch?, targetMin?, level? })` returns axe violations plus probe findings as `Finding`s; `checkA11y(page, { exceptions?, path?, ...audit })` audits, records the annotation and fails the test on any unexcepted finding or any entry for the route that matched nothing; `checkPage(testInfo, findings, exceptions, path)` splits and annotates without failing; `watchNetwork` + `settle(page, { quietMs = 300, timeout = 20000, busy? })` wait until no request is in flight, fonts have loaded, no `busy` placeholder is present and the DOM has been still; `tabUntil` and `expectFocusOnHeading(page, id = "screen-heading")`. `./reporter` is a Playwright reporter (`['@mbround18/a11y/reporter', { app, exceptions }]`) that collects the annotations across workers, prints stale entries and `a11y: <routes> routes × <widths> widths, <n> violations, <k> known, <s> stale`, and fails the run on a stale entry.
+
+### When not to use
+- Not a substitute for manual testing with a screen reader or a keyboard; axe and the probes find a subset of WCAG failures.
+- Do not use `checkA11y` when exceptions differ by viewport or colour scheme (a phone-only entry reads as stale at desktop width). Call `audit` + `checkPage` per page and let the reporter judge staleness across the whole run.
+- Do not import `./probes` functions into app code; they exist to be serialised into `page.evaluate`, so each repeats its helpers and must stay free of imports and closures.
+- Do not run `./playwright` or `./reporter` under Vitest or jsdom; the probes measure real layout. Unit tests can use `./contrast`, `./axe` and `./exceptions`.
+- Do not widen an exception to silence a new failure. Each entry needs a `reason` and a fixing `task` (`"<spec> T<task>"`, e.g. `"017 T030"`); a stale entry fails the run so a fix cannot leave its exception behind.
+
+### Features
+No build-time features. Subpath exports:
+- `.`: everything below except the reporter.
+- `./contrast`: `parseColour`, `contrast`, `ratio`, `luminance`, `meets`, types `Rgba`, `TextSize`.
+- `./axe`: `AXE_TAGS`, `tagsFor`, `formatFinding`, `formatViolation`, `formatViolations`, `summaryLine`, types `FindingContext`, `Summary`.
+- `./exceptions`: `parseExceptions`, `loadExceptions`, `routeMatches`, `matchException`, `exceptionKey`, `staleExceptions`, `applyExceptions`, types `Exception` (`{ rule, route, target?, reason, task }`; `*` in `route` matches one segment; `target` is a substring of the finding's selector), `Applied`.
+- `./probes`: `weakBorders`, `smallTargets`, `semantics`, `obscuredFocus`.
+- `./playwright`: `audit`, `checkA11y`, `checkPage`, `watchNetwork`, `settle`, `tabUntil`, `expectFocusOnHeading`, types `AuditOptions`, `CheckA11yOptions`, `SettleOptions`, `A11yAnnotation`, `Finding`.
+- `./reporter` (default export): `A11yReporter`, type `A11yReporterOptions` (`{ app?, exceptions? }`, the path relative to the config file).
+- Types: `Finding` (`{ rule, impact, target, help }`), `Level` (`"A" | "AA" | "AAA"`).
+- Peers: `@playwright/test` ^1.65.0, `@axe-core/playwright` ^4.13.0.
+
+### Environment
+None. Exceptions and app name come from reporter options.
+
+### Wiring example
+```ts
+// playwright.a11y.config.ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "tests/a11y",
+  reporter: [["list"], ["@mbround18/a11y/reporter", { app: "web", exceptions: "a11y-exceptions.json" }]],
+  projects: [
+    { name: "390", use: { viewport: { width: 390, height: 844 } } },
+    { name: "1280", use: { viewport: { width: 1280, height: 800 } } },
+  ],
+});
+```
+
+```ts
+// tests/a11y/routes.spec.ts
+import { expect, test } from "@playwright/test";
+import { loadExceptions } from "@mbround18/a11y/exceptions";
+import { audit, checkPage, settle, watchNetwork } from "@mbround18/a11y/playwright";
+import { formatViolations } from "@mbround18/a11y/axe";
+
+const exceptions = loadExceptions("a11y-exceptions.json");
+
+for (const path of ["/", "/about"]) {
+  test(`a11y ${path}`, async ({ page }, testInfo) => {
+    watchNetwork(page);
+    await page.goto(path);
+    await settle(page, { busy: "[aria-busy=true]" });
+    const findings = await audit(page, { touch: testInfo.project.name === "390" });
+    const { unknown } = checkPage(testInfo, findings, exceptions, path);
+    const width = page.viewportSize()?.width ?? 0;
+    expect(unknown, formatViolations(unknown, { app: "web", route: path, width })).toEqual([]);
+  });
+}
+```
+
+```json
+// a11y-exceptions.json
+{ "exceptions": [{ "rule": "color-contrast", "route": "/video/*", "target": ".text-subtle", "reason": "subtle text on surface-3 is 4.02:1", "task": "017 T030" }] }
+```
+
+### Test adapter
+Vitest covers the pure modules and the reporter (`test/*.test.ts`, with the reporter driven by hand-built `TestCase`/`TestResult` objects). The probes, `settle` and `checkA11y` run in Chromium under Playwright (`e2e/*.spec.ts`, `pnpm --filter @mbround18/a11y e2e`), on pages built with `page.setContent` and `page.route`; no server starts.
 
 
 ## @mbround18/api-client (0.1.0)

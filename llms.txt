@@ -19,6 +19,7 @@
 - [mbr-blob-core](crates/mbr-blob-core/llms.md): Object-storage port shared by `mbr-blob-s3` and `mbr-blob-fs`: `BlobKey` (validated, no leading `/`, `//`, `..`, control bytes, 1024 bytes max), `Body` (bytes or a stream with an optional size hint), the `BlobStore` trait (`put` with `PutOptions { content_type, cache_control, if_none_match }`, `get`, `get_range`, `head`, `delete`, `list(prefix, continuation)`, `copy`, `delete_prefix`), the `Presign` trait (`presign_get`, `presign_put`, `upload_ticket` with `UploadConstraints`), `BlobError` with `is_retryable()` and `scrub_url` (signatures never reach logs), `Prefixed<S>` for per-tenant key scoping and `DynBlobStore` for object-safe use. Features: `errors`, `mem`.
 - [mbr-blob-fs](crates/mbr-blob-fs/llms.md): Filesystem `BlobStore` for development, single-node services and on-disk caches: `FsBlobStore::open(root)` (or `builder(root).write_once(true).dir_mode(0o700).file_mode(0o600).open()`) stores each key as a file under a canonicalised root, writes atomically (temp file in the same directory, fsync, rename, directory fsync) so a crash or a failing stream never leaves a partial object visible, keeps `content_type`/`cache_control` in a `<name>.mbrmeta` sidecar, refuses keys that resolve outside the root (symlinks included) and keys shaped like its own sidecar/temp files, and reports a weak etag `W/"<inode>-<size>-<mtime>"` (a strong BLAKE3 etag with the `digest` feature). Features: `digest`.
 - [mbr-blob-s3](crates/mbr-blob-s3/llms.md): S3-compatible `BlobStore` + `Presign` over `object_store` for AWS S3, MinIO, RustFS, Ceph RGW and R2: `S3Config::from_env()` reads `S3_*` (secrets via `mbr-config`, so `_FILE`/`_BASE64` work), `S3BlobStore::connect(cfg)` builds the client offline (path-style when an endpoint is set, `http://` only with `S3_ALLOW_HTTP`), `put` sends bodies ≤ 16 MiB in one request and streams larger or unknown-size bodies as 8 MiB multipart parts with 4 in flight (aborted on any failure), `if_none_match` maps to a conditional `PutMode::Create`, `presign_get`/`presign_put`/`upload_ticket` sign for `S3_PUBLIC_ENDPOINT` when set, every error message is scrubbed of query strings and `X-Amz-Signature`, and `HealthCheck` name `s3` lists one key within 2 s. Features: `bucket-admin`, `integration`.
+- [mbr-botcheck](crates/mbr-botcheck/llms.md): Sign-up bot check.
 - [mbr-cache-redis](crates/mbr-cache-redis/llms.md): Cache port plus Redis adapter. Features: `errors`, `integration`, `mem`, `redis`.
 - [mbr-capture-wasm](crates/mbr-capture-wasm/llms.md): The one WASM module behind `@mbround18/capture` (spec 015, R9).
 - [mbr-codes](crates/mbr-codes/llms.md): Turn raw scanner text into a `Reading { id, name, organization, email, phone, url, format }` (spec 015, C1). Features: `metrics`, `ts`, `wasm`.
@@ -26,11 +27,13 @@
 - [mbr-contract-kit](crates/mbr-contract-kit/llms.md): Build-time kit for a service's schema crate, the crate (like `example-contracts`) holding the Rust types shared with the frontend, exported to TypeScript and checked against the committed GraphQL contract. Features: `graphql`, `ts`, `wasm`.
 - [mbr-encounters](crates/mbr-encounters/llms.md): Encounters: who was met, in which context and when (spec 015, C3). Features: `events`, `integration`, `metrics`, `outbox`, `people`, `postgres`, `ts`, `wasm`.
 - [mbr-errors](crates/mbr-errors/llms.md): One `ApiError` for HTTP and GraphQL services: a status, a stable snake_case `code`, a user-safe message, an optional request id and an optional logged-but-hidden cause. Features: `axum`, `graphql`, `reqwest`, `sqlx`.
+- [mbr-event-feeds](crates/mbr-event-feeds/llms.md): Parse event listings that venues publish into plain Rust types.
 - [mbr-events-core](crates/mbr-events-core/llms.md): Transport-agnostic events contract. Features: `mem`.
 - [mbr-events-nats](crates/mbr-events-nats/llms.md): NATS JetStream adapter for `mbr-events-core`. Features: `clap`, `integration`, `mem`, `otel`.
 - [mbr-events-outbox](crates/mbr-events-outbox/llms.md): Transactional outbox on `mbr-store-postgres`. Features: `integration`.
 - [mbr-events-testkit](crates/mbr-events-testkit/llms.md): Conformance suites and deterministic helpers for every `mbr-events` adapter. Features: `integration`.
 - [mbr-export](crates/mbr-export/llms.md): Safe CSV and a delivery port (spec 015, C6). Features: `ts`, `wasm`.
+- [mbr-ffmpeg](crates/mbr-ffmpeg/llms.md): Contained ffprobe and ffmpeg for untrusted uploads. Features: `integration`.
 - [mbr-flags](crates/mbr-flags/llms.md): Runtime feature flags without a redeploy. Features: `axum`, `watch`.
 - [mbr-gatherings](crates/mbr-gatherings/llms.md): Gatherings (shows, conferences) and places for encounter capture (spec 015, C4). Features: `integration`, `postgres`, `ts`, `wasm`.
 - [mbr-gen](crates/mbr-gen/llms.md): The project generator engine behind `mbr`.
@@ -40,6 +43,7 @@
 - [mbr-idempotency](crates/mbr-idempotency/llms.md): `Idempotency-Key` Tower layer for Axum. Features: `auth`, `integration`, `postgres`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod: `TokenCell` / `ServiceAccountToken` re-read the projected service-account token at `/var/run/secrets/kubernetes.io/serviceaccount/token` every 60 s without a restart (`bearer()` for `Authorization`), `ImpersonationLayer` adds `Impersonate-User` / `Impersonate-Group` headers to API-server requests from an `mbr-auth-core` `Identity` (`ImpersonationConfig { user_from, group_prefix, extra_groups }`) or fails closed when no identity is present, and `get_secret_key(lookup, "NAME")` loads a 32-byte key from `NAME` (hex) or `NAME_FILE` (raw or hex, mode must be 0600 or stricter).
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
+- [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.
 - [mbr-mcp-clap](crates/mbr-mcp-clap/llms.md): Serve a clap CLI's subcommands as MCP tools.
 - [mbr-mcp-core](crates/mbr-mcp-core/llms.md): The shared bootstrap for stdio MCP servers on `rmcp` 3.x, so a server's `main.rs` is a CLI struct and one call. Features: `server`, `telemetry`.
 - [mbr-mcp-http](crates/mbr-mcp-http/llms.md): Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` app.
@@ -62,9 +66,11 @@
 - [mbr-tenancy](crates/mbr-tenancy/llms.md): Tenancy, roles and privacy for the encounter-capture crates (spec 015), plus the shared reference vocabulary. Features: `integration`, `postgres`, `ts`, `wasm`.
 - [mbr-testkit](crates/mbr-testkit/llms.md): Deterministic fakes for the two things production code must never reach for directly: time (`Clock`: `now() -> SystemTime`, `instant() -> Instant`) and randomness (`RandomSource`: `fill_bytes`, plus `RandomSourceExt::{u64, bytes::<N>}`).
 - [mbr-testkit-http](crates/mbr-testkit-http/llms.md): HTTP test helpers for axum services, re-exporting everything in `mbr-testkit`: `oneshot(&app, req)` drives a `Router` in memory and collects the body (16 MiB cap), `send::<T>` / `send_json(&app, "POST", path, &body)` / `get_json::<T>` / `get_bytes` deserialise it, `request(method, path).json(&b)` / `.empty()` / `.bearer(token)` build requests, `spawn(app)` serves on `127.0.0.1:<random>` for real clients and shuts down gracefully, and `capture_logs()` records `tracing` events for `assert_once(Level, needle)` / `assert_absent(needle)`.
+- [mbr-textcheck](crates/mbr-textcheck/llms.md): Checks short member text.
 - [mbr-toolchain](crates/mbr-toolchain/llms.md): Toolchain support policy for project generators and doctors. Features: `fetch`, `testing`.
 
 ## Packages
+- [@mbround18/a11y](packages/a11y/llms.md): Accessibility checks for Playwright suites, targeting WCAG 2.2 AA.
 - [@mbround18/api-client](packages/api-client/llms.md): GraphQL client for mbround18 React apps, built on urql over the 006 cookie session.
 - [@mbround18/auth-client](packages/auth-client/llms.md): React glue for the 006 auth BFF.
 - [@mbround18/capture](packages/capture/llms.md): Browser side of encounter capture (spec 015).

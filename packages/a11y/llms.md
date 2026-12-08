@@ -8,7 +8,8 @@ Accessibility checks for Playwright suites, targeting WCAG 2.2 AA. The pure part
 - Do not run `./playwright` or `./reporter` under Vitest or jsdom; the probes measure real layout. Unit tests can use `./contrast`, `./axe` and `./exceptions`.
 - Do not widen an exception to silence a new failure. Each entry needs a `reason` and a fixing `task` (`"<spec> T<task>"`, e.g. `"017 T030"`); a stale entry fails the run so a fix cannot leave its exception behind.
 
-## Exports
+## Features
+No build-time features. Subpath exports:
 - `.`: everything below except the reporter.
 - `./contrast`: `parseColour`, `contrast`, `ratio`, `luminance`, `meets`, types `Rgba`, `TextSize`.
 - `./axe`: `AXE_TAGS`, `tagsFor`, `formatFinding`, `formatViolation`, `formatViolations`, `summaryLine`, types `FindingContext`, `Summary`.
@@ -18,6 +19,9 @@ Accessibility checks for Playwright suites, targeting WCAG 2.2 AA. The pure part
 - `./reporter` (default export): `A11yReporter`, type `A11yReporterOptions` (`{ app?, exceptions? }`, the path relative to the config file).
 - Types: `Finding` (`{ rule, impact, target, help }`), `Level` (`"A" | "AA" | "AAA"`).
 - Peers: `@playwright/test` ^1.65.0, `@axe-core/playwright` ^4.13.0.
+
+## Environment
+None. Exceptions and app name come from reporter options.
 
 ## Wiring example
 ```ts

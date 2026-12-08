@@ -20,6 +20,13 @@ All notable changes to this repository are recorded here. The format follows
   unaffected; `@mbround18/api-client` already does.
 
 ### Added
+- (017) Six units harvested from slam-usa, relicensed Apache-2.0 by their owner:
+  - `mbr-mail`: outbound mail with `smtp` (lettre, rustls), `resend` (direct HTTP) and `mem` adapters, selected by `MAIL_PROVIDER`.
+  - `mbr-botcheck`: proof-of-work sign-up challenges with a single-use, expiring `ChallengeLedger`.
+  - `mbr-textcheck`: contact, link and caller-supplied term detection that reports categories, never text. No word list ships.
+  - `mbr-ffmpeg`: contained ffprobe/ffmpeg with probe refusals, ladder, poster and image plans, and timeouts.
+  - `mbr-event-feeds`: iCalendar and schema.org Event readers, with zones from jiff.
+  - `@mbround18/a11y`: WCAG 2.2 AA contrast, axe, probes, exceptions and a Playwright reporter.
 - 016 declared auth providers, route guards and passkey approval:
   - `mbr-auth-providers`: the `#[auth_providers(oidc(name = "keycloak"), github, discord, google, passkeys)]` declaration. Its env loader reports every missing setting in one error and never prints values; `<ID>_ENABLED` switches a provider off.
   - `mbr-auth-macros`: the proc macros, used through the runtime crates. Declaration mistakes fail at compile time.
