@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar – Sample Theater</title>
+<script type="application/ld+json">{ this is not json, a broken plugin block }</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": "https://sample-theater.test/#org", "name": "Sample Theater" },
+    { "@type": "WebPage", "@id": "https://sample-theater.test/calendar/", "name": "Calendar" },
+    {
+      "@type": ["Event", "ComedyEvent"],
+      "identifier": "st-4411",
+      "name": "Late Night Laughs",
+      "url": "https://sample-theater.test/shows/late-night-laughs/",
+      "startDate": "2026-11-02T21:30Z",
+      "eventStatus": "EventScheduled",
+      "location": { "@type": "Place", "name": "Sample Theater", "address": "200 Main St, Eugene, OR 97401" },
+      "offers": { "@type": "AggregateOffer", "lowPrice": "15", "highPrice": "40", "priceCurrency": "USD", "url": "javascript:void(0)" },
+      "performer": { "@type": "Person", "name": "Jo Example" }
+    },
+    {
+      "@type": "TheaterEvent",
+      "name": "A Play, Cancelled",
+      "startDate": "2026-11-05T19:30:00-08:00",
+      "eventStatus": "https://schema.org/EventCancelled",
+      "location": [
+        { "@type": "VirtualLocation", "url": "https://stream.example.test/" },
+        { "@type": "Place", "name": "Sample Theater Studio" }
+      ]
+    },
+    { "@type": "MusicEvent", "name": "No Start Given" },
+    { "@type": "MusicEvent", "name": "Bad Start", "startDate": "next Tuesday" }
+  ]
+}
+</script>
+</head>
+<body></body>
+</html>

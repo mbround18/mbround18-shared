@@ -85,10 +85,10 @@
 
 **Independent test**: `cargo test -p mbr-event-feeds`, and the wasm check.
 
-- [ ] T028 [US5] Create `crates/mbr-event-feeds/Cargo.toml` with `icalendar`, `scraper`, `jiff`, `chrono` and `serde_json`.
-- [ ] T029 [P] [US5] Port the SLAM `libs/ical/src/tests.rs` and `libs/schemaorg/src/tests.rs` tests into `crates/mbr-event-feeds/tests/{ical,schemaorg}.rs`. Add tests for an unknown TZID being skipped, gap and fold handling, and a zone name resolving the same way as in `mbr-gatherings` (`US/Pacific`, `Pacific/Chatham`).
-- [ ] T030 [US5] Implement zone resolution in `crates/mbr-event-feeds/src/zone.rs`, mirroring the `crates/mbr-gatherings/src/tz.rs` rules.
-- [ ] T031 [US5] Port `crates/mbr-event-feeds/src/{ical,schemaorg}.rs`. `ical` now takes `default_tz: &str` instead of `chrono_tz::Tz`.
+- [X] T028 [US5] Create `crates/mbr-event-feeds/Cargo.toml` with `icalendar`, `scraper`, `jiff`, `chrono` and `serde_json`.
+- [X] T029 [P] [US5] Port the SLAM `libs/ical/src/tests.rs` and `libs/schemaorg/src/tests.rs` tests into `crates/mbr-event-feeds/tests/{ical,schemaorg}.rs`. Add tests for an unknown TZID being skipped, gap and fold handling, and a zone name resolving the same way as in `mbr-gatherings` (`US/Pacific`, `Pacific/Chatham`).
+- [X] T030 [US5] Implement zone resolution in `crates/mbr-event-feeds/src/zone.rs`, mirroring the `crates/mbr-gatherings/src/tz.rs` rules.
+- [X] T031 [US5] Port `crates/mbr-event-feeds/src/{ical,schemaorg}.rs`. `ical` now takes `default_tz: &str` instead of `chrono_tz::Tz`.
 - [ ] T032 [US5] Write `crates/mbr-event-feeds/{README.md,llms.md}`, write `docs/guides/event-feeds.md`, and add the README catalogue row.
 
 ## Phase 8: User Story 6, accessibility (P3)

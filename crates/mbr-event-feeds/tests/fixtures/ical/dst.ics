@@ -1,0 +1,49 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//mbr-event-feeds//fixture//EN
+X-FIXTURE-NOTE:Synthetic fixture written by hand for ical tests. Every event
+  sits on a 2026 Pacific DST change: the March 8 gap (02:00-03:00 never
+  happens) and the November 1 overlap (01:00-02:00 happens twice).
+X-WR-TIMEZONE:America/Los_Angeles
+BEGIN:VEVENT
+UID:dst-spring-gap@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20260308T023000
+DTEND;TZID=America/Los_Angeles:20260308T040000
+SUMMARY:Starts In The Spring Gap
+END:VEVENT
+BEGIN:VEVENT
+UID:dst-spring-floating@example.test
+DTSTAMP:20261001T120000Z
+DTSTART:20260308T021500
+SUMMARY:Floating Time In The Spring Gap
+END:VEVENT
+BEGIN:VEVENT
+UID:dst-fall-ambiguous@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20261101T013000
+DTEND;TZID=America/Los_Angeles:20261101T023000
+SUMMARY:Starts In The Fall Overlap
+END:VEVENT
+BEGIN:VEVENT
+UID:dst-fall-floating@example.test
+DTSTAMP:20261001T120000Z
+DTSTART:20261101T013000
+SUMMARY:Floating Time In The Fall Overlap
+END:VEVENT
+BEGIN:VEVENT
+UID:dst-across@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20261031T220000
+DTEND;TZID=America/Los_Angeles:20261101T020000
+SUMMARY:Halloween Late Show\, Across The Change
+END:VEVENT
+BEGIN:VEVENT
+UID:dst-weekly@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20261021T190000
+DTEND;TZID=America/Los_Angeles:20261021T220000
+RRULE:FREQ=WEEKLY;COUNT=4
+SUMMARY:Weekly Open Mic (crosses the change on its third week)
+END:VEVENT
+END:VCALENDAR

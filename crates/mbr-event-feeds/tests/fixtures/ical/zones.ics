@@ -1,0 +1,53 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//mbr-event-feeds//fixture//EN
+X-FIXTURE-NOTE:Synthetic fixture written by hand for ical tests. Zone names
+  the bundled tz database must resolve (aliases, odd offsets) or reject
+  (wrong case, placeholders), and ends that land in a DST gap or fold.
+BEGIN:VEVENT
+UID:alias@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=US/Pacific:20260701T090000
+DTEND;TZID=US/Pacific:20260701T170000
+SUMMARY:Listed Under A Backward Alias
+END:VEVENT
+BEGIN:VEVENT
+UID:chatham@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=Pacific/Chatham:20260701T090000
+SUMMARY:Quarter-Hour Offset
+END:VEVENT
+BEGIN:VEVENT
+UID:wrong-case@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=america/los_angeles:20260701T090000
+SUMMARY:Zone Name In The Wrong Case
+END:VEVENT
+BEGIN:VEVENT
+UID:placeholder@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=Etc/Unknown:20260701T090000
+SUMMARY:The Placeholder Zone
+END:VEVENT
+BEGIN:VEVENT
+UID:end-in-fold@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20261101T003000
+DTEND;TZID=America/Los_Angeles:20261101T013000
+SUMMARY:Ends In The Fall Overlap
+END:VEVENT
+BEGIN:VEVENT
+UID:end-in-gap@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20260308T010000
+DTEND;TZID=America/Los_Angeles:20260308T023000
+SUMMARY:Ends In The Spring Gap
+END:VEVENT
+BEGIN:VEVENT
+UID:end-unknown-zone@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;TZID=America/Los_Angeles:20260701T090000
+DTEND;TZID=Pacific Standard Time:20260701T170000
+SUMMARY:Start Known, End In An Unknown Zone
+END:VEVENT
+END:VCALENDAR

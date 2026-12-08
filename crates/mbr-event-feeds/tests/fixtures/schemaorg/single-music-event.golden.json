@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "kind": "MusicEvent",
+      "id": "https://example-hall.test/events/the-lanterns-2026-10-20/#event",
+      "name": "The Lanterns & Friends",
+      "url": "https://example-hall.test/events/the-lanterns-2026-10-20/",
+      "start": {
+        "kind": "instant",
+        "value": "2026-10-20T20:00:00-07:00"
+      },
+      "end": {
+        "kind": "instant",
+        "value": "2026-10-20T23:30:00-07:00"
+      },
+      "doorTime": {
+        "kind": "instant",
+        "value": "2026-10-20T19:00:00-07:00"
+      },
+      "status": "scheduled",
+      "location": {
+        "id": "https://example-hall.test/#venue",
+        "name": "Example Hall",
+        "url": "https://example-hall.test/",
+        "streetAddress": "100 SE Example St",
+        "locality": "Portland",
+        "region": "OR",
+        "postalCode": "97214",
+        "latitude": 45.517,
+        "longitude": -122.656
+      },
+      "offers": {
+        "url": "https://tickets.example.test/e/123",
+        "lowPrice": 25.0,
+        "highPrice": 30.0,
+        "currency": "USD",
+        "availability": "inStock"
+      },
+      "performers": [
+        "The Lanterns",
+        "Quiet Friends"
+      ],
+      "image": "https://example-hall.test/media/lanterns.jpg",
+      "description": "An evening of songs."
+    }
+  ],
+  "skipped": [],
+  "brokenBlocks": 0
+}

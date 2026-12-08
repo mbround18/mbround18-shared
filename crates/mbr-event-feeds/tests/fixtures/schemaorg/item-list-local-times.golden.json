@@ -1,0 +1,73 @@
+{
+  "events": [
+    {
+      "kind": "MusicEvent",
+      "id": null,
+      "name": "Open Mic Night",
+      "url": "https://small-club.test/e/open-mic",
+      "start": {
+        "kind": "local",
+        "value": "2026-10-22T19:00:00"
+      },
+      "end": null,
+      "doorTime": null,
+      "status": "unknown",
+      "location": {
+        "id": null,
+        "name": "Small Club",
+        "url": null,
+        "streetAddress": null,
+        "locality": null,
+        "region": null,
+        "postalCode": null,
+        "latitude": null,
+        "longitude": null
+      },
+      "offers": null,
+      "performers": [],
+      "image": null,
+      "description": null
+    },
+    {
+      "kind": "Festival",
+      "id": null,
+      "name": "Harvest Fest",
+      "url": null,
+      "start": {
+        "kind": "date",
+        "value": "2026-10-24"
+      },
+      "end": {
+        "kind": "date",
+        "value": "2026-10-25"
+      },
+      "doorTime": null,
+      "status": "postponed",
+      "location": null,
+      "offers": null,
+      "performers": [],
+      "image": null,
+      "description": null
+    },
+    {
+      "kind": "MusicEvent",
+      "id": null,
+      "name": "Second Block Show",
+      "url": null,
+      "start": {
+        "kind": "local",
+        "value": "2026-10-30T20:00:00"
+      },
+      "end": null,
+      "doorTime": null,
+      "status": "unknown",
+      "location": null,
+      "offers": null,
+      "performers": [],
+      "image": null,
+      "description": null
+    }
+  ],
+  "skipped": [],
+  "brokenBlocks": 0
+}

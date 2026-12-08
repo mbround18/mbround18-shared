@@ -1,0 +1,75 @@
+{
+  "events": [
+    {
+      "kind": "ComedyEvent",
+      "id": "st-4411",
+      "name": "Late Night Laughs",
+      "url": "https://sample-theater.test/shows/late-night-laughs/",
+      "start": {
+        "kind": "instant",
+        "value": "2026-11-02T21:30:00Z"
+      },
+      "end": null,
+      "doorTime": null,
+      "status": "scheduled",
+      "location": {
+        "id": null,
+        "name": "Sample Theater",
+        "url": null,
+        "streetAddress": "200 Main St, Eugene, OR 97401",
+        "locality": null,
+        "region": null,
+        "postalCode": null,
+        "latitude": null,
+        "longitude": null
+      },
+      "offers": {
+        "url": null,
+        "lowPrice": 15.0,
+        "highPrice": 40.0,
+        "currency": "USD",
+        "availability": "unknown"
+      },
+      "performers": [
+        "Jo Example"
+      ],
+      "image": null,
+      "description": null
+    },
+    {
+      "kind": "TheaterEvent",
+      "id": null,
+      "name": "A Play, Cancelled",
+      "url": null,
+      "start": {
+        "kind": "instant",
+        "value": "2026-11-05T19:30:00-08:00"
+      },
+      "end": null,
+      "doorTime": null,
+      "status": "cancelled",
+      "location": {
+        "id": null,
+        "name": "Sample Theater Studio",
+        "url": null,
+        "streetAddress": null,
+        "locality": null,
+        "region": null,
+        "postalCode": null,
+        "latitude": null,
+        "longitude": null
+      },
+      "offers": null,
+      "performers": [],
+      "image": null,
+      "description": null
+    }
+  ],
+  "skipped": [
+    "noStart",
+    {
+      "unreadableStart": "next Tuesday"
+    }
+  ],
+  "brokenBlocks": 1
+}

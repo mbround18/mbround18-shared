@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example Hall – The Lanterns</title>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MusicEvent",
+  "@id": "https://example-hall.test/events/the-lanterns-2026-10-20/#event",
+  "name": "The Lanterns &amp; Friends",
+  "url": "https://example-hall.test/events/the-lanterns-2026-10-20/",
+  "startDate": "2026-10-20T20:00:00-07:00",
+  "endDate": "2026-10-20T23:30:00-07:00",
+  "doorTime": "2026-10-20T19:00:00-07:00",
+  "eventStatus": "https://schema.org/EventScheduled",
+  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+  "image": ["https://example-hall.test/media/lanterns.jpg"],
+  "description": "  An evening of   songs.  ",
+  "location": {
+    "@type": "MusicVenue",
+    "@id": "https://example-hall.test/#venue",
+    "name": "Example Hall",
+    "url": "https://example-hall.test/",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "100 SE Example St",
+      "addressLocality": "Portland",
+      "addressRegion": "OR",
+      "postalCode": "97214",
+      "addressCountry": "US"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": "45.5170", "longitude": -122.6560 }
+  },
+  "offers": [
+    { "@type": "Offer", "url": "https://tickets.example.test/e/123", "price": "25.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock" },
+    { "@type": "Offer", "price": 30, "priceCurrency": "USD", "availability": "https://schema.org/SoldOut" }
+  ],
+  "performer": [
+    { "@type": "MusicGroup", "name": "The Lanterns" },
+    { "@type": "MusicGroup", "name": "Quiet Friends" },
+    "The Lanterns"
+  ]
+}
+</script>
+</head>
+<body><h1>The Lanterns</h1></body>
+</html>

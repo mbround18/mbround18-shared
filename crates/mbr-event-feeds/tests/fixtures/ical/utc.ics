@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//mbr-event-feeds//fixture//EN
+X-FIXTURE-NOTE:Synthetic fixture written by hand for ical tests. Invented
+  acts and venues; not copied from any real feed.
+BEGIN:VEVENT
+UID:utc-1@example.test
+DTSTAMP:20261001T120000Z
+DTSTART:20261114T040000Z
+DTEND:20261114T070000Z
+SUMMARY:The Test Pattern\, with Lorem Ipsum Band
+LOCATION:Example Hall\, 1 Main St\, Portland OR
+URL:https://venue.example.test/events/utc-1
+END:VEVENT
+BEGIN:VEVENT
+UID:utc-2@example.test
+DTSTAMP:20261001T120000Z
+DTSTART:20261121T050000Z
+SUMMARY:No End Given
+END:VEVENT
+END:VCALENDAR

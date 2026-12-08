@@ -39,11 +39,11 @@
 
 ## mbr-event-feeds
 - **ical::IcalEvent**:
-  - `uid`, `title`, `start`, `end` (UTC instants), `all_day`, `tz` (name), `location`, `url`, `recurring`.
-- **ical::Feed**: `{ events, skipped: Vec<Skipped { uid?, reason: SkipReason }> }`.
-- **schemaorg::SchemaEvent**:
-  - `name`, `when` (`When` = date, or date-time with offset), `end`, `place`, `offers`, `status`, `url`, `image`.
-- **schemaorg::Extracted**: `{ events, skipped: Vec<Skip> }`.
+  - `uid`, `summary`, `starts_at`, `ends_at?` (UTC instants), `all_day`, `url?`, `location?`, `cancelled`, `recurring`.
+  - Field names stay as in the source library so the ported tests carry over unchanged.
+- **ical::Feed**: `{ events, skipped: Vec<Skipped { uid?, reason: SkipReason }> }`. `SkipReason`: `MissingUid`, `MissingStart`, `UnreadableStart`, `UnknownZone(tzid)`.
+- **schemaorg::SchemaEvent**: field names are unchanged from the source library, so the golden files stay byte-identical.
+- **schemaorg::Extracted**: `{ events, skipped: Vec<Skip>, broken_blocks }`.
 
 ## @mbround18/a11y
 - **Finding**: rule id, impact, target selector, and a help URL. Contrast findings add `fg`, `bg` and `ratio`.

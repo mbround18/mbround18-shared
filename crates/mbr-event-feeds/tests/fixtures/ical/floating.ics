@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//mbr-event-feeds//fixture//EN
+X-FIXTURE-NOTE:Synthetic fixture written by hand for ical tests. Invented
+  acts and venues; not copied from any real feed.
+BEGIN:VEVENT
+UID:floating-1@example.test
+DTSTAMP:20261001T120000Z
+DTSTART:20260704T210000
+DTEND:20260704T233000
+SUMMARY:Floating Evening Show
+END:VEVENT
+BEGIN:VEVENT
+UID:all-day-1@example.test
+DTSTAMP:20261001T120000Z
+DTSTART;VALUE=DATE:20260705
+DTEND;VALUE=DATE:20260706
+SUMMARY:All-Day Street Fair
+END:VEVENT
+END:VCALENDAR
