@@ -1,0 +1,29 @@
+{
+    "programs": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "mjpeg",
+            "profile": "Baseline",
+            "codec_type": "video",
+            "width": 320,
+            "height": 240,
+            "sample_aspect_ratio": "1:1",
+            "pix_fmt": "yuvj420p",
+            "color_range": "pc",
+            "color_space": "bt470bg",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "disposition": {
+                "attached_pic": 0
+            }
+        }
+    ],
+    "format": {
+        "format_name": "jpeg_pipe",
+        "size": "9455",
+        "probe_score": 26
+    }
+}

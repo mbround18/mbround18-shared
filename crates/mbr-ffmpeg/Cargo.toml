@@ -19,11 +19,12 @@ integration = []
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["process", "io-util", "fs", "time"] }
+tokio = { workspace = true, features = ["rt", "macros", "process", "io-util", "fs", "time"] }
 tracing = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+tracing-subscriber = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "fs", "sync"] }
 
 [lints]

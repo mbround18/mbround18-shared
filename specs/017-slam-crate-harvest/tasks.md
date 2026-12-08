@@ -73,10 +73,10 @@
 
 **Independent test**: `cargo test -p mbr-ffmpeg`, plus `--features integration` when ffmpeg is installed.
 
-- [ ] T023 [US4] Create `crates/mbr-ffmpeg/Cargo.toml`. It needs tokio with `process`, `io-util` and `fs`, and a feature `integration`.
-- [ ] T024 [US4] Move `FailureCode`, `Limits` and `Probe` (with their serde shape) from SLAM `libs/proto/src/media.rs` into `crates/mbr-ffmpeg/src/types.rs`. Leave the JetStream constants behind.
-- [ ] T025 [P] [US4] Port the SLAM `libs/ffmpeg/tests/*` and unit tests into `crates/mbr-ffmpeg/tests/`. Tests that run ffmpeg are gated on `integration` and skip when the tool is absent.
-- [ ] T026 [US4] Port `probe.rs`, `plan.rs`, `location.rs` and `run.rs` into `crates/mbr-ffmpeg/src/`. Replace `ImagePurpose` with `ImageSpec`, which has `avatar()` and `banner()` presets.
+- [X] T023 [US4] Create `crates/mbr-ffmpeg/Cargo.toml`. It needs tokio with `process`, `io-util` and `fs`, and a feature `integration`.
+- [X] T024 [US4] Move `FailureCode`, `Limits` and `Probe` (with their serde shape) from SLAM `libs/proto/src/media.rs` into `crates/mbr-ffmpeg/src/types.rs`. Leave the JetStream constants behind.
+- [X] T025 [P] [US4] Port the SLAM `libs/ffmpeg/tests/*` and unit tests into `crates/mbr-ffmpeg/tests/`. Tests that run ffmpeg are gated on `integration` and skip when the tool is absent.
+- [X] T026 [US4] Port `probe.rs`, `plan.rs`, `location.rs` and `run.rs` into `crates/mbr-ffmpeg/src/`. Replace `ImagePurpose` with `ImageSpec`, which has `avatar()` and `banner()` presets.
 - [ ] T027 [US4] Write `crates/mbr-ffmpeg/{README.md,llms.md}`, write `docs/guides/media.md`, and add the README catalogue row.
 
 ## Phase 7: User Story 5, event feeds (P3)

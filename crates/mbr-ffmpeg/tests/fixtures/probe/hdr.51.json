@@ -1,0 +1,38 @@
+{
+    "programs": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "h264",
+            "profile": "Constrained Baseline",
+            "codec_type": "video",
+            "width": 640,
+            "height": 360,
+            "sample_aspect_ratio": "1:1",
+            "pix_fmt": "yuv420p",
+            "color_range": "tv",
+            "color_space": "bt2020nc",
+            "color_transfer": "arib-std-b67",
+            "color_primaries": "bt2020",
+            "r_frame_rate": "60/1",
+            "avg_frame_rate": "60/1",
+            "duration": "1.000000",
+            "nb_frames": "60",
+            "disposition": {
+                "attached_pic": 0
+            },
+            "tags": {
+
+            }
+        }
+    ],
+    "format": {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "duration": "1.000000",
+        "size": "427347",
+        "bit_rate": "3418776",
+        "probe_score": 100
+    }
+}
