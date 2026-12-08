@@ -28,6 +28,7 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/playwright-config`](packages/playwright-config/llms.md) | `definePlaywrightConfig`: one project per feature area, env files, web server |
 | [`@mbround18/wasm-loader`](packages/wasm-loader/llms.md) | `createLazyWasm` and `viteWasmAlias` for wasm-pack output |
 | [`@mbround18/offline`](packages/offline/llms.md) | Offline outbox and resumable upload queue, React hooks, `registerOfflineShell` |
+| [`@mbround18/a11y`](packages/a11y/llms.md) | WCAG 2.2 AA checks for Playwright: contrast maths, axe plus in-page probes, an exceptions list and a reporter that fails on stale entries |
 
 ```json
 "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.1.0&path:packages/api-client"

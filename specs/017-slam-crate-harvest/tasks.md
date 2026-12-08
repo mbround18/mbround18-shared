@@ -97,10 +97,10 @@
 
 **Independent test**: `pnpm --filter @mbround18/a11y check && pnpm --filter @mbround18/a11y test`
 
-- [ ] T033 [US6] Create `packages/a11y/{package.json,tsconfig.json,vitest.config.ts}`, mirroring `packages/playwright-config`.
-- [ ] T034 [P] [US6] Port the SLAM `packages/a11y/test/*` tests to Vitest in `packages/a11y/test/`.
-- [ ] T035 [US6] Port `packages/a11y/src/*.ts` and add `src/index.ts`.
-- [ ] T036 [US6] Write `packages/a11y/{README.md,llms.md}`, write `docs/guides/a11y.md`, and add the README package row.
+- [X] T033 [US6] Create `packages/a11y/{package.json,tsconfig.json,vitest.config.ts}`, mirroring `packages/playwright-config`.
+- [X] T034 [P] [US6] Port the SLAM `packages/a11y/test/*` tests to Vitest in `packages/a11y/test/`.
+- [X] T035 [US6] Port `packages/a11y/src/*.ts` and add `src/index.ts`.
+- [X] T036 [US6] Write `packages/a11y/{README.md,llms.md}`, write `docs/guides/a11y.md`, and add the README package row.
 
 ## Phase 9: Polish
 

@@ -1,0 +1,52 @@
+{
+  "name": "@mbround18/a11y",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Accessibility checks for Playwright suites: WCAG contrast maths, the axe tag set and output format, in-page probes, an exceptions list and a reporter that fails on stale exceptions.",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./contrast": {
+      "types": "./src/contrast.ts",
+      "default": "./src/contrast.ts"
+    },
+    "./axe": {
+      "types": "./src/axe.ts",
+      "default": "./src/axe.ts"
+    },
+    "./probes": {
+      "types": "./src/probes.ts",
+      "default": "./src/probes.ts"
+    },
+    "./exceptions": {
+      "types": "./src/exceptions.ts",
+      "default": "./src/exceptions.ts"
+    },
+    "./playwright": {
+      "types": "./src/playwright.ts",
+      "default": "./src/playwright.ts"
+    },
+    "./reporter": {
+      "types": "./src/reporter.ts",
+      "default": "./src/reporter.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "peerDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.65.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.65.0"
+  }
+}

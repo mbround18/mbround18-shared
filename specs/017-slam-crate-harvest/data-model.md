@@ -47,4 +47,4 @@
 
 ## @mbround18/a11y
 - **Finding**: rule id, impact, target selector, and a help URL. Contrast findings add `fg`, `bg` and `ratio`.
-- **Exception**: `{ rule, target, reason (non-empty), page? }`. An exception that matches nothing is stale and fails the run.
+- **Exception**: `{ rule, route, target?, reason (non-empty), task }`, where `task` looks like `"NNN TNNN"` (the source format, kept). An exception that matches nothing is stale and fails the run.
