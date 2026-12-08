@@ -1,0 +1,19 @@
+[package]
+name = "mbr-textcheck"
+description = "Scan short member text for contact details, links and caller-supplied terms; reports categories, never the text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["moderation", "text", "filter", "pii"]
+categories = ["text-processing"]
+
+[dependencies]
+regex = { workspace = true }
+thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
+
+[lints]
+workspace = true

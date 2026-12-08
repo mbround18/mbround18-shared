@@ -1,0 +1,43 @@
+[package]
+name = "mbr-mail"
+description = "Outbound email port with SMTP (lettre, rustls), Resend and in-memory adapters chosen at runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["email", "smtp", "resend", "mail"]
+categories = ["email"]
+
+[features]
+default = []
+## `SmtpMailer` over lettre with rustls (STARTTLS or implicit TLS; plaintext only to loopback).
+smtp = ["dep:lettre", "dep:rustls"]
+## `ResendMailer`: one JSON POST to the Resend API over reqwest.
+resend = ["dep:reqwest", "dep:rustls"]
+## `MemoryOutbox` for tests and local development.
+mem = []
+
+[dependencies]
+lettre = { workspace = true, optional = true }
+mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-health = { path = "../mbr-health", version = "0.1.0" }
+reqwest = { workspace = true, optional = true, features = ["json"] }
+rustls = { workspace = true, optional = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "net", "io-util"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "io-util"] }
+wiremock = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

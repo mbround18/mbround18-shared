@@ -19,7 +19,8 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 # 012 contract kit: `bindings`, `bindings-check`, `wasm-check` (crates/mbr-contract-kit/mk/bindings.mk).
 # wasm-check also covers 010's contract module and the mbr-flags core.
 WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline \
-               mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm
+               mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm \
+               mbr-textcheck mbr-event-feeds
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
@@ -152,7 +153,7 @@ templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.y
 	@diff <(grep -v 'BIN=' .github/workflows/ci.yml) <(grep -v 'BIN=' templates/ci.yml) \
 		&& echo "templates-check: ok"
 
-deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage crates and mbr-kube build with no default features (mbr-kube then has no kube deps); mbr-toolchain has no reqwest without fetch
+deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage crates and mbr-kube build with no default features (mbr-kube then has no kube deps); mbr-toolchain has no reqwest without fetch; mbr-mail has no lettre/reqwest without features
 	@for c in $(NON_PG_STORAGE_CRATES); do \
 		for d in sqlx tokio-postgres; do \
 			if cargo tree -e normal --all-features -p $$c -i $$d 2>/dev/null | grep -q .; then \
@@ -186,6 +187,10 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 			echo "deps-check: $$c --no-default-features pulls sqlx" >&2; exit 1; \
 		fi; \
 	done
+	@# 017: mbr-mail without features is the port only: no SMTP client, no HTTP client.
+	@if cargo tree --locked -p mbr-mail --no-default-features -e normal | grep -qE '^.* (lettre|reqwest) '; then \
+		echo "deps-check: mbr-mail --no-default-features pulls lettre or reqwest" >&2; exit 1; \
+	fi
 	@echo "deps-check: ok"
 
 schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema

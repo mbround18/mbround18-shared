@@ -37,6 +37,8 @@ allow = [
   "CDLA-Permissive-2.0",
   # 007: tiny-keccak (CC0 public-domain dedication) via mongodb's proc macros; xxhash-rust (Boost, permissive) via redis.
   "CC0-1.0",
+  # 017: quoted_printable (lettre) is 0BSD, zero-clause BSD: public-domain-equivalent, more permissive than MIT.
+  "0BSD",
   "BSL-1.0",
 ]
 confidence-threshold = 0.9
