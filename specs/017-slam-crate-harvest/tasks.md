@@ -23,19 +23,19 @@
 
 **Independent test**: `cargo test -p mbr-mail --all-features`
 
-- [ ] T004 [US1] Create `crates/mbr-mail/Cargo.toml` with the features `smtp`, `resend` and `mem`, and no defaults. Follow the layout of `crates/mbr-cache-redis/Cargo.toml`.
-- [ ] T005 [P] [US1] Port SLAM `libs/mail` tests and add new tests in `crates/mbr-mail/tests/`:
+- [X] T004 [US1] Create `crates/mbr-mail/Cargo.toml` with the features `smtp`, `resend` and `mem`, and no defaults. Follow the layout of `crates/mbr-cache-redis/Cargo.toml`.
+- [X] T005 [P] [US1] Port SLAM `libs/mail` tests and add new tests in `crates/mbr-mail/tests/`:
   - `memory.rs`: messages come back in order; `fail_next` works.
   - `resend.rs`: wiremock checks the POST body and the `Authorization` header, and checks that the key never appears in an error.
   - `smtp.rs`: a loopback fake SMTP server receives the message.
   - `select.rs`: `MAIL_PROVIDER` handling, including unknown values and providers that were not compiled in.
   - `message.rs`: a recipient list that is empty or has more than 50 entries is rejected, and so is a subject containing CR/LF.
-- [ ] T006 [US1] Implement `Message`, `Mailbox` and `MailError` in `crates/mbr-mail/src/{message,error}.rs`. Follow data-model.md: "1..=50 recipients", "subject: no CR/LF", "Display never contains a password or API key".
-- [ ] T007 [US1] Implement the `Mailer` trait and `DynMailer` in `crates/mbr-mail/src/lib.rs`. Emit a `mail.send` span with the fields `mail.provider`, `mail.recipients` (a count) and `outcome`.
-- [ ] T008 [P] [US1] Implement `MemoryOutbox` in `crates/mbr-mail/src/mem.rs`.
-- [ ] T009 [P] [US1] Implement `SmtpMailer` in `crates/mbr-mail/src/smtp.rs`, using lettre over rustls. Plain `smtp://` without STARTTLS is allowed only to loopback. The password is a `SecretString`.
-- [ ] T010 [P] [US1] Implement `ResendMailer` in `crates/mbr-mail/src/resend.rs`. It POSTs `{base_url}/emails` with reqwest and uses an overridable `base_url`.
-- [ ] T011 [US1] Implement `mailer_from_env()` in `crates/mbr-mail/src/select.rs`, reading secrets through `mbr-config`.
+- [X] T006 [US1] Implement `Message`, `Mailbox` and `MailError` in `crates/mbr-mail/src/{message,error}.rs`. Follow data-model.md: "1..=50 recipients", "subject: no CR/LF", "Display never contains a password or API key".
+- [X] T007 [US1] Implement the `Mailer` trait and `DynMailer` in `crates/mbr-mail/src/lib.rs`. Emit a `mail.send` span with the fields `mail.provider`, `mail.recipients` (a count) and `outcome`.
+- [X] T008 [P] [US1] Implement `MemoryOutbox` in `crates/mbr-mail/src/mem.rs`.
+- [X] T009 [P] [US1] Implement `SmtpMailer` in `crates/mbr-mail/src/smtp.rs`, using lettre over rustls. Plain `smtp://` without STARTTLS is allowed only to loopback. The password is a `SecretString`.
+- [X] T010 [P] [US1] Implement `ResendMailer` in `crates/mbr-mail/src/resend.rs`. It POSTs `{base_url}/emails` with reqwest and uses an overridable `base_url`.
+- [X] T011 [US1] Implement `mailer_from_env()` in `crates/mbr-mail/src/select.rs`, reading secrets through `mbr-config`.
 - [ ] T012 [US1] Write `crates/mbr-mail/{README.md,llms.md}` with a doctest wiring example, write `docs/guides/mail.md`, and add the README catalogue row.
 
 ## Phase 4: User Story 2, bot check (P1)

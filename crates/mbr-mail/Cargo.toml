@@ -13,9 +13,9 @@ categories = ["email"]
 [features]
 default = []
 ## `SmtpMailer` over lettre with rustls (STARTTLS or implicit TLS; plaintext only to loopback).
-smtp = ["dep:lettre", "dep:rustls"]
+smtp = ["dep:lettre", "dep:rustls", "dep:url"]
 ## `ResendMailer`: one JSON POST to the Resend API over reqwest.
-resend = ["dep:reqwest", "dep:rustls"]
+resend = ["dep:reqwest", "dep:rustls", "dep:serde", "dep:serde_json"]
 ## `MemoryOutbox` for tests and local development.
 mem = []
 
@@ -26,14 +26,16 @@ mbr-health = { path = "../mbr-health", version = "0.1.0" }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 rustls = { workspace = true, optional = true }
 secrecy = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "net", "io-util"] }
 tracing = { workspace = true }
+url = { workspace = true, optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "io-util"] }
+serde_json = { workspace = true }
+tracing-subscriber = { workspace = true }
 wiremock = { workspace = true }
 
 [package.metadata.docs.rs]

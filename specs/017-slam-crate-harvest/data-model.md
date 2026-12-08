@@ -6,7 +6,7 @@
   - `subject: String`: must not contain CR or LF.
   - `text: String`
   - `html: Option<String>`
-- **MailError** (`#[non_exhaustive]`): `Config`, `Address`, `Send { retryable: bool }`. A `Display` must never contain a password or API key.
+- **MailError** (`#[non_exhaustive]`): `Config`, `Address`, `Invalid` (CR/LF subject, encoding), `Send { retryable: bool, reason }`. A `Display` must never contain a password or API key.
 - **SmtpConfig**: `url` (`smtps://` or `smtp://` with STARTTLS required; plain `smtp://` only to loopback), `from: Mailbox`, `username`, `password: SecretString`.
 - **ResendConfig**: `api_key: SecretString`, `from: Mailbox`, `base_url` (default `https://api.resend.com`, overridable for tests).
 - **MemoryOutbox**: `sent() -> Vec<Message>` in send order. `fail_next(MailError)` for tests.
