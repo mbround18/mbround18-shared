@@ -19,12 +19,12 @@ integration = []
 bytes = { workspace = true }
 chrono = { workspace = true }
 humantime = { workspace = true }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-events-core = { path = "../mbr-events-core", version = "0.1.0" }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-store-core = { path = "../mbr-store-core", version = "0.1.0" }
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-events-core = { path = "../mbr-events-core", version = "0.3.0" }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-store-core = { path = "../mbr-store-core", version = "0.3.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
@@ -34,13 +34,13 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [build-dependencies]
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", default-features = false }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", default-features = false }
 
 [dev-dependencies]
-mbr-events-core = { path = "../mbr-events-core", version = "0.1.0", features = ["mem"] }
-mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0" }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
+mbr-events-core = { path = "../mbr-events-core", version = "0.3.0", features = ["mem"] }
+mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.3.0" }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", features = ["testkit"] }
 serde = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 

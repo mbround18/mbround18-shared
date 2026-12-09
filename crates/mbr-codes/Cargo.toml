@@ -22,15 +22,15 @@ metrics = ["dep:mbr-metrics-text"]
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
-mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.1.0", optional = true }
+mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
 ts-rs = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 serde-wasm-bindgen = { workspace = true, optional = true }
-mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0", optional = true }
+mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.3.0", optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
-mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0" }
+mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.3.0" }
 
 # The workspace tokio enables `net`, which does not build for wasm32; `tests/wasm.rs` needs none.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

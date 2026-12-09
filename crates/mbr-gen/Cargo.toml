@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 clap = { workspace = true }
 include_dir = { workspace = true }
-mbr-toolchain = { path = "../mbr-toolchain", version = "0.1.0" }
+mbr-toolchain = { path = "../mbr-toolchain", version = "0.3.0" }
 minijinja = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

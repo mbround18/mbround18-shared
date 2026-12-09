@@ -1,6 +1,6 @@
 {
   "name": "@mbround18/wasm-loader",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": false,
   "type": "module",
   "license": "Apache-2.0",

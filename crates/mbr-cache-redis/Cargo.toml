@@ -25,10 +25,10 @@ integration = ["redis", "dep:testcontainers", "dep:testcontainers-modules"]
 futures = { workspace = true }
 hex = { workspace = true }
 http = { workspace = true, optional = true }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.1.0", optional = true }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.3.0", optional = true }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 redis = { workspace = true, optional = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
@@ -41,9 +41,9 @@ tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
-mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.1.0" }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+mbr-errors = { path = "../mbr-errors", version = "0.3.0" }
+mbr-testkit-http = { path = "../mbr-testkit-http", version = "0.3.0" }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]

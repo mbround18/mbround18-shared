@@ -15,16 +15,16 @@ default = []
 
 [dependencies]
 http = { workspace = true }
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 secrecy = { workspace = true }
 thiserror = { workspace = true }
 tower = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0" }
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0" }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros"] }

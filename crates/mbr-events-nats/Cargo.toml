@@ -31,10 +31,10 @@ chrono = { workspace = true }
 clap = { workspace = true, optional = true }
 futures = { workspace = true }
 humantime = { workspace = true }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-events-core = { path = "../mbr-events-core", version = "0.1.0" }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-events-core = { path = "../mbr-events-core", version = "0.3.0" }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 nkeys = { workspace = true }
 opentelemetry = { workspace = true, optional = true, features = ["trace"] }
 opentelemetry_sdk = { workspace = true, optional = true, features = ["trace"] }
@@ -50,10 +50,10 @@ url = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.1.0", features = ["integration"] }
-mbr-events-outbox = { path = "../mbr-events-outbox", version = "0.1.0" }
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.1.0", features = ["testkit"] }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
+mbr-events-testkit = { path = "../mbr-events-testkit", version = "0.3.0", features = ["integration"] }
+mbr-events-outbox = { path = "../mbr-events-outbox", version = "0.3.0" }
+mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", features = ["testkit"] }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
 sqlx = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

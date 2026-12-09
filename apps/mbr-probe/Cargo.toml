@@ -17,7 +17,7 @@ humantime = { workspace = true }
 [dev-dependencies]
 assert_cmd = { workspace = true }
 axum = { workspace = true }
-mbr-testkit-http = { path = "../../crates/mbr-testkit-http", version = "0.1.0" }
+mbr-testkit-http = { path = "../../crates/mbr-testkit-http", version = "0.3.0" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [lints]

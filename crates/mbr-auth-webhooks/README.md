@@ -5,7 +5,7 @@ window, and dedupe redeliveries by delivery id.
 
 ```toml
 [dependencies]
-mbr-auth-webhooks = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
+mbr-auth-webhooks = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 ```
 
 ## What is in the box

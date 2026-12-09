@@ -17,9 +17,9 @@ integration = []
 
 [dependencies]
 futures = { workspace = true }
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-store-mongo = { path = "../mbr-store-mongo", version = "0.1.0" }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-store-mongo = { path = "../mbr-store-mongo", version = "0.3.0" }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -27,9 +27,9 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0", features = ["mongo"] }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.1.0", features = ["integration"] }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0", features = ["mongo"] }
+mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
 
 [package.metadata.docs.rs]

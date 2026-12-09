@@ -20,11 +20,11 @@ bytes = { workspace = true }
 chrono = { workspace = true }
 url = { workspace = true }
 futures = { workspace = true }
-mbr-blob-core = { path = "../mbr-blob-core", version = "0.1.0", features = ["mem"] }
-mbr-cache-redis = { path = "../mbr-cache-redis", version = "0.1.0", features = ["mem"] }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-store-core = { path = "../mbr-store-core", version = "0.1.0", features = ["mem"] }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-blob-core = { path = "../mbr-blob-core", version = "0.3.0", features = ["mem"] }
+mbr-cache-redis = { path = "../mbr-cache-redis", version = "0.3.0", features = ["mem"] }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-store-core = { path = "../mbr-store-core", version = "0.3.0", features = ["mem"] }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 secrecy = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

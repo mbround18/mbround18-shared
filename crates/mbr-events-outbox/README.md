@@ -4,7 +4,7 @@ Transactional outbox on `mbr-store-postgres`: `Outbox::enqueue(&mut tx, &envelop
 
 ```toml
 [dependencies]
-mbr-events-outbox = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
+mbr-events-outbox = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 ```
 
 Guide: [`docs/guides/events.md`](../../docs/guides/events.md). Spec: [`specs/008-events`](../../specs/008-events/spec.md).

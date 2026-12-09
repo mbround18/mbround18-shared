@@ -14,10 +14,10 @@ categories = ["authentication", "web-programming"]
 default = []
 
 [dependencies]
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 base64 = { workspace = true }
 serde = { workspace = true }
 serde_cbor_2 = { workspace = true }

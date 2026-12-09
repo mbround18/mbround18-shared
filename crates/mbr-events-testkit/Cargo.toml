@@ -20,10 +20,10 @@ base64 = { workspace = true, optional = true }
 bytes = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
-mbr-events-core = { path = "../mbr-events-core", version = "0.1.0", features = ["mem"] }
-mbr-events-nats = { path = "../mbr-events-nats", version = "0.1.0", optional = true }
-mbr-health = { path = "../mbr-health", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-events-core = { path = "../mbr-events-core", version = "0.3.0", features = ["mem"] }
+mbr-events-nats = { path = "../mbr-events-nats", version = "0.3.0", optional = true }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 nkeys = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

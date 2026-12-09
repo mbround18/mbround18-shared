@@ -19,7 +19,7 @@ default = []
 cli = ["dep:clap"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["preserve_order"] }
 thiserror = { workspace = true }

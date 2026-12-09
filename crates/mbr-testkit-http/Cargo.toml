@@ -11,7 +11,7 @@ keywords = ["testing", "axum", "http", "tracing"]
 categories = ["development-tools::testing"]
 
 [dependencies]
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 
 axum = { workspace = true }
 bytes = { workspace = true }

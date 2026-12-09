@@ -18,9 +18,9 @@ github = []
 discord = []
 
 [dependencies]
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 reqwest = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
@@ -30,7 +30,7 @@ tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.1.0", features = ["wiremock"] }
+mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0", features = ["wiremock"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 serde_json = { workspace = true }
 secrecy = { workspace = true }

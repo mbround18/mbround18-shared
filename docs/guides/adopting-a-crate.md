@@ -8,8 +8,8 @@ Pin to a tag. Tags move only through `CHANGELOG.md`.
 
 ```toml
 [dependencies]
-mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
-mbr-store-postgres = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0", features = ["migrate"] }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
+mbr-store-postgres = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["migrate"] }
 ```
 
 - Adapters (Postgres, NATS, S3, Redis, …) are cargo features; the core crate always compiles without them.
@@ -21,7 +21,7 @@ mbr-store-postgres = { git = "https://github.com/mbround18/mbround18-shared", ta
 Packages are consumed as workspace or git dependencies, not from npm:
 
 ```json
-"dependencies": { "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.1.0&path:packages/api-client" }
+"dependencies": { "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.3.0&path:packages/api-client" }
 ```
 
 ## Upgrading

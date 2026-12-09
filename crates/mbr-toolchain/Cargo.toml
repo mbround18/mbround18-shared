@@ -24,7 +24,7 @@ testing = []
 [dependencies]
 etcetera = { workspace = true }
 futures = { workspace = true }
-mbr-mcp-runner = { path = "../mbr-mcp-runner", version = "0.1.0" }
+mbr-mcp-runner = { path = "../mbr-mcp-runner", version = "0.3.0" }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -13,10 +13,10 @@ workspace = true
 
 [dependencies]
 clap = { workspace = true }
-mbr-gen = { path = "../../crates/mbr-gen", version = "0.1.0" }
-mbr-mcp-clap = { path = "../../crates/mbr-mcp-clap", version = "0.1.0" }
-mbr-mcp-runner = { path = "../../crates/mbr-mcp-runner", version = "0.1.0" }
-mbr-toolchain = { path = "../../crates/mbr-toolchain", version = "0.1.0", features = ["fetch"] }
+mbr-gen = { path = "../../crates/mbr-gen", version = "0.3.0" }
+mbr-mcp-clap = { path = "../../crates/mbr-mcp-clap", version = "0.3.0" }
+mbr-mcp-runner = { path = "../../crates/mbr-mcp-runner", version = "0.3.0" }
+mbr-toolchain = { path = "../../crates/mbr-toolchain", version = "0.3.0", features = ["fetch"] }
 serde_json = { workspace = true }
 similar = { workspace = true }
 thiserror = { workspace = true }
@@ -29,5 +29,5 @@ toml_edit = { workspace = true }
 integration = []
 
 [dev-dependencies]
-mbr-mcp-testkit = { path = "../../crates/mbr-mcp-testkit", version = "0.1.0" }
+mbr-mcp-testkit = { path = "../../crates/mbr-mcp-testkit", version = "0.3.0" }
 tempfile = { workspace = true }

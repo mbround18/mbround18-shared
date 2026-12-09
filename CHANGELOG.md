@@ -5,21 +5,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Changed
 
 - **Breaking** (016): `mbr-auth-core`'s `Identity` gains a `memberships` field and `ClaimsConfig` gains `memberships`, so struct literals of either type must add the field or end with `..Default::default()`. Both types now derive `Default`. Stored sessions deserialize unchanged. With more than one provider registered, `mbr-auth-axum` serves `/auth/<id>/login` and `/auth/<id>/callback`, and bare `/auth/login` returns 400 `provider_required`. See `docs/guides/auth-migration.md`.
-- Relicensed the repository and every crate and package under Apache-2.0 only (was `MIT OR Apache-2.0`). `LICENSE` holds the Apache 2.0 text; `LICENSE-MIT` is removed.
-
-### Security
-
-- `mbr-graphql-axum`: `POST` now rejects bodies that are not `application/json` or
-  `application/*+json` with 415 (a missing `Content-Type` included). Before, a `text/plain`
-  body was parsed as JSON, so a cross-site form could run a mutation if the session cookie was
-  sent. Multipart uploads (feature `upload`) now need an `apollo-require-preflight` or
-  `x-requested-with` header, else 400. Clients sending JSON with the right header are
-  unaffected; `@mbround18/api-client` already does.
 
 ### Added
+
 - (017) Six units harvested from slam-usa, relicensed Apache-2.0 by their owner:
   - `mbr-mail`: outbound mail with `smtp` (lettre, rustls), `resend` (direct HTTP) and `mem` adapters, selected by `MAIL_PROVIDER`.
   - `mbr-botcheck`: proof-of-work sign-up challenges with a single-use, expiring `ChallengeLedger`.
@@ -43,7 +36,30 @@ All notable changes to this repository are recorded here. The format follows
   - `mbr-auth-passkeys`: `approval_start` and `approval_finish`. Login snapshots carry memberships.
   - `@mbround18/auth-client`: `withApproval`.
   - See `docs/guides/auth-providers.md`.
+- `mbr-auth-store-mongo` (from 0.2.0, now on `main`): `MongoAuthStore` implements the 016 `UserDirectory::assigned`/`assign` memberships.
+
+## [0.2.0] - 2026-11-24
+
+### Added
+
 - `mbr-auth-store-mongo`: `MongoAuthStore`, the `mbr-auth-core` `SessionStore`, `UserDirectory` and `ChallengeStore` ports over an existing `mbr-store-mongo` `MongoStores` (no second client). `MongoAuthStore::new(&stores)` reconciles its indexes (`user_id_created_at`, and the TTL indexes `gc_at_ttl` and `expires_at_ttl`) on `auth_sessions`, `auth_users`, `auth_user_epochs` and `auth_challenges`. Only token hashes are stored. Challenge `take` is one `findOneAndDelete`, and `touch` and epoch bumps are single atomic updates, so a standalone server is enough. Health check `auth-store-mongo`. Passkeys and recovery codes are not implemented yet. `mbr-auth-axum` gains a `mongo` feature (`mbr_auth_axum::store::mongo`), `mbr-auth-testkit` a `mongo` feature (`DebugDump`), and `cargo test -p mbr-auth-store-mongo --features integration` runs the session conformance suite against MongoDB 7.
+
+## [0.1.0] - 2026-11-09
+
+### Changed
+
+- Relicensed the repository and every crate and package under Apache-2.0 only (was `MIT OR Apache-2.0`). `LICENSE` holds the Apache 2.0 text; `LICENSE-MIT` is removed.
+
+### Security
+
+- `mbr-graphql-axum`: `POST` now rejects bodies that are not `application/json` or
+  `application/*+json` with 415 (a missing `Content-Type` included). Before, a `text/plain`
+  body was parsed as JSON, so a cross-site form could run a mutation if the session cookie was
+  sent. Multipart uploads (feature `upload`) now need an `apollo-require-preflight` or
+  `x-requested-with` header, else 400. Clients sending JSON with the right header are
+  unaffected; `@mbround18/api-client` already does.
+
+### Added
 - `@mbround18/web-telemetry`: visitor telemetry for websites, generalised from offroad's. The core (`createTracker`, `otlpLogs`, `noopTracker`, the `Transport` port) has no DOM and now takes the scope name as an option; `./browser` adds `beaconTransport`, `optedOut`, `visitId`, `autoFlush`, `observeSections` and `referrerAttrs`; `./faro` is `startFaro` with `@grafana/faro-web-sdk` as an optional peer. `docs/guides/web-telemetry.md` has the same-origin nginx intake.
 - 015 encounter capture: `mbr-tenancy` (tenants, members and roles, `authorize`, the shared ids with `ContextRef`/`SubjectRef`, and `Privacy` export, delete and retention purge over every `PersonalData` store), `mbr-codes` (raw scanner text to a `Reading`: SEMA 2026 badges, vCard, MECARD, URLs; `ReadPolicy`, `reread`, the `CodeResolver` port), `mbr-people` (people with per-field provenance where typed values win, and merge suggestions on strong keys only), `mbr-encounters` (encounters keyed one per scanned code per context, `Capture` to link or create the person, `record_pg` in one transaction with its outbox event, `encounters_recorded_total`), `mbr-gatherings` (gatherings with DST-correct opening hours and `select_now`), `mbr-annotations` (tags from a tag set, a note and a follow-up on any `SubjectRef`), `mbr-export` (OWASP formula-defused CSV and the `ExportSink` port), and `mbr-capture-wasm` with the `@mbround18/capture` package (on-device reading, FR-305 keys, outbox mutations, `barcodeDetectorSource`, `RepeatWindow`). Each storage crate has a `postgres` feature and an in-memory store; without `postgres` none pulls sqlx (`make deps-check`). `make capture-wasm` and `make capture-wasm-test` build and test the WASM; `make integration` runs the capture Postgres tests. The example service serves `/api/capture/*` and `/metrics`, with the crate migrations copied in as `0003`–`0007`, and example-web has a Capture page with the Playwright area `capture`. See `docs/guides/encounter-capture.md`.
 - Opt-in sccache: this repo's Makefile and generated Makefiles export `RUSTC_WRAPPER=sccache` when `sccache` is on `PATH` and `RUSTC_WRAPPER` is not already set; nothing installs it, and builds without it are unchanged. Template set revision 4.

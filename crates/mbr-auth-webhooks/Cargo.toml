@@ -17,8 +17,8 @@ default = []
 hmac = { workspace = true }
 http = { workspace = true }
 lru = { workspace = true }
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.1.0", default-features = false }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 secrecy = { workspace = true }
 sha2 = { workspace = true }
 subtle = { workspace = true }

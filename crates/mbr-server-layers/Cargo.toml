@@ -16,11 +16,11 @@ default = ["rate-limit"]
 rate-limit = ["dep:lru"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"] }
-mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.1.0" }
-mbr-telemetry = { path = "../mbr-telemetry", version = "0.1.0", default-features = false, features = ["axum"] }
-mbr-testkit = { path = "../mbr-testkit", version = "0.1.0" }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.3.0", features = ["axum"] }
+mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.3.0" }
+mbr-telemetry = { path = "../mbr-telemetry", version = "0.3.0", default-features = false, features = ["axum"] }
+mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
 
 axum = { workspace = true }
 bytes = { workspace = true }

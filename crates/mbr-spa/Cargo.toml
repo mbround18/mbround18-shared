@@ -16,8 +16,8 @@ default = []
 clap = ["mbr-config/clap"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.1.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.1.0", features = ["axum"] }
+mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-errors = { path = "../mbr-errors", version = "0.3.0", features = ["axum"] }
 
 axum = { workspace = true }
 http = { workspace = true }

@@ -4,7 +4,7 @@ MongoDB adapter: TLS-enforced `MongoConfig`, typed collections, index reconcilia
 
 ```toml
 [dependencies]
-mbr-store-mongo = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0", features = ["clap"] }
+mbr-store-mongo = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["clap"] }
 ```
 
 Guide: [`docs/guides/storage.md`](../../docs/guides/storage.md). Spec: [`specs/007-storage`](../../specs/007-storage/spec.md).

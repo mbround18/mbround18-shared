@@ -5,7 +5,7 @@ defaults: loopback `Host` only, auth required, constant-time bearer check.
 
 ```toml
 [dependencies]
-mbr-mcp-http = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.1.0" }
+mbr-mcp-http = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 ```
 
 ## What is in the box

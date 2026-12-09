@@ -15,12 +15,12 @@ categories = ["wasm"]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-mbr-codes = { path = "../mbr-codes", version = "0.1.0", features = ["wasm"] }
-mbr-people = { path = "../mbr-people", version = "0.1.0", default-features = false, features = ["wasm"] }
-mbr-encounters = { path = "../mbr-encounters", version = "0.1.0", default-features = false, features = ["wasm"] }
-mbr-gatherings = { path = "../mbr-gatherings", version = "0.1.0", default-features = false, features = ["wasm"] }
-mbr-annotations = { path = "../mbr-annotations", version = "0.1.0", default-features = false, features = ["wasm"] }
-mbr-export = { path = "../mbr-export", version = "0.1.0", default-features = false, features = ["wasm"] }
+mbr-codes = { path = "../mbr-codes", version = "0.3.0", features = ["wasm"] }
+mbr-people = { path = "../mbr-people", version = "0.3.0", default-features = false, features = ["wasm"] }
+mbr-encounters = { path = "../mbr-encounters", version = "0.3.0", default-features = false, features = ["wasm"] }
+mbr-gatherings = { path = "../mbr-gatherings", version = "0.3.0", default-features = false, features = ["wasm"] }
+mbr-annotations = { path = "../mbr-annotations", version = "0.3.0", default-features = false, features = ["wasm"] }
+mbr-export = { path = "../mbr-export", version = "0.3.0", default-features = false, features = ["wasm"] }
 
 [lints]
 workspace = true
