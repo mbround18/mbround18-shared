@@ -15,7 +15,7 @@ Sandboxed, deterministic Typst rendering: a caller's template set, a brand and a
 
 ## When not to use
 - Do not hand it untrusted templates and expect cheap renders: templates are code. The sandbox stops file, network and package access, not CPU; set `timeout` and `max_pages`, and run renders off the request path (a worker fed by NATS JetStream).
-- Do not pass CSL styles or XML (bibliographies): the set refuses `.csl`/`.xml`, and templates must not build a CSL style from content bytes.
+- Do not pass CSL styles or XML (bibliographies): the set refuses `.csl`/`.xml`, and `bibliography`/`cite` do not exist in templates (also not as `std.bibliography`), so no CSL bytes can be built from content. Using either is a `RenderError::Template` ("unknown variable").
 - Do not expect system fonts or typst's embedded fonts; ship the faces the brand needs in `Brand.fonts`.
 - Do not log `RenderError` `message` fields next to private content stores' logs: they can quote content. `Display` is safe.
 

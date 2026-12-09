@@ -9,11 +9,16 @@
 //!
 //! No file system, no network, no packages: a package is
 //! `PackageError::NotFound` and every other path `FileError::NotFound`.
+//!
+//! **No citations**: `bibliography` and `cite` are removed from the standard
+//! library (and from `std`). Both accept a CSL style as inline bytes, which
+//! typst parses with quick-xml, a parser with open advisories that
+//! `deny.toml` accepts only because no caller input reaches it.
 
 use std::collections::{BTreeSet, HashMap};
 
 use typst::diag::{FileError, FileResult, PackageError};
-use typst::foundations::{Bytes, Datetime, Duration};
+use typst::foundations::{Binding, Bytes, Datetime, Duration, Module, Scope};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
@@ -79,7 +84,7 @@ impl RenderWorld {
             files.insert(id(&path)?, Bytes::new(bytes));
         }
         Ok(Self {
-            library: LazyHash::new(Library::default()),
+            library: LazyHash::new(sandboxed_library()),
             book: LazyHash::new(FontBook::from_fonts(&fonts)),
             fonts,
             brand_families,
@@ -96,6 +101,26 @@ impl RenderWorld {
     pub(crate) const fn brand_families(&self) -> &BTreeSet<String> {
         &self.brand_families
     }
+}
+
+/// Standard-library names a template may not use: each one parses CSL (XML)
+/// from bytes the template supplies.
+const BLOCKED_GLOBALS: [&str; 2] = ["bibliography", "cite"];
+
+/// typst's standard library without [`BLOCKED_GLOBALS`]. `Scope` has no
+/// removal, so the global scope is rebuilt without them, and `std` is rebuilt
+/// from the result so `std.bibliography` is gone too.
+fn sandboxed_library() -> Library {
+    let mut library = Library::default();
+    let mut global = Scope::new();
+    for (name, binding) in library.global.scope().iter() {
+        if !BLOCKED_GLOBALS.contains(&name.as_str()) {
+            global.bind(name.clone(), binding.clone());
+        }
+    }
+    library.global = Module::new("global", global);
+    library.std = Binding::detached(library.global.clone());
+    library
 }
 
 fn refuse(id: FileId) -> FileError {

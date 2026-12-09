@@ -102,6 +102,35 @@ fn csl_and_xml_files_are_refused_by_the_template_set() {
     }
 }
 
+/// `bibliography` and `cite` both take a CSL style as inline bytes, which
+/// would reach quick-xml; neither name exists, by any route.
+#[test]
+fn bibliography_and_cite_are_not_in_the_library() {
+    let csl = "bytes(\"<style xmlns='http://purl.org/net/xmlns/csl'/>\")";
+    for (what, src) in [
+        (
+            "bibliography",
+            format!("#bibliography(bytes(\"\"), style: {csl})"),
+        ),
+        ("cite", format!("#cite(<k>, style: {csl})")),
+        (
+            "std.bibliography",
+            format!("#std.bibliography(bytes(\"\"), style: {csl})"),
+        ),
+        ("std.cite", format!("#std.cite(<k>, style: {csl})")),
+        ("set cite", format!("#set cite(style: {csl})")),
+    ] {
+        let err = refused(&src);
+        assert_template_error_at_line_1(what, &err);
+        if let RenderError::Template { message, .. } = &err {
+            assert!(
+                message.contains("unknown variable") || message.contains("does not contain"),
+                "{what}: {message}"
+            );
+        }
+    }
+}
+
 #[test]
 fn system_fonts_are_never_loaded() {
     // Fonts every Linux, macOS or Windows host has: none is reachable.

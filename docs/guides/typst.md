@@ -75,5 +75,5 @@ count, duration and outcome.
 
 ## What it will not take
 
-- CSL bibliography styles and XML files are refused in a template set.
+- CSL bibliography styles and XML files are refused in a template set, and templates have no `bibliography` or `cite` (not even through `std`): both accept a CSL style as inline bytes. `@key` references still render with typst's built-in styles.
 - A template set cannot use the names `/brand.json`, `/content.json` or `/logo.*`.
