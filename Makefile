@@ -74,7 +74,7 @@ test-integration: ## All #[ignore] container tests (postgres, mongo, redis, mini
 	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 # kustomize: the standalone binary when installed, else kubectl's built-in copy.
-KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize || echo kubectl kustomize)
+KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize build || echo kubectl kustomize)
 KUBECONFORM ?= kubeconform
 PROBE_TARGET ?= x86_64-unknown-linux-musl
 # Cross-building locally: PROBE_BUILD="cargo zigbuild" (CI builds natively per architecture).
