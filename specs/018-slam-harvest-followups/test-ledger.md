@@ -137,3 +137,7 @@ Sink statuses, network error, sendBeacon final with fallback, refused storage, p
 ### scrub.test.ts (4 definitions, 71 runs → 72)
 
 The vectors' shape, example-domain-only fixtures, each vector and idempotence: ported, with `scrub-vectors.json` carried over (`slam.example.com` → `www.example.com`, 7 places). New: scrubUrl's `{keep, routes}` options.
+
+## SC-002: an existing user, unchanged
+
+2026-12-08: in a scratch clone of shadow-run (c8728b4), `apps/web`'s `@mbround18/web-telemetry` dependency pointed at this branch's `packages/web-telemetry`. `pnpm install` and `pnpm --filter ./apps/web build` (graphql-codegen, `tsc -b`, vite build) passed with no code changes. shadow-run has no telemetry tests of its own. Nothing was committed to shadow-run.

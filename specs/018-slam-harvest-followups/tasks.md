@@ -159,15 +159,15 @@
   - Leave the existing `.`, `./browser` and `./faro` entries byte-for-byte unchanged.
   - Then run `pnpm install` and commit the `pnpm-lock.yaml` change.
 - [X] T040 [US3] Extend `docs/guides/web-telemetry.md` with the consent, definition and signal sections and a migration note ("nothing to change; opt-in"). Update `packages/web-telemetry/{README.md,llms.md}` and the catalogue row, and fill the telemetry section of `test-ledger.md`.
-- [ ] T041 [US3] SC-002: point a scratch copy of shadow-run's `@mbround18/web-telemetry` dependency at this branch's commit, and run its build and telemetry tests with no code changes. Record the result in `test-ledger.md`. Do not commit to shadow-run.
+- [X] T041 [US3] SC-002: point a scratch copy of shadow-run's `@mbround18/web-telemetry` dependency at this branch's commit, and run its build and telemetry tests with no code changes. Record the result in `test-ledger.md`. Do not commit to shadow-run.
 
-**Checkpoint**: all web-telemetry tests pass, including the 25 untouched baseline tests. Commit, naming SLAM `packages/telemetry`.
+**Checkpoint**: all web-telemetry tests pass, including the 24 untouched baseline tests. Commit, naming SLAM `packages/telemetry`.
 
 ## Phase 6: Polish
 
-- [ ] T042 Run the FR-001 grep from quickstart.md §5. It must print nothing.
-- [ ] T043 Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`.
-- [ ] T044 Add a CHANGELOG entry under Unreleased for `mbr-typst`, `@mbround18/k8s-sops-check` and the web-telemetry additions.
+- [X] T042 Run the FR-001 grep from quickstart.md §5. It must print nothing.
+- [X] T043 Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`.
+- [X] T044 Add a CHANGELOG entry under Unreleased for `mbr-typst`, `@mbround18/k8s-sops-check` and the web-telemetry additions.
 - [ ] T045 Run the batch gate once: `make check`, `make web-check` and `make k8s-check`. Check that `test-ledger.md` accounts for every slam test (SC-001).
 
 ## Dependencies
