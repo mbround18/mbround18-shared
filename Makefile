@@ -269,5 +269,8 @@ capture-wasm-test: capture-wasm ## Capture fixtures through WASM: wasm-bindgen t
 e2e: offline-wasm capture-wasm ## Playwright suites (apps/example-web against the built example service)
 	pnpm e2e
 
+e2e-a11y: ## @mbround18/a11y Playwright specs (Chromium, no server or Rust build)
+	pnpm --filter @mbround18/a11y e2e
+
 docker: ## Build the container for BIN (default example-service)
 	docker build -f templates/Dockerfile --build-arg BIN=$(BIN) -t $(IMAGE) .

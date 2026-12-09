@@ -65,4 +65,4 @@ Every slam test file, where its tests went, and why any were dropped. A slam tes
 | `test/reporter.test.ts` (4) | `test/reporter.test.ts` (4) | Kept. |
 | `test/probes.test.ts` (8) | `e2e/probes.spec.ts` (8) | They need a browser, so they run under Playwright. |
 | `test/settle.test.ts` (6) | `e2e/settle.spec.ts` (6) | Same as above. |
-| — | `e2e/check.spec.ts` | New adapter specs. The e2e suite is not yet wired into the root e2e script or CI. |
+| — | `e2e/check.spec.ts` | New adapter specs. The specs run with `make e2e-a11y` and in the CI job `e2e-a11y`. |
