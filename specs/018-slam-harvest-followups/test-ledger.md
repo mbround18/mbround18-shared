@@ -141,3 +141,7 @@ The vectors' shape, example-domain-only fixtures, each vector and idempotence: p
 ## SC-002: an existing user, unchanged
 
 2026-12-08: in a scratch clone of shadow-run (c8728b4), `apps/web`'s `@mbround18/web-telemetry` dependency pointed at this branch's `packages/web-telemetry`. `pnpm install` and `pnpm --filter ./apps/web build` (graphql-codegen, `tsc -b`, vite build) passed with no code changes. shadow-run has no telemetry tests of its own. Nothing was committed to shadow-run.
+
+## T045: batch gate
+
+2026-12-08, on b73a9dc: `make web-check` and `make k8s-check` pass. `make check` passes every step (fmt, lint, test, deny, llms-check, deps-check, bindings-check, wasm-check) except `templates-check`, which fails identically on `main` (3a1c291 added the `e2e-a11y` job to `ci.yml` but not `templates/ci.yml`); the v0.3.0 release PR fixes that drift.

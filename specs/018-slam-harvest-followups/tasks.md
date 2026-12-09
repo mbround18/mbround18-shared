@@ -168,7 +168,7 @@
 - [X] T042 Run the FR-001 grep from quickstart.md §5. It must print nothing.
 - [X] T043 Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`.
 - [X] T044 Add a CHANGELOG entry under Unreleased for `mbr-typst`, `@mbround18/k8s-sops-check` and the web-telemetry additions.
-- [ ] T045 Run the batch gate once: `make check`, `make web-check` and `make k8s-check`. Check that `test-ledger.md` accounts for every slam test (SC-001).
+- [X] T045 Run the batch gate once: `make check`, `make web-check` and `make k8s-check`. Check that `test-ledger.md` accounts for every slam test (SC-001).
 
 ## Dependencies
 
