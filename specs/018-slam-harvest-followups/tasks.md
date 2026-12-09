@@ -31,49 +31,49 @@
 
 ### Tests first
 
-- [ ] T005 [P] [US1] Write an invented fixture template set in `crates/mbr-typst/tests/fixtures/sample/{main.typ,lib.typ,content.json}`, adapted from SLAM's templates.
+- [X] T005 [P] [US1] Write an invented fixture template set in `crates/mbr-typst/tests/fixtures/sample/{main.typ,lib.typ,content.json}`, adapted from SLAM's templates.
   - Strip every slam name, colour, logo and block type (FR-004).
   - It reads `/brand.json`, `/content.json` and `/logo.png`, and lays out two pages.
-- [ ] T006 [P] [US1] Port SLAM `libs/typst/tests/render.rs` (13 tests) to `crates/mbr-typst/tests/render.rs`, rewritten against the new API. Add tests that:
+- [X] T006 [P] [US1] Port SLAM `libs/typst/tests/render.rs` (13 tests) to `crates/mbr-typst/tests/render.rs`, rewritten against the new API. Add tests that:
   - page text contains the fixture title;
   - PNG output has one image per page when `png` is set and none otherwise;
   - `max_pages: Some(1)` gives `TooManyPages { limit: 1, got: 2 }`;
   - a syntax error reports its file and 1-based line;
   - a content shape the template cannot use reports the JSON pointer path (`RenderError::Data`).
-- [ ] T007 [P] [US1] Write `crates/mbr-typst/tests/sandbox.rs`. Each of these fails with a typed error, and no system font is ever loaded:
+- [X] T007 [P] [US1] Write `crates/mbr-typst/tests/sandbox.rs`. Each of these fails with a typed error, and no system font is ever loaded:
   - `#import "@preview/x:0.1.0"`;
   - `read("/etc/hostname")`;
   - an unknown virtual path;
   - an undecodable logo, which gives `Asset { path: "/logo.png" }`;
   - a `TemplateSet` with a `.csl` or `.xml` file, which `TemplateSet::new` refuses (the guard behind the quick-xml exception in `deny.toml`).
-- [ ] T008 [P] [US1] Write `crates/mbr-typst/tests/determinism.rs`:
+- [X] T008 [P] [US1] Write `crates/mbr-typst/tests/determinism.rs`:
   - 10 renders with the same `Options::at(ts)` give one distinct sha256 (SC-003);
   - a different timestamp gives a different hash;
   - a template with `while true {}` and `timeout: Some(2s)` returns `Timeout` or typst's loop-limit `Template` error within 3 s.
-- [ ] T009 [P] [US1] Write `crates/mbr-typst/tests/fonts.rs`: every file in `crates/mbr-typst/fonts/` is a `.ttf` listed in `fonts/OFL.txt`, and rendering with `Brand { fonts: vec![] }` succeeds (FR-013).
+- [X] T009 [P] [US1] Write `crates/mbr-typst/tests/fonts.rs`: every file in `crates/mbr-typst/fonts/` is a `.ttf` listed in `fonts/OFL.txt`, and rendering with `Brand { fonts: vec![] }` succeeds (FR-013).
 
 ### Implementation
 
-- [ ] T010 [US1] Add Inter Regular and Inter Bold (SIL OFL 1.1, from the upstream rsms/inter release) and their `OFL.txt` to `crates/mbr-typst/fonts/`.
+- [X] T010 [US1] Add Inter Regular and Inter Bold (SIL OFL 1.1, from the upstream rsms/inter release) and their `OFL.txt` to `crates/mbr-typst/fonts/`.
   - Do not use the `typst-assets` fonts (DejaVu is not OFL, R7).
   - Do not use slam's Fredoka or DotGothic16.
-- [ ] T011 [US1] Implement `RenderError` in `crates/mbr-typst/src/error.rs`, `#[non_exhaustive]`, with the variants `Template { file, line, message }`, `Data { path, message }`, `Font { family }`, `Asset { path }`, `TooManyPages { limit, got }`, `Timeout { limit }` and `UnknownDocument`. `Display` never contains content values.
-- [ ] T012 [P] [US1] Implement `TemplateSet::new` in `crates/mbr-typst/src/templates.rs`, porting SLAM `templates.rs`. Paths are absolute virtual paths, and each entry must be a key of `files`. Refuse any `.csl` or `.xml` path; this guard is what the quick-xml advisory exception in `deny.toml` depends on.
-- [ ] T013 [P] [US1] Implement `Brand`, `Logo`, `LogoFormat`, `FontFamily` and `Color` in `crates/mbr-typst/src/brand.rs`.
+- [X] T011 [US1] Implement `RenderError` in `crates/mbr-typst/src/error.rs`, `#[non_exhaustive]`, with the variants `Template { file, line, message }`, `Data { path, message }`, `Font { family }`, `Asset { path }`, `TooManyPages { limit, got }`, `Timeout { limit }` and `UnknownDocument`. `Display` never contains content values.
+- [X] T012 [P] [US1] Implement `TemplateSet::new` in `crates/mbr-typst/src/templates.rs`, porting SLAM `templates.rs`. Paths are absolute virtual paths, and each entry must be a key of `files`. Refuse any `.csl` or `.xml` path; this guard is what the quick-xml advisory exception in `deny.toml` depends on.
+- [X] T013 [P] [US1] Implement `Brand`, `Logo`, `LogoFormat`, `FontFamily` and `Color` in `crates/mbr-typst/src/brand.rs`.
   - A palette key is `[a-z0-9-]+` and a colour is `#rrggbb`.
   - `Brand` serialises to the `/brand.json` shape in contracts/mbr-typst.md.
-- [ ] T014 [US1] Port SLAM `world.rs` to `crates/mbr-typst/src/world.rs`:
+- [X] T014 [US1] Port SLAM `world.rs` to `crates/mbr-typst/src/world.rs`:
   - It serves only the template files, `/brand.json`, `/content.json` and `/logo.<ext>`.
   - `refuse()` answers packages with `PackageError::NotFound` and every other path with `FileError::NotFound`.
   - The fonts are the bundled ones, then the brand's.
   - `today` comes from `Options.timestamp`.
-- [ ] T015 [US1] Implement `Options`, `PngOptions`, `Rendered` and `render_pdf` in `crates/mbr-typst/src/lib.rs`, porting SLAM `render_pdf_with_assets` and `render_png_pages`.
+- [X] T015 [US1] Implement `Options`, `PngOptions`, `Rendered` and `render_pdf` in `crates/mbr-typst/src/lib.rs`, porting SLAM `render_pdf_with_assets` and `render_png_pages`.
   - `ident` and `timestamp` come from the options.
   - The page cap is checked after layout. The time cap runs compilation on a worker thread (R3).
   - `pixel_per_pt` must be in `0.25..=8.0`.
   - Emit a `typst.render` span with `document`, `templates.version`, `pages`, `duration_ms` and `outcome`.
   - Map typst diagnostics to `Template { file, line }`.
-- [ ] T016 [US1] Write `crates/mbr-typst/{README.md,llms.md}` with a doctest that renders an inline one-page template. Write `docs/guides/typst.md`, add the README catalogue row, and fill the mbr-typst section of `test-ledger.md`.
+- [X] T016 [US1] Write `crates/mbr-typst/{README.md,llms.md}` with a doctest that renders an inline one-page template. Write `docs/guides/typst.md`, add the README catalogue row, and fill the mbr-typst section of `test-ledger.md`.
 
 **Checkpoint**: `cargo test -p mbr-typst` and `cargo clippy -p mbr-typst --all-targets -- -D warnings` pass. Commit, naming SLAM `libs/typst` (SC-006 of 017).
 
