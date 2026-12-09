@@ -17,6 +17,8 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUSTFLAGS: -D warnings
+  # Debuginfo for ~740 crates fills the runner disk (ld died with SIGBUS); CI has no debugger.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 # Most jobs run a Makefile target in a container through paws (https://github.com/mbround18/paws),
 # so CI and `make` run the same commands. Jobs that need a Docker daemon (testcontainers),
