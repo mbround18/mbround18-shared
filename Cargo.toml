@@ -108,6 +108,12 @@ chrono = { version = "0.4", features = ["serde"] }
 # 015: IANA time zones for gatherings and places; pure, builds for wasm32.
 # Bundled tzdb only: zone lookups never depend on the host and work on wasm32.
 jiff = { version = "0.2.39", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# typst breaks its World/layout API between minors and the PDF bytes depend
+# on the exact version, so all four move together, pinned (mbr-typst only).
+typst = { version = "=0.15.1", default-features = false }
+typst-pdf = { version = "=0.15.1", default-features = false }
+typst-layout = { version = "=0.15.1", default-features = false }
+typst-render = { version = "=0.15.1", default-features = false }
 mongodb = "3"
 bson = { version = "2", features = ["chrono-0_4", "uuid-1"] }
 object_store = { version = "0.14", default-features = false, features = ["aws-base", "reqwest", "ring"] }

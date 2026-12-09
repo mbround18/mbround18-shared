@@ -170,7 +170,7 @@ A developer adds visitor telemetry to a website that has to respect visitor cons
 - **SC-003**: Rendering the fixture document 10 times in a row gives 10 byte-identical PDFs.
 - **SC-004**: The SOPS check's output on every fixture tree contains no fixture secret value. A test plants a known marker value in each fixture and asserts it never appears.
 - **SC-005**: A developer new to each unit can wire it into a fresh project from its guide alone in under 15 minutes.
-- **SC-006**: No new advisory, licence or ban exceptions are needed in the repository's dependency policy, and every bundled font's licence is OFL.
+- **SC-006**: No new licence or ban exceptions are needed in the repository's dependency policy, and every bundled font's licence is OFL. One advisory exception was approved on 2026-12-08: quick-xml 0.38 (RUSTSEC-2026-0194 and -0195), which typst reaches only through CSL bibliography parsing. It holds only while `mbr-typst` refuses `.csl` and `.xml` files in a template set, and is removed once citationberg moves past quick-xml 0.38.
 - **SC-007**: `templates/k8s` CI runs the SOPS check, and it passes on the template as shipped.
 
 ## Assumptions

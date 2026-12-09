@@ -10,15 +10,16 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Re-clone SLAM read-only (`ssh://git@ssh-git.boop.ninja:2222/Slam-USA/site.git`, BatchMode SSH) into the session scratchpad. Do not keep it in the repo.
-- [ ] T002 Add `typst`, `typst-pdf`, `typst-layout` and `typst-render`, each pinned `=0.15.1` with `default-features = false`, to `[workspace.dependencies]` in `Cargo.toml`.
-- [ ] T003 Create a stub `crates/mbr-typst/Cargo.toml` and `src/lib.rs` that depend on the four typst crates, then run `make deny`.
+- [X] T001 Re-clone SLAM read-only (`ssh://git@ssh-git.boop.ninja:2222/Slam-USA/site.git`, BatchMode SSH) into the session scratchpad. Do not keep it in the repo.
+- [X] T002 Add `typst`, `typst-pdf`, `typst-layout` and `typst-render`, each pinned `=0.15.1` with `default-features = false`, to `[workspace.dependencies]` in `Cargo.toml`.
+- [X] T003 Create a stub `crates/mbr-typst/Cargo.toml` and `src/lib.rs` that depend on the four typst crates, then run `make deny`.
   - If it needs any new advisory, licence or ban exception (SC-006, research R8), STOP and report the failing entries.
   - Do not edit `deny.toml` to make it pass.
+  - Outcome, 2026-12-08: quick-xml 0.38 (RUSTSEC-2026-0194 and -0195) comes in through typst's CSL parsing. The owner approved a scoped exception, on the condition that T012 makes `TemplateSet` refuse `.csl` and `.xml` files. The yanked serde 1.0.229 was also bumped to 1.0.230.
 
 ## Phase 2: Foundational
 
-- [ ] T004 Add the empty test-ledger skeleton `specs/018-slam-harvest-followups/test-ledger.md`, with one section per unit and the same columns as 017 (`slam | new | notes`).
+- [X] T004 Add the empty test-ledger skeleton `specs/018-slam-harvest-followups/test-ledger.md`, with one section per unit and the same columns as 017 (`slam | new | notes`).
 
 **Checkpoint**: deny passes with typst, so the stories can start.
 
@@ -43,7 +44,8 @@
   - `#import "@preview/x:0.1.0"`;
   - `read("/etc/hostname")`;
   - an unknown virtual path;
-  - an undecodable logo, which gives `Asset { path: "/logo.png" }`.
+  - an undecodable logo, which gives `Asset { path: "/logo.png" }`;
+  - a `TemplateSet` with a `.csl` or `.xml` file, which `TemplateSet::new` refuses (the guard behind the quick-xml exception in `deny.toml`).
 - [ ] T008 [P] [US1] Write `crates/mbr-typst/tests/determinism.rs`:
   - 10 renders with the same `Options::at(ts)` give one distinct sha256 (SC-003);
   - a different timestamp gives a different hash;
@@ -56,7 +58,7 @@
   - Do not use the `typst-assets` fonts (DejaVu is not OFL, R7).
   - Do not use slam's Fredoka or DotGothic16.
 - [ ] T011 [US1] Implement `RenderError` in `crates/mbr-typst/src/error.rs`, `#[non_exhaustive]`, with the variants `Template { file, line, message }`, `Data { path, message }`, `Font { family }`, `Asset { path }`, `TooManyPages { limit, got }`, `Timeout { limit }` and `UnknownDocument`. `Display` never contains content values.
-- [ ] T012 [P] [US1] Implement `TemplateSet::new` in `crates/mbr-typst/src/templates.rs`, porting SLAM `templates.rs`. Paths are absolute virtual paths, and each entry must be a key of `files`.
+- [ ] T012 [P] [US1] Implement `TemplateSet::new` in `crates/mbr-typst/src/templates.rs`, porting SLAM `templates.rs`. Paths are absolute virtual paths, and each entry must be a key of `files`. Refuse any `.csl` or `.xml` path; this guard is what the quick-xml advisory exception in `deny.toml` depends on.
 - [ ] T013 [P] [US1] Implement `Brand`, `Logo`, `LogoFormat`, `FontFamily` and `Color` in `crates/mbr-typst/src/brand.rs`.
   - A palette key is `[a-z0-9-]+` and a colour is `#rrggbb`.
   - `Brand` serialises to the `/brand.json` shape in contracts/mbr-typst.md.

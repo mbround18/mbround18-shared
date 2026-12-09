@@ -20,6 +20,11 @@ ignore = [
   # Revisit on each object_store / rmcp bump. (chrono-tz was replaced by jiff in mbr-gatherings.)
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no known vulnerability; required by object_store and rmcp" },
   { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; no known vulnerability; required by object_store" },
+  # quick-xml 0.38 via typst-library -> hayagriva -> citationberg 0.7 (latest; pins 0.38), mbr-typst
+  # only. It parses CSL bibliography styles, never document content. mbr-typst's TemplateSet refuses
+  # .csl/.xml files, so caller input does not reach it. Drop both once citationberg moves past 0.38.
+  { id = "RUSTSEC-2026-0194", reason = "quick-xml via typst CSL parsing; mbr-typst refuses CSL/XML inputs" },
+  { id = "RUSTSEC-2026-0195", reason = "quick-xml via typst CSL parsing; mbr-typst refuses CSL/XML inputs" },
 ]
 
 [licenses]
