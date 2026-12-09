@@ -106,7 +106,7 @@ packages/web-telemetry/
 ├── src/{index,browser,faro}.ts                                   (unchanged)
 ├── src/{definition,consent,scrub,core,buffer,encode,ids,records,routes,types}.ts   (new)
 ├── src/adapters/browser.ts                                       (new)
-└── test/{definition,consent,core,scrub,adapter}.test.ts  test/scrub-vectors.json
+└── src/{definition,consent,core,scrub,adapters/browser}.test.ts  src/scrub-vectors.json   (tests sit beside the code, as the package already does)
 docs/guides/
 ├── typst.md  k8s-sops-check.md  web-telemetry.md (extended)
 templates/k8s/.sops.yaml                                          (new: example recipient set for rule 4)
