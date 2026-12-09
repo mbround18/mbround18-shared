@@ -19,7 +19,8 @@ export function allowed(def: Definition, granted: readonly string[]): Allowed;
 
 // ./scrub
 export function scrubText(s: string): string;     // emails, phones, token-like strings → placeholders
-export function scrubUrl(u: string, routes?: RouteTable): string;   // drops sensitive params, path → route template
+export function scrubUrl(u: string, opts?: { keep?: readonly string[]; routes?: readonly string[] }): string;
+// drops the fragment and every query key not in `keep` (sensitive names never kept); with `routes`, path → route template
 
 // ./core
 export interface Ports { clock; random; timer; storage; transport; signals }

@@ -122,43 +122,43 @@
 
 ### Tests first
 
-- [ ] T026 [US3] Record a baseline: run `pnpm --filter @mbround18/web-telemetry test` and note the pass count of `src/{index,browser,faro}.test.ts` (25 tests) in `test-ledger.md`. These files MUST NOT be edited (FR-030).
-- [ ] T027 [P] [US3] Copy SLAM `packages/telemetry/test/scrub-vectors.json` verbatim to `packages/web-telemetry/src/scrub-vectors.json`. Port `scrub.test.ts` (4) to `packages/web-telemetry/src/scrub.test.ts`.
-- [ ] T028 [P] [US3] Port `definition.test.ts` (17) to `packages/web-telemetry/src/definition.test.ts`, against an invented fixture definition in `src/fixtures/definition.ts`. Tests that asserted slam's real `definition.json` contents are rewritten against the fixture or dropped, with the reason in the ledger.
-- [ ] T029 [P] [US3] Port `consent.test.ts` (39) to `packages/web-telemetry/src/consent.test.ts`. Add tests for:
+- [X] T026 [US3] Record a baseline: run `pnpm --filter @mbround18/web-telemetry test` and note the pass count of `src/{index,browser,faro}.test.ts` (24 tests) in `test-ledger.md`. These files MUST NOT be edited (FR-030).
+- [X] T027 [P] [US3] Copy SLAM `packages/telemetry/test/scrub-vectors.json` verbatim to `packages/web-telemetry/src/scrub-vectors.json`. Port `scrub.test.ts` (4) to `packages/web-telemetry/src/scrub.test.ts`.
+- [X] T028 [P] [US3] Port `definition.test.ts` (17) to `packages/web-telemetry/src/definition.test.ts`, against an invented fixture definition in `src/fixtures/definition.ts`. Tests that asserted slam's real `definition.json` contents are rewritten against the fixture or dropped, with the reason in the ledger.
+- [X] T029 [P] [US3] Port `consent.test.ts` (39) to `packages/web-telemetry/src/consent.test.ts`. Add tests for:
   - `optedOut` mapping to no optional categories;
   - a caller-chosen `storagePrefix`;
   - a choice made under an older list version being re-asked;
   - GPC or DNT keeping optional categories off until the visitor chooses (FR-032).
-- [ ] T030 [P] [US3] Port `core.test.ts` (40) to `packages/web-telemetry/src/core.test.ts`. Add tests for:
+- [X] T030 [P] [US3] Port `core.test.ts` (40) to `packages/web-telemetry/src/core.test.ts`. Add tests for:
   - the default signal producing `resourceLogs` and `signal: "traces"` producing `resourceSpans`;
   - a record outside the definition, or in an ungranted category, never reaching the fake transport;
   - the 500-record capacity dropping the oldest;
   - flushes at 50 records, at 10 s on the fake timer, and on `pageHidden()`;
   - the transport closing on 404, 429 and a network error (FR-034, FR-035, FR-037).
-- [ ] T031 [P] [US3] Port `browser.test.ts` (8) to `packages/web-telemetry/src/adapters/browser.test.ts`.
+- [X] T031 [P] [US3] Port `browser.test.ts` (8) to `packages/web-telemetry/src/adapters/browser.test.ts`.
 
 ### Implementation
 
-- [ ] T032 [P] [US3] Port `types.ts`, `ids.ts`, `records.ts` and `routes.ts` to `packages/web-telemetry/src/`.
+- [X] T032 [P] [US3] Port `types.ts`, `ids.ts`, `records.ts` and `routes.ts` to `packages/web-telemetry/src/`.
   - `ATTRIBUTE_KEYS` and `SPAN_NAMES` become caller-defined, carried by the `Definition`, and are no longer slam constants.
-- [ ] T033 [P] [US3] Port `definition.ts` to `packages/web-telemetry/src/definition.ts`, with `Definition`, `Category`, `DataPoint` and `checkDefinition(def): string[]`. Do NOT ship slam's `definition.json`.
-- [ ] T034 [P] [US3] Port `scrub.ts` to `packages/web-telemetry/src/scrub.ts`, exporting `scrubText` and `scrubUrl(u, routes?)`.
-- [ ] T035 [US3] Port `consent.ts` to `packages/web-telemetry/src/consent.ts`, exporting `readConsent`, `saveConsent`, `defaultGranted` and `allowed`. The storage key is `${storagePrefix}consent`, and the opted-out mapping follows R6.
-- [ ] T036 [US3] Port `buffer.ts` and `encode.ts` to `packages/web-telemetry/src/`.
+- [X] T033 [P] [US3] Port `definition.ts` to `packages/web-telemetry/src/definition.ts`, with `Definition`, `Category`, `DataPoint` and `checkDefinition(def): string[]`. Do NOT ship slam's `definition.json`.
+- [X] T034 [P] [US3] Port `scrub.ts` to `packages/web-telemetry/src/scrub.ts`, exporting `scrubText` and `scrubUrl(u, routes?)`.
+- [X] T035 [US3] Port `consent.ts` to `packages/web-telemetry/src/consent.ts`, exporting `readConsent`, `saveConsent`, `defaultGranted` and `allowed`. The storage key is `${storagePrefix}consent`, and the opted-out mapping follows R6.
+- [X] T036 [US3] Port `buffer.ts` and `encode.ts` to `packages/web-telemetry/src/`.
   - `encode` dispatches on `signal`.
   - `"logs"` builds `resourceLogs` with the same record shape as the existing `otlpLogs`.
   - `"traces"` is slam's span encoder.
-- [ ] T037 [US3] Port `core.ts` to `packages/web-telemetry/src/core.ts`, exporting `createTelemetry(ports, options)`.
+- [X] T037 [US3] Port `core.ts` to `packages/web-telemetry/src/core.ts`, exporting `createTelemetry(ports, options)`.
   - The defaults are `signal: "logs"`, `capacity: 500`, `batch: 50` and `flushMs: 10_000`.
   - Slam's relay and route specifics are removed.
-- [ ] T038 [US3] Port `adapters/browser.ts` to `packages/web-telemetry/src/adapters/browser.ts`, exporting `browserPorts({ endpoint })` and `reportVitals(t, load?)`. `web-vitals` is loaded only through dynamic `import()`.
-- [ ] T039 [US3] Update `packages/web-telemetry/package.json`:
+- [X] T038 [US3] Port `adapters/browser.ts` to `packages/web-telemetry/src/adapters/browser.ts`, exporting `browserPorts({ endpoint })` and `reportVitals(t, load?)`. `web-vitals` is loaded only through dynamic `import()`.
+- [X] T039 [US3] Update `packages/web-telemetry/package.json`:
   - Add the exports `./definition`, `./consent`, `./scrub`, `./core` and `./adapters/browser`.
   - Add `web-vitals` ^6 as an optional peer dependency (`peerDependenciesMeta`) and as a dev dependency.
   - Leave the existing `.`, `./browser` and `./faro` entries byte-for-byte unchanged.
   - Then run `pnpm install` and commit the `pnpm-lock.yaml` change.
-- [ ] T040 [US3] Extend `docs/guides/web-telemetry.md` with the consent, definition and signal sections and a migration note ("nothing to change; opt-in"). Update `packages/web-telemetry/{README.md,llms.md}` and the catalogue row, and fill the telemetry section of `test-ledger.md`.
+- [X] T040 [US3] Extend `docs/guides/web-telemetry.md` with the consent, definition and signal sections and a migration note ("nothing to change; opt-in"). Update `packages/web-telemetry/{README.md,llms.md}` and the catalogue row, and fill the telemetry section of `test-ledger.md`.
 - [ ] T041 [US3] SC-002: point a scratch copy of shadow-run's `@mbround18/web-telemetry` dependency at this branch's commit, and run its build and telemetry tests with no code changes. Record the result in `test-ledger.md`. Do not commit to shadow-run.
 
 **Checkpoint**: all web-telemetry tests pass, including the 25 untouched baseline tests. Commit, naming SLAM `packages/telemetry`.

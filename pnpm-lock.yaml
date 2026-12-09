@@ -437,6 +437,9 @@ importers:
       jsdom:
         specifier: ^31.0.0
         version: 31.0.0
+      web-vitals:
+        specifier: ^6.2.3
+        version: 6.2.3
 
 packages:
 

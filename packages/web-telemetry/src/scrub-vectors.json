@@ -1,0 +1,561 @@
+[
+  {
+    "name": "an email becomes {email}",
+    "fn": "text",
+    "input": "Contact jane.doe@example.test for help",
+    "expected": "Contact {email} for help"
+  },
+  {
+    "name": "a plus-addressed email with a subdomain",
+    "fn": "text",
+    "input": "from a.b+tag@mail.example.com.",
+    "expected": "from {email}."
+  },
+  {
+    "name": "a US phone with country code and brackets",
+    "fn": "text",
+    "input": "Call +1 (555) 010-0199 today",
+    "expected": "Call {phone} today"
+  },
+  {
+    "name": "a dashed US phone",
+    "fn": "text",
+    "input": "Call 555-010-0199",
+    "expected": "Call {phone}"
+  },
+  {
+    "name": "a dotted US phone",
+    "fn": "text",
+    "input": "or 555.010.0199,",
+    "expected": "or {phone},"
+  },
+  {
+    "name": "ten bare digits are phone-shaped",
+    "fn": "text",
+    "input": "ref 5550100199",
+    "expected": "ref {phone}"
+  },
+  {
+    "name": "an international phone",
+    "fn": "text",
+    "input": "UK office +44 20 7946 0958.",
+    "expected": "UK office {phone}."
+  },
+  {
+    "name": "a date and time are not a phone",
+    "fn": "text",
+    "input": "Dated 2026-10-13 at 12:00",
+    "expected": "Dated 2026-10-13 at 12:00"
+  },
+  {
+    "name": "a short number is not a phone",
+    "fn": "text",
+    "input": "order 4 of 12, code 0042",
+    "expected": "order 4 of 12, code 0042"
+  },
+  {
+    "name": "a JWT becomes {token}",
+    "fn": "text",
+    "input": "bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl",
+    "expected": "bearer {token}"
+  },
+  {
+    "name": "a 32-character hex run becomes {token}",
+    "fn": "text",
+    "input": "etag 9f86d081884c7d659a2feaa0c55ad015 seen",
+    "expected": "etag {token} seen"
+  },
+  {
+    "name": "a padded base64 run becomes {token}",
+    "fn": "text",
+    "input": "id dGhpcyBpcyBhIHNlY3JldCB2YWx1ZTEy== end",
+    "expected": "id {token} end"
+  },
+  {
+    "name": "a UUID becomes {token}",
+    "fn": "text",
+    "input": "row 3f2b8c1e-9d4a-4f6b-8e2a-1c5d7f9b0a3e gone",
+    "expected": "row {token} gone"
+  },
+  {
+    "name": "24 characters with a digit is a token",
+    "fn": "text",
+    "input": "x abc123abc123abc123abc123 y",
+    "expected": "x {token} y"
+  },
+  {
+    "name": "23 characters is not",
+    "fn": "text",
+    "input": "x abc123abc123abc123abc12 y",
+    "expected": "x abc123abc123abc123abc12 y"
+  },
+  {
+    "name": "a long word with no digit is not a token",
+    "fn": "text",
+    "input": "internationalization-and-localization",
+    "expected": "internationalization-and-localization"
+  },
+  {
+    "name": "the value of a token parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?token=abc123&next=/saved",
+    "expected": "GET /auth/verify?token={token}&next=/saved"
+  },
+  {
+    "name": "the value of a key parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?key=abc123&next=/saved",
+    "expected": "GET /auth/verify?key={token}&next=/saved"
+  },
+  {
+    "name": "the value of a code parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?code=abc123&next=/saved",
+    "expected": "GET /auth/verify?code={token}&next=/saved"
+  },
+  {
+    "name": "the value of a secret parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?secret=abc123&next=/saved",
+    "expected": "GET /auth/verify?secret={token}&next=/saved"
+  },
+  {
+    "name": "the value of a password parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?password=abc123&next=/saved",
+    "expected": "GET /auth/verify?password={token}&next=/saved"
+  },
+  {
+    "name": "the value of a session parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?session=abc123&next=/saved",
+    "expected": "GET /auth/verify?session={token}&next=/saved"
+  },
+  {
+    "name": "the value of a sig parameter becomes {token}",
+    "fn": "text",
+    "input": "GET /auth/verify?sig=abc123&next=/saved",
+    "expected": "GET /auth/verify?sig={token}&next=/saved"
+  },
+  {
+    "name": "parameter names match in any case, after a space",
+    "fn": "text",
+    "input": "retry with KEY=hunter2 and Sig=xyz",
+    "expected": "retry with KEY={token} and Sig={token}"
+  },
+  {
+    "name": "an empty sensitive value is still marked",
+    "fn": "text",
+    "input": "form password=",
+    "expected": "form password={token}"
+  },
+  {
+    "name": "a name that only ends in a sensitive word is left alone",
+    "fn": "text",
+    "input": "monkey=1&skey=2",
+    "expected": "monkey=1&skey=2"
+  },
+  {
+    "name": "messages are capped at 500 characters",
+    "fn": "text",
+    "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "name": "the cap counts code points, not UTF-16 units",
+    "fn": "text",
+    "input": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",
+    "expected": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"
+  },
+  {
+    "name": "scrubbing happens before the cap, so a cut never leaks a half email",
+    "fn": "text",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa jane@example.test",
+    "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {email}"
+  },
+  {
+    "name": "control names collapse white space",
+    "fn": "text",
+    "input": "  Save\n   changes  ",
+    "expected": "Save changes",
+    "as": "name"
+  },
+  {
+    "name": "control names are capped at 80 characters",
+    "fn": "text",
+    "input": "Delete yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "expected": "Delete yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "as": "name"
+  },
+  {
+    "name": "control names are scrubbed too",
+    "fn": "text",
+    "input": "Email jane@example.test",
+    "expected": "Email {email}",
+    "as": "name"
+  },
+  {
+    "name": "stack frames keep the path, line and column only",
+    "fn": "text",
+    "input": "TypeError: x is undefined\n    at load (https://www.example.com/assets/index-B1c2.js?v=3:10:5)\n    at https://www.example.com/assets/vendor.js#x:1:200",
+    "expected": "TypeError: x is undefined\n    at load (/assets/index-B1c2.js:10:5)\n    at /assets/vendor.js:1:200",
+    "as": "stack"
+  },
+  {
+    "name": "Firefox frames keep the path only",
+    "fn": "text",
+    "input": "load@http://localhost:4181/assets/index.js:3:7",
+    "expected": "load@/assets/index.js:3:7",
+    "as": "stack"
+  },
+  {
+    "name": "stacks are capped at 4 KB (4096 characters)",
+    "fn": "text",
+    "input": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "expected": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "as": "stack"
+  },
+  {
+    "name": "stack text is scrubbed",
+    "fn": "text",
+    "input": "Error: no account jane@example.test\n    at f (/a.js:1:1)",
+    "expected": "Error: no account {email}\n    at f (/a.js:1:1)",
+    "as": "stack"
+  },
+  {
+    "name": "a URL loses its query and fragment",
+    "fn": "url",
+    "input": "https://www.example.com/venues/123?token=abc&q=jazz#frag",
+    "expected": "https://www.example.com/venues/123"
+  },
+  {
+    "name": "allowlisted search keys survive",
+    "fn": "url",
+    "input": "https://www.example.com/venues/123?token=abc&q=jazz#frag",
+    "expected": "https://www.example.com/venues/123?q=jazz",
+    "keep": [
+      "q"
+    ]
+  },
+  {
+    "name": "kept values are decoded, scrubbed and re-encoded",
+    "fn": "url",
+    "input": "/api/search?q=jane%40example.test&area=north&page=2",
+    "expected": "/api/search?q=%7Bemail%7D&area=north",
+    "keep": [
+      "q",
+      "area"
+    ]
+  },
+  {
+    "name": "plus means a space in a kept value",
+    "fn": "url",
+    "input": "/api/search?q=late+night+jazz",
+    "expected": "/api/search?q=late%20night%20jazz",
+    "keep": [
+      "q"
+    ]
+  },
+  {
+    "name": "a phone in a kept value",
+    "fn": "url",
+    "input": "/api/search?q=555-010-0199",
+    "expected": "/api/search?q=%7Bphone%7D",
+    "keep": [
+      "q"
+    ]
+  },
+  {
+    "name": "a sensitive key is never kept, even if allowlisted",
+    "fn": "url",
+    "input": "/api/x?token=abc&q=a",
+    "expected": "/api/x?q=a",
+    "keep": [
+      "token",
+      "q"
+    ]
+  },
+  {
+    "name": "a value that will not decode is dropped",
+    "fn": "url",
+    "input": "/api/x?q=%E0%A4%A&area=n",
+    "expected": "/api/x?area=n",
+    "keep": [
+      "q",
+      "area"
+    ]
+  },
+  {
+    "name": "a key with no value keeps an empty value",
+    "fn": "url",
+    "input": "/s?q",
+    "expected": "/s?q=",
+    "keep": [
+      "q"
+    ]
+  },
+  {
+    "name": "repeated keys keep their order",
+    "fn": "url",
+    "input": "/s?tag=b&x=1&tag=a",
+    "expected": "/s?tag=b&tag=a",
+    "keep": [
+      "tag"
+    ]
+  },
+  {
+    "name": "a fragment token is dropped",
+    "fn": "url",
+    "input": "/auth/verify#token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl",
+    "expected": "/auth/verify"
+  },
+  {
+    "name": "an email in the path",
+    "fn": "url",
+    "input": "/people/jane@example.test/profile",
+    "expected": "/people/{email}/profile"
+  },
+  {
+    "name": "a token in the path",
+    "fn": "url",
+    "input": "/share/9f86d081884c7d659a2feaa0c55ad015",
+    "expected": "/share/{token}"
+  },
+  {
+    "name": "an origin with no path",
+    "fn": "url",
+    "input": "https://www.example.com",
+    "expected": "https://www.example.com"
+  },
+  {
+    "name": "a parameter becomes {name}",
+    "fn": "route",
+    "input": "/venue/8f3a2c",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/venue/{id}"
+  },
+  {
+    "name": "a trailing slash is ignored",
+    "fn": "route",
+    "input": "/venue/8f3a2c/",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/venue/{id}"
+  },
+  {
+    "name": "query and fragment are ignored",
+    "fn": "route",
+    "input": "/venue/8f3a2c?tab=shows#top",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/venue/{id}"
+  },
+  {
+    "name": "a literal route",
+    "fn": "route",
+    "input": "/clips/requests/confirm",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/clips/requests/confirm"
+  },
+  {
+    "name": "a named parameter keeps its name",
+    "fn": "route",
+    "input": "/clips/requests/R-2026-0042",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/clips/requests/{reference}"
+  },
+  {
+    "name": "the root",
+    "fn": "route",
+    "input": "/",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/"
+  },
+  {
+    "name": "an empty path is the root",
+    "fn": "route",
+    "input": "",
+    "routes": [
+      "/",
+      "/venues",
+      "/venue/:id",
+      "/video/:id",
+      "/clips/requests/confirm",
+      "/clips/requests/:reference",
+      "/clips",
+      "/clips/help",
+      "/news/:id"
+    ],
+    "expected": "/"
+  },
+  {
+    "name": "a literal segment beats a parameter, whatever the order",
+    "fn": "route",
+    "input": "/venues/new",
+    "routes": [
+      "/venues",
+      "/venues/:id",
+      "/venues/new",
+      "/ingest/:sourceId/runs/:runId",
+      "/events/:id"
+    ],
+    "expected": "/venues/new"
+  },
+  {
+    "name": "several parameters",
+    "fn": "route",
+    "input": "/ingest/abc/runs/42",
+    "routes": [
+      "/venues",
+      "/venues/:id",
+      "/venues/new",
+      "/ingest/:sourceId/runs/:runId",
+      "/events/:id"
+    ],
+    "expected": "/ingest/{sourceId}/runs/{runId}"
+  },
+  {
+    "name": "the first differing segment decides",
+    "fn": "route",
+    "input": "/a/b",
+    "routes": [
+      "/:a/b",
+      "/a/:b"
+    ],
+    "expected": "/a/{b}"
+  },
+  {
+    "name": "equal routes: the earlier one wins",
+    "fn": "route",
+    "input": "/x/1",
+    "routes": [
+      "/x/:id",
+      "/x/:slug"
+    ],
+    "expected": "/x/{id}"
+  },
+  {
+    "name": "a trailing * takes the rest",
+    "fn": "route",
+    "input": "/docs/a/b",
+    "routes": [
+      "/docs/*"
+    ],
+    "expected": "/docs/*"
+  },
+  {
+    "name": "a trailing * takes nothing too",
+    "fn": "route",
+    "input": "/docs",
+    "routes": [
+      "/docs/*"
+    ],
+    "expected": "/docs/*"
+  },
+  {
+    "name": "unmatched: letter-only segments stay",
+    "fn": "route",
+    "input": "/venues/new/extra",
+    "routes": [
+      "/venues",
+      "/venues/:id",
+      "/venues/new",
+      "/ingest/:sourceId/runs/:runId",
+      "/events/:id"
+    ],
+    "expected": "/venues/new/extra"
+  },
+  {
+    "name": "unmatched: a segment with a digit becomes {id}",
+    "fn": "route",
+    "input": "/people/123/edit",
+    "routes": [],
+    "expected": "/people/{id}/edit"
+  },
+  {
+    "name": "unmatched: an email segment becomes {id}",
+    "fn": "route",
+    "input": "/x/jane@example.test",
+    "routes": [],
+    "expected": "/x/{id}"
+  },
+  {
+    "name": "unmatched: a percent-encoded segment becomes {id}",
+    "fn": "route",
+    "input": "/files/caf%C3%A9",
+    "routes": [],
+    "expected": "/files/{id}"
+  },
+  {
+    "name": "unmatched: a segment over 32 characters becomes {id}",
+    "fn": "route",
+    "input": "/a/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "routes": [],
+    "expected": "/a/{id}"
+  },
+  {
+    "name": "unmatched: dashes and underscores are fine",
+    "fn": "route",
+    "input": "/sign-in/two_step",
+    "routes": [],
+    "expected": "/sign-in/two_step"
+  }
+]

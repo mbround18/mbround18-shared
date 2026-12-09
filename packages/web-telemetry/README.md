@@ -9,4 +9,13 @@ import { createTracker } from "@mbround18/web-telemetry";
 import { autoFlush, beaconTransport, optedOut, visitId } from "@mbround18/web-telemetry/browser";
 ```
 
+For a site with a consent banner there is also a consent-aware core (opt-in; nothing above
+changes). A site definition is the allowlist, and the visitor's choice gates each category.
+Text and URLs are scrubbed. Records are sent as OTLP logs (the default) or traces:
+
+```ts
+import { createTelemetry } from "@mbround18/web-telemetry/core";
+import { browserPorts, flushOnPageHide } from "@mbround18/web-telemetry/adapters/browser";
+```
+
 See [`llms.md`](llms.md) and [`docs/guides/web-telemetry.md`](../../docs/guides/web-telemetry.md).
