@@ -31,12 +31,15 @@ async fn exercise_drop() {
     let handle = spawn(app()).await;
     let addr = handle.addr;
     drop(handle);
-    // The abort takes effect at the next scheduler tick.
-    tokio::task::yield_now().await;
-    assert!(
-        TcpStream::connect(addr).await.is_err(),
-        "task aborted on drop"
-    );
+    // The abort lands at the task's next poll, which on a multi-thread
+    // runtime may be on another worker, so wait (bounded) for the close.
+    let closed = tokio::time::timeout(Duration::from_secs(1), async {
+        while TcpStream::connect(addr).await.is_ok() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "task aborted on drop");
 }
 
 #[tokio::test]

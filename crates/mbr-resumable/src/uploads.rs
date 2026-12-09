@@ -449,6 +449,9 @@ impl<S: Store> Uploads<S> {
     /// # Errors
     /// [`ResumableError::NotFound`], [`ResumableError::Io`].
     pub async fn status(&self, id: &str) -> Result<UploadStatus> {
+        // The store task saves `Done` and then removes the staged chunks under this
+        // lock; holding it here means a reader never sees `Done` with chunks left.
+        let _guard = self.inner.lock.lock().await;
         let m = self.inner.staging.manifest(id).await?;
         self.status_of(m).await
     }
