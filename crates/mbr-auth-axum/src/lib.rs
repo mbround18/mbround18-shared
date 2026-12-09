@@ -97,12 +97,18 @@ pub use registry::ProviderRegistry;
 pub use routes::routes;
 pub use state::{AuthState, AuthStateBuilder, RoutePaths};
 
-/// The database-backed stores, re-exported under the `postgres` / `sqlite` features so a
-/// service depends on this crate alone: `AuthState::builder(origin).store(PgAuthStore::connect(&cfg).await?)`.
+/// The database-backed stores, re-exported under the `postgres` / `sqlite` / `mongo` features so
+/// a service depends on this crate alone: `AuthState::builder(origin).store(PgAuthStore::connect(&cfg).await?)`.
 ///
-/// Both stores implement every port (`SessionStore`, `UserDirectory`, `ChallengeStore`,
-/// `PasskeyStore`, `RecoveryCodeStore`) and `mbr_health::HealthCheck`.
+/// The Postgres and SQLite stores implement every port (`SessionStore`, `UserDirectory`,
+/// `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`); the MongoDB store implements
+/// `SessionStore`, `UserDirectory` and `ChallengeStore` only, so it fits `store` but not
+/// `store_with_passkeys`. All three implement `mbr_health::HealthCheck`.
 pub mod store {
+    #[cfg(feature = "mongo")]
+    pub use mbr_auth_store_mongo as mongo;
+    #[cfg(feature = "mongo")]
+    pub use mbr_auth_store_mongo::MongoAuthStore;
     #[cfg(feature = "postgres")]
     pub use mbr_auth_store_postgres as postgres;
     #[cfg(feature = "postgres")]

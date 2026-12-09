@@ -39,7 +39,7 @@ BINDINGS_PATHS  := packages/contracts/src/generated-ts packages/contracts/src/ge
 include crates/mbr-contract-kit/mk/bindings.mk
 
 # 007 storage: adapters that must never depend on a Postgres driver, and every storage crate.
-NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo
+NON_PG_STORAGE_CRATES := mbr-seal mbr-blob-core mbr-blob-fs mbr-blob-s3 mbr-cache-redis mbr-store-mongo mbr-auth-store-mongo
 # 015: the encounter-capture crates; without `postgres` none of them pulls sqlx.
 CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations

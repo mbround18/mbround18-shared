@@ -95,3 +95,10 @@ impl DebugDump for mbr_auth_store_postgres::PgAuthStore {
         Self::debug_dump(self).await
     }
 }
+
+#[cfg(feature = "mongo")]
+impl DebugDump for mbr_auth_store_mongo::MongoAuthStore {
+    async fn debug_dump(&self) -> String {
+        Self::debug_dump(self).await
+    }
+}

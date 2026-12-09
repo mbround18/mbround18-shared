@@ -4,7 +4,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 ## When not to use
 - Do not write login handlers or cookie parsing yourself; `routes(auth)` plus one layer stack is the whole surface, and the cookie names, flags and CSRF are the hardened part.
 - Do not run it without a `PUBLIC_ORIGIN` that is `https://` outside loopback; `CookieConfig::from_public_origin` refuses an insecure origin.
-- Do not use `MemoryAuthStore` (`.in_memory()`) behind more than one replica; pick `mbr-auth-store-postgres` or `-sqlite`.
+- Do not use `MemoryAuthStore` (`.in_memory()`) behind more than one replica; pick `mbr-auth-store-postgres`, `-sqlite` or `-mongo`.
 - Do not take `OptionalUser` where the route must be protected; it never rejects. Use `SessionUser` (full scope only) or `ManagementUser` (any scope).
 - Do not protect a GraphQL or JSON API from a browser without `CsrfLayer`; the session cookie alone is not proof of intent.
 
@@ -17,6 +17,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 | `providers` | no | `AuthStateBuilder::providers(LoadedProviders)` for `#[auth_providers]` declarations; enables passkeys (defaults) when declared |
 | `macros` | no | `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` (plus the startup audit); `Guard<R>` and `RequireLayer` need no feature |
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
+| `mongo` | no | `mbr_auth_axum::store::mongo` re-export (`MongoAuthStore`: sessions, users, challenges; passkeys not yet) |
 | `tower-sessions` | no | `SessionStoreAdapter<S>`: `tower_sessions::SessionStore` over a core store |
 | `webhooks` | no | `WebhookVerifyLayer`, `WebhookVerifyService`, `VerifiedWebhook` |
 | `otel` | no | OpenTelemetry counters `mbr_auth.logins`, `mbr_auth.guard.denials`, `mbr_auth.approvals` (labels: provider, outcome, rule, mode only) |
