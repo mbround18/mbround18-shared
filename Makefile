@@ -84,12 +84,14 @@ K8S_DIR ?= templates/k8s
 K8S_HARDENING := 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'runAsNonRoot: true' 'type: RuntimeDefault' '- ALL'
 
 # Renders K8S_DIR into target/k8s-check, overwritten in place on every run and kept for inspection.
-k8s-check: ## Render templates/k8s with example values, check hardening, validate schemas (kubeconform; skipped locally if absent)
+k8s-check: ## Check templates/k8s for plaintext secrets, render it with example values, check hardening, validate schemas (kubeconform; skipped locally if absent)
 	@test -d $(K8S_DIR) || { echo "$(K8S_DIR) not found"; exit 1; }
+	@node packages/k8s-sops-check/src/cli.js --root $(K8S_DIR) $$(git ls-files -co --exclude-standard $(K8S_DIR) | sed 's#^$(K8S_DIR)/##')
 	@mkdir -p target/k8s-check && cp -rT $(K8S_DIR) target/k8s-check
 	@cp target/k8s-check/secrets/__APP__.sops.env.example target/k8s-check/secrets/example-service.sops.env
 	@find target/k8s-check -type f -name '*.yaml' -exec sed -i 's/__APP__/example-service/g; s/__NAMESPACE__/example/g; s#__IMAGE__#mbround18/example-service#g; s/__IMAGE_TAG__/sha-0000000/g; s/__HOST__/example.boop.ninja/g' {} +
 	@$(KUSTOMIZE) target/k8s-check > target/k8s-check.rendered.yaml
+	@node packages/k8s-sops-check/src/cli.js --render example target/k8s-check.rendered.yaml --no-namespace
 	@if grep -nE '__[A-Z_]+__' target/k8s-check.rendered.yaml; then echo "placeholder survived rendering"; exit 1; fi
 	@for want in $(K8S_HARDENING); do \
 	  grep -qF -- "$$want" target/k8s-check.rendered.yaml || { echo "hardening missing from rendered manifests: $$want"; exit 1; }; \

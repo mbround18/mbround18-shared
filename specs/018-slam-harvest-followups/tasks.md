@@ -85,13 +85,13 @@
 
 ### Tests first
 
-- [ ] T017 [US2] Create `packages/k8s-sops-check/{package.json,tsconfig.json,vitest.config.ts}`, mirroring `packages/a11y`.
+- [X] T017 [US2] Create `packages/k8s-sops-check/{package.json,tsconfig.json,vitest.config.ts}`, mirroring `packages/a11y`.
   - `"bin": { "k8s-sops-check": "./src/cli.ts" }`, `"engines": { "node": ">=24" }`, no runtime dependencies, and the scripts `check`, `lint` and `test`.
-- [ ] T018 [P] [US2] Port SLAM `scripts/k8s-sops-check.test.ts` (34 tests) to `packages/k8s-sops-check/src/check.test.ts` and `src/render.test.ts`, converting from `node:test` to Vitest. Add tests for:
+- [X] T018 [P] [US2] Port SLAM `scripts/k8s-sops-check.test.ts` (34 tests) to `packages/k8s-sops-check/src/check.test.ts` and `src/render.test.ts`, converting from `node:test` to Vitest. Add tests for:
   - a `*.example` file under `secrets/`, which is exempt from rules 1–3 but still fails rule 5 if it is a Secret manifest;
   - `--protected-kinds` and `--prune-marker` overriding the defaults;
   - a marker value (`PLANTED-7f3a`) planted in every fixture, which never appears in any finding message (SC-004).
-- [ ] T019 [P] [US2] Write `packages/k8s-sops-check/src/cli.test.ts`. It spawns `node src/cli.ts` on temp-dir trees and checks:
+- [X] T019 [P] [US2] Write `packages/k8s-sops-check/src/cli.test.ts`. It spawns `node src/cli.ts` on temp-dir trees and checks:
   - exit 0 with the summary line on stdout;
   - exit 1 with `k8s-sops-check: rule N: FILE: ...` on stderr;
   - exit 2 for an unknown flag, a missing `--root` value and a bad `--render` usage;
@@ -99,18 +99,18 @@
 
 ### Implementation
 
-- [ ] T020 [US2] Port the rules 1–6 logic (the dotenv, JSON and YAML-lite parsers, `checkSopsFile`, `checkSecretYaml`, `checkKustomization`, `checkFiles`) from SLAM `scripts/k8s-sops-check.ts` to `packages/k8s-sops-check/src/check.ts`.
+- [X] T020 [US2] Port the rules 1–6 logic (the dotenv, JSON and YAML-lite parsers, `checkSopsFile`, `checkSecretYaml`, `checkKustomization`, `checkFiles`) from SLAM `scripts/k8s-sops-check.ts` to `packages/k8s-sops-check/src/check.ts`.
   - Export `checkFiles(root, files, opts?)`, `CheckOptions`, `Finding`, `DEFAULT_PROTECTED_KINDS` and `DEFAULT_PRUNE_MARKER`.
   - Add the `.example` exemption (R5).
   - Remove slam path and spec references.
-- [ ] T021 [US2] Port `renderedObjects` and `checkRender` (rules 7–8) to `packages/k8s-sops-check/src/render.ts`, with configurable protected kinds and prune marker (FR-025).
-- [ ] T022 [US2] Write `packages/k8s-sops-check/src/cli.ts`: a `#!/usr/bin/env node` shebang, argument parsing for `--root`, `--render`, `--no-namespace`, `--protected-kinds` and `--prune-marker`, a `report()` function, and exit codes 0, 1 and 2 (FR-022).
-- [ ] T023 [US2] Add `templates/k8s/.sops.yaml` with a documented example age recipient. Make sure `templates/k8s/secrets/__APP__.sops.env.example` holds placeholders only.
-- [ ] T024 [US2] Wire `Makefile` `k8s-check`:
+- [X] T021 [US2] Port `renderedObjects` and `checkRender` (rules 7–8) to `packages/k8s-sops-check/src/render.ts`, with configurable protected kinds and prune marker (FR-025).
+- [X] T022 [US2] Write `packages/k8s-sops-check/src/cli.ts`: a `#!/usr/bin/env node` shebang, argument parsing for `--root`, `--render`, `--no-namespace`, `--protected-kinds` and `--prune-marker`, a `report()` function, and exit codes 0, 1 and 2 (FR-022).
+- [X] T023 [US2] Add `templates/k8s/.sops.yaml` with a documented example age recipient. Make sure `templates/k8s/secrets/__APP__.sops.env.example` holds placeholders only.
+- [X] T024 [US2] Wire `Makefile` `k8s-check`:
   - Before rendering, run `node packages/k8s-sops-check/src/cli.ts --root $(K8S_DIR) $$(git ls-files -co --exclude-standard $(K8S_DIR) | sed 's#^$(K8S_DIR)/##')`.
   - After rendering, run `node packages/k8s-sops-check/src/cli.ts --render example target/k8s-check.rendered.yaml`.
   - Check that `make k8s-check` passes on the template as shipped (SC-007).
-- [ ] T025 [US2] Write `packages/k8s-sops-check/{README.md,llms.md}`. Write `docs/guides/k8s-sops-check.md`, covering the git-path install, a CI step, a pre-commit hook entry and the rules table. Add the README package row and fill the SOPS section of `test-ledger.md`.
+- [X] T025 [US2] Write `packages/k8s-sops-check/{README.md,llms.md}`. Write `docs/guides/k8s-sops-check.md`, covering the git-path install, a CI step, a pre-commit hook entry and the rules table. Add the README package row and fill the SOPS section of `test-ledger.md`.
 
 **Checkpoint**: the package tests, `check` and `lint` pass, and `make k8s-check` passes. Commit, naming SLAM `scripts/k8s-sops-check.ts`.
 

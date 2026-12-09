@@ -34,13 +34,14 @@
 
 ## R4 — SOPS check language and delivery
 - **Decision:**
-  - Keep it in TypeScript as `@mbround18/k8s-sops-check`, with `"bin": { "k8s-sops-check": "./src/cli.ts" }` and a `#!/usr/bin/env node` shebang. Node ≥24 strips the types natively.
+  - Ship it as `@mbround18/k8s-sops-check`, written in plain ESM JavaScript with JSDoc types (`allowJs` + `checkJs`, so `tsc --noEmit` still type-checks it), with `"bin": { "k8s-sops-check": "./src/cli.js" }` and a `#!/usr/bin/env node` shebang. The tests stay TypeScript under Vitest.
   - Consumers add `github:mbround18/mbround18-shared#<tag>&path:packages/k8s-sops-check` and run `pnpm exec k8s-sops-check`.
-  - `templates/k8s` CI runs it through `make k8s-check` (`node packages/k8s-sops-check/src/cli.ts`).
+  - `templates/k8s` CI runs it through `make k8s-check` (`node packages/k8s-sops-check/src/cli.js`).
 - **Rationale:**
   - FR-024: installable without cloning, by the same git-path mechanism as every other shared TS package.
+  - Not `.ts`: Node strips types natively, but refuses to for files under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, verified on Node 26), which is exactly where a git-path install puts the bin. JSDoc keeps the type checking with no build step and no dependency. A test runs a copy of the package from under a temp `node_modules/`.
   - It has no dependencies.
-  - The 34 slam tests carry over as they are.
+  - The 34 slam tests carry over, converted to Vitest.
 - **Alternatives:** A Rust binary in `apps/`. Rejected; see the plan's Complexity Tracking.
 
 ## R5 — SOPS check configuration and the template example file

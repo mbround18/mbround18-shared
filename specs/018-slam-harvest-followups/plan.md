@@ -11,7 +11,7 @@ Port the three slam-usa pieces left out of 017. Each one lands as its own commit
 | Unit | From (slam-usa) | Shape |
 |---|---|---|
 | `mbr-typst` | `libs/typst` (lib, world, templates) | A Rust crate. It renders a caller's template set with a caller's `Brand` and JSON content to PDF, page text and optional PNGs, inside a sandboxed in-memory `World`. Inter (OFL) is bundled. |
-| `@mbround18/k8s-sops-check` | `scripts/k8s-sops-check.ts` and its test | A TS package with a `k8s-sops-check` bin and no runtime dependencies. It runs on Node ≥24, which strips the types itself. Rules 1–8 and render mode stay. The protected kinds and the prune marker become configurable. |
+| `@mbround18/k8s-sops-check` | `scripts/k8s-sops-check.ts` and its test | A package with a `k8s-sops-check` bin and no runtime dependencies, in JS with JSDoc types so it runs on Node ≥24 from `node_modules` with no build step (research R4). Rules 1–8 and render mode stay. The protected kinds and the prune marker become configurable. |
 | `@mbround18/web-telemetry` (extended) | `packages/telemetry` | New subpath exports `./definition`, `./consent`, `./scrub`, `./core` and `./adapters/browser`. The existing `.`, `./browser` and `./faro` exports are unchanged. The core can encode OTLP logs (the default) or OTLP traces. |
 
 The porting rules are the same as 017:
@@ -100,8 +100,8 @@ crates/mbr-typst/
 ├── fonts/Inter-{Regular,Bold}.ttf  fonts/OFL.txt
 └── tests/{render,sandbox,determinism}.rs  tests/fixtures/sample/{main.typ,lib.typ,content.json}
 packages/k8s-sops-check/
-├── src/{check,render,cli}.ts   bin: k8s-sops-check -> src/cli.ts
-└── test/{check,render,cli}.test.ts
+├── src/{check,render,cli}.js   bin: k8s-sops-check -> src/cli.js   (JS + JSDoc types; see research R4)
+└── src/{check,render,cli}.test.ts  src/test-fixtures.ts
 packages/web-telemetry/
 ├── src/{index,browser,faro}.ts                                   (unchanged)
 ├── src/{definition,consent,scrub,core,buffer,encode,ids,records,routes,types}.ts   (new)
@@ -121,5 +121,5 @@ Makefile: k8s-check runs the SOPS check before rendering, and render mode on tar
 
 | Departure | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| The SOPS check ships as a TS package with a `bin`, not a Rust binary in `apps/` | Consuming repos already have Node ≥24 and pnpm, and install shared TS packages by git path (`github:mbround18/mbround18-shared#<tag>&path:packages/...`). Node ≥24 runs `.ts` directly, so there is no build step. Porting 336 lines to Rust would mean shipping per-platform binaries or making every consumer run `cargo install`. | A Rust binary needs a release-asset pipeline or a toolchain in every consuming CI, and the tests would have to be rewritten instead of carried over. |
+| The SOPS check ships as a Node package with a `bin`, not a Rust binary in `apps/`, and is written in `.js` with JSDoc types rather than `.ts` | Consuming repos already have Node ≥24 and pnpm, and install shared TS packages by git path (`github:mbround18/mbround18-shared#<tag>&path:packages/...`). Plain JS with JSDoc runs as it is, so there is no build step; `.ts` is ruled out because Node refuses to strip types under `node_modules`, where the installed bin lives, and `checkJs` keeps the type checking. Porting 336 lines to Rust would mean shipping per-platform binaries or making every consumer run `cargo install`. | A Rust binary needs a release-asset pipeline or a toolchain in every consuming CI, and the tests would have to be rewritten instead of carried over. |
 | `typst*` pinned with `=0.15.1` | typst breaks its `World` and layout API between minor versions, and the output bytes (FR-011) depend on the exact version. | Caret ranges would let a lockfile refresh change PDF bytes and break determinism tests. Renovate still raises bumps as PRs. |

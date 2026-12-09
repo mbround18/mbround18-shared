@@ -1,0 +1,12 @@
+# EXAMPLE ONLY. Do not copy this file into the destination repo, and do not encrypt to
+# this recipient: it is a syntactically shaped dummy (`age1` + "example" + padding) that
+# no private key matches, so sops will reject it rather than lock a file to nobody.
+#
+# It exists so `make k8s-check` can run rule 4 of @mbround18/k8s-sops-check (every
+# .sops file is encrypted to exactly the recipients listed here) against this template.
+# The destination repo's own .sops.yaml, at its root, holds the real recipient set:
+# one age public key per line under `age:`, comma separated.
+creation_rules:
+  - path_regex: (^|/)secrets/.*\.sops(\..*)?$
+    age: >-
+      age1exampleqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
