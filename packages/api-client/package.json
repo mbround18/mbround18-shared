@@ -25,15 +25,15 @@
     "@mbround18/contracts": "workspace:*"
   },
   "peerDependencies": {
-    "urql": "^5.0.4",
-    "@urql/core": "^6.0.3",
-    "@urql/exchange-graphcache": "^9.0.2",
+    "urql": "^5.0.5",
+    "@urql/core": "^6.0.4",
+    "@urql/exchange-graphcache": "^9.0.3",
     "wonka": "^6.3.6"
   },
   "devDependencies": {
-    "urql": "^5.0.4",
-    "@urql/core": "^6.0.3",
-    "@urql/exchange-graphcache": "^9.0.2",
+    "urql": "^5.0.5",
+    "@urql/core": "^6.0.4",
+    "@urql/exchange-graphcache": "^9.0.3",
     "wonka": "^6.3.6",
     "react": "^19.3.1"
   }

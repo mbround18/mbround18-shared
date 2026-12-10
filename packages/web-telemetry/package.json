@@ -24,7 +24,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@grafana/faro-web-sdk": "^2.13.0"
+    "@grafana/faro-web-sdk": "^2.16.0"
   },
   "peerDependenciesMeta": {
     "@grafana/faro-web-sdk": {
@@ -32,7 +32,7 @@
     }
   },
   "devDependencies": {
-    "@grafana/faro-web-sdk": "^2.13.0",
-    "jsdom": "^31.0.0"
+    "@grafana/faro-web-sdk": "^2.16.0",
+    "jsdom": "^31.1.0"
   }
 }
