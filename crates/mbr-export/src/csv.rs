@@ -15,7 +15,7 @@ pub const FORMULA_LEADS: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
 pub struct Column<R> {
     /// The header text (also defused and quoted).
     pub header: &'static str,
-    /// The record's raw cell text; [`write`] defuses and quotes it.
+    /// The record's raw cell text; [`write()`] defuses and quotes it.
     pub cell: fn(&R) -> String,
 }
 
