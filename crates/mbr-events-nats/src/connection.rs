@@ -256,7 +256,7 @@ fn on_event(event: &Event, tx: &watch::Sender<ConnState>, last_error: &Mutex<Opt
             Some(ConnState::Closed)
         }
         Event::ClientError(e) => {
-            let text = e.to_string();
+            let text = crate::error::redact_urls(&e.to_string());
             warn!(error = %text, "nats client error");
             if let Ok(mut g) = last_error.lock() {
                 *g = Some(text);
@@ -264,7 +264,7 @@ fn on_event(event: &Event, tx: &watch::Sender<ConnState>, last_error: &Mutex<Opt
             Some(ConnState::Reconnecting)
         }
         Event::ServerError(e) => {
-            let text = e.to_string();
+            let text = crate::error::redact_urls(&e.to_string());
             warn!(error = %text, "nats server error");
             if let Ok(mut g) = last_error.lock() {
                 *g = Some(text);

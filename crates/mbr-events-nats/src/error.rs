@@ -1,8 +1,9 @@
 //! `async-nats` error families → [`EventsError`].
 //!
 //! Every mapping names the operation and the `async-nats` error kind. None includes a server
-//! URL, a credential or a payload; `async-nats` error sources are kept as text because they
-//! already omit those.
+//! URL, a credential or a payload. `async-nats` error text is kept, but passed through
+//! [`redact_urls`] first: since 0.53 some of it names the server URL, which can carry
+//! `user:password@`.
 
 use std::time::Duration;
 
@@ -18,19 +19,50 @@ pub(crate) const STREAM_NOT_FOUND: u64 = 10059;
 #[allow(dead_code, reason = "used by the consumer loop in Phase 4")]
 pub(crate) const CONSUMER_NOT_FOUND: u64 = 10014;
 
+/// Replace every `scheme://...` token in `text` with `<server>`, so error text never carries a
+/// server URL or the credentials embedded in one. A token ends at whitespace, a quote, a comma
+/// or a closing bracket.
+pub(crate) fn redact_urls(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let start = rest[..at]
+            .rfind(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+            .map_or(0, |i| i + 1);
+        if start == at {
+            out.push_str(&rest[..at + 3]);
+            rest = &rest[at + 3..];
+            continue;
+        }
+        let tail = &rest[at + 3..];
+        let end = tail
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ')' | ']' | '>'))
+            .unwrap_or(tail.len());
+        out.push_str(&rest[..start]);
+        out.push_str("<server>");
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 pub(crate) fn connect(err: &ConnectError, timeout: Duration) -> EventsError {
     match err.kind() {
         ConnectErrorKind::ServerParse => EventsError::config("invalid NATS server address"),
         ConnectErrorKind::Authentication | ConnectErrorKind::AuthorizationViolation => {
             EventsError::config("NATS authentication failed")
         }
-        ConnectErrorKind::Tls => EventsError::config(format!("NATS TLS setup failed: {err}")),
-        ConnectErrorKind::Configuration => {
-            EventsError::config(format!("invalid NATS connect options: {err}"))
-        }
+        ConnectErrorKind::Tls => EventsError::config(format!(
+            "NATS TLS setup failed: {}",
+            redact_urls(&err.to_string())
+        )),
+        ConnectErrorKind::Configuration => EventsError::config(format!(
+            "invalid NATS connect options: {}",
+            redact_urls(&err.to_string())
+        )),
         ConnectErrorKind::TimedOut => EventsError::Timeout(timeout),
         ConnectErrorKind::Dns | ConnectErrorKind::Io | ConnectErrorKind::MaxReconnects => {
-            EventsError::unavailable(format!("nats connect: {err}"))
+            EventsError::unavailable(format!("nats connect: {}", redact_urls(&err.to_string())))
         }
     }
 }
@@ -113,4 +145,30 @@ pub(crate) fn jetstream(err: &async_nats::jetstream::Error, op: &str) -> EventsE
 /// Any other `async-nats` error (ack, flush, drain): the broker was not reachable.
 pub(crate) fn transport(op: &str, err: &impl std::fmt::Display) -> EventsError {
     EventsError::unavailable(format!("{op}: {err}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redact_urls;
+
+    #[test]
+    fn redacts_urls_and_embedded_credentials() {
+        let text = r#"require_tls(true) asks for TLS, but "nats://alice:s3cret@localhost:4222" does not offer it"#;
+        let out = redact_urls(text);
+        assert_eq!(
+            out,
+            r#"require_tls(true) asks for TLS, but "<server>" does not offer it"#
+        );
+        assert!(!out.contains("s3cret"));
+    }
+
+    #[test]
+    fn redacts_every_scheme_and_keeps_plain_text() {
+        assert_eq!(
+            redact_urls("tried tls://a:1, wss://b/x and ws://c"),
+            "tried <server>, <server> and <server>"
+        );
+        assert_eq!(redact_urls("no server answered"), "no server answered");
+        assert_eq!(redact_urls("odd :// marker"), "odd :// marker");
+    }
 }
