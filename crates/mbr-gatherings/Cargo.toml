@@ -39,7 +39,7 @@ jiff = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 # No `v4`/`v7`: ids come from the caller, so the core needs no RNG or clock and builds for wasm32.
-uuid = { version = "1", default-features = false, features = ["serde"] }
+uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 mbr-tenancy = { path = "../mbr-tenancy", version = "0.1.0" }
 mbr-codes = { path = "../mbr-codes", version = "0.1.0" }
 
