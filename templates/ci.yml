@@ -48,6 +48,10 @@ jobs:
     # conformance tests start Postgres through the Docker socket, which `paws run` doesn't have.
     runs-on: ubuntu-latest
     steps:
+      # Test binaries plus rustdoc for the whole workspace outgrow the runner's free disk; drop
+      # preinstalled SDKs this job never uses (~20 GB).
+      - name: Free runner disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - run: rustup toolchain install # installs what rust-toolchain.toml pins
