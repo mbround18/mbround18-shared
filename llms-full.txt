@@ -3436,6 +3436,75 @@ for w in &choice.warnings { eprintln!("warning: {w}"); }
 Pass `mbr_mcp_runner::ScriptedRunner` (feature `testing`) as the runner: `.ok(&["node", "--version"], "v26.13.0")`; an unscripted tool exits 127 and reads as missing. Use `EmbeddedFeed` or `feed::eol::normalize(product, fixture_bytes, date)` for release data, `FixedClock::on(date!(2026-11-06))` (feature `testing`) or your own `Clock` for today, and `CachedFeed::in_dir(inner, tempdir).clock(..)` for cache behaviour. The network adapters take `with_base_url(mock_server.uri())`.
 
 
+## mbr-typst (0.3.0)
+
+### Purpose
+Sandboxed, deterministic Typst rendering: a caller's template set, a brand and a JSON value to a PDF, page text and optional PNG pages.
+- `render_pdf(&TemplateSet, &Brand, document: &str, content: &serde_json::Value, &Options) -> Result<Rendered, RenderError>`. `document` is a key of the set's entries.
+- `TemplateSet::new(files: BTreeMap<String, String>, entries: BTreeMap<String, String>, version)`: files by absolute virtual path (`/main.typ`), entries map a document type to its entry file. Refuses relative paths, `.`/`..` segments, the reserved `/brand.json`, `/content.json`, `/logo.*`, any `.csl` or `.xml` file (any case), an entry that is not a file, and an empty version. `version()`, `documents()`, `entry(doc)`.
+- `Brand { name, palette: BTreeMap<String, Color>, logo: Option<Logo { bytes, format: LogoFormat::{Png, Jpeg, Svg} }>, fonts: Vec<FontFamily { name, faces: Vec<Vec<u8>> }> }`. `Default` is an empty brand. Palette keys are `[a-z0-9-]+` (`Brand::validate`). `Color::parse("#rrggbb")`, `Display`/serde as `#rrggbb`. `Brand` serialises to the `/brand.json` shape: `{ "name", "palette": { key: "#rrggbb" }, "logo": "/logo.png" | null, "fonts": [names] }`.
+- `Options { timestamp: jiff::Timestamp, ident: String, max_pages: Option<usize>, timeout: Option<Duration>, png: Option<PngOptions { pixel_per_pt: f32 }> }`; `Options::at(ts)` has no ident, caps or PNG. `pixel_per_pt` is in `0.25..=8.0` (default 1.0 = 72 dpi).
+- `Rendered { pdf, pages: Vec<String> (text per page), images: Vec<Vec<u8>> (PNG per page, empty unless asked), sha256: [u8; 32], fallbacks: Vec<String> }`. `fallbacks`: when the brand carries fonts, the other families text was laid out in.
+- `BUNDLED_FONTS: &[(&str, &[u8])]`: `Inter-Regular.ttf`, `Inter-Bold.ttf` (SIL OFL 1.1, `fonts/OFL.txt`).
+- `RenderError` (`#[non_exhaustive]`, thiserror, `kind()` label): `Template { file, line (1-based, 0 = no line), message }`, `Data { path (JSON pointer), message }`, `Font { family }`, `Asset { path }`, `TooManyPages { limit, got }`, `Timeout { limit }`, `UnknownDocument(String)`, `Input { message }`. `Display` never contains content values; `message` fields carry typst's wording and can.
+- Sandbox: the World serves the template files, `/brand.json`, `/content.json` and `/logo.<ext>`. A package import is `PackageError::NotFound`, any other path `FileError::NotFound`; fonts are the bundled Inter then the brand's, never the system's; `today()` is `Options.timestamp` (UTC, shifted by the offset the template asks for).
+- Determinism: the PDF ident is `Options.ident` (empty: typst derives one from title and author) and the PDF date is the timestamp. Same inputs, same bytes and `sha256`.
+- Limits: the page cap is checked after layout. With `timeout`, compilation runs on a worker thread; on expiry the thread is abandoned and typst's loop and call-depth limits end it.
+- A template reports content it cannot use by panicking or asserting with `"<pointer>: <problem>"` (`panic("/items/3/title: expected a string")`), which becomes `Data { path, message }`. An unknown font family (typst's warning) is `Font { family }`. An undecodable logo is `Asset { path }` before compilation.
+- Each call is a `typst.render` span: `document`, `templates.version`, `pages`, `duration_ms`, `outcome` (`ok` or `RenderError::kind()`).
+
+### When not to use
+- Do not hand it untrusted templates and expect cheap renders: templates are code. The sandbox stops file, network and package access, not CPU; set `timeout` and `max_pages`, and run renders off the request path (a worker fed by NATS JetStream).
+- Do not pass CSL styles or XML (bibliographies): the set refuses `.csl`/`.xml`, and `bibliography`/`cite` do not exist in templates (also not as `std.bibliography`), so no CSL bytes can be built from content. Using either is a `RenderError::Template` ("unknown variable").
+- Do not expect system fonts or typst's embedded fonts; ship the faces the brand needs in `Brand.fonts`.
+- Do not log `RenderError` `message` fields next to private content stores' logs: they can quote content. `Display` is safe.
+
+### Features
+None.
+
+### Environment
+None. Templates, brand and fonts come from the caller.
+
+### Wiring example
+```rust,no_run
+use std::{collections::BTreeMap, path::Path, time::Duration};
+use mbr_typst::{Brand, Color, FontFamily, Logo, LogoFormat, Options, PngOptions, RenderError, TemplateSet, render_pdf};
+
+fn load(root: &Path) -> std::io::Result<BTreeMap<String, String>> {
+    let mut files = BTreeMap::new();
+    for e in std::fs::read_dir(root)? {
+        let p = e?.path();
+        if p.extension().is_some_and(|x| x == "typ") {
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            files.insert(format!("/{name}"), std::fs::read_to_string(&p)?);
+        }
+    }
+    Ok(files)
+}
+
+fn demo(root: &Path, version_id: &str, content: &serde_json::Value) -> Result<Vec<u8>, RenderError> {
+    let files = load(root).map_err(|_| RenderError::UnknownDocument("templates".into()))?;
+    let set = TemplateSet::new(files, BTreeMap::from([("report".into(), "/report.typ".into())]), "3")?;
+    let brand = Brand {
+        name: "Example Co".into(),
+        palette: BTreeMap::from([("accent".into(), Color::parse("#1d4e89").unwrap())]),
+        logo: Some(Logo { bytes: std::fs::read(root.join("logo.svg")).unwrap(), format: LogoFormat::Svg }),
+        fonts: vec![FontFamily { name: "House Serif".into(), faces: vec![std::fs::read(root.join("house.ttf")).unwrap()] }],
+    };
+    let mut options = Options::at(jiff::Timestamp::from_second(1_789_374_600).unwrap()); // stored with the version
+    options.ident = version_id.into();
+    options.max_pages = Some(60);
+    options.timeout = Some(Duration::from_secs(10));
+    options.png = Some(PngOptions { pixel_per_pt: 0.5 }); // gallery thumbnails
+    let out = render_pdf(&set, &brand, "report", content, &options)?;
+    Ok(out.pdf) // store with out.sha256; out.images for previews
+}
+```
+
+### Test adapter
+None needed: renders are pure and in memory. Build a `TemplateSet` from inline strings, use `Brand::default()` (the bundled Inter covers text), and pin `Options::at(ts)` so assertions on `pages` text and `sha256` are stable. `tests/fixtures/sample` is an invented two-page template set.
+
+
 ## @mbround18/a11y (0.3.0)
 
 ### Purpose
@@ -3692,6 +3761,48 @@ export default defineCodegen({ schema: "schema.graphql", documents: ["src/**/*.g
 None needed: everything is plain types and constants. `src/canonical.test.ts` checks `canonicalSdl` against the Rust golden fixtures in `crates/mbr-contract-kit/tests/fixtures/contract-hash` and 010's frozen hash; `src/generated.test.ts` asserts no `bigint` and no `any` in generated code.
 
 
+## @mbround18/k8s-sops-check (0.3.0)
+
+### Purpose
+A plaintext guard for a Kubernetes tree, as a CLI (`k8s-sops-check`) and a library. `checkFiles(root, files, opts?)` runs rules 1–6 over paths relative to `root` (missing paths are skipped): (1) a file under a `secrets/` directory lacks the `.sops` infix; (2) a `.sops` file lacks SOPS metadata (version, MAC, age recipients) or does not parse as dotenv (`.env`), JSON (`.json`) or the SOPS binary envelope (anything else); (3) a non-empty value or dotenv comment in it is not `ENC[AES256_GCM,…]`; (4) its age recipients differ from those in `<root>/.sops.yaml` (or that file is missing); (5) any YAML document is `kind: Secret` with `data:` or `stringData:`; (6) a kustomization lists a remote `resources`/`components`/`bases`/`crds` entry (`http(s)://`, `git@`, `github.com/`). A file ending in `.example` is exempt from rules 1–3 but still checked by rule 5. `checkRender(env, yaml, opts?)` (`./render`) runs rules 7–8 on a `kustomize build` output: (7) every object of a protected kind, and any `Namespace`, carries `<pruneMarker>: disabled` under `metadata.annotations`; (8) with `forbidNamespace`, the render holds no `Namespace`. Findings are `{ rule, file, message }`; `file` is the environment in render mode; messages name keys, kinds and object ids, never values. Nothing is decrypted and no key is needed.
+
+### When not to use
+- Not a validator of ciphertext: it checks SOPS shapes and metadata, not that a file decrypts or that the MAC verifies. Run `sops --decrypt` in a keyed job for that.
+- Not a schema validator; use kubeconform on the render.
+- Do not feed it a decrypted working copy you keep out of git; list files with `git ls-files -co --exclude-standard` so ignored files are skipped.
+- The YAML reading is line-based (top-level keys, two-space `metadata`, four-space annotations, as `kustomize build` emits); it is not a general YAML parser. Run render mode on kustomize output, not on hand-written YAML with flow mappings.
+
+### Features
+No build-time features, no runtime dependencies, Node ≥24. Plain ESM JavaScript with JSDoc types (Node will not strip TypeScript types under `node_modules`).
+- `.`: `checkFiles(root: string, files: string[], opts?: Partial<CheckOptions>): Finding[]`, `formatOf(path)`, `recipientsOf(root): Set<string> | null`, `DEFAULT_PROTECTED_KINDS` (`postgresql.cnpg.io/Cluster`, `postgresql.cnpg.io/Database`, `apps/StatefulSet`, `/PersistentVolumeClaim`), `DEFAULT_PRUNE_MARKER` (`kustomize.toolkit.fluxcd.io/prune`), `IN_SECRETS`, types `Finding`, `CheckOptions` (`{ root, recipients: Set<string> | null, protectedKinds: Set<string>, pruneMarker }`; `recipients` given explicitly replaces `.sops.yaml`).
+- `./render`: `checkRender(env: string, yaml: string, opts?: Partial<CheckOptions> & { forbidNamespace?: boolean }): Finding[]`, `renderedObjects(yaml)`.
+- `bin` `k8s-sops-check`: `[--root DIR] [--protected-kinds K1,K2] [--prune-marker KEY] FILE...` or `--render ENV FILE [--no-namespace] [--protected-kinds ...] [--prune-marker KEY]`. Kinds are `group/Kind`; a bare `Kind` is the core group. Exit 0 with `k8s-sops-check: ok (N files, M encrypted)` on stdout; exit 1 with `k8s-sops-check: rule N: FILE: MESSAGE` per finding on stderr; exit 2 on a usage or I/O error.
+
+### Environment
+None. The recipients come from `<root>/.sops.yaml` (every `age1…` key outside comments).
+
+### Wiring example
+```json
+"devDependencies": {
+  "@mbround18/k8s-sops-check": "github:mbround18/mbround18-shared#<tag>&path:packages/k8s-sops-check"
+}
+```
+
+```sh
+pnpm exec k8s-sops-check --root k8s $(git ls-files -co --exclude-standard k8s | sed 's#^k8s/##')
+kustomize build k8s/overlays/prod > target/prod.yaml
+pnpm exec k8s-sops-check --render prod target/prod.yaml --no-namespace
+```
+
+```js
+import { checkFiles } from "@mbround18/k8s-sops-check";
+const findings = checkFiles("k8s", ["dev/secrets/app.sops.env"]);
+```
+
+### Test adapter
+Vitest (`src/*.test.ts`). Fixture trees are written to a temp dir per test (`src/test-fixtures.ts`: synthetic ciphertext and dummy age recipients that no key matches), and the marker `PLANTED-7f3a` is planted in each; the tests assert it never appears in a finding, stdout or stderr. `cli.test.ts` spawns `node src/cli.js`, and also runs a copy of the package from under a temp `node_modules/`.
+
+
 ## @mbround18/offline (0.3.0)
 
 ### Purpose
@@ -3875,6 +3986,36 @@ No helpers are exported. Pass a fake `load` such as `() => Promise.resolve(Objec
 ### Purpose
 Visitor telemetry for websites without cookies or personal data. `.` is the core, with no DOM: `createTracker<N>(transport, { service, scope, common?, maxBatch? = 20, now?, severity? = "INFO" })` queues named events with string attributes (each value cut to `MAX_ATTR_LENGTH` = 64 characters; `common` attributes on every event, the event's own win) and sends them in batches as one OTLP/JSON logs body (`otlpLogs(service, scope, events, severity?)`) through a `Transport` port (`send(body: string)`). `noopTracker` drops everything. `./browser` is the browser adapter: `beaconTransport(endpoint)` (`sendBeacon`, falling back to a keepalive `fetch`), `optedOut({ dev? })` (Global Privacy Control, Do Not Track, or a dev flag), `visitId(storageKey)` (a random per-tab id in sessionStorage), `autoFlush(tracker, ms = 10000)` (flush on hidden, on pagehide and on an interval; returns a stop function), `observeSections(track, selector = "main section[id]", threshold = 0.5)` (`section_view` with `{ section: id }` once per element; `rescan()` for lazy content) and `referrerAttrs()` (`referrer.host`, `utm.source`). `./faro` is `startFaro({ app, view, url = "/faro/collect", environment = "production" })`: Grafana Faro with console capture and resource timing off, a non-persistent session, 5 s / 50-item batches and extension noise ignored (`FARO_IGNORE_ERRORS`).
 
+The consent-aware core is opt-in, and the subpaths above are unchanged:
+- `./definition`: `Definition { listVersion, attributes?, categories: Category[], dataPoints: DataPoint[] }`, where `Category` is `{ id, name, summary, essential }` and `DataPoint` is `{ event, attributes, category, label? }`. Also `checkDefinition(def)`, which returns the problems as sentences (an empty list means valid), plus `eventNames`, `attributeKeys` and `dataPointsFor`.
+- `./consent`: the choice `{ granted, method: "banner"|"settings"|"opt-out"|"signal", listVersion, at }`, stored under `${prefix}consent`, and these functions:
+  - `readConsent(def, storage, prefix)` returns `null` (ask) when the value is missing, unreadable or from an older list version;
+  - `saveConsent(choice, storage, prefix)` returns `false` when storage refuses, and never writes `"signal"`;
+  - `choiceFor(def, ids|"all"|"none", method, clock)`, `listChanged`, `optionalCategories`;
+  - `defaultGranted(signals, defaults = [])` returns `[]` when gpc, dnt or optedOut is set;
+  - `decide(choice, signals, defaults?)`;
+  - `allowed(def, granted)` returns `{ events, keys, attributesOf(event) }`, and the essential category is always included.
+- `./scrub`:
+  - `scrubText(text, as = "message"|"stack"|"name")` replaces emails, phones, JWTs, token runs and sensitive parameters with `{email}`, `{phone}` and `{token}`, then caps the result at 500, 4096 or 80 code points;
+  - `scrubUrl(url, { keep?, routes? })` drops the fragment and every query key not in `keep`, and turns the path into a route template when `routes` is given;
+  - `routeTemplate(path, routes)`.
+- `./core`: `createTelemetry(ports, options)`.
+  - `Ports` is `{ clock, random, timer, storage, transport, signals }`.
+  - `Options` is `{ definition, service, storagePrefix, signal? = "logs", capacity? = 500, batch? = 50, flushMs? = 10000, defaultGranted?, common?, routes?, keep? }`.
+  - `Telemetry` has these methods:
+    - `record(event, attrs?, { parent?, start?, kind?, failed? })` returns `{ traceId, spanId, traceparent }`, or `null` when the record isn't allowed;
+    - `error(e)`;
+    - `consent(choice)`;
+    - `granted()`;
+    - `flush()`;
+    - `pageHidden()`;
+    - `shutdown()`;
+    - `stats()`.
+  - It also exports `describeControl(element)`, which gives the scrubbed `{ name, role }` of the clicked control.
+- `./adapters/browser`: `browserPorts({ endpoint, dev? })`, `beaconSink`, `localStore`, `privacySignals`, `cryptoRandom`, `systemClock`, `systemTimer`, `flushOnPageHide(t)`, `navigationTimings()` (the `load.*` attributes) and `reportVitals(t, load?)`.
+  - `reportVitals` records `web.vital` with `vital.name`, `vital.value` and `vital.rating`.
+  - It loads the optional peer `web-vitals` ^6 with `import()`.
+
 ### When not to use
 - Do not put personal data in attributes: no emails, names, IP addresses or free text a visitor typed. The 64-character cut limits damage; it is not a filter.
 - Do not send telemetry to a third-party origin from the page; post to the same-origin intake (nginx in the guide) and let the server forward it, so the visitor's address never reaches the collector and the switch stays in the deployment.
@@ -3886,6 +4027,7 @@ Visitor telemetry for websites without cookies or personal data. `.` is the core
 - `.`: `createTracker`, `otlpLogs`, `noopTracker`, `MAX_ATTR_LENGTH`, types `Tracker`, `TrackerOptions`, `Transport`, `TrackedEvent`, `Attrs`, `Severity`.
 - `./browser`: `beaconTransport`, `optedOut`, `visitId`, `autoFlush`, `observeSections`, `referrerAttrs`, type `Sections`.
 - `./faro`: `startFaro`, `FARO_IGNORE_ERRORS`, type `FaroOptions`. Needs the peer `@grafana/faro-web-sdk` ^2.13.
+- `./definition`, `./consent`, `./scrub`, `./core`, `./adapters/browser`: the consent-aware core (see Purpose). `./adapters/browser` is the only one of these that touches `window` or `navigator`. The optional peer `web-vitals` ^6 is only needed for `reportVitals`.
 
 ### Environment
 None in the bundle. The intake is the deployment's: nginx answers `/otel/v1/logs` and `/faro/collect`, forwarding to `OTEL_INTAKE_URL` / `FARO_INTAKE_URL`, or `204` when those are empty, so telemetry is switched on per environment without a rebuild. The nginx snippet is in `docs/guides/web-telemetry.md`.
@@ -3915,6 +4057,14 @@ export function startTelemetry(view: string): void {
 ```
 
 ### Test adapter
+For the core, pass fake ports (see `src/core.test.ts`):
+- a clock that moves only when the test moves it;
+- counting random bytes;
+- a timer with a manual `tick()`;
+- an in-memory `StoragePort`;
+- a sink that records bodies and answers `"ok"` or `"stop"`.
+
+The definition fixture is `src/fixtures/definition.ts`. Scrub rules are checked against `src/scrub-vectors.json`.
 The core needs no DOM: pass a recording `Transport` (`{ send: (b) => sent.push(b) }`) and a fixed `now`, then `JSON.parse` the bodies. For `./browser`, run under jsdom and stub `navigator.sendBeacon`, `fetch` and `IntersectionObserver` (see `src/browser.test.ts`); `referrerAttrs({ referrer, search })` takes its inputs directly. Mock `@grafana/faro-web-sdk` to test `startFaro` (see `src/faro.test.ts`).
 
 
