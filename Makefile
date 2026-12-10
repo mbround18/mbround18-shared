@@ -269,6 +269,8 @@ capture-wasm-test: capture-wasm ## Capture fixtures through WASM: wasm-bindgen t
 	pnpm --filter @mbround18/capture test
 
 e2e: offline-wasm capture-wasm ## Playwright suites (apps/example-web against the built example service)
+	# Build the servers first: Playwright's webServer timeout should cover startup, not a cold compile.
+	cargo build -q -p example-service --bin example-service --example fake_idp
 	pnpm e2e
 
 e2e-a11y: ## @mbround18/a11y Playwright specs (Chromium, no server or Rust build)
