@@ -97,7 +97,7 @@ impl From<TlsError> for StartError {
 
 /// Everything needed to build a hardened rustls server config.
 ///
-/// Fixed policy (not configurable): TLS 1.3 only, `ring` crypto, no client certificates, no 0-RTT
+/// Fixed policy (not configurable): TLS 1.3 only, `aws-lc-rs` crypto, no client certificates, no 0-RTT
 /// early data. Defaults: ALPN `h2` then `http/1.1`, 10 s handshake timeout, 1024 concurrent
 /// handshakes, PROXY protocol off.
 pub struct TlsAcceptorConfig {
@@ -222,14 +222,14 @@ impl TlsAcceptorConfig {
         self.max_concurrent_handshakes
     }
 
-    /// Build the rustls config: installs the `ring` provider, TLS 1.3 only, no client auth,
+    /// Build the rustls config: installs the `aws-lc-rs` provider, TLS 1.3 only, no client auth,
     /// ALPN as configured, early data disabled.
     ///
     /// # Errors
     /// [`TlsError::Rustls`] if rustls rejects the key pair.
     pub fn build(&self) -> Result<Arc<ServerConfig>, TlsError> {
         crate::install_crypto_provider();
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut config = ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|source| TlsError::Rustls { source })?

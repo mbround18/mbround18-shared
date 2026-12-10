@@ -27,9 +27,34 @@ struct KvDoc<V> {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        with = "mongodb::bson::serde_helpers::chrono_datetime_as_bson_datetime_optional"
+        with = "opt_bson_datetime"
     )]
     expires_at: Option<DateTime<Utc>>,
+}
+
+/// `Option<DateTime<Utc>>` as an optional BSON date (bson 3 dropped the
+/// `chrono_datetime_as_bson_datetime_optional` helper).
+mod opt_bson_datetime {
+    use chrono::{DateTime, Utc};
+    use mongodb::bson;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[allow(
+        clippy::ref_option,
+        reason = "serde `with` hands serializers a reference"
+    )]
+    pub(super) fn serialize<S: Serializer>(
+        v: &Option<DateTime<Utc>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        v.map(bson::DateTime::from_chrono).serialize(s)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<DateTime<Utc>>, D::Error> {
+        Ok(Option::<bson::DateTime>::deserialize(d)?.map(bson::DateTime::to_chrono))
+    }
 }
 
 /// Key/value store over one collection.

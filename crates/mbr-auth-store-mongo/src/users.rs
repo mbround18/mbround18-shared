@@ -65,12 +65,12 @@ impl MongoAuthStore {
         else {
             return Ok(Memberships::default());
         };
-        match doc.get_str("assigned") {
-            Ok(json) => serde_json::from_str(json).map_err(StoreError::serialization),
-            Err(mbr_store_mongo::bson::document::ValueAccessError::NotPresent) => {
-                Ok(Memberships::default())
+        match doc.get("assigned") {
+            Some(mbr_store_mongo::bson::Bson::String(json)) => {
+                serde_json::from_str(json).map_err(StoreError::serialization)
             }
-            Err(_) => Err(corrupt("auth_users.assigned is not a string")),
+            None => Ok(Memberships::default()),
+            Some(_) => Err(corrupt("auth_users.assigned is not a string")),
         }
     }
 

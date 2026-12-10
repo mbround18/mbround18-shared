@@ -220,8 +220,7 @@ async fn serve(script: Arc<Mutex<Script>>, log: PatchLog, req: Request<Body>) ->
     let bytes = body
         .collect()
         .await
-        .map(http_body_util::Collected::to_bytes)
-        .unwrap_or_default();
+        .map_or_default(http_body_util::Collected::to_bytes);
     let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
 
     let (reply, check) = {

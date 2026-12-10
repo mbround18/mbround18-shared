@@ -11,7 +11,9 @@ use mbr_health::{HealthCheck, Status};
 use secrecy::{ExposeSecret, SecretString};
 use url::Url;
 
-use crate::{MailError, Mailbox, Mailer, Message, Result, install_ring, is_loopback, traced};
+use crate::{
+    MailError, Mailbox, Mailer, Message, Result, install_crypto_provider, is_loopback, traced,
+};
 
 /// Default per-command timeout.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -154,7 +156,7 @@ impl SmtpMailer {
                 ));
             }
         };
-        install_ring();
+        install_crypto_provider();
         let tls = match security {
             SmtpSecurity::Plaintext => Tls::None,
             SmtpSecurity::StartTls | SmtpSecurity::ImplicitTls => {
@@ -228,7 +230,7 @@ fn to_lettre(mailbox: &Mailbox) -> Result<LettreMailbox> {
 
 /// Map a lettre error without the server's reply text, which can echo addresses.
 fn classify(e: &lettre::transport::smtp::Error) -> MailError {
-    let code = e.status().map(|c| c.to_string()).unwrap_or_default();
+    let code = e.status().map_or_default(|c| c.to_string());
     if e.is_permanent() {
         MailError::send(false, format!("smtp: rejected permanently ({code})"))
     } else if e.is_transient() {

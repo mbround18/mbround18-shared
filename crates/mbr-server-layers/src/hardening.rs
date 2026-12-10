@@ -315,11 +315,7 @@ impl Hardening {
 
         // 9. origin gate (innermost: it sees the request last before the router).
         if let Some(policy) = self.origin_policy {
-            let allowed = self
-                .cors
-                .as_ref()
-                .map(|c| c.origins().to_vec())
-                .unwrap_or_default();
+            let allowed = self.cors.as_ref().map_or_default(|c| c.origins().to_vec());
             router = router.layer(OriginGateLayer::new(policy).allowed_origins(allowed));
         }
         // 8. CORS

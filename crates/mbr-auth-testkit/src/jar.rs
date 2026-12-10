@@ -107,7 +107,7 @@ impl SessionJar {
         let callback = format!(
             "{}{}",
             back.path(),
-            back.query().map(|q| format!("?{q}")).unwrap_or_default()
+            back.query().map_or_default(|q| format!("?{q}"))
         );
         self.get(app, &callback).await
     }

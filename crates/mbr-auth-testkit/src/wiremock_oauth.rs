@@ -163,8 +163,7 @@ impl Respond for GitHubOrgs {
             let orgs: Vec<Value> = claims
                 .get("orgs")
                 .and_then(Value::as_array)
-                .map(|a| a.iter().map(|o| json!({ "login": o })).collect())
-                .unwrap_or_default();
+                .map_or_default(|a| a.iter().map(|o| json!({ "login": o })).collect());
             ResponseTemplate::new(200).set_body_json(orgs)
         })
     }
@@ -178,7 +177,7 @@ impl Respond for GitHubTeams {
             let teams: Vec<Value> = claims
                 .get("teams")
                 .and_then(Value::as_array)
-                .map(|a| {
+                .map_or_default(|a| {
                     a.iter()
                         .filter_map(Value::as_str)
                         .filter_map(|t| t.split_once('/'))
@@ -186,8 +185,7 @@ impl Respond for GitHubTeams {
                             |(org, slug)| json!({ "slug": slug, "organization": { "login": org } }),
                         )
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             ResponseTemplate::new(200).set_body_json(teams)
         })
     }
@@ -215,12 +213,11 @@ fn guilds(claims: &Claims) -> Vec<String> {
     claims
         .get("guilds")
         .and_then(Value::as_array)
-        .map(|a| {
+        .map_or_default(|a| {
             a.iter()
                 .filter_map(|g| g.as_str().map(str::to_owned))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 struct DiscordGuilds;

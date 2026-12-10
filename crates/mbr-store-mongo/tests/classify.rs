@@ -11,16 +11,18 @@ const DUP_MSG: &str =
     "E11000 duplicate key error collection: app.users index: email_1 dup key: { email: \"a@b\" }";
 
 fn write_error(code: i32, msg: &str) -> Error {
-    let we: WriteError =
-        mbr_store_mongo::bson::from_document(doc! { "code": code, "codeName": "X", "errmsg": msg })
-            .unwrap();
+    let we: WriteError = mbr_store_mongo::bson::deserialize_from_document(
+        doc! { "code": code, "codeName": "X", "errmsg": msg },
+    )
+    .unwrap();
     Error::from(ErrorKind::Write(WriteFailure::WriteError(we)))
 }
 
 fn command_error(code: i32, msg: &str) -> Error {
-    let ce: CommandError =
-        mbr_store_mongo::bson::from_document(doc! { "code": code, "codeName": "X", "errmsg": msg })
-            .unwrap();
+    let ce: CommandError = mbr_store_mongo::bson::deserialize_from_document(
+        doc! { "code": code, "codeName": "X", "errmsg": msg },
+    )
+    .unwrap();
     Error::from(ErrorKind::Command(ce))
 }
 
@@ -176,7 +178,7 @@ fn write_error_details_are_not_needed() {
     // A server error document with `errInfo` still deserialises into the driver type we classify.
     let d: Document =
         doc! { "code": 11000, "errmsg": DUP_MSG, "errInfo": { "keyPattern": { "email": 1 } } };
-    let we: WriteError = mbr_store_mongo::bson::from_document(d).unwrap();
+    let we: WriteError = mbr_store_mongo::bson::deserialize_from_document(d).unwrap();
     assert!(matches!(
         classify(Error::from(ErrorKind::Write(WriteFailure::WriteError(we)))),
         StoreError::Conflict { .. }

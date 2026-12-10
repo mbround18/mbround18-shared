@@ -19,7 +19,7 @@ mbr-config = { path = "../mbr-config", version = "0.3.0" }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
 secrecy = { workspace = true }
 serde_json = { workspace = true }
-sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-ring", "sqlite", "migrate", "macros", "json", "uuid"] }
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "sqlite", "migrate", "macros", "json", "uuid"] }
 thiserror = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }

@@ -173,11 +173,11 @@ where
 }
 
 /// reqwest and lettre take the process-wide rustls provider when one is installed; this
-/// workspace standardises on ring. Installing fails only when a provider is already set,
+/// workspace standardises on aws-lc-rs. Installing fails only when a provider is already set,
 /// which is just as good.
 #[cfg(any(feature = "smtp", feature = "resend"))]
-fn install_ring() {
-    drop(rustls::crypto::ring::default_provider().install_default());
+fn install_crypto_provider() {
+    drop(rustls::crypto::aws_lc_rs::default_provider().install_default());
 }
 
 /// `localhost`, `127.0.0.0/8` or `::1` (with or without IPv6 brackets).

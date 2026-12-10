@@ -28,7 +28,7 @@ pub fn action_digest(
     query: &str,
     body: Option<&[u8]>,
 ) -> String {
-    let body_hash = body.map(sha256_hex).unwrap_or_default();
+    let body_hash = body.map_or_default(sha256_hex);
     let mut h = Sha256::new();
     for part in [method, matched_path, raw_path, query] {
         h.update(part.as_bytes());

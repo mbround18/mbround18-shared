@@ -48,7 +48,7 @@ mod tests {
     const MODES_STRONG: [&str; 3] = ["require", "verify-ca", "verify-full"];
 
     fn url(host: &str, mode: Option<&str>) -> String {
-        let q = mode.map(|m| format!("?sslmode={m}")).unwrap_or_default();
+        let q = mode.map_or_default(|m| format!("?sslmode={m}"));
         format!("postgres://u:p@{host}:5432/db{q}")
     }
 

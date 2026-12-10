@@ -2,9 +2,9 @@
   "name": "mbround18-shared",
   "private": true,
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "check": "pnpm -r --if-present run check",
@@ -16,10 +16,10 @@
   },
   "devDependencies": {
     "typescript": "~6.0.3",
-    "vitest": "^5.1.0",
-    "eslint": "^10.14.0",
-    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2",
+    "eslint": "^10.16.0",
+    "typescript-eslint": "^8.75.0",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24"
+    "@types/node": "^26.6.11"
   }
 }

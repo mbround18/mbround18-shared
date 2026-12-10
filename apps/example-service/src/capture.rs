@@ -371,7 +371,7 @@ impl Lead {
                 reading.and_then(|r| r.phone.as_ref()),
             ),
             badge: reading.and_then(|r| r.id.clone()).unwrap_or_default(),
-            follow: a.map(|a| a.tags.join(" ")).unwrap_or_default(),
+            follow: a.map_or_default(|a| a.tags.join(" ")),
             note: a.and_then(|a| a.note.clone()).unwrap_or_default(),
             done: a.is_some_and(|a| a.follow_up.done_at.is_some()),
         }

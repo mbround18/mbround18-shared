@@ -73,7 +73,7 @@ impl ConnectionManager {
         // Trees that also carry reqwest/aws-lc-rs have two rustls providers; without an
         // explicit choice the first handshake panics. `install_default` fails only when a
         // provider is already installed, which is fine.
-        drop(rustls::crypto::ring::default_provider().install_default());
+        drop(rustls::crypto::aws_lc_rs::default_provider().install_default());
         if cfg.urls.is_empty() {
             return Err(EventsError::config("NATS_URL is not set"));
         }
@@ -148,8 +148,7 @@ impl ConnectionManager {
         {
             let detail = last_error
                 .lock()
-                .map(|g| g.clone())
-                .unwrap_or_default()
+                .map_or_default(|g| g.clone())
                 .unwrap_or_else(|| "no server answered".to_owned());
             return Err(EventsError::unavailable(format!(
                 "nats: not connected after {}: {detail}",

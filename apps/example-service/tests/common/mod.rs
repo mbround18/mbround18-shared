@@ -115,7 +115,6 @@ pub(crate) fn read_reply(mut stream: TcpStream) -> (u16, String) {
         .unwrap_or_else(|| panic!("bad reply: {raw:?}"));
     let body = raw
         .split_once("\r\n\r\n")
-        .map(|(_, b)| b.to_owned())
-        .unwrap_or_default();
+        .map_or_default(|(_, b)| b.to_owned());
     (status, body)
 }

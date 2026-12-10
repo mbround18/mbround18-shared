@@ -104,8 +104,8 @@ pub fn vcard(raw: &str) -> Option<Reading> {
             "FN" => set_first(&mut full, unescape(value)),
             "N" => {
                 let parts = split_unescaped(value, ';');
-                let last = parts.first().map(|p| unescape(p)).unwrap_or_default();
-                let first = parts.get(1).map(|p| unescape(p)).unwrap_or_default();
+                let last = parts.first().map_or_default(|p| unescape(p));
+                let first = parts.get(1).map_or_default(|p| unescape(p));
                 set_first(&mut structured, format!("{first} {last}"));
             }
             "ORG" => {
@@ -144,8 +144,8 @@ pub fn mecard(raw: &str) -> Option<Reading> {
         match key.trim().to_ascii_uppercase().as_str() {
             "N" => {
                 let parts = split_unescaped(value, ',');
-                let last = parts.first().map(|p| unescape(p)).unwrap_or_default();
-                let first = parts.get(1).map(|p| unescape(p)).unwrap_or_default();
+                let last = parts.first().map_or_default(|p| unescape(p));
+                let first = parts.get(1).map_or_default(|p| unescape(p));
                 set_first(&mut r.name, format!("{first} {last}"));
             }
             "ORG" => set_first(&mut r.organization, unescape(value)),

@@ -12,7 +12,7 @@ categories = ["database"]
 
 [features]
 default = ["postgres"]
-## sqlx Postgres driver with rustls (ring).
+## sqlx Postgres driver with rustls (aws-lc-rs).
 postgres = ["sqlx/postgres"]
 ## `SqliteStore` for tests and single-node tools.
 sqlite = ["sqlx/sqlite"]
@@ -33,7 +33,7 @@ secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-ring", "migrate", "macros", "chrono", "uuid", "json"] }
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "migrate", "macros", "chrono", "uuid", "json"] }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 tracing = { workspace = true }

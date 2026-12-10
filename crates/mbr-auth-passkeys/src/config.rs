@@ -200,8 +200,7 @@ impl PasskeyConfigBuilder {
         let host = self
             .rp_origin
             .host_str()
-            .map(str::to_ascii_lowercase)
-            .unwrap_or_default();
+            .map_or_default(str::to_ascii_lowercase);
         let cfg = PasskeyConfig {
             rp_id: self
                 .rp_id

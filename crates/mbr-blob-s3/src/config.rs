@@ -163,14 +163,13 @@ impl S3Config {
         let cors_origins = r
             .string_opt("S3_CORS_ORIGINS")
             .map_err(cfg)?
-            .map(|s| {
+            .map_or_default(|s| {
                 s.split(',')
                     .map(str::trim)
                     .filter(|o| !o.is_empty())
                     .map(str::to_owned)
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         if let Some(ep) = &endpoint
             && ep.scheme() == "http"
             && !allow_http

@@ -114,9 +114,9 @@ pub struct LogRecord {
 impl LogRecord {
     fn from_sdk(record: &SdkLogRecord) -> Self {
         Self {
-            target: record.target().map(ToString::to_string).unwrap_or_default(),
+            target: record.target().map_or_default(ToString::to_string),
             severity: record.severity_text().unwrap_or_default().to_owned(),
-            body: record.body().map(render).unwrap_or_default(),
+            body: record.body().map_or_default(render),
             attributes: record
                 .attributes_iter()
                 .map(|(key, value)| (key.as_str().to_owned(), render(value)))

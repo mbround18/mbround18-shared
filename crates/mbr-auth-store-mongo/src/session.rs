@@ -313,11 +313,11 @@ mod tests {
     fn document_round_trips_through_bson() {
         let (_, s) = session("alice", clock().now(), 1);
         let d = SessionDoc::try_from(&s).unwrap();
-        let raw = bson::to_document(&d).unwrap();
+        let raw = bson::serialize_to_document(&d).unwrap();
         assert_eq!(raw.get_str("_id").unwrap(), s.token_hash.as_str());
         assert!(matches!(raw.get("created_at"), Some(Bson::DateTime(_))));
         assert!(matches!(raw.get("gc_at"), Some(Bson::DateTime(_))));
-        let back: SessionDoc = bson::from_document(raw).unwrap();
+        let back: SessionDoc = bson::deserialize_from_document(raw).unwrap();
         assert_eq!(Session::try_from(back).unwrap(), s);
     }
 
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn document_holds_the_hash_not_the_token() {
         let (token, s) = session("alice", clock().now(), 1);
-        let raw = bson::to_document(&SessionDoc::try_from(&s).unwrap()).unwrap();
+        let raw = bson::serialize_to_document(&SessionDoc::try_from(&s).unwrap()).unwrap();
         let text = raw.to_string();
         assert!(text.contains(s.token_hash.as_str()));
         assert!(!text.contains(token.expose_secret()));

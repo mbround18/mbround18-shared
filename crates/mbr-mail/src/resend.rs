@@ -8,7 +8,9 @@ use reqwest::{StatusCode, Url};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Serialize;
 
-use crate::{MailError, Mailbox, Mailer, Message, Result, install_ring, is_loopback, traced};
+use crate::{
+    MailError, Mailbox, Mailer, Message, Result, install_crypto_provider, is_loopback, traced,
+};
 
 /// The production Resend API.
 pub const RESEND_BASE_URL: &str = "https://api.resend.com";
@@ -124,7 +126,7 @@ impl ResendMailer {
                 ));
             }
         }
-        install_ring();
+        install_crypto_provider();
         let client = reqwest::Client::builder()
             .timeout(config.timeout)
             .user_agent(concat!("mbr-mail/", env!("CARGO_PKG_VERSION")))

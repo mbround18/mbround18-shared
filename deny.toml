@@ -56,6 +56,7 @@ deny = [
   { crate = "openssl", reason = "TLS is rustls; no OpenSSL in the tree" },
   { crate = "openssl-sys", reason = "TLS is rustls; no OpenSSL in the tree" },
   { crate = "native-tls", reason = "TLS is rustls" },
+  { crate = "ring", reason = "rustls provider is aws-lc-rs; ring is deprecated in rustls (no post-quantum key exchange)" },
 ]
 skip = []
 

@@ -30,8 +30,7 @@ fn location(res: &http::Response<bytes::Bytes>) -> Url {
 fn param(url: &Url, key: &str) -> String {
     url.query_pairs()
         .find(|(k, _)| k == key)
-        .map(|(_, v)| v.into_owned())
-        .unwrap_or_default()
+        .map_or_default(|(_, v)| v.into_owned())
 }
 
 #[tokio::test]

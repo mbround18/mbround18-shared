@@ -64,7 +64,7 @@ impl PgAuthStore {
                 .fetch_optional(&self.pool)
                 .await
                 .map_err(map)?;
-        Ok(found.map(|j| j.0).unwrap_or_default())
+        Ok(found.map_or_default(|j| j.0))
     }
 
     async fn assign_to(&self, user: &UserId, m: &Memberships) -> Result<(), StoreError> {

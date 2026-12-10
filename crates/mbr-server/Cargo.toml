@@ -16,7 +16,7 @@ default = ["health", "telemetry"]
 health = ["dep:mbr-health"]
 ## `ServeOptions::telemetry(Guard)`: flush the `mbr-telemetry` guard after the drain.
 telemetry = ["dep:mbr-telemetry"]
-## `mbr_server::tls`: `TlsListener` (TLS 1.3, ring, ALPN h2/http1.1, PROXY v2) and `RedirectListener`.
+## `mbr_server::tls`: `TlsListener` (TLS 1.3, aws-lc-rs, ALPN h2/http1.1, PROXY v2) and `RedirectListener`.
 tls = ["dep:tokio-rustls", "dep:rustls", "dep:rustls-pki-types", "dep:ipnet"]
 
 [dependencies]

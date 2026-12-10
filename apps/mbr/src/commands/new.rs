@@ -59,14 +59,8 @@ pub(super) async fn run(args: NewArgs, out: &mut Output) -> HandlerResult {
         out,
         "toolchain: rust {}{}{}",
         spec.versions.rust,
-        spec.versions
-            .node
-            .map(|v| format!(", node {v}"))
-            .unwrap_or_default(),
-        spec.versions
-            .pnpm
-            .map(|v| format!(", pnpm {v}"))
-            .unwrap_or_default(),
+        spec.versions.node.map_or_default(|v| format!(", node {v}")),
+        spec.versions.pnpm.map_or_default(|v| format!(", pnpm {v}")),
     )?;
     for w in &resolved.warnings {
         writeln!(out, "warning: {w}")?;

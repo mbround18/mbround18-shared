@@ -38,7 +38,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-uuid = { version = "1", default-features = false, features = ["serde"] }
+uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 
 mbr-people = { path = "../mbr-people", version = "0.3.0", optional = true }
 mbr-events-core = { path = "../mbr-events-core", version = "0.3.0", optional = true }

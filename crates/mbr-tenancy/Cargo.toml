@@ -27,7 +27,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 # No `v4`/`v7`: ids come from the caller, so the core needs no RNG or clock and builds for wasm32.
-uuid = { version = "1", default-features = false, features = ["serde"] }
+uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 
 mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
 ts-rs = { workspace = true, optional = true }

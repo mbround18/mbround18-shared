@@ -425,7 +425,7 @@ fn data_problem(message: &str) -> Option<(&str, &str)> {
 }
 
 fn pdf_timestamp(ts: jiff::Timestamp) -> Result<Timestamp, RenderError> {
-    let t = ts.to_zoned(jiff::tz::TimeZone::UTC).datetime();
+    let t = ts.to_zoned_datetime(jiff::tz::TimeZone::UTC).datetime();
     // jiff's month, day, hour, minute and second are never negative.
     Datetime::from_ymd_hms(
         i32::from(t.year()),

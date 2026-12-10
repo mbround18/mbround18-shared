@@ -222,7 +222,7 @@ impl StdioClient {
         loop {
             let params = cursor.map_or_else(|| json!({}), |c| json!({"cursor": c}));
             let mut page = self.request("tools/list", params)?;
-            let items = page.get_mut("tools").map(Value::take).unwrap_or_default();
+            let items = page.get_mut("tools").map_or_default(Value::take);
             tools.extend(serde_json::from_value::<Vec<Tool>>(items)?);
             match page.get("nextCursor").and_then(Value::as_str) {
                 Some(next) => cursor = Some(next.to_owned()),

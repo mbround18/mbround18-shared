@@ -1,6 +1,6 @@
 //! TLS termination (`TlsListener`) and the plain-port redirect (`RedirectListener`).
 //!
-//! TLS 1.3 only with `ring`, ALPN `h2`/`http/1.1`, a handshake timeout, a concurrency cap and
+//! TLS 1.3 only with `aws-lc-rs`, ALPN `h2`/`http/1.1`, a handshake timeout, a concurrency cap and
 //! optional PROXY protocol v2 from trusted balancers.
 //!
 //! ```no_run

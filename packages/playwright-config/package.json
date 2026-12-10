@@ -16,12 +16,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "dotenv": "^18.0.9"
+    "dotenv": "^18.0.10"
   },
   "peerDependencies": {
-    "@playwright/test": "^1.65.0"
+    "@playwright/test": "^1.65.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0"
+    "@playwright/test": "^1.65.2"
   }
 }

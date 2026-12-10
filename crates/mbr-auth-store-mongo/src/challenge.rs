@@ -145,9 +145,9 @@ mod tests {
         let mut c = challenge("c1", ChallengeKind::PasskeyLogin, clock.now());
         c.payload =
             json!({ "n": null, "big": u64::MAX, "s": "ünïcødé", "nested": { "a": [1, 2] } });
-        let raw = bson::to_document(&ChallengeDoc::try_from(&c).unwrap()).unwrap();
+        let raw = bson::serialize_to_document(&ChallengeDoc::try_from(&c).unwrap()).unwrap();
         assert_eq!(raw.get_str("kind").unwrap(), "passkey_login");
-        let back: ChallengeDoc = bson::from_document(raw).unwrap();
+        let back: ChallengeDoc = bson::deserialize_from_document(raw).unwrap();
         assert_eq!(Challenge::try_from(back).unwrap(), c);
     }
 

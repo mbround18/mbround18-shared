@@ -11,7 +11,7 @@ use mongodb::options::IndexOptions;
 /// Names make reconciliation idempotent: MongoDB treats `createIndexes` with an identical
 /// definition as a no-op and rejects a different definition under the same name, which
 /// [`classify`](crate::classify) reports as `Config`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use]
 pub struct IndexSpec {
     /// Collection the index belongs to.

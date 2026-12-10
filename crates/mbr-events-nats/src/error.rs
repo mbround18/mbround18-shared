@@ -25,6 +25,9 @@ pub(crate) fn connect(err: &ConnectError, timeout: Duration) -> EventsError {
             EventsError::config("NATS authentication failed")
         }
         ConnectErrorKind::Tls => EventsError::config(format!("NATS TLS setup failed: {err}")),
+        ConnectErrorKind::Configuration => {
+            EventsError::config(format!("invalid NATS connect options: {err}"))
+        }
         ConnectErrorKind::TimedOut => EventsError::Timeout(timeout),
         ConnectErrorKind::Dns | ConnectErrorKind::Io | ConnectErrorKind::MaxReconnects => {
             EventsError::unavailable(format!("nats connect: {err}"))

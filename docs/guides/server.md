@@ -107,7 +107,7 @@ Most services terminate TLS at the ingress and run plain HTTP in the pod. For th
 (a `LoadBalancer` Service, a bare VM, mTLS to the pod) enable the `tls` feature of `mbr-server`:
 
 - `TLS_CERT` + `TLS_KEY` (PEM). `TlsAcceptorConfig::from_config(&tls)` builds a rustls 1.3-only
-  server (ring, no early data) with ALPN `h2` then `http/1.1`. Unreadable files or a bad PEM are
+  server (aws-lc-rs, no early data) with ALPN `h2` then `http/1.1`. Unreadable files or a bad PEM are
   configuration errors (exit 2); a port in use is a dependency error (exit 3).
 - Handshakes run in their own tasks, at most 1024 at a time (`max_concurrent_handshakes`), each
   with a 10 s deadline (`handshake_timeout`). Excess clients wait; a silent client is dropped.

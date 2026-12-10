@@ -222,10 +222,6 @@ fn parse_retry(value: &HeaderValue) -> Option<Retry> {
 /// # Errors
 /// The response to send instead: 401, 403 (`insufficient_*`, `approval_required`,
 /// `approval_invalid`, `passkey_required`, `approval_not_available`), 413 or 503.
-#[expect(
-    clippy::result_large_err,
-    reason = "the error is the response itself, sent once; boxing it buys nothing"
-)]
 pub async fn check(
     state: &AuthState,
     spec: &ApprovalSpec,

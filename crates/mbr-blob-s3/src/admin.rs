@@ -212,7 +212,7 @@ mod rest {
             }
             Some(ep) => {
                 let host = ep.host_str().unwrap_or_default();
-                let port = ep.port().map(|p| format!(":{p}")).unwrap_or_default();
+                let port = ep.port().map_or_default(|p| format!(":{p}"));
                 format!("{}://{bucket}.{host}{port}/{suffix}", ep.scheme())
             }
             None => format!(

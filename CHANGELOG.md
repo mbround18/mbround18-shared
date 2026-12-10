@@ -9,6 +9,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- **Breaking**: `mbr-store-mongo` re-exports bson 3 (`mongodb` with its `bson-3` feature), so code using `mbr_store_mongo::bson` follows bson 3's renames: `to_document`/`from_document` are now `serialize_to_document`/`deserialize_from_document`, and value-access errors moved under `bson::error`. Stored documents are unchanged.
+- **Breaking**: `mbr-events-nats` re-exports async-nats 0.53 (`mbr_events_nats::async_nats`, and the `HeaderMap` taken by `to_nats`/`from_nats`), so callers that name those types move to 0.53 too.
+- TLS: the workspace's rustls crypto provider is now aws-lc-rs instead of ring, which rustls 0.23.48 deprecates because it has no post-quantum key exchange; aws-lc-rs negotiates X25519MLKEM768 by default. `mbr-server`, `mbr-events-nats`, `mbr-kube` and `mbr-mail` install aws-lc-rs as the process provider, sqlx uses `tls-rustls-aws-lc-rs`, ring is no longer built, and `deny.toml` bans it. A service that installs its own provider first keeps it.
+- Dependencies: every Rust and Node dependency moved to its latest release, including jiff 1, async-nats 0.53, sha2 0.11, hmac 0.13 and nkeys 0.6; the toolchain is Rust 1.100.1 (MSRV stays 1.99.1) and CI runs Node 26. Two are held back: testcontainers at 0.27, since testcontainers-modules 0.15 (latest) requires it, and TypeScript at 6.0, since typescript-eslint does not yet support 7.
 - **Breaking** (016): `mbr-auth-core`'s `Identity` gains a `memberships` field and `ClaimsConfig` gains `memberships`, so struct literals of either type must add the field or end with `..Default::default()`. Both types now derive `Default`. Stored sessions deserialize unchanged. With more than one provider registered, `mbr-auth-axum` serves `/auth/<id>/login` and `/auth/<id>/callback`, and bare `/auth/login` returns 400 `provider_required`. See `docs/guides/auth-migration.md`.
 
 ### Added

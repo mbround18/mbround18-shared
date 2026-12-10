@@ -80,12 +80,10 @@ pub async fn settle(u: &Uploads<MemStore>, id: &str) -> UploadStatus {
 /// File names in an upload's staging directory, sorted.
 pub fn staged(root: &Path, id: &str) -> Vec<String> {
     let dir: PathBuf = root.join(id);
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .map(|d| {
-            d.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut names: Vec<String> = std::fs::read_dir(dir).map_or_default(|d| {
+        d.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect()
+    });
     names.sort();
     names
 }

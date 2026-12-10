@@ -173,7 +173,7 @@ impl World for RenderWorld {
             .timestamp
             .checked_add(jiff::SignedDuration::from_secs(secs as i64))
             .ok()?;
-        let date = shifted.to_zoned(jiff::tz::TimeZone::UTC).date();
+        let date = shifted.to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
         Datetime::from_ymd(
             i32::from(date.year()),
             u8::try_from(date.month()).ok()?,

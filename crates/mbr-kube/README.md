@@ -13,7 +13,7 @@ mbr-kube = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.
 ## What is in the box
 
 - `client()`: in-cluster config in a pod, `KUBECONFIG` / `~/.kube/config` elsewhere. Installs
-  `ring` as the rustls provider first and logs `kubernetes client ready` with `in_cluster`.
+  aws-lc-rs as the rustls provider first and logs `kubernetes client ready` with `in_cluster`.
 - `KubeClient::builder().context("prod").namespace("ns").finish()`: pin a kubeconfig context.
 - `LazyClient`: built on first `get()`, usable in a `static`; failed inits are retried.
 - `is_in_cluster()` / `is_in_cluster_with(lookup, files)`: `KUBERNETES_SERVICE_HOST` set and the

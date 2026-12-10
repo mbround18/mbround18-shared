@@ -53,7 +53,7 @@ pub fn secret_key_from_file(path: &Path) -> Result<SecretBox<[u8; KEY_LEN]>, K8s
     if let Ok(key) = <[u8; KEY_LEN]>::try_from(raw.as_slice()) {
         return Ok(SecretBox::new(Box::new(key)));
     }
-    let text = std::str::from_utf8(raw).map(str::trim).unwrap_or_default();
+    let text = std::str::from_utf8(raw).map_or_default(str::trim);
     decode_hex(text).ok_or(K8sAuthError::WrongLength {
         expected: KEY_LEN,
         actual: raw.len(),

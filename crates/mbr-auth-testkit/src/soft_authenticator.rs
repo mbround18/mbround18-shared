@@ -314,8 +314,8 @@ fn auth_data_prefix(rp_id: &str, flags: u8, counter: u32) -> Vec<u8> {
 /// COSE EC2 key: `{1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y}`.
 fn cose_key(key: &EcdsaP256SigningKey) -> Vec<u8> {
     let point = key.verifying_key().to_sec1_point(false);
-    let x = point.x().map(|x| x.to_vec()).unwrap_or_default();
-    let y = point.y().map(|y| y.to_vec()).unwrap_or_default();
+    let x = point.x().map_or_default(|x| x.to_vec());
+    let y = point.y().map_or_default(|y| y.to_vec());
     let map = Value::Map(BTreeMap::from([
         (Value::Integer(1), Value::Integer(2)),
         (Value::Integer(3), Value::Integer(i128::from(ES256))),

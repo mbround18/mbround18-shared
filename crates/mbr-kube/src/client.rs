@@ -18,13 +18,13 @@ pub(crate) const TOKEN_PATH: &str = "/var/run/secrets/kubernetes.io/serviceaccou
 /// Infer a client the way `kubectl` does: in-cluster config when running in a pod,
 /// otherwise `KUBECONFIG` / `~/.kube/config` and its current context.
 ///
-/// Installs `ring` as the process rustls provider first (no-op if one is set), because
+/// Installs `aws-lc-rs` as the process rustls provider first (no-op if one is set), because
 /// workspace trees carrying reqwest also link aws-lc-rs.
 ///
 /// # Errors
 /// [`crate::Error::Kube`] when no usable configuration is found.
 pub async fn client() -> Result<kube::Client> {
-    drop(rustls::crypto::ring::default_provider().install_default());
+    drop(rustls::crypto::aws_lc_rs::default_provider().install_default());
     let client = kube::Client::try_default().await?;
     info!(in_cluster = is_in_cluster(), "kubernetes client ready");
     Ok(client)
@@ -101,7 +101,7 @@ impl KubeClientBuilder {
     /// [`crate::Error::Kube`] when the kubeconfig cannot be found or read, the context does
     /// not exist, or no in-cluster/kubeconfig configuration is usable.
     pub async fn finish(self) -> Result<kube::Client> {
-        drop(rustls::crypto::ring::default_provider().install_default());
+        drop(rustls::crypto::aws_lc_rs::default_provider().install_default());
         let mut config = if self.context.is_none() && self.lookup.is_none() {
             Config::infer().await.map_err(kube::Error::InferConfig)?
         } else {

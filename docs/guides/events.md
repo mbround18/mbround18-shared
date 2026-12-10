@@ -186,7 +186,7 @@ outbox tuning, is in `specs/008-events/contracts/nats-config.md`.
 The client requires TLS (`require_tls(true)`) and fails to connect to a server that does not
 offer it. `NATS_TLS_CA_FILE` adds a private CA, `NATS_TLS_CLIENT_CERT_FILE` plus
 `NATS_TLS_CLIENT_KEY_FILE` turn on mTLS, and `NATS_TLS_FIRST` matches servers configured with
-`handshake_first`. `ConnectionManager::connect` installs `ring` as the process-wide rustls
+`handshake_first`. `ConnectionManager::connect` installs aws-lc-rs as the process-wide rustls
 provider before the handshake (as `mbr_server::serve` does), so a tree that also carries
 `reqwest`'s `aws-lc-rs` does not panic on the first TLS connection.
 `NATS_DANGER_PLAINTEXT=true` disables the requirement with one `warn!` at
