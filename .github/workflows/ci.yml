@@ -175,7 +175,7 @@ jobs:
           node-version: 26.14.0
           cache: pnpm
       - run: make web-install
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter @mbround18/example-web exec playwright install --with-deps chromium
       # `make e2e` builds the mbr-offline WASM first. Pinned release, as in `bindings`.
       - run: curl -fsSL https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C "$HOME/.cargo/bin" wasm-pack-v0.15.0-x86_64-unknown-linux-musl/wasm-pack
       - run: make e2e
