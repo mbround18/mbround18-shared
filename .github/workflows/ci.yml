@@ -31,8 +31,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       - run: paws run --toolchain rust -- make fmt-check
 
   clippy:
@@ -42,8 +40,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       - run: paws run --toolchain rust -- make lint deps-check
 
   test:
@@ -88,8 +84,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
           paws run --toolchain rust
@@ -104,8 +98,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- make deny
 
   llms:
@@ -115,8 +107,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       - run: paws run --toolchain rust -- make llms-check templates-check
 
   k8s-check:
@@ -154,8 +144,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       - run: paws run --toolchain rust --apt file -- make probe-build PROBE_TARGET=${{ matrix.target }}
 
   web:
@@ -165,8 +153,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
       - uses: mbround18/paws/actions/paws-up@main
-        # `paws run` is not in a paws release yet (latest is prerelease.53); build main until one is cut.
-        with: { git-ref: 8bf661fcf8124fb6a7556300b2d7801796b40c25 }
       # `paws run --toolchain node` is not supported (paws builds that image), so name it.
       - run: paws run --image node:26-bookworm --setup "npm install -g corepack && corepack enable" -- make web-install web-check
 
