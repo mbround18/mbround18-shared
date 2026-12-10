@@ -29,6 +29,8 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/wasm-loader`](packages/wasm-loader/llms.md) | `createLazyWasm` and `viteWasmAlias` for wasm-pack output |
 | [`@mbround18/offline`](packages/offline/llms.md) | Offline outbox and resumable upload queue, React hooks, `registerOfflineShell` |
 | [`@mbround18/a11y`](packages/a11y/llms.md) | WCAG 2.2 AA checks for Playwright: contrast maths, axe plus in-page probes, an exceptions list and a reporter that fails on stale entries |
+| [`@mbround18/web-telemetry`](packages/web-telemetry/llms.md) | Cookie-free visitor telemetry as OTLP/JSON logs, a Faro starter, and an opt-in consent-aware core: definition allowlist, consent categories, scrubbing, logs or traces, web-vitals |
+| [`@mbround18/k8s-sops-check`](packages/k8s-sops-check/llms.md) | Plaintext guard for Kubernetes trees: SOPS-only secrets to the agreed age recipients, no Secret manifests with data, no remote kustomize resources, prune protection on data kinds; a dependency-free CLI that never prints a value |
 
 ```json
 "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.3.0&path:packages/api-client"

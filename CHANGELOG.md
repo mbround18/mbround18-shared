@@ -5,7 +5,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-08
+## [0.3.0] - 2026-12-10
 
 ### Changed
 
@@ -13,6 +13,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `mbr-typst` (018): sandboxed, deterministic Typst rendering. A caller's template set, `Brand` (fonts, colours, logo) and JSON content render to a PDF, page text and optional PNG pages. Templates cannot reach the network, host files, packages or the clock, and the same inputs give byte-identical PDFs. Inter (OFL) is bundled. See `docs/guides/typst.md`.
+- `@mbround18/k8s-sops-check` (018): a dependency-free CLI that fails a Kubernetes tree on unencrypted secrets, wrong SOPS recipients, Secret manifests with data, remote kustomize resources and data kinds without prune protection (exit 0 / 1 / 2, plus a render mode). `make k8s-check` now runs it on `templates/k8s`. See `docs/guides/k8s-sops-check.md`.
+- `@mbround18/web-telemetry` (018): an opt-in consent-aware core under new subpaths (`./definition`, `./consent`, `./scrub`, `./core`, `./adapters/browser`): a definition allowlist, per-category consent, personal-data scrubbing, a bounded batching buffer, OTLP logs (default) or traces, and web-vitals as an optional peer. The existing `.`, `./browser` and `./faro` exports are unchanged.
 - (017) Six units harvested from slam-usa, relicensed Apache-2.0 by their owner:
   - `mbr-mail`: outbound mail with `smtp` (lettre, rustls), `resend` (direct HTTP) and `mem` adapters, selected by `MAIL_PROVIDER`.
   - `mbr-botcheck`: proof-of-work sign-up challenges with a single-use, expiring `ChallengeLedger`.
