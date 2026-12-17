@@ -16,6 +16,14 @@ This spec moves those four pieces into the shared catalogue as one crate. The jo
 
 The port follows the shape `mbr-mail` set for outbound email: one port trait, a cloneable object-safe handle that also answers health checks, and adapters behind cargo features in the same crate (Constitution I and III).
 
+## Clarifications
+
+### Session 2026-12-17
+
+- Q: Should the port and its adapters ship as one crate with adapter features, or as a core crate plus a separate ComfyUI adapter crate? → A: One crate, `mbr-imagegen`, with `comfyui` and `mem` features (owner-confirmed 2026-12-17).
+- Q: Should any feature be on by default? → A: No default features; consumers enable `comfyui` (and `mem` for tests) explicitly (owner-confirmed 2026-12-17).
+- Q: Should the port be a boxed-future trait object, as proposed, or native async methods with a cloneable object-safe handle? → A: Native async methods with a cloneable handle that also implements the shared health check, like `mbr-mail` (owner-confirmed 2026-12-17).
+
 ## User Scenarios & Testing *(mandatory)*
 
 The "user" is a developer on a consuming project (ThunderForge's local worker first), and the person whose machine runs ComfyUI.
@@ -158,9 +166,9 @@ A person exports a workflow from ComfyUI in API format and marks the values to f
 
 ## Assumptions
 
-- **One crate, adapters behind features.** `mbr-mail` set this shape for a small port with a handful of adapters, and the proposal asks for it. Constitution I names sibling adapter crates as the usual layout; the plan's Complexity Tracking records why one crate is the smaller valid solution here (a single vendor adapter, a few hundred lines, no adapter with heavy dependencies of its own beyond an HTTP client).
-- **No default features.** The proposal had `comfyui` on by default; Constitution III requires minimal defaults, so a consumer enables `comfyui` (and `mem` in dev-dependencies) explicitly. ThunderForge's dependency line names the feature.
-- **Native async port with an object-safe handle.** The proposal used a boxed-future trait object. Constitution III prefers native async traits with a dyn-compatible wrapper at the `Arc<dyn …>` boundary, as `mbr-mail` does. A consumer that held `Arc<dyn ImageGenerator>` holds the cloneable handle instead; that swap is part of SC-001's import changes.
+- **One crate, adapters behind features** (owner-confirmed 2026-12-17). `mbr-mail` set this shape for a small port with a handful of adapters, and the proposal asks for it. Constitution I names sibling adapter crates as the usual layout; the plan's Complexity Tracking records why one crate is the smaller valid solution here (a single vendor adapter, a few hundred lines, no adapter with heavy dependencies of its own beyond an HTTP client).
+- **No default features** (owner-confirmed 2026-12-17). The proposal had `comfyui` on by default; Constitution III requires minimal defaults, so a consumer enables `comfyui` (and `mem` in dev-dependencies) explicitly. ThunderForge's dependency line names the feature.
+- **Native async port with an object-safe handle** (owner-confirmed 2026-12-17). The proposal used a boxed-future trait object. Constitution III prefers native async traits with a dyn-compatible wrapper at the `Arc<dyn …>` boundary, as `mbr-mail` does. A consumer that held `Arc<dyn ImageGenerator>` holds the cloneable handle instead; that swap is part of SC-001's import changes.
 - **Cancellation signal.** The cancellation token type from the Tokio ecosystem is used, as in the baseline; Tokio is already the workspace's runtime.
 - **Error code `other`.** `Busy` and `Protocol` keep mapping to `other`, as in the baseline, so ThunderForge's fail-route codes stay the same.
 - **No environment-variable configuration.** The adapter is built from explicit values. The consumer owns where the ComfyUI address and workflow file come from (ThunderForge reads them from its worker's own configuration). A config-from-environment helper can be added later without breaking anything.
