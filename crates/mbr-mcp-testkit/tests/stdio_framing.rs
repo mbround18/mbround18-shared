@@ -90,7 +90,9 @@ fn non_json_on_stdout_is_a_protocol_error() {
 
 #[test]
 fn closed_stdout_is_a_protocol_error() {
-    let (dir, bin) = server("exit 0");
+    // Close stdout only and stay alive: with `exit 0` stdin closed too, so the request's
+    // write could hit the dead pipe first and fail as `Io` (Broken pipe) instead.
+    let (dir, bin) = server("exec 1>&-");
     let client = StdioClient::spawn(&bin, dir.path(), &[]).unwrap();
     let err = client.request("x", json!({})).unwrap_err();
     assert!(matches!(err, Error::Protocol(_)), "{err}");

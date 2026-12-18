@@ -18,11 +18,39 @@ comfyui = ["dep:reqwest", "dep:rustls", "dep:url"]
 mem = []
 ## `testkit`: the conformance suite any adapter can run.
 testkit = []
+## `LocalGenerator`: in-process Z-Image-Turbo (CPU build; add `local-cuda` for a GPU).
+local = [
+  "dep:candle-core",
+  "dep:candle-nn",
+  "dep:candle-transformers",
+  "dep:tokenizers",
+  "dep:image",
+  "dep:half",
+  "dep:rand_chacha",
+  "dep:rand_core",
+  "dep:lru",
+]
+## CUDA support for `local` (needs the CUDA toolkit at build time).
+local-cuda = ["local", "candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
+## Fused (flash) attention for `local-cuda` (~45 min first build; set
+## CANDLE_FLASH_ATTN_BUILD_DIR to cache the kernels).
+local-flash-attn = ["local-cuda", "candle-transformers/flash-attn"]
+## `Upscaler`: tiled upscale-and-refine using a `LocalGenerator`'s models.
+upscale = ["local"]
 
 [dependencies]
 bytes = { workspace = true }
+candle-core = { workspace = true, optional = true }
+candle-nn = { workspace = true, optional = true }
+candle-transformers = { workspace = true, optional = true }
 getrandom = { workspace = true }
+half = { workspace = true, optional = true }
 hex = { workspace = true }
+image = { workspace = true, optional = true }
+lru = { workspace = true, optional = true }
+rand_chacha = { workspace = true, optional = true }
+rand_core = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 rustls = { workspace = true, optional = true }
@@ -38,9 +66,14 @@ url = { workspace = true, optional = true }
 axum = { workspace = true }
 futures = { workspace = true }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
+tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "test-util"] }
 tracing-subscriber = { workspace = true }
 url = { workspace = true }
+
+[[example]]
+name = "convert_bf16"
+required-features = ["local"]
 
 [package.metadata.docs.rs]
 all-features = true

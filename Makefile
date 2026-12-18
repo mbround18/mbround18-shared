@@ -11,6 +11,9 @@ GC_DOCKER_KEEP ?= 40GB
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
+# mbr-imagegen's local-cuda/local-flash-attn need the CUDA toolkit, so --all-features skips the
+# crate and it is built with every feature that runs on a CPU; `make test-gpu` covers the rest.
+IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
 # sccache, opt-in: RUSTC_WRAPPER=sccache only when sccache is on PATH (an existing RUSTC_WRAPPER wins).
 ifneq ($(shell command -v sccache 2>/dev/null),)
 export RUSTC_WRAPPER ?= sccache
@@ -46,7 +49,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -57,7 +60,13 @@ build: gc ## Build every crate (runs gc first)
 	cargo build $(CARGO_FLAGS)
 
 test: gc-incremental ## Run all tests (removes this repo's test containers afterwards)
-	cargo test $(CARGO_FLAGS) --all-features; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
+	cargo test $(CARGO_FLAGS) --all-features --exclude mbr-imagegen; rc=$$?; \
+		if [ $$rc -eq 0 ]; then cargo test $(IMAGEGEN_CPU); rc=$$?; fi; \
+		$(CLEAN_HOUSE) --quiet; exit $$rc
+
+test-gpu: ## mbr-imagegen GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 copy best); set CANDLE_FLASH_ATTN_BUILD_DIR to cache the ~45 min kernel build
+	cargo test -p mbr-imagegen --locked --release --features local-flash-attn,upscale,mem,testkit \
+		--test local_gpu -- --ignored --test-threads=1 --nocapture
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
 	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \
@@ -72,7 +81,7 @@ integration-events: ## NATS JetStream, KV and outbox tests against Docker contai
 		rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
-	cargo test $(CARGO_FLAGS) --all-features -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
+	cargo test $(CARGO_FLAGS) --all-features --exclude mbr-imagegen -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 # kustomize: the standalone binary when installed, else kubectl's built-in copy.
 KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize build || echo kubectl kustomize)
@@ -126,7 +135,8 @@ probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl
 	  test $$size -lt 2097152 || { echo "mbr-probe exceeds 2 MiB"; exit 1; }
 
 lint: gc-incremental ## Clippy, warnings are errors
-	cargo clippy $(CARGO_FLAGS) --all-targets --all-features -- -D warnings
+	cargo clippy $(CARGO_FLAGS) --all-targets --all-features --exclude mbr-imagegen -- -D warnings
+	cargo clippy $(IMAGEGEN_CPU) --all-targets -- -D warnings
 
 fmt: ## Format
 	cargo fmt --all
@@ -138,7 +148,8 @@ deny: ## Licenses, advisories, bans
 	cargo deny check
 
 doc: ## Build rustdoc, warnings are errors
-	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features
+	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features --exclude mbr-imagegen
+	RUSTDOCFLAGS="-D warnings" cargo doc $(IMAGEGEN_CPU) --no-deps
 
 feeds: ## Refresh mbr-toolchain's embedded release snapshot from endoflife.date and GitHub (network)
 	cargo run -q -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds
@@ -165,7 +176,7 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 		done; \
 	done
 	@for c in $(STORAGE_CRATES); do \
-		cargo check $(CARGO_FLAGS) -p $$c --no-default-features || exit 1; \
+		cargo check --locked -p $$c --no-default-features || exit 1; \
 	done
 	@# 009 SC-005: mbr-kube without features is PodEnv + Error, no Kubernetes dependencies.
 	@if cargo tree --locked -p mbr-kube --no-default-features -e features | grep -qE 'kube-runtime|kube-client'; then \
@@ -204,13 +215,17 @@ schema-bless: ## Rewrite packages/contracts/schema.graphql from the schema (refu
 
 check: fmt-check lint test deny llms-check templates-check deps-check bindings-check wasm-check ## Everything CI runs for Rust
 
-check-features: ## Compile the mbr-telemetry feature matrix (every transport alone and together)
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-grpc
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
-	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --no-default-features
-	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --features axum
+check-features: ## Compile the mbr-telemetry and mbr-imagegen (CPU) feature matrices
+	cargo check --locked -p mbr-telemetry --no-default-features
+	cargo check --locked -p mbr-imagegen --no-default-features
+	cargo check --locked -p mbr-imagegen --features local
+	cargo check --locked -p mbr-imagegen --features local,upscale
+	cargo check --locked -p mbr-imagegen --features comfyui,mem,testkit,local,upscale
+	cargo check --locked -p mbr-telemetry --features otlp-http
+	cargo check --locked -p mbr-telemetry --features otlp-grpc
+	cargo check --locked -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
+	cargo check --locked -p mbr-metrics-text --no-default-features
+	cargo check --locked -p mbr-metrics-text --features axum
 
 clean-house: ## Remove this repo's test containers, then gc (safe while other projects run)
 	@$(CLEAN_HOUSE)

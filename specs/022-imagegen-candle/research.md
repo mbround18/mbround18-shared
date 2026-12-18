@@ -4,7 +4,7 @@ Evidence comes from the 2026-12-18 spikes on an RTX 3090 Ti (24 GB, ~3 GB used b
 
 ## R1. Model and framework
 
-- **Decision**: Z-Image-Turbo through candle 0.11.1 (`candle-core`, `candle-nn`, `candle-transformers` from crates.io). Text encoder, VAE and scheduler come from `candle_transformers::models::z_image` unchanged; the transformer is vendored (R4).
+- **Decision**: Z-Image-Turbo through candle 0.11.1 (`candle-core`, `candle-nn`, `candle-transformers` from crates.io). Text encoder, VAE and scheduler come from `candle_transformers::models::z_image` unchanged; the transformer's top-level `forward` is mirrored without masks (R4).
 - **Rationale**: Measured 8.3 s (6 steps) / 10.9 s (9 steps) per 1024 picture with flash attention and bf16 weights, 19.1 GB peak including the desktop. Apache-2.0 model, not gated. candle is MIT OR Apache-2.0.
 - **Alternatives**: FLUX.1 schnell on candle (Q8 GGUF): OOM at 1024, ~2× slower than ComfyUI fp8 at 768, needs T5 reloaded per prompt; rejected. `burn`, `tch` (libtorch, C++), `ort` (ONNX Runtime, C++): no Z-Image port, and the last two are not pure Rust.
 
@@ -12,7 +12,7 @@ Evidence comes from the 2026-12-18 spikes on an RTX 3090 Ti (24 GB, ~3 GB used b
 
 - **Decision**: CUDA and flash attention sit behind their own features (`local-cuda`, `local-flash-attn`). The Makefile's `test`, `lint` and `doc` targets run `--workspace --all-features --exclude mbr-imagegen` plus one `-p mbr-imagegen` invocation with the CPU-safe feature list (`comfyui,mem,testkit,local,upscale`). A new `test-gpu` target builds `local-flash-attn,upscale,mem,testkit` and runs the `#[ignore]` GPU tests.
 - **Rationale**: Cargo has no way to exclude one feature from `--all-features`. CI has no CUDA toolkit and building the flash-attention kernels takes ~45 min and several GB of RAM. Every line of the crate except the CUDA kernels is still built, linted, documented and tested in CI, because candle compiles and runs on the CPU.
-- **Alternatives**: A separate crate outside the workspace (loses shared lints, version and CI); selecting CUDA through the consumer's own candle feature unification (works for `cuda` but not for flash attention, which needs our vendored transformer to call `candle-flash-attn`); a `--cfg` flag (hidden, not discoverable). Recorded in Complexity Tracking.
+- **Alternatives**: A separate crate outside the workspace (loses shared lints, version and CI); selecting CUDA through the consumer's own candle feature unification (would switch CUDA on for every user of the workspace); a `--cfg` flag (hidden, not discoverable). Recorded in Complexity Tracking.
 
 ## R3. Loading weights without `unsafe`
 
@@ -22,7 +22,7 @@ Evidence comes from the 2026-12-18 spikes on an RTX 3090 Ti (24 GB, ~3 GB used b
 
 ## R4. The attention-mask shortcut
 
-- **Decision**: Vendor `candle-transformers/src/models/z_image/transformer.rs` (0.11.1, ~1,090 lines, MIT OR Apache-2.0, notice kept) as `src/local/zimage/transformer.rs`, with one change: when the caption mask has no padding, pass `None` to every layer, so the fused attention path is taken. The flash call goes through `candle-flash-attn` behind `local-flash-attn`. The file carries `// TODO(upstream): candle z_image mask skip` and is deleted once candle releases the fix.
+- **Decision** (revised during implementation): candle 0.11.1 makes every building block public (`ZImageTransformerBlock`, `FinalLayer`, `TimestepEmbedder`, `RopeEmbedder`, `patchify`, `unpatchify`, `create_coordinate_grid`), so `src/local/zimage.rs` rebuilds only the top-level model (~110 lines) from them, with the same tensor names, and passes no mask: the generator never pads a caption, so every mask would be all ones. Flash attention is candle's own, turned on through `candle-transformers/flash-attn` by `local-flash-attn`. The file carries `TODO(upstream): candle z_image mask skip` and is deleted once candle releases the fix. The originally planned vendoring of the whole ~1,090-line file is not needed.
 - **Rationale**: candle's `ZImageTransformer2DModel::forward` builds all-ones masks internally and passes `Some(mask)` to every layer; its flash path falls back to plain attention whenever a mask is present. The fields are private, so it cannot be steered from outside. Measured effect: 1024 × 9 steps went from 22.2 s to 18.0 s (mask removed, plain attention) and to 10.9 s (flash attention).
 - **Alternatives**: A git dependency on a patched candle fork (`deny.toml` has `allow-git = []`, and consumers pin by tag); waiting for upstream (blocks the feature). The upstream write-up is `upstream-candle.md`; sending it is the owner's decision.
 
