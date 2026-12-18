@@ -5,6 +5,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Changed
+
+- **Breaking**: `mbr-store-mongo` re-exports bson 3 (`mongodb` with its `bson-3` feature), so code using `mbr_store_mongo::bson` follows bson 3's renames: `to_document`/`from_document` are now `serialize_to_document`/`deserialize_from_document`, and value-access errors moved under `bson::error`. Stored documents are unchanged.
+- **Breaking**: `mbr-events-nats` re-exports async-nats 0.53 (`mbr_events_nats::async_nats`, and the `HeaderMap` taken by `to_nats`/`from_nats`), so callers that name those types move to 0.53 too.
+- TLS: the workspace's rustls crypto provider is now aws-lc-rs instead of ring, which rustls 0.23.48 deprecates because it has no post-quantum key exchange; aws-lc-rs negotiates X25519MLKEM768 by default. `mbr-server`, `mbr-events-nats`, `mbr-kube` and `mbr-mail` install aws-lc-rs as the process provider, sqlx uses `tls-rustls-aws-lc-rs`, ring is no longer built, and `deny.toml` bans it. A service that installs its own provider first keeps it.
+- Dependencies: every Rust and Node dependency moved to its latest release, including jiff 1, async-nats 0.53, sha2 0.11, hmac 0.13 and nkeys 0.6; the toolchain is Rust 1.100.1 (MSRV stays 1.99.1) and CI runs Node 26. Two are held back: testcontainers at 0.27, since testcontainers-modules 0.15 (latest) requires it, and TypeScript at 6.0, since typescript-eslint does not yet support 7.
+- **Breaking** (016): `mbr-auth-core`'s `Identity` gains a `memberships` field and `ClaimsConfig` gains `memberships`, so struct literals of either type must add the field or end with `..Default::default()`. Both types now derive `Default`. Stored sessions deserialize unchanged. With more than one provider registered, `mbr-auth-axum` serves `/auth/<id>/login` and `/auth/<id>/callback`, and bare `/auth/login` returns 400 `provider_required`. See `docs/guides/auth-migration.md`.
+
 ### Added
 
 - `mbr-imagegen` (019): an image-generation port with no default features.
@@ -18,19 +28,6 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-seal`: `Sealer::seal_secret` / `Sealer::open_secret` for credentials users bring themselves (021), over a re-exported `secrecy::SecretString`, plus `masked_hint`. They use the same MS1 format, binding and rotation as `seal`.
 - `mbr-store-postgres`: `PgStore::begin_as(user_id)` and `rls::set_current_user` set `app.current_user_id` for one transaction, for row-level security policies (021). The guide is `docs/guides/user-secrets.md`.
 - `make gc-build-dir` (020, run by `make gc`) prunes cargo 1.100+ build output, `target/*/build/<crate>/<hash>/`, which cargo-sweep 0.8 misses: each `<hash>` dir with no file modified within `GC_DAYS` goes, under cargo's build locks so a running build is skipped. Old-layout `build/<crate>-<hash>/` dirs are left to cargo-sweep. `--dry-run` previews. Generated projects get the same script and target (template set revision 5), kept identical to `scripts/gc-build-dir.sh` by `tests/shared_templates.rs`.
-
-## [0.3.0] - 2026-12-10
-
-### Changed
-
-- **Breaking**: `mbr-store-mongo` re-exports bson 3 (`mongodb` with its `bson-3` feature), so code using `mbr_store_mongo::bson` follows bson 3's renames: `to_document`/`from_document` are now `serialize_to_document`/`deserialize_from_document`, and value-access errors moved under `bson::error`. Stored documents are unchanged.
-- **Breaking**: `mbr-events-nats` re-exports async-nats 0.53 (`mbr_events_nats::async_nats`, and the `HeaderMap` taken by `to_nats`/`from_nats`), so callers that name those types move to 0.53 too.
-- TLS: the workspace's rustls crypto provider is now aws-lc-rs instead of ring, which rustls 0.23.48 deprecates because it has no post-quantum key exchange; aws-lc-rs negotiates X25519MLKEM768 by default. `mbr-server`, `mbr-events-nats`, `mbr-kube` and `mbr-mail` install aws-lc-rs as the process provider, sqlx uses `tls-rustls-aws-lc-rs`, ring is no longer built, and `deny.toml` bans it. A service that installs its own provider first keeps it.
-- Dependencies: every Rust and Node dependency moved to its latest release, including jiff 1, async-nats 0.53, sha2 0.11, hmac 0.13 and nkeys 0.6; the toolchain is Rust 1.100.1 (MSRV stays 1.99.1) and CI runs Node 26. Two are held back: testcontainers at 0.27, since testcontainers-modules 0.15 (latest) requires it, and TypeScript at 6.0, since typescript-eslint does not yet support 7.
-- **Breaking** (016): `mbr-auth-core`'s `Identity` gains a `memberships` field and `ClaimsConfig` gains `memberships`, so struct literals of either type must add the field or end with `..Default::default()`. Both types now derive `Default`. Stored sessions deserialize unchanged. With more than one provider registered, `mbr-auth-axum` serves `/auth/<id>/login` and `/auth/<id>/callback`, and bare `/auth/login` returns 400 `provider_required`. See `docs/guides/auth-migration.md`.
-
-### Added
-
 - `mbr-typst` (018): sandboxed, deterministic Typst rendering. A caller's template set, `Brand` (fonts, colours, logo) and JSON content render to a PDF, page text and optional PNG pages. Templates cannot reach the network, host files, packages, the clock or CSL parsing (`bibliography` and `cite` are removed), and the same inputs give byte-identical PDFs. Inter (OFL) is bundled. See `docs/guides/typst.md`.
 - `@mbround18/k8s-sops-check` (018): a dependency-free CLI that fails a Kubernetes tree on unencrypted secrets, wrong SOPS recipients, Secret manifests with data, remote kustomize resources and data kinds without prune protection (exit 0 / 1 / 2, plus a render mode). `make k8s-check` now runs it on `templates/k8s`. See `docs/guides/k8s-sops-check.md`.
 - `@mbround18/web-telemetry` (018): an opt-in consent-aware core under new subpaths (`./definition`, `./consent`, `./scrub`, `./core`, `./adapters/browser`): a definition allowlist, per-category consent, personal-data scrubbing, a bounded batching buffer, OTLP logs (default) or traces, and web-vitals as an optional peer. The existing `.`, `./browser` and `./faro` exports are unchanged.
