@@ -12,8 +12,6 @@ ignore = [
   # 4.x it needs a nightly build plus an AVX-512 CPU; rust-toolchain.toml pins stable, so we never
   # compile that backend. jsonwebtoken already moved to 5.1; drop this once async-nats/nkeys do.
   { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend is nightly-only on 4.x; we build on pinned stable" },
-  # astral-tokio-tar via testcontainers (dev-dependency of the Postgres store only).
-  { id = "RUSTSEC-2026-0440", reason = "dev-only, reached through testcontainers for integration tests" },
   # Unmaintained, not vulnerable: no advisory against the code we run. Both are hard (non-optional)
   # dependencies of crates we keep: chrono of object_store (mbr-blob-s3) and rmcp (MCP crates),
   # humantime of object_store. Dropping our own uses would not take them out of the tree.

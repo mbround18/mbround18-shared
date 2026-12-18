@@ -1,5 +1,7 @@
 //! `ClapServer` over an in-memory transport.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+// rmcp 3.16 marks `RunningService` as a significant drop; each test holds its client to the end.
+#![allow(clippy::significant_drop_tightening)]
 
 #[path = "../examples/support/fixture_cli.rs"]
 mod fixture_cli;

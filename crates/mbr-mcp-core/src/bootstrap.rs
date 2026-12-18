@@ -51,6 +51,9 @@ fn install(filter: &str) {
 /// # Errors
 ///
 /// [`Error::Service`] if the handshake or the running service fails.
+// False positive since rmcp 3.16: `running.waiting()` consumes `running`, so there is nothing
+// left to drop early.
+#[allow(clippy::significant_drop_tightening)]
 pub async fn serve_stdio<S: ServerHandler>(
     server: S,
     common: &(impl CommonArgs + Sync),
