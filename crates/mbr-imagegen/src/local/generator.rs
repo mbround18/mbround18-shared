@@ -97,14 +97,21 @@ impl Inner {
         // Cancelled when the caller's token is, or when this future is dropped.
         let job_cancel = cancel.child_token();
         let _abandon = job_cancel.clone().drop_guard();
+        let watch = job_cancel.clone();
         let (tx, rx) = oneshot::channel();
         self.jobs
             .send(job(job_cancel, tx, busy))
             .map_err(|_| GenerateError::Unreachable)?;
-        rx.await.map_err(|_| {
-            self.failed.store(true, Ordering::Release);
-            GenerateError::Unreachable
-        })?
+        // A cancelled caller gets its answer at once; the worker stops at its next step or
+        // tile and only then releases the busy flag, so the GPU never runs two jobs.
+        tokio::select! {
+            biased;
+            reply = rx => reply.map_err(|_| {
+                self.failed.store(true, Ordering::Release);
+                GenerateError::Unreachable
+            })?,
+            () = watch.cancelled() => Err(GenerateError::Cancelled),
+        }
     }
 }
 
@@ -112,8 +119,9 @@ impl Inner {
 ///
 /// One worker thread owns the device and the models, which stay loaded until the last clone
 /// is dropped. One job runs at a time: a second call while one is running returns
-/// [`GenerateError::Busy`] at once. Cancelling the token, or dropping the future, stops the
-/// run before its next denoising step or decode tile.
+/// [`GenerateError::Busy`] at once. Cancelling the token, or dropping the future, returns
+/// [`GenerateError::Cancelled`] at once and stops the run before its next denoising step or
+/// decode tile (up to about a second at 1024 px); the generator is busy until then.
 ///
 /// Guidance is off (the model is distilled for it), so `negative_prompt` is ignored.
 #[derive(Clone)]
