@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make fmt-check
 
   clippy:
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make lint deps-check
 
   test:
@@ -81,7 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
           paws run --toolchain rust
@@ -95,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- make deny
 
   llms:
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make llms-check templates-check
 
   k8s-check:
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust --apt file -- make probe-build PROBE_TARGET=${{ matrix.target }}
 
   web:
@@ -150,7 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # `paws run --toolchain node` is not supported (paws builds that image), so name it.
       - run: paws run --image node:26-bookworm --setup "npm install -g corepack && corepack enable" -- make web-install web-check
 
@@ -166,7 +166,7 @@ jobs:
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 26
+          node-version: 26.15.1
           cache: pnpm
       - run: make web-install
       - run: pnpm exec playwright install --with-deps chromium
@@ -174,7 +174,7 @@ jobs:
       - run: curl -fsSL https://github.com/drager/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C "$HOME/.cargo/bin" wasm-pack-v0.15.0-x86_64-unknown-linux-musl/wasm-pack
       - run: make e2e
       - if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: apps/example-web/playwright-report
@@ -190,13 +190,13 @@ jobs:
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 26
+          node-version: 26.15.1
           cache: pnpm
       - run: make web-install
       - run: pnpm --filter @mbround18/a11y exec playwright install --with-deps chromium
       - run: make e2e-a11y
       - if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: a11y-test-results
           path: packages/a11y/test-results
@@ -209,6 +209,6 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # Build only: `paws docker` publishes on a push to main, so this job runs on pull requests.
       - run: paws docker --dockerfile templates/Dockerfile --context . --image example-service --build-arg BIN=example-service
