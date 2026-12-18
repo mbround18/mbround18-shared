@@ -10,9 +10,10 @@ GC_DAYS ?= 14
 GC_DOCKER_KEEP ?= 40GB
 # gc-incremental: scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (2 per crate)
 # and GC_INCREMENTAL_MAX_MB (20480 per profile).
+# gc-build-dir: scripts/gc-build-dir.sh prunes target/*/build/<crate>/<hash>/ dirs older than GC_DAYS.
 IMAGE ?= roanoke
 
-.PHONY: help build check ci test lint fmt fmt-check gc gc-incremental docker
+.PHONY: help build check ci test lint fmt fmt-check gc gc-incremental gc-build-dir docker
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
@@ -41,7 +42,10 @@ fmt-check: ## Check formatting
 gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
 	@bash scripts/gc-incremental.sh
 
-gc: gc-incremental ## Prune stale target/ output and Docker build cache; never fails
+gc-build-dir: ## Prune build/<crate>/<hash>/ dirs idle for GC_DAYS (cargo-sweep misses them); skips a profile that is building
+	@GC_DAYS=$(GC_DAYS) bash scripts/gc-build-dir.sh
+
+gc: gc-incremental gc-build-dir ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \
 		cargo sweep --time $(GC_DAYS) >/dev/null || true; \
 	else \

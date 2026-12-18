@@ -17,6 +17,7 @@ All notable changes to this repository are recorded here. The format follows
   - Moved from ThunderForgeVTT's `thunderforge-imagegen`; see `docs/guides/imagegen.md`.
 - `mbr-seal`: `Sealer::seal_secret` / `Sealer::open_secret` for credentials users bring themselves (021), over a re-exported `secrecy::SecretString`, plus `masked_hint`. They use the same MS1 format, binding and rotation as `seal`.
 - `mbr-store-postgres`: `PgStore::begin_as(user_id)` and `rls::set_current_user` set `app.current_user_id` for one transaction, for row-level security policies (021). The guide is `docs/guides/user-secrets.md`.
+- `make gc-build-dir` (020, run by `make gc`) prunes cargo 1.100+ build output, `target/*/build/<crate>/<hash>/`, which cargo-sweep 0.8 misses: each `<hash>` dir with no file modified within `GC_DAYS` goes, under cargo's build locks so a running build is skipped. Old-layout `build/<crate>-<hash>/` dirs are left to cargo-sweep. `--dry-run` previews. Generated projects get the same script and target (template set revision 5), kept identical to `scripts/gc-build-dir.sh` by `tests/shared_templates.rs`.
 
 ## [0.3.0] - 2026-12-10
 
