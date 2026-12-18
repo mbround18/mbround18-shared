@@ -29,9 +29,9 @@ use crate::GenerateError;
 /// The longest description, in tokens, the encoder is given; longer ones are cut.
 pub(crate) const MAX_TOKENS: usize = 512;
 /// Latent channels.
-const LATENT_CHANNELS: usize = 16;
+pub(crate) const LATENT_CHANNELS: usize = 16;
 /// Image pixels per latent pixel.
-const VAE_SCALE: usize = 8;
+pub(crate) const VAE_SCALE: usize = 8;
 
 /// The model directory's files, found before any device work.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -278,15 +278,26 @@ impl Models {
     }
 
     /// Decodes latents in overlapping tiles, blending on the host; returns RGB8 rows.
-    #[allow(clippy::many_single_char_names)] // pixel-index arithmetic
     pub(crate) fn decode(
         &self,
         latents: &Tensor,
         cancel: &CancellationToken,
     ) -> Result<Vec<u8>, Stop> {
-        let (_, _, lh, lw) = latents.dims4()?;
         let tile = self.settings.decode_tile;
-        let layout = TileLayout::new(lh, lw, tile, tile / 4);
+        self.decode_tiles(latents, tile, tile / 4, cancel)
+    }
+
+    /// [`decode`](Self::decode) with an explicit tile side and overlap, in latent pixels.
+    #[allow(clippy::many_single_char_names)] // pixel-index arithmetic
+    pub(crate) fn decode_tiles(
+        &self,
+        latents: &Tensor,
+        tile: usize,
+        overlap: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<u8>, Stop> {
+        let (_, _, lh, lw) = latents.dims4()?;
+        let layout = TileLayout::new(lh, lw, tile, overlap);
         let (h, w) = (lh * VAE_SCALE, lw * VAE_SCALE);
         let mut acc = vec![0.0_f32; 3 * h * w];
         let mut wsum = vec![0.0_f32; h * w];

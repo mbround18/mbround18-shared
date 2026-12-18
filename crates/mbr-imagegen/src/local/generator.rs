@@ -71,9 +71,16 @@ pub(crate) struct Inner {
     failed: Arc<AtomicBool>,
     fingerprint: String,
     max_size: u32,
+    steps: u32,
 }
 
 impl Inner {
+    /// Denoising steps in the schedule.
+    #[cfg_attr(not(feature = "upscale"), allow(dead_code))]
+    pub(crate) const fn steps(&self) -> u32 {
+        self.steps
+    }
+
     /// Takes the busy flag and queues a job built around the reply channel.
     pub(crate) async fn submit<T>(
         &self,
@@ -183,6 +190,7 @@ impl LocalGeneratorBuilder {
         let settings = self.0;
         let files = ModelFiles::locate(&settings.model_dir)?;
         let max_size = settings.max_size;
+        let steps = settings.steps;
         let (jobs, rx) = mpsc::channel::<Job>();
         let (loaded_tx, loaded) = oneshot::channel();
         let failed = Arc::new(AtomicBool::new(false));
@@ -225,6 +233,7 @@ impl LocalGeneratorBuilder {
                 failed,
                 fingerprint,
                 max_size,
+                steps,
             }),
         })
     }

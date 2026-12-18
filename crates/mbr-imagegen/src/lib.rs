@@ -68,6 +68,8 @@ pub mod local;
 mod mem;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+#[cfg(feature = "upscale")]
+pub mod upscale;
 
 #[cfg(feature = "comfyui")]
 pub use comfyui::{ComfyUi, ComfyUiBuilder};
@@ -81,6 +83,8 @@ pub use local::{
 pub use mem::MemGenerator;
 pub use tokio_util::sync::CancellationToken;
 pub use types::{GenerateRequest, GeneratedImage, GeneratorInfo};
+#[cfg(feature = "upscale")]
+pub use upscale::{UpscaleRequest, Upscaler};
 
 /// Makes one picture for a description at a size. Implementations are cheap to share.
 pub trait ImageGenerator: Send + Sync {
