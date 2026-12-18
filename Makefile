@@ -176,7 +176,7 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 		done; \
 	done
 	@for c in $(STORAGE_CRATES); do \
-		cargo check $(CARGO_FLAGS) -p $$c --no-default-features || exit 1; \
+		cargo check --locked -p $$c --no-default-features || exit 1; \
 	done
 	@# 009 SC-005: mbr-kube without features is PodEnv + Error, no Kubernetes dependencies.
 	@if cargo tree --locked -p mbr-kube --no-default-features -e features | grep -qE 'kube-runtime|kube-client'; then \
@@ -216,16 +216,16 @@ schema-bless: ## Rewrite packages/contracts/schema.graphql from the schema (refu
 check: fmt-check lint test deny llms-check templates-check deps-check bindings-check wasm-check ## Everything CI runs for Rust
 
 check-features: ## Compile the mbr-telemetry and mbr-imagegen (CPU) feature matrices
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --no-default-features
+	cargo check --locked -p mbr-telemetry --no-default-features
 	cargo check --locked -p mbr-imagegen --no-default-features
 	cargo check --locked -p mbr-imagegen --features local
 	cargo check --locked -p mbr-imagegen --features local,upscale
 	cargo check --locked -p mbr-imagegen --features comfyui,mem,testkit,local,upscale
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-grpc
-	cargo check $(CARGO_FLAGS) -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
-	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --no-default-features
-	cargo check $(CARGO_FLAGS) -p mbr-metrics-text --features axum
+	cargo check --locked -p mbr-telemetry --features otlp-http
+	cargo check --locked -p mbr-telemetry --features otlp-grpc
+	cargo check --locked -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
+	cargo check --locked -p mbr-metrics-text --no-default-features
+	cargo check --locked -p mbr-metrics-text --features axum
 
 clean-house: ## Remove this repo's test containers, then gc (safe while other projects run)
 	@$(CLEAN_HOUSE)
