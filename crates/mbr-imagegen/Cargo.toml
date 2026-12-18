@@ -1,0 +1,48 @@
+[package]
+name = "mbr-imagegen"
+description = "Image-generation port with a ComfyUI adapter, a workflow loader and an in-memory generator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["image-generation", "comfyui", "stable-diffusion", "port"]
+categories = ["multimedia::images", "api-bindings"]
+
+[features]
+default = []
+## `ComfyUi`: drives a ComfyUI over its HTTP API (reqwest, rustls).
+comfyui = ["dep:reqwest", "dep:rustls", "dep:url"]
+## `MemGenerator`: a fixed PNG for tests and local development.
+mem = []
+## `testkit`: the conformance suite any adapter can run.
+testkit = []
+
+[dependencies]
+bytes = { workspace = true }
+getrandom = { workspace = true }
+hex = { workspace = true }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+reqwest = { workspace = true, optional = true, features = ["json", "stream"] }
+rustls = { workspace = true, optional = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true, optional = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "test-util"] }
+tracing-subscriber = { workspace = true }
+url = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

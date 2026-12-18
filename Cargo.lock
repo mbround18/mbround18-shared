@@ -5645,6 +5645,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-imagegen"
+version = "0.3.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "getrandom 0.4.4",
+ "hex",
+ "mbr-health",
+ "reqwest",
+ "rustls",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
 name = "mbr-k8s-auth"
 version = "0.3.0"
 dependencies = [
