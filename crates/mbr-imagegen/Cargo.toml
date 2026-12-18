@@ -24,7 +24,7 @@ bytes = { workspace = true }
 getrandom = { workspace = true }
 hex = { workspace = true }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
-reqwest = { workspace = true, optional = true, features = ["json", "stream"] }
+reqwest = { workspace = true, optional = true, features = ["json"] }
 rustls = { workspace = true, optional = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
@@ -36,6 +36,7 @@ url = { workspace = true, optional = true }
 
 [dev-dependencies]
 axum = { workspace = true }
+futures = { workspace = true }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "test-util"] }
 tracing-subscriber = { workspace = true }

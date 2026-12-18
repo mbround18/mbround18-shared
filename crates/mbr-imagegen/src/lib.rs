@@ -31,7 +31,7 @@
 //!
 //! // Once at start-up: a workflow exported with "Save (API Format)", marked with placeholders.
 //! let workflow = Workflow::load(&std::fs::read("flux-schnell.api.json")?, None)?;
-//! let comfy = ComfyUi::new("http://127.0.0.1:8188".parse()?, workflow, "FLUX.1 [schnell] fp8");
+//! let comfy = ComfyUi::new("http://127.0.0.1:8188".parse()?, workflow, "FLUX.1 [schnell] fp8")?;
 //! let generator = DynImageGenerator::new(comfy); // cheap to clone into app state
 //!
 //! let request = GenerateRequest::new("a crowned stag in a misty forest", 832, 1216, 8 << 20)
@@ -68,7 +68,7 @@ mod mem;
 pub mod testkit;
 
 #[cfg(feature = "comfyui")]
-pub use comfyui::ComfyUi;
+pub use comfyui::{ComfyUi, ComfyUiBuilder};
 pub use error::{GenerateError, MAX_REASON_CHARS, Result, redact};
 #[cfg(feature = "mem")]
 pub use mem::MemGenerator;

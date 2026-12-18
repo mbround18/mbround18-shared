@@ -5650,6 +5650,7 @@ version = "0.3.0"
 dependencies = [
  "axum",
  "bytes",
+ "futures",
  "getrandom 0.4.4",
  "hex",
  "mbr-health",
