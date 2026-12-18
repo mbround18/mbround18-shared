@@ -26,6 +26,7 @@
 #![forbid(unsafe_code)]
 
 mod binding;
+mod credential;
 mod error;
 mod format;
 mod key;
@@ -37,11 +38,13 @@ pub mod legacy;
 mod viki;
 
 pub use binding::RecordBinding;
+pub use credential::{HINT_MASK, masked_hint};
 pub use error::{Result, SealError};
 pub use format::{HEADER_LEN, MIN_BLOB_LEN};
 pub use key::{KeyRing, MasterKey};
 pub use mbr_testkit::{OsRandom, RandomSource};
 pub use sealer::{Sealer, SealerBuilder};
+pub use secrecy::{ExposeSecret, SecretString};
 #[cfg(feature = "unbound-aad")]
 pub use viki::Legacy;
 pub use zeroize::Zeroizing;

@@ -47,6 +47,8 @@ mod options;
 pub mod paging;
 #[cfg(feature = "postgres")]
 mod pg;
+#[cfg(feature = "postgres")]
+pub mod rls;
 #[cfg(all(feature = "postgres", feature = "testkit"))]
 mod schema_harness;
 #[cfg(feature = "sqlite")]

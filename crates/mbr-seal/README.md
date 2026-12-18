@@ -14,6 +14,19 @@ let blob = sealer.seal(&binding, b"secret")?;
 let plaintext = sealer.open(&binding, &blob)?;
 ```
 
+## Credentials users bring themselves
+
+API keys, session cookies and OAuth tokens that the server reads back to act for a user: bind them to the owner and kind, and keep them in a `SecretString` (redacted `Debug`, no `Display` or `Serialize`, zeroised on drop).
+
+```rust
+let binding = RecordBinding { table: "user_credentials", id: "dndbeyond", tenant: Some(&user_id), schema_version: 1 };
+let blob = sealer.seal_secret(&binding, &SecretString::from(cookie))?;   // same MS1 bytes as seal()
+let cookie: SecretString = sealer.open_secret(&binding, &blob)?;        // another user or kind: Tampered
+let hint = masked_hint(&cookie);                                         // "••••7f3a"
+```
+
+Guide, with the key source and row-level security: [`docs/guides/user-secrets.md`](../../docs/guides/user-secrets.md).
+
 ## Rotation
 
 1. Generate a new 32-byte key and deploy it as `MASTER_KEY` with `MASTER_KEY_VERSION` incremented; keep the old key as `MASTER_KEY_V<old>` (or `_FILE`).

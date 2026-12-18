@@ -23,6 +23,7 @@ chacha20poly1305 = { workspace = true, features = ["zeroize"] }
 hex = { workspace = true }
 mbr-config = { path = "../mbr-config", version = "0.3.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+secrecy = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 zeroize = { workspace = true }

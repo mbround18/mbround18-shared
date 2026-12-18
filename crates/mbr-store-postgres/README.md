@@ -15,6 +15,7 @@ Guide: [`docs/guides/storage.md`](../../docs/guides/storage.md). Spec: [`specs/0
 |---|---|
 | `paging::fetch_page(exec, base_sql, &["created_at", "id"], cursor, limit, keyset_of)` | Keyset paging on Postgres **and** SQLite: your `SELECT` becomes a subquery, the cursor a row-value predicate `(created_at, id) > ($1, $2)`, and `LIMIT limit + 1` decides `next_cursor`. Keysets are tuples of up to four bindable values; a tampered cursor is `StoreError::InvalidCursor` before any query. |
 | `lock::advisory_xact_lock(&mut tx, lock::key_for("tenant", id))` | `pg_advisory_xact_lock` on a transaction: two transactions on one key serialise, commit or rollback releases it. `key_for` hashes `namespace || 0x00 || id` with SHA-256 so features never share a key by accident. |
+| `store.begin_as(user_id)` / `rls::set_current_user(&mut tx, user_id)` | A transaction where `app.current_user_id` is set until it ends, so a `FORCE ROW LEVEL SECURITY` policy on `current_setting('app.current_user_id', true)` shows that user's rows only. The policy lives in your migrations; see [`docs/guides/user-secrets.md`](../../docs/guides/user-secrets.md). |
 | `jobs::PgJobQueue::new(pool)` | The `mbr-store-core` `JobQueue` port over `mbr_jobs` (`jobs::JOBS_MIGRATION`; copy it into your migrations). `claim` is one `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED) RETURNING`, so N workers never share a job; `fail` bumps `attempts` and applies `Backoff` in SQL. `with_clock(pool, FakeClock)` makes leases and backoff testable; `with_table("name")` validates the identifier. |
 
 ```rust

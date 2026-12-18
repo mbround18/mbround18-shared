@@ -15,6 +15,8 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `mem`: `MemGenerator`, a fixed PNG with delay, failure, out-of-memory and unreachable switches.
   - Feature `testkit`: the conformance suite both adapters pass.
   - Moved from ThunderForgeVTT's `thunderforge-imagegen`; see `docs/guides/imagegen.md`.
+- `mbr-seal`: `Sealer::seal_secret` / `Sealer::open_secret` for credentials users bring themselves (021), over a re-exported `secrecy::SecretString`, plus `masked_hint`. They use the same MS1 format, binding and rotation as `seal`.
+- `mbr-store-postgres`: `PgStore::begin_as(user_id)` and `rls::set_current_user` set `app.current_user_id` for one transaction, for row-level security policies (021). The guide is `docs/guides/user-secrets.md`.
 
 ## [0.3.0] - 2026-12-10
 
