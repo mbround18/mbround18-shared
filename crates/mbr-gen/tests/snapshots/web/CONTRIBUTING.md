@@ -16,6 +16,7 @@
 | `make build` | `gc`, then a workspace build |
 | `make gc` | prunes `target/` output older than `GC_DAYS` (14) and Docker build cache above `GC_DOCKER_KEEP` (40GB); never fails |
 | `make gc-incremental` | runs before `build`, `test` and `lint`: keeps the newest `GC_INCREMENTAL_KEEP` (2) incremental builds per crate, then trims each profile under `GC_INCREMENTAL_MAX_MB` (20480); skips a profile cargo is building; never fails |
+| `make gc-build-dir` | run by `gc`: removes `target/*/build/<crate>/<hash>/` dirs with no file newer than `GC_DAYS` (cargo-sweep misses this layout); skips a profile cargo is building; `bash scripts/gc-build-dir.sh --dry-run` previews; never fails |
 | `make docker` | builds the image from the multi-stage `Dockerfile` |
 
 ## Layout

@@ -1,5 +1,5 @@
 //! Verbatim templates stay byte-identical to the repo's `templates/` (research R10). `ci.yml`
-//! is a `.j2` here (it needs the toolchain and capability jobs), so only the k8s base and the gc script are shared.
+//! is a `.j2` here (it needs the toolchain and capability jobs), so only the k8s base and the gc scripts are shared.
 
 use std::path::Path;
 
@@ -22,12 +22,14 @@ fn k8s_templates_match_the_repo_copies() {
 }
 
 #[test]
-fn gc_script_matches_the_repo_copy() {
+fn gc_scripts_match_the_repo_copies() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let ours = std::fs::read(root.join("templates/common/scripts/gc-incremental.sh")).unwrap();
-    let repo = std::fs::read(root.join("../../scripts/gc-incremental.sh")).unwrap();
-    assert!(
-        ours == repo,
-        "templates/common/scripts/gc-incremental.sh differs from scripts/gc-incremental.sh"
-    );
+    for script in ["gc-incremental.sh", "gc-build-dir.sh"] {
+        let ours = std::fs::read(root.join("templates/common/scripts").join(script)).unwrap();
+        let repo = std::fs::read(root.join("../../scripts").join(script)).unwrap();
+        assert!(
+            ours == repo,
+            "templates/common/scripts/{script} differs from scripts/{script}"
+        );
+    }
 }

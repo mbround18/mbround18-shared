@@ -5,6 +5,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `make gc-build-dir` (020, run by `make gc`) prunes cargo 1.100+ build output, `target/*/build/<crate>/<hash>/`, which cargo-sweep 0.8 misses: each `<hash>` dir with no file modified within `GC_DAYS` goes, under cargo's build locks so a running build is skipped. Old-layout `build/<crate>-<hash>/` dirs are left to cargo-sweep. `--dry-run` previews. Generated projects get the same script and target (template set revision 5), kept identical to `scripts/gc-build-dir.sh` by `tests/shared_templates.rs`.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed
