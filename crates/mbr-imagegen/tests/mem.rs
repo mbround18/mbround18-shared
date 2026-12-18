@@ -18,8 +18,14 @@ fn req() -> GenerateRequest {
 #[tokio::test]
 async fn returns_the_fixed_png_and_reports_the_seed() {
     let generator = MemGenerator::new();
-    let first = generator.generate(req(), CancellationToken::new()).await.unwrap();
-    let second = generator.generate(req(), CancellationToken::new()).await.unwrap();
+    let first = generator
+        .generate(req(), CancellationToken::new())
+        .await
+        .unwrap();
+    let second = generator
+        .generate(req(), CancellationToken::new())
+        .await
+        .unwrap();
     assert_eq!(&first.bytes[..8], b"\x89PNG\r\n\x1a\n");
     assert_eq!(&first.bytes[12..16], b"IHDR");
     assert!(first.bytes.ends_with(b"IEND\xaeB`\x82"));
@@ -28,7 +34,10 @@ async fn returns_the_fixed_png_and_reports_the_seed() {
     assert_eq!(first.seed_used, Some(7));
     assert_eq!(generator.runs(), 2);
     let unseeded = generator
-        .generate(GenerateRequest::new("x", 8, 8, 1024), CancellationToken::new())
+        .generate(
+            GenerateRequest::new("x", 8, 8, 1024),
+            CancellationToken::new(),
+        )
         .await
         .unwrap();
     assert_eq!(unseeded.seed_used, Some(MemGenerator::DEFAULT_SEED));
@@ -57,7 +66,10 @@ async fn cancels_promptly() {
 async fn a_delayed_run_finishes_after_its_delay() {
     let generator = MemGenerator::new().with_delay(Duration::from_secs(3));
     let start = tokio::time::Instant::now();
-    generator.generate(req(), CancellationToken::new()).await.unwrap();
+    generator
+        .generate(req(), CancellationToken::new())
+        .await
+        .unwrap();
     assert_eq!(start.elapsed(), Duration::from_secs(3));
 }
 
@@ -87,7 +99,9 @@ async fn switches() {
     let mut tiny = req();
     tiny.max_bytes = 10;
     assert!(matches!(
-        MemGenerator::new().generate(tiny, CancellationToken::new()).await,
+        MemGenerator::new()
+            .generate(tiny, CancellationToken::new())
+            .await,
         Err(GenerateError::BadOutput(_))
     ));
 }
@@ -101,7 +115,11 @@ async fn conformance() {
     testkit::cancels_promptly(&MemGenerator::new().with_delay(Duration::from_secs(3600))).await;
     testkit::fails_with(&MemGenerator::new().out_of_memory(), "out_of_memory").await;
     testkit::fails_with(&MemGenerator::new().unreachable(), "generator_unreachable").await;
-    testkit::fails_with(&MemGenerator::new().failing(GenerateError::Timeout), "timeout").await;
+    testkit::fails_with(
+        &MemGenerator::new().failing(GenerateError::Timeout),
+        "timeout",
+    )
+    .await;
     testkit::fails_with(
         &MemGenerator::new().failing(GenerateError::BadOutput("x".into())),
         "bad_output",

@@ -4,13 +4,13 @@
 //! picture from a [`GenerateRequest`] and a [`CancellationToken`]. Adapters sit behind
 //! features, none on by default:
 //!
-//! - `comfyui`: [`ComfyUi`] drives a ComfyUI over its HTTP API. Cancelling stops only its own
+//! - `comfyui`: [`ComfyUi`] drives a `ComfyUI` over its HTTP API. Cancelling stops only its own
 //!   run: it is interrupted if it is executing and removed from the queue if it is waiting.
 //! - `mem`: [`MemGenerator`] returns one fixed PNG, with switches to be slow, fail, run out of
 //!   memory or be unreachable, for tests and local development.
 //! - `testkit`: [`testkit`] is the conformance suite any adapter, yours included, can run.
 //!
-//! [`workflow::Workflow`] loads a ComfyUI API-format workflow with `$prompt`, `$negative_prompt`,
+//! [`workflow::Workflow`] loads a `ComfyUI` API-format workflow with `$prompt`, `$negative_prompt`,
 //! `$seed`, `$width` and `$height` placeholders, filled as typed values in the parsed tree.
 //! [`DynImageGenerator`] is the cloneable handle for application state; it also implements
 //! [`mbr_health::HealthCheck`] (named `imagegen`).
@@ -192,7 +192,7 @@ pub fn sha256_fingerprint(bytes: &[u8]) -> String {
     format!("sha256:{}", hex::encode(sha2::Sha256::digest(bytes)))
 }
 
-/// A seed when none was asked for: 32 random bits, as ComfyUI's samplers take.
+/// A seed when none was asked for: 32 random bits, as `ComfyUI`'s samplers take.
 #[cfg_attr(not(feature = "comfyui"), allow(dead_code))]
 pub(crate) fn random_seed() -> u64 {
     getrandom::u32().map_or_else(
@@ -218,7 +218,7 @@ where
         outcome = tracing::field::Empty
     );
     let result = health.instrument(span.clone()).await;
-    span.record("outcome", outcome(result.as_ref().map(|()| ())));
+    span.record("outcome", outcome(result.as_ref().copied()));
     result
 }
 

@@ -1,4 +1,4 @@
-//! `ComfyUi`: one picture through ComfyUI's own HTTP API.
+//! `ComfyUi`: one picture through `ComfyUI`'s own HTTP API.
 //!
 //! | Step | Request |
 //! |---|---|
@@ -9,7 +9,7 @@
 //! | cancel | `GET queue`, then `POST interrupt` if this run is executing, `POST queue {"delete": [id]}` if it is waiting, nothing otherwise |
 //!
 //! Every path is resolved against the base address, so a reverse-proxy prefix is kept.
-//! Cancelling never touches the person's other work in the same ComfyUI.
+//! Cancelling never touches the person's other work in the same `ComfyUI`.
 
 use std::future::Future;
 use std::time::Duration;
@@ -90,7 +90,7 @@ impl ComfyUiBuilder {
     }
 }
 
-/// An [`ImageGenerator`] over a ComfyUI, with one loaded [`Workflow`].
+/// An [`ImageGenerator`] over a `ComfyUI`, with one loaded [`Workflow`].
 #[derive(Debug, Clone)]
 pub struct ComfyUi {
     base: Url,
@@ -103,7 +103,7 @@ pub struct ComfyUi {
     request_timeout: Duration,
 }
 
-/// Where ComfyUI put the result: filename, subfolder, type.
+/// Where `ComfyUI` put the result: filename, subfolder, type.
 struct Output {
     filename: String,
     subfolder: String,
@@ -111,9 +111,13 @@ struct Output {
 }
 
 impl ComfyUi {
-    /// Starts a builder for the ComfyUI at `base` (e.g. `http://127.0.0.1:8188` or
+    /// Starts a builder for the `ComfyUI` at `base` (e.g. `http://127.0.0.1:8188` or
     /// `https://lan-box/comfy`), running `workflow`, reporting `model_label`.
-    pub fn builder(base: Url, workflow: Workflow, model_label: impl Into<String>) -> ComfyUiBuilder {
+    pub fn builder(
+        base: Url,
+        workflow: Workflow,
+        model_label: impl Into<String>,
+    ) -> ComfyUiBuilder {
         ComfyUiBuilder {
             base,
             workflow,
@@ -159,7 +163,7 @@ impl ComfyUi {
             .json(&json!({ "prompt": prompt, "client_id": req.run_label }))
             .send()
             .await
-            .map_err(transport)?;
+            .map_err(|e| transport(&e))?;
         let status = response.status();
         let body: Value = response.json().await.map_err(|e| {
             if status.is_success() {
@@ -261,7 +265,7 @@ impl ComfyUi {
             .get(url)
             .send()
             .await
-            .map_err(transport)?
+            .map_err(|e| transport(&e))?
             .json()
             .await
             .map_err(|e| {
@@ -280,7 +284,7 @@ impl ComfyUi {
             .append_pair("filename", &output.filename)
             .append_pair("subfolder", &output.subfolder)
             .append_pair("type", &output.kind);
-        let mut response = self.http.get(url).send().await.map_err(transport)?;
+        let mut response = self.http.get(url).send().await.map_err(|e| transport(&e))?;
         if !response.status().is_success() {
             return Err(GenerateError::BadOutput(format!(
                 "ComfyUI answered {} for the picture",
@@ -302,19 +306,22 @@ impl ComfyUi {
                 "ComfyUI's answer is not an image".into(),
             ));
         }
-        let too_large = || GenerateError::BadOutput("the picture is larger than the byte cap".into());
+        let too_large =
+            || GenerateError::BadOutput("the picture is larger than the byte cap".into());
         if response.content_length().is_some_and(|n| n > max_bytes) {
             return Err(too_large());
         }
         let mut bytes = BytesMut::new();
-        while let Some(chunk) = response.chunk().await.map_err(transport)? {
+        while let Some(chunk) = response.chunk().await.map_err(|e| transport(&e))? {
             if (bytes.len() + chunk.len()) as u64 > max_bytes {
                 return Err(too_large());
             }
             bytes.extend_from_slice(&chunk);
         }
         if bytes.is_empty() {
-            return Err(GenerateError::BadOutput("ComfyUI sent an empty picture".into()));
+            return Err(GenerateError::BadOutput(
+                "ComfyUI sent an empty picture".into(),
+            ));
         }
         Ok((bytes.freeze(), content_type))
     }
@@ -348,7 +355,14 @@ impl ComfyUi {
             if holds("queue_running") {
                 tracing::debug!(name: "imagegen.comfyui.interrupt", prompt_id = prompt_id);
                 if let Ok(url) = self.url("interrupt") {
-                    drop(self.http.post(url).json(&json!({})).timeout(limit).send().await);
+                    drop(
+                        self.http
+                            .post(url)
+                            .json(&json!({}))
+                            .timeout(limit)
+                            .send()
+                            .await,
+                    );
                 }
             } else if holds("queue_pending") {
                 tracing::debug!(name: "imagegen.comfyui.dequeue", prompt_id = prompt_id);
@@ -396,7 +410,7 @@ impl ComfyUi {
     }
 }
 
-fn transport(e: reqwest::Error) -> GenerateError {
+fn transport(e: &reqwest::Error) -> GenerateError {
     if e.is_timeout() {
         GenerateError::Timeout
     } else if e.is_connect() {
@@ -411,7 +425,7 @@ fn is_out_of_memory(message: &str) -> bool {
     lower.contains("out of memory") || lower.contains("outofmemory")
 }
 
-/// A short reason from a refused prompt's answer: ComfyUI's message and the failing nodes.
+/// A short reason from a refused prompt's answer: `ComfyUI`'s message and the failing nodes.
 fn refusal_reason(body: &Value) -> String {
     let message = body
         .get("error")
@@ -421,8 +435,7 @@ fn refusal_reason(body: &Value) -> String {
     let nodes: Vec<&str> = body
         .get("node_errors")
         .and_then(Value::as_object)
-        .map(|m| m.keys().map(String::as_str).collect())
-        .unwrap_or_default();
+        .map_or_else(Vec::new, |m| m.keys().map(String::as_str).collect());
     if nodes.is_empty() {
         message.to_owned()
     } else {

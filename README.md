@@ -16,6 +16,7 @@ See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
 Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
 Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
 Need writes and uploads that survive a bad connection? See [docs/guides/offline.md](docs/guides/offline.md).
+Generating pictures on a local GPU through ComfyUI? See [docs/guides/imagegen.md](docs/guides/imagegen.md) (`mbr-imagegen`).
 
 The TypeScript packages ship source (no build step) and install from the same git tag:
 

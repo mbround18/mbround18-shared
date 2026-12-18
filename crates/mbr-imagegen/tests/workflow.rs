@@ -13,7 +13,7 @@ const FLOW: &str = r#"{
   "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "img"}}
 }"#;
 
-fn fill(prompt: &str) -> Fill<'_> {
+const fn fill(prompt: &str) -> Fill<'_> {
     Fill {
         prompt,
         negative_prompt: "blurry",
@@ -57,7 +57,10 @@ fn fills_typed_values() {
     assert_eq!(filled["5"]["inputs"]["width"], 832);
     assert_eq!(filled["5"]["inputs"]["height"], 1216);
     assert_eq!(filled["3"]["inputs"]["steps"], 4);
-    assert_eq!(filled["8"]["inputs"]["text"], "a $prompt here", "only whole strings");
+    assert_eq!(
+        filled["8"]["inputs"]["text"], "a $prompt here",
+        "only whole strings"
+    );
     assert_eq!(flow.output_node(), "9");
     for p in [
         Placeholder::Prompt,
@@ -75,13 +78,21 @@ fn fingerprint_is_over_the_exact_bytes() {
     let a = Workflow::load(FLOW.as_bytes(), None).unwrap();
     let b = Workflow::load(FLOW.as_bytes(), None).unwrap();
     assert_eq!(a.fingerprint(), b.fingerprint());
-    assert_eq!(a.fingerprint(), mbr_imagegen::sha256_fingerprint(FLOW.as_bytes()));
+    assert_eq!(
+        a.fingerprint(),
+        mbr_imagegen::sha256_fingerprint(FLOW.as_bytes())
+    );
     let hex = a.fingerprint().strip_prefix("sha256:").unwrap();
     assert_eq!(hex.len(), 64);
-    assert!(hex.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)));
-    let spaced = FLOW.replace("\n", "\n ");
+    assert!(
+        hex.bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    );
+    let spaced = FLOW.replace('\n', "\n ");
     assert_ne!(
-        Workflow::load(spaced.as_bytes(), None).unwrap().fingerprint(),
+        Workflow::load(spaced.as_bytes(), None)
+            .unwrap()
+            .fingerprint(),
         a.fingerprint()
     );
 }
@@ -180,10 +191,7 @@ fn underscore_entries_are_metadata_and_never_sent() {
         1,
     );
     let flow = Workflow::load(with_meta.as_bytes(), None).unwrap();
-    assert_eq!(
-        flow.metadata()["_consumer"]["negativePrompt"],
-        "ignored"
-    );
+    assert_eq!(flow.metadata()["_consumer"]["negativePrompt"], "ignored");
     assert_eq!(flow.metadata()["_note"], "hi");
     let filled = flow.fill(&fill("x"));
     assert!(filled.get("_consumer").is_none());

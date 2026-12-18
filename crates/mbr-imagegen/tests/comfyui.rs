@@ -1,4 +1,4 @@
-//! The ComfyUI adapter against a fake ComfyUI (US2).
+//! The `ComfyUI` adapter against a fake `ComfyUI` (US2).
 #![cfg(all(feature = "comfyui", feature = "testkit"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -16,11 +16,15 @@ use mbr_imagegen::{
 use url::Url;
 
 fn comfy_for(url: Url, flow: &str) -> ComfyUi {
-    ComfyUi::builder(url, Workflow::load(flow.as_bytes(), None).unwrap(), "FLUX.1 [schnell] fp8")
-        .poll(Duration::from_millis(5), Duration::from_millis(10))
-        .timeouts(Duration::from_secs(1), Duration::from_secs(5))
-        .build()
-        .unwrap()
+    ComfyUi::builder(
+        url,
+        Workflow::load(flow.as_bytes(), None).unwrap(),
+        "FLUX.1 [schnell] fp8",
+    )
+    .poll(Duration::from_millis(5), Duration::from_millis(10))
+    .timeouts(Duration::from_secs(1), Duration::from_secs(5))
+    .build()
+    .unwrap()
 }
 
 fn comfy(fake: &Fake) -> ComfyUi {
@@ -78,7 +82,10 @@ async fn refusals_and_failures_map_to_their_errors() {
     );
 
     let fake = Fake::start(Script::OutOfMemory).await;
-    assert_eq!(generate(&comfy(&fake)).await, Err(GenerateError::OutOfMemory));
+    assert_eq!(
+        generate(&comfy(&fake)).await,
+        Err(GenerateError::OutOfMemory)
+    );
 
     let fake = Fake::start_with(Script::Ok, View::NotAnImage, "").await;
     assert!(matches!(
@@ -183,7 +190,10 @@ async fn a_workflow_without_seed_reports_none() {
     let fake = Fake::start(Script::Ok).await;
     let comfy = comfy_for(fake.url.clone(), NO_SEED_FLOW);
     let image = comfy
-        .generate(GenerateRequest::new("x", 64, 64, 1024), CancellationToken::new())
+        .generate(
+            GenerateRequest::new("x", 64, 64, 1024),
+            CancellationToken::new(),
+        )
         .await
         .unwrap();
     assert_eq!(image.seed_used, None);

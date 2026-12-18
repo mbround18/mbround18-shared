@@ -19,7 +19,7 @@ pub struct GenerateRequest {
     pub height: u32,
     /// `None`: the generator picks one and reports it.
     pub seed: Option<u64>,
-    /// Passed to the backend as its client id where it has one (ComfyUI does).
+    /// Passed to the backend as its client id where it has one (`ComfyUI` does).
     pub run_label: String,
     /// The most bytes the picture may be; enforced while it streams in. Greater than zero.
     pub max_bytes: u64,
@@ -54,7 +54,7 @@ impl GenerateRequest {
         self
     }
 
-    /// Label the run (ComfyUI's client id).
+    /// Label the run (`ComfyUI`'s client id).
     #[must_use]
     pub fn with_run_label(mut self, run_label: impl Into<String>) -> Self {
         self.run_label = run_label.into();
@@ -82,7 +82,10 @@ impl std::fmt::Debug for GenerateRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GenerateRequest")
             .field("prompt_chars", &self.prompt.chars().count())
-            .field("negative_prompt_chars", &self.negative_prompt.chars().count())
+            .field(
+                "negative_prompt_chars",
+                &self.negative_prompt.chars().count(),
+            )
             .field("width", &self.width)
             .field("height", &self.height)
             .field("seed", &self.seed)

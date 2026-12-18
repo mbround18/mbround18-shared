@@ -1,4 +1,4 @@
-//! A fake ComfyUI on `127.0.0.1:0`: system stats, prompt, history, view, queue and interrupt,
+//! A fake `ComfyUI` on `127.0.0.1:0`: system stats, prompt, history, view, queue and interrupt,
 //! scripted per test, recording every call that could disturb a run.
 #![allow(dead_code, unreachable_pub, clippy::unwrap_used, clippy::expect_used)]
 
@@ -132,6 +132,7 @@ async fn system_stats() -> Json<Value> {
     Json(json!({"system": {"comfyui_version": "fake"}}))
 }
 
+#[allow(clippy::significant_drop_tightening)] // the lock guards the whole scripted answer
 async fn prompt(State(s): State<Shared>, Json(body): Json<Value>) -> Response {
     let mut fake = s.lock().unwrap();
     fake.calls.push("prompt".into());
@@ -173,9 +174,9 @@ async fn history(State(s): State<Shared>, Path(id): Path<String>) -> Response {
         Script::ErrorStatus => error(format!(
             "Error while deserializing header for '{text}' from {address}"
         )),
-        Script::OutOfMemory => error(
-            "Allocation on device 0 would exceed allowed memory. (out of memory)".into(),
-        ),
+        Script::OutOfMemory => {
+            error("Allocation on device 0 would exceed allowed memory. (out of memory)".into())
+        }
         Script::Running | Script::Queued | Script::QueueUnreadable => json!({}),
         Script::NoImage => {
             json!({ id.clone(): {"outputs": {}, "status": {"status_str": "success", "completed": true}}})
@@ -188,10 +189,7 @@ async fn history(State(s): State<Shared>, Path(id): Path<String>) -> Response {
     Json(body).into_response()
 }
 
-async fn view_image(
-    State(s): State<Shared>,
-    Query(q): Query<HashMap<String, String>>,
-) -> Response {
+async fn view_image(State(s): State<Shared>, Query(q): Query<HashMap<String, String>>) -> Response {
     let view = s.lock().unwrap().view;
     assert_eq!(q.get("filename").map(String::as_str), Some("img_0001.png"));
     match view {

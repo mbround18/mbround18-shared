@@ -5,6 +5,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-imagegen` (019): an image-generation port with no default features.
+  - `ImageGenerator` has `describe`, `health` and `generate` with a `CancellationToken`. `DynImageGenerator` is the cloneable handle and an `mbr-health` check.
+  - Error codes are stable (`generator_unreachable`, `workflow_refused`, `out_of_memory`, `bad_output`, `cancelled`, `timeout`, `other`), and messages never carry the prompt or the address.
+  - The API-format workflow loader fills `$prompt`, `$negative_prompt`, `$seed`, `$width` and `$height` as typed values in the parsed tree, with a SHA-256 fingerprint and `_` metadata keys.
+  - Feature `comfyui`: `ComfyUi` cancels only its own run (interrupt if executing, dequeue if waiting, nothing if the queue is unreadable) and streams the result under a byte cap.
+  - Feature `mem`: `MemGenerator`, a fixed PNG with delay, failure, out-of-memory and unreachable switches.
+  - Feature `testkit`: the conformance suite both adapters pass.
+  - Moved from ThunderForgeVTT's `thunderforge-imagegen`; see `docs/guides/imagegen.md`.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed

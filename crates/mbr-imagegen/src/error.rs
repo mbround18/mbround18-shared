@@ -41,7 +41,7 @@ pub enum GenerateError {
 }
 
 impl GenerateError {
-    /// The stable snake_case code: `generator_unreachable`, `workflow_refused`,
+    /// The stable `snake_case` code: `generator_unreachable`, `workflow_refused`,
     /// `out_of_memory`, `bad_output`, `cancelled`, `timeout` or `other`.
     #[must_use]
     pub const fn code(&self) -> &'static str {
@@ -60,9 +60,10 @@ impl GenerateError {
 /// `Result` with [`GenerateError`].
 pub type Result<T, E = GenerateError> = std::result::Result<T, E>;
 
-/// `reason` with every non-empty `secret` replaced by `[redacted]`, cut to
-/// [`MAX_REASON_CHARS`] characters. Adapters pass the prompt, the negative prompt and the
-/// backend address; a consumer's own adapter should do the same.
+/// `reason` with every non-empty `secret` replaced by `[redacted]`, cut to [`MAX_REASON_CHARS`].
+///
+/// Adapters pass the prompt, the negative prompt and the backend address; a consumer's own
+/// adapter should do the same.
 #[must_use]
 pub fn redact(reason: &str, secrets: &[&str]) -> String {
     let mut clean = reason.to_owned();

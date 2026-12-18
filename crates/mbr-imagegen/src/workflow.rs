@@ -1,18 +1,18 @@
-//! ComfyUI API-format workflows with `$` placeholders.
+//! `ComfyUI` API-format workflows with `$` placeholders.
 //!
 //! A placeholder is a whole JSON string value: `"$prompt"` (required), `"$negative_prompt"`,
 //! `"$seed"`, `"$width"` and `"$height"`. Filling replaces that value in the *parsed* tree with
 //! a typed value, so a description holding quotes, braces or `$seed` stays one string and can
 //! never change the workflow's shape. `"a $prompt here"` is not a placeholder.
 //!
-//! Top-level entries whose key starts with `_` are metadata for the consumer, not ComfyUI
+//! Top-level entries whose key starts with `_` are metadata for the consumer, not `ComfyUI`
 //! nodes: they are kept out of the filled tree and readable through [`Workflow::metadata`].
 
 use serde_json::{Map, Value};
 
 use crate::sha256_fingerprint;
 
-/// The node class ComfyUI saves pictures with.
+/// The node class `ComfyUI` saves pictures with.
 pub const SAVE_IMAGE: &str = "SaveImage";
 
 /// A value the workflow can take from a request.
@@ -68,7 +68,7 @@ pub enum WorkflowError {
     /// The bytes are not JSON.
     #[error("the workflow file is not JSON")]
     NotJson,
-    /// JSON, but not an object of ComfyUI nodes.
+    /// JSON, but not an object of `ComfyUI` nodes.
     #[error(
         "the workflow is not in ComfyUI's API format (export it with \"Save (API Format)\"): {0}"
     )]
@@ -88,7 +88,7 @@ pub enum WorkflowError {
 }
 
 /// A loaded workflow, ready to fill. Load it once at start-up.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workflow {
     nodes: Map<String, Value>,
     metadata: Map<String, Value>,
@@ -190,7 +190,7 @@ impl Workflow {
         self.present[placeholder.index()]
     }
 
-    /// The top-level `_` entries, which ComfyUI never sees.
+    /// The top-level `_` entries, which `ComfyUI` never sees.
     #[must_use]
     pub const fn metadata(&self) -> &Map<String, Value> {
         &self.metadata

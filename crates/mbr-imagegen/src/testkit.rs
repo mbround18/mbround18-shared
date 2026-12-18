@@ -128,7 +128,11 @@ pub async fn cancels_before_start<G: ImageGenerator>(generator: &G) {
     let cancel = CancellationToken::new();
     cancel.cancel();
     let result = generator.generate(request(Some(7)), cancel).await;
-    assert_eq!(result, Err(GenerateError::Cancelled), "cancels_before_start");
+    assert_eq!(
+        result,
+        Err(GenerateError::Cancelled),
+        "cancels_before_start"
+    );
 }
 
 /// For a generator that never finishes: cancelling after 50 ms returns `cancelled` within
@@ -148,9 +152,9 @@ pub async fn cancels_promptly<G: ImageGenerator>(generator: &G) {
         trigger.cancel();
         Instant::now()
     };
-    let ((result, returned), cancelled) = tokio::join!(run, canceller);
+    let ((result, returned_at), cancel_at) = tokio::join!(run, canceller);
     assert_eq!(result, Err(GenerateError::Cancelled), "cancels_promptly");
-    let took = returned.saturating_duration_since(cancelled);
+    let took = returned_at.saturating_duration_since(cancel_at);
     assert!(took <= CANCEL_WITHIN, "cancels_promptly: took {took:?}");
 }
 
