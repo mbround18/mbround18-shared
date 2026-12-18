@@ -7,6 +7,7 @@ SHELL := /bin/bash
 GC_DAYS        ?= 14
 GC_DOCKER_KEEP ?= 40GB
 # scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (default 2 per crate) and GC_INCREMENTAL_MAX_MB (default 20480 per profile).
+# scripts/gc-build-dir.sh prunes target/*/build/<crate>/<hash>/ dirs idle for GC_DAYS (spec 020).
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
@@ -45,7 +46,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental clean-house integration integration-events test-integration \
+.PHONY: feeds mbr-install schema-check schema-bless e2e help build test lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -218,7 +219,10 @@ clean-house: ## Remove this repo's test containers, then gc (safe while other pr
 gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
 	@scripts/gc-incremental.sh
 
-gc: gc-incremental ## Prune stale target/ output and Docker build cache; never fails
+gc-build-dir: ## Prune build/<crate>/<hash>/ dirs idle for GC_DAYS (cargo-sweep misses them); skips a profile that is building
+	@GC_DAYS=$(GC_DAYS) scripts/gc-build-dir.sh
+
+gc: gc-incremental gc-build-dir ## Prune stale target/ output and Docker build cache; never fails
 	@if command -v cargo-sweep >/dev/null; then \
 		cargo sweep --time $(GC_DAYS) >/dev/null || true; \
 	else \
