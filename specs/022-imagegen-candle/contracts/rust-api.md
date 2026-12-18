@@ -8,11 +8,11 @@ Nothing existing changes. Everything below is additive and feature-gated.
 [features]
 ## `LocalGenerator`: in-process Z-Image-Turbo (CPU build; add `local-cuda` for a GPU).
 local = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:tokenizers",
-         "dep:image", "dep:safetensors", "dep:half", "dep:rand_chacha", "dep:lru", "dep:sha2"]
+         "dep:image", "dep:half", "dep:rand_chacha", "dep:rand_core", "dep:lru"]
 ## CUDA support for `local` (needs the CUDA toolkit at build time).
 local-cuda = ["local", "candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
 ## Fused (flash) attention for `local-cuda` (~45 min first build; set CANDLE_FLASH_ATTN_BUILD_DIR to cache).
-local-flash-attn = ["local-cuda", "dep:candle-flash-attn"]
+local-flash-attn = ["local-cuda", "candle-transformers/flash-attn"]
 ## `Upscaler`: tiled upscale-and-refine using a `LocalGenerator`'s models.
 upscale = ["local"]
 ```

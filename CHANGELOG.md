@@ -5,6 +5,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-imagegen` (022): pictures on your own GPU, with no Python, container or ComfyUI.
+  - Feature `local`: `LocalGenerator` runs Z-Image-Turbo in-process behind the same `ImageGenerator` port. It runs one job at a time (a concurrent call is `Busy`), cancels at once and stops the GPU at its next step, reports `OutOfMemory` and recovers, keeps the models loaded, and reproduces a picture from its seed. On an RTX 3090 Ti, 1024 px takes 10.9 s at 9 steps and 8.3 s at 6.
+  - `convert_to_bf16` (and `examples/convert_bf16.rs`) writes a bf16 copy of the model that loads in 8 s instead of 20 s.
+  - Feature `local-cuda` runs it on an NVIDIA GPU; `local-flash-attn` adds fused attention (about 40 % faster at 1024 px; the first build takes about 45 minutes).
+  - Feature `upscale`: `Upscaler` takes a picture to 4K (about 2½ min) or 8K (about 9 min) by tiled upscale-and-refine, with `RefineStrength` and a separate refine description. There are no tile seams.
+  - Guide: `docs/guides/imagegen-local.md`.
+
+### Changed
+
+- `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
+- `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
+
 ## [0.3.0] - 2026-12-18
 
 ### Changed

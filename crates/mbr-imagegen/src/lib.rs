@@ -9,6 +9,11 @@
 //! - `mem`: [`MemGenerator`] returns one fixed PNG, with switches to be slow, fail, run out of
 //!   memory or be unreachable, for tests and local development.
 //! - `testkit`: [`testkit`] is the conformance suite any adapter, yours included, can run.
+//! - `local`: `LocalGenerator` runs Z-Image-Turbo in this process: on a CPU (tests only), or
+//!   on an NVIDIA GPU with `local-cuda` (and `local-flash-attn` for fused attention). One job at
+//!   a time; a concurrent call is `Busy`. See `docs/guides/imagegen-local.md`.
+//! - `upscale`: `Upscaler` takes a picture to 4K or 8K by tiled upscale-and-refine on a
+//!   `LocalGenerator`'s models.
 //!
 //! [`workflow::Workflow`] loads a `ComfyUI` API-format workflow with `$prompt`, `$negative_prompt`,
 //! `$seed`, `$width` and `$height` placeholders, filled as typed values in the parsed tree.
@@ -44,7 +49,13 @@
 #![forbid(unsafe_code)]
 
 /// The README and `llms.md` examples, compiled as doctests.
-#[cfg(all(doctest, feature = "comfyui", feature = "mem"))]
+#[cfg(all(
+    doctest,
+    feature = "comfyui",
+    feature = "mem",
+    feature = "local",
+    feature = "upscale"
+))]
 #[doc = include_str!("../README.md")]
 #[doc = include_str!("../llms.md")]
 pub struct ReadmeDoctests;

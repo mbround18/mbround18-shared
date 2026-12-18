@@ -1,13 +1,14 @@
 ## Purpose
-Image-generation port with a ComfyUI adapter, an API-format workflow loader and an in-memory generator. `ImageGenerator` has `describe()` (adapter, model label, workflow fingerprint), `health()` and `generate(GenerateRequest, CancellationToken) -> GeneratedImage`. A `GenerateRequest` carries the prompt, the negative prompt, the width, the height, an optional seed, a run label (ComfyUI's client id) and `max_bytes`. A `GeneratedImage` carries the bytes, the content type and `seed_used`. `DynImageGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `imagegen`; it is `Down` with the error code.
+Image-generation port with a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. `ImageGenerator` has `describe()` (adapter, model label, workflow fingerprint), `health()` and `generate(GenerateRequest, CancellationToken) -> GeneratedImage`. A `GenerateRequest` carries the prompt, the negative prompt, the width, the height, an optional seed, a run label (ComfyUI's client id) and `max_bytes`. A `GeneratedImage` carries the bytes, the content type and `seed_used`. `DynImageGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `imagegen`; it is `Down` with the error code.
 
 `GenerateError::code()` is one of `generator_unreachable`, `workflow_refused`, `out_of_memory`, `bad_output`, `cancelled`, `timeout` or `other`. Its `Display` and `Debug` never carry the prompt, the negative prompt or the backend address.
 
-Spans: `imagegen.generate` (`imagegen.adapter`, `imagegen.width`, `imagegen.height`, `imagegen.seed`, `imagegen.bytes`, `outcome`) and `imagegen.health`. Events: `imagegen.comfyui.submitted`, `imagegen.comfyui.interrupt`, `imagegen.comfyui.dequeue` and `imagegen.comfyui.cancel_skipped`. The crate initialises no subscriber.
+Spans: `imagegen.generate` (`imagegen.adapter`, `imagegen.width`, `imagegen.height`, `imagegen.seed`, `imagegen.bytes`, `outcome`), `imagegen.health`, `imagegen.local.load` (`device`, `text_encoder_mode`, `load_ms`) and `imagegen.upscale` (`target_w`, `target_h`, `strength`, `stages`, `outcome`). Events: `imagegen.comfyui.submitted`, `imagegen.comfyui.interrupt`, `imagegen.comfyui.dequeue`, `imagegen.comfyui.cancel_skipped`, `imagegen.local.step` (debug: `step`, `steps`, `ms`), `imagegen.local.truncated` (warn: `tokens`, `limit`) and `imagegen.upscale.tile` (debug). The crate initialises no subscriber.
 
 ## When not to use
-- Do not use it for hosted image APIs or backends other than ComfyUI without writing an adapter; implement `ImageGenerator` and run `testkit` against it.
-- Do not use it for batches, upscaling or editing; one request makes one picture.
+- Do not use it for hosted image APIs or models other than ComfyUI workflows and Z-Image-Turbo without writing an adapter; implement `ImageGenerator` and run `testkit` against it.
+- Do not use `local` on a GPU under 24 GB or a non-NVIDIA GPU; use ComfyUI.
+- Do not use it for batches or editing; one request makes one picture, and `Upscaler` is the only transformation.
 - Do not expect it to bound prompt length or queue jobs; the consumer does both.
 
 ## Features
@@ -18,11 +19,16 @@ Spans: `imagegen.generate` (`imagegen.adapter`, `imagegen.width`, `imagegen.heig
   - The transport is reqwest with rustls; plain `http://` is allowed to any host.
 - `mem`: `MemGenerator::new()` returns `MemGenerator::PNG`, a fixed 1×1 PNG, and reports the request's seed or `DEFAULT_SEED` (42). Switches: `with_delay`, `failing(GenerateError)`, `out_of_memory()`, `unreachable()`. `runs()` counts started runs.
 - `testkit`: `run_happy_path`, `cancels_promptly` (within 100 ms), `fails_with(code)`, `health_is_up`, `health_is_down` and the individual checks.
+- `local`: `LocalGenerator::builder(model_dir)` with `.steps(9)`, `.max_size(1280)`, `.text_encoder(TextEncoderMode::PerRequest | Resident)`, `.encoding_cache(32)`, `.device(0)`; `.build(cancel).await` loads every model on a worker thread and returns `LoadError` (`MissingFile(part)`, `BadWeights`, `Device`, `Cancelled`). `model_dir` is Z-Image-Turbo in the diffusers layout (`transformer/`, `vae/`, `text_encoder/`, `tokenizer/tokenizer.json`); nothing is downloaded. `describe()` is adapter `local-zimage`, label `z-image-turbo`, fingerprint `sha256:` over the weights' names, sizes and headers.
+  - Sizes are multiples of 16 from 256 to `max_size`, else `Invalid("size")`. One job at a time: a concurrent call is `Busy`. Cancelling returns `Cancelled` at once; the GPU stops at its next step and stays busy until then. A seed reproduces its picture. Guidance is off, so `negative_prompt` is ignored. Descriptions over 512 tokens are cut.
+  - `convert_to_bf16(src, dst)` writes a copy with a bf16 transformer (loads in about 8 s instead of 20 s), one tensor at a time.
+  - With `local` alone it runs on the CPU (tests only). `local-cuda` runs on GPU `device`; `local-flash-attn` adds fused attention.
+- `upscale`: `local.upscaler()` (shares the worker; `.max_size(8192)`), `.upscale(UpscaleRequest::new(png, w, h, prompt).refine_prompt(..).strength(RefineStrength::Light | Medium | Strong | EntryStep(n)).seed(..).max_bytes(..), cancel)`. Each stage at most doubles; targets must be larger on both sides, multiples of 16, within 1 % of the input's aspect, else `Invalid("upscale target")`; undecodable input is `BadOutput`.
 
 `workflow::Workflow::load(bytes, output_node)` needs no feature. It refuses non-JSON, the UI format, a workflow with no `"$prompt"` value, and an output node that is missing or ambiguous (several `SaveImage` nodes and none named). `fill()` replaces the whole-string values `"$prompt"`, `"$negative_prompt"`, `"$seed"`, `"$width"` and `"$height"` with typed values in the parsed tree. `fingerprint()` is `sha256:<hex>` of the file. Top-level `_` keys are metadata (`metadata()`) and are never sent to ComfyUI.
 
 ## Environment
-None. The adapter is built from explicit values; the consumer decides where the ComfyUI address and the workflow file come from.
+None at run time. Adapters are built from explicit values; the consumer decides where the ComfyUI address, the workflow file and the model directory come from. Building `local-flash-attn` reads `CANDLE_FLASH_ATTN_BUILD_DIR` (kernel cache) and `CUDA_COMPUTE_CAP`. The crate's own GPU tests read `MBR_IMAGEGEN_MODEL_DIR` and `MBR_IMAGEGEN_GPU_LONG`.
 
 ## Wiring example
 ```rust,no_run

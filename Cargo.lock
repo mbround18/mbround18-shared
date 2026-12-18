@@ -6069,7 +6069,6 @@ dependencies = [
  "rand_core 0.10.1",
  "reqwest",
  "rustls",
- "safetensors",
  "serde_json",
  "sha2 0.11.3",
  "tempfile",
