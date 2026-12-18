@@ -62,6 +62,8 @@ pub mod workflow;
 
 #[cfg(feature = "comfyui")]
 mod comfyui;
+#[cfg(feature = "local")]
+pub mod local;
 #[cfg(feature = "mem")]
 mod mem;
 #[cfg(feature = "testkit")]
@@ -70,6 +72,11 @@ pub mod testkit;
 #[cfg(feature = "comfyui")]
 pub use comfyui::{ComfyUi, ComfyUiBuilder};
 pub use error::{GenerateError, MAX_REASON_CHARS, Result, redact};
+#[cfg(feature = "local")]
+pub use local::{
+    ConvertReport, LoadError, LocalGenerator, LocalGeneratorBuilder, RefineStrength,
+    TextEncoderMode, convert_to_bf16,
+};
 #[cfg(feature = "mem")]
 pub use mem::MemGenerator;
 pub use tokio_util::sync::CancellationToken;
@@ -193,7 +200,7 @@ pub fn sha256_fingerprint(bytes: &[u8]) -> String {
 }
 
 /// A seed when none was asked for: 32 random bits, as `ComfyUI`'s samplers take.
-#[cfg_attr(not(feature = "comfyui"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "comfyui", feature = "local")), allow(dead_code))]
 pub(crate) fn random_seed() -> u64 {
     getrandom::u32().map_or_else(
         |_| {
@@ -207,7 +214,10 @@ pub(crate) fn random_seed() -> u64 {
 }
 
 /// Runs `health` inside the `imagegen.health` span.
-#[cfg_attr(not(any(feature = "comfyui", feature = "mem")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "comfyui", feature = "mem", feature = "local")),
+    allow(dead_code)
+)]
 pub(crate) async fn traced_health<F>(adapter: &'static str, health: F) -> Result<()>
 where
     F: Future<Output = Result<()>> + Send,
@@ -223,7 +233,10 @@ where
 }
 
 /// Runs `generate` inside the `imagegen.generate` span and records its outcome.
-#[cfg_attr(not(any(feature = "comfyui", feature = "mem")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "comfyui", feature = "mem", feature = "local")),
+    allow(dead_code)
+)]
 pub(crate) async fn traced<F>(
     adapter: &'static str,
     req: &GenerateRequest,
