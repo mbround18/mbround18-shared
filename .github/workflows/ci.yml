@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make fmt-check
 
   clippy:
@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make lint deps-check
 
   test:
@@ -87,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
           paws run --toolchain rust
@@ -101,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- make deny
 
   llms:
@@ -110,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust -- make llms-check templates-check
 
   k8s-check:
@@ -147,7 +147,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       - run: paws run --toolchain rust --apt file -- make probe-build PROBE_TARGET=${{ matrix.target }}
 
   web:
@@ -156,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # `paws run --toolchain node` is not supported (paws builds that image), so name it.
       - run: paws run --image node:26-bookworm --setup "npm install -g corepack && corepack enable" -- make web-install web-check
 
@@ -215,6 +215,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@6fc848f547424daf67ea93f7f55083b172d85374 # main
+      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # main
       # Build only: `paws docker` publishes on a push to main, so this job runs on pull requests.
       - run: paws docker --dockerfile templates/Dockerfile --context . --image example-service --build-arg BIN=example-service

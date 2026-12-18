@@ -9,7 +9,7 @@
 #          replace placeholder → template, for verbatim files shared with ../../templates.
 
 [set]
-revision = 4
+revision = 5
 
 # --- common -----------------------------------------------------------------------------
 [[file]]
