@@ -20,21 +20,21 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "graphql": "^17.1.0",
-    "@graphql-typed-document-node/core": "^3.2.0",
-    "@mbround18/contracts": "workspace:*"
+    "@graphql-typed-document-node/core": "^3.3.0",
+    "@mbround18/contracts": "workspace:*",
+    "graphql": "^17.1.0"
   },
   "peerDependencies": {
-    "urql": "^5.0.5",
     "@urql/core": "^6.0.4",
     "@urql/exchange-graphcache": "^9.0.3",
+    "urql": "^5.0.5",
     "wonka": "^6.3.6"
   },
   "devDependencies": {
-    "urql": "^5.0.5",
     "@urql/core": "^6.0.4",
     "@urql/exchange-graphcache": "^9.0.3",
-    "wonka": "^6.3.6",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "urql": "^5.0.5",
+    "wonka": "^6.3.6"
   }
 }

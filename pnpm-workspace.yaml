@@ -1,5 +1,12 @@
 packages:
   - "packages/*"
   - "apps/*"
-minimumReleaseAgeExclude:
-  - playwright-core@1.65.0
+overrides:
+  # graphql-config 6.0.0 (latest, via @graphql-codegen/cli) asks for minimatch ^10, which carries
+  # GHSA-c859-jr93-m5j4 and a minimatch.escape() advisory; both are fixed only in >=11.0.8. The
+  # `minimatch` named export graphql-config uses is unchanged in 11. Drop once graphql-config moves.
+  "graphql-config>minimatch": ^11.0.13
+  # Faro 2.16 asks for @opentelemetry/api ^1.9.0, which now resolves to 1.10.0, but the OTel SDK
+  # 0.223 / 2.12 line it also pulls in peers on <1.10.0. Dev-only (Faro is a peer of
+  # @mbround18/web-telemetry). Drop once Faro moves to OTel SDK 3.x.
+  "@grafana/faro-core>@opentelemetry/api": ~1.9.0

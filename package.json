@@ -2,7 +2,7 @@
   "name": "mbround18-shared",
   "private": true,
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=26"
   },
@@ -15,11 +15,11 @@
     "e2e": "pnpm --filter @mbround18/example-web build && pnpm --filter @mbround18/example-web exec playwright test"
   },
   "devDependencies": {
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2",
-    "eslint": "^10.16.0",
-    "typescript-eslint": "^8.75.0",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   }
 }
