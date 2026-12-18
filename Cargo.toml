@@ -19,7 +19,7 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.21"
-tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 tracing = "0.1.45"
 secrecy = { version = "0.10.3", features = ["serde"] }
 base64 = "0.23.1"
@@ -31,7 +31,7 @@ humantime = "2.4.0"
 tempfile = "3.27.0"
 tracing-subscriber = { version = "0.3.24", features = ["fmt", "env-filter", "registry"] }
 # MCP (011): rmcp >=3.5 so the ops family (3.5.1) and newer resolve to one version.
-rmcp = { version = ">=3.12.1, <4", default-features = false }
+rmcp = { version = ">=3.16.0, <4", default-features = false }
 # HTTP stack (003+). axum/tower pins are shared by every server-side crate.
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
 tower = { version = "0.5.3", features = ["util"] }
@@ -84,8 +84,8 @@ uuid = { version = "1.29.3", features = ["v4", "v7", "serde"] }
 insta = "1.49.0"
 # Auth (006). mbr-auth-oidc and mbr-auth-oauth speak OIDC/OAuth by hand over the workspace reqwest.
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"] }
-webauthn-rs-core = "0.6"
-webauthn-rs-proto = "0.6"
+webauthn-rs-core = "0.6.3"
+webauthn-rs-proto = "0.6.3"
 crypto-glue = "0.2.3"
 serde_cbor_2 = "0.13"
 subtle = "2.6.1"
