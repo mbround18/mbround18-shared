@@ -49,7 +49,7 @@ async-graphql = { version = "7.2.1", default-features = false }
 async-graphql-axum = "7.2.1"
 async-graphql-parser = "7.2.1"
 async-graphql-value = "7.2.1"
-notify = "9.0.0"
+notify = "9.0.1"
 tokio-tungstenite = "0.30.0"
 sqlx = { version = "0.9.1", default-features = false }
 # rustls uses aws-lc-rs everywhere (ring is deprecated in rustls 0.23.48: no post-quantum key
@@ -172,8 +172,8 @@ unicode-normalization = "0.1.26"
 candle-core = { version = "0.11.1", default-features = false }
 candle-nn = { version = "0.11.1", default-features = false }
 candle-transformers = { version = "0.11.1", default-features = false }
-tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 half = "2.7"
 
 [workspace.lints.rust]
