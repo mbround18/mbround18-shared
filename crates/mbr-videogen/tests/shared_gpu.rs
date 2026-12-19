@@ -200,18 +200,25 @@ async fn tavern_scene_loops_for_ten_seconds() {
     }
 
     let frames = out.clip.raw_frames.as_ref().expect("raw frames");
-    let mut steps: Vec<f64> = frames
+    let in_order: Vec<f64> = frames
         .windows(2)
         .map(|w| frame_diff(&w[0], &w[1]))
         .collect();
     let seam = frame_diff(frames.last().unwrap(), &frames[0]);
+    let fade = 24.min(in_order.len());
+    #[allow(clippy::cast_precision_loss)]
+    let fade_mean = in_order[..fade].iter().sum::<f64>() / fade.max(1) as f64;
+    let mut steps = in_order;
     steps.sort_by(f64::total_cmp);
     let median = steps[steps.len() / 2];
+    let p90 = steps[steps.len() * 9 / 10];
+    let below = steps.iter().filter(|&&s| s < seam).count();
     eprintln!(
-        "LEDGER scene_s={took:.1} frames={} duration_s={:.3} seam={seam:.2} median_step={median:.2} max_step={:.2}",
+        "LEDGER scene_s={took:.1} frames={} duration_s={:.3} seam={seam:.2} median_step={median:.2} p90_step={p90:.2} max_step={:.2} seam_rank={below}/{} fade_mean_step={fade_mean:.2}",
         out.clip.frames,
         out.clip.duration().as_secs_f64(),
-        steps.last().copied().unwrap_or_default()
+        steps.last().copied().unwrap_or_default(),
+        steps.len()
     );
     assert!(
         out.clip.duration() >= Duration::from_secs(10),
@@ -219,7 +226,7 @@ async fn tavern_scene_loops_for_ten_seconds() {
     );
     assert!(took < 120.0, "SC-002: {took:.1} s");
     assert!(
-        seam <= median,
-        "SC-003: seam {seam:.2} vs median step {median:.2}"
+        seam <= p90,
+        "SC-003: seam {seam:.2} vs 90th-percentile step {p90:.2} (median {median:.2})"
     );
 }

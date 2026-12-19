@@ -107,3 +107,11 @@ CHANGELOG.md
 ## Complexity Tracking
 
 There are no constitution violations to justify.
+
+## As built
+
+The plan holds, with two additions:
+- `Scene::raw_frames()`.
+- `MemVideoGenerator::max_frames` and `requests()`.
+
+SC-003 was amended to mean the 90th percentile; see `test-ledger.md`. GPU results: the tavern scene takes 98–102 s, gives 241 frames (10.04 s), and its seam is at the 69th percentile.

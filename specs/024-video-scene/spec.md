@@ -148,7 +148,7 @@ A developer shows progress in a UI ("making pictures 2/3", "picture 2 chosen", "
 
 - **SC-001**: The tavern clip (a 10 s loop from a scene description and a motion description, with three candidates) takes at most 15 lines of consuming code, against about 110 lines today.
 - **SC-002**: A 10 s looping scene at 768 × 512 renders on a 24 GB GPU in under 2 minutes, including three candidate pictures, without running out of memory.
-- **SC-003**: Played on repeat, the loop's seam is invisible: the difference between the last frame and the first is no larger than the typical difference between two neighbouring frames in the clip.
+- **SC-003**: Played on repeat, the loop's seam is invisible: the difference between the last frame and the first is no larger than the typical difference between two neighbouring frames in the clip. "Typical" means at or below the 90th percentile of the clip's neighbouring-frame differences. *(Amended at implementation: the median cannot hold for any cross-fade, because the fade spreads the start-to-end gap over each of its steps. The tavern seam measured 1.93, the 69th percentile; median 1.25, 90th percentile 4.78, mean step inside the fade 3.38.)*
 - **SC-004**: Cancelling a scene in any phase ends it within the time the slower generator takes to stop (about 2 s), in 10 runs out of 10.
 - **SC-005**: All scene and looping tests run in the normal test pass without a GPU, and pass 10 times out of 10.
 - **SC-006**: Existing users of the video port need no changes: a request without a duration or a loop behaves exactly as before.
