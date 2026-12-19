@@ -78,7 +78,7 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0" }
+mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", features = ["mem"] }
 rusty_h264-decoder = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }

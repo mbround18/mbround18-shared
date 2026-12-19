@@ -63,6 +63,8 @@ use std::sync::Arc;
 use mbr_health::{HealthCheck, Status};
 use tracing::Instrument;
 
+#[cfg(feature = "compose")]
+pub mod compose;
 mod error;
 mod looping;
 mod types;
@@ -74,6 +76,8 @@ mod mem;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 
+#[cfg(feature = "compose")]
+pub use compose::{Scene, SceneClip, SceneProgress};
 pub use error::{Result, VideoError};
 #[cfg(feature = "local")]
 pub use local::{LoadError, LocalVideoGenerator, LocalVideoGeneratorBuilder};

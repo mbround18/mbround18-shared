@@ -45,27 +45,27 @@
 
 **Independent test**: `tests/scene.rs` with recording fakes.
 
-- [ ] T008 [P] [US2] Write failing tests in `crates/mbr-videogen/tests/scene.rs`, using a recording `ImageGenerator` fake and `MemVideoGenerator`:
+- [x] T008 [P] [US2] Write failing tests in `crates/mbr-videogen/tests/scene.rs`, using a recording `ImageGenerator` fake and `MemVideoGenerator`:
   - the picture is requested at 1152 × 768 for a 768 × 512 clip, with the scene description;
   - the video request carries the motion description, the picture, the duration and the loop;
   - with no scene description, the clip is prompt→video;
   - with a supplied picture, no picture is made;
   - the result carries the picture and the seed.
-- [ ] T009 [US2] Create `crates/mbr-videogen/src/compose.rs` (feature `compose`): `Scene`, `SceneClip`, `render`, `render_video`, picture sizing (R5), `From<GenerateError> for VideoError` (R7), and the `videogen.scene` span. Re-export from `lib.rs`. T008 passes.
+- [x] T009 [US2] Create `crates/mbr-videogen/src/compose.rs` (feature `compose`): `Scene`, `SceneClip`, `render`, `render_video`, picture sizing (R5), `From<GenerateError> for VideoError` (R7), and the `videogen.scene` span. Re-export from `lib.rs`. T008 passes.
 
 ## Phase 5: US3, candidates and a chooser (P2)
 
-- [ ] T010 [US3] Tests in `tests/scene.rs`: three candidates use seeds S, S+1, S+2; the default choice is the first; a chooser picking 2 animates candidate 2; an out-of-range choice gives `Invalid("chosen candidate")` before animating; candidates outside 1..=8 are refused.
-- [ ] T011 [US3] Implement `candidates` and `choose` in `compose.rs`. T010 passes.
+- [x] T010 [US3] Tests in `tests/scene.rs`: three candidates use seeds S, S+1, S+2; the default choice is the first; a chooser picking 2 animates candidate 2; an out-of-range choice gives `Invalid("chosen candidate")` before animating; candidates outside 1..=8 are refused.
+- [x] T011 [US3] Implement `candidates` and `choose` in `compose.rs`. T010 passes.
 
 ## Phase 6: US4, progress, cancellation, errors (P2)
 
-- [ ] T012 [US4] Tests in `tests/scene.rs`:
+- [x] T012 [US4] Tests in `tests/scene.rs`:
   - progress order: `Picture 1/3, 2/3, 3/3, Chosen, Animating, Done`;
   - a cancel during the picture phase and during animation (slow fakes, paused time) returns `Cancelled` promptly;
   - an image `OutOfMemory` keeps its code, and `Refused` becomes `workflow_refused`;
   - the span carries no descriptions.
-- [ ] T013 [US4] Implement `on_progress`, the cancellation checks and the error mapping. T012 passes.
+- [x] T013 [US4] Implement `on_progress`, the cancellation checks and the error mapping. T012 passes.
 
 ## Phase 7: Polish
 
