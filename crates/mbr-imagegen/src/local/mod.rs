@@ -11,6 +11,7 @@
 pub(crate) mod convert;
 pub(crate) mod errors;
 pub(crate) mod generator;
+pub mod parts;
 pub(crate) mod pipeline;
 pub(crate) mod schedule;
 pub(crate) mod settings;

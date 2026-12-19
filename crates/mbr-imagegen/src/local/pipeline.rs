@@ -83,11 +83,14 @@ impl ModelFiles {
 }
 
 /// Opens the configured device: CUDA with `local-cuda`, the CPU otherwise.
+///
+/// # Errors
+/// [`LoadError::Device`] when the CUDA device cannot be opened.
 #[cfg_attr(
     not(feature = "local-cuda"),
     allow(clippy::unnecessary_wraps, clippy::missing_const_for_fn)
 )]
-pub(crate) fn open_device(ordinal: usize) -> Result<Device, LoadError> {
+pub fn open_device(ordinal: usize) -> Result<Device, LoadError> {
     #[cfg(feature = "local-cuda")]
     {
         Device::new_cuda(ordinal).map_err(|e| LoadError::Device(super::redact_device(&e)))
@@ -345,7 +348,10 @@ fn to_rgb8(acc: &[f32], wsum: &[f32], h: usize, w: usize) -> Vec<u8> {
 
 /// Standard-normal noise from a seeded `ChaCha8` stream (Box–Muller), built on the host so a
 /// seed gives the same picture on any device.
-pub(crate) fn noise(
+///
+/// # Errors
+/// A device error when the tensor cannot be created on `device`.
+pub fn noise(
     seed: u64,
     shape: (usize, usize, usize, usize),
     device: &Device,

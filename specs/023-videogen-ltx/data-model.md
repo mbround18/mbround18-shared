@@ -76,7 +76,7 @@ Image→video only: conditioning noise `image_cond_noise_scale` comes from the 0
   - wait expired: `Busy`.
   If `Exclusive` and `resident ∉ {none, g}`, the lock calls the resident generator's releaser and waits for its acknowledgement, then sets `resident = g`.
 - **release**: when the request ends (the guard drops), whatever the outcome.
-- A generator registers a releaser when it is built with the lock. It is a closure that sends `Release` to that generator's worker and blocks until the models are dropped.
+- A generator joins the lock when it is built with it (`GpuLock::join`, giving a `GpuMember`). Its releaser sends `Release` to that generator's worker and returns a receiver that resolves once the models are dropped; `acquire` awaits it.
 - **Invariant**: in `Exclusive` mode, at most one generator has models on the device while a request runs. A CPU test checks this with fake releasers.
 
 ## Generator lifecycle (both local generators)

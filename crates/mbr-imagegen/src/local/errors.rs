@@ -25,10 +25,13 @@ pub enum LoadError {
 /// The driver's out-of-memory code as it appears in framework errors.
 const CUDA_OOM: &str = "CUDA_ERROR_OUT_OF_MEMORY";
 
-/// Maps a framework error's text to the port's error. Out-of-memory keeps its own code; any
-/// other driver error means the device cannot be used as it is; anything else is a fault in
-/// the run, reported by its first line (framework errors carry shapes, never a description).
-pub(crate) fn map_device_error(message: &str) -> GenerateError {
+/// Maps a framework error's text to the port's error.
+///
+/// Out-of-memory keeps its own code; any other driver error means the device cannot be used
+/// as it is; anything else is a fault in the run, reported by its first line (framework
+/// errors carry shapes, never a description).
+#[must_use]
+pub fn map_device_error(message: &str) -> GenerateError {
     if message.contains(CUDA_OOM) || message.contains("out of memory") {
         GenerateError::OutOfMemory
     } else if is_device_loss(message) {
@@ -42,7 +45,8 @@ pub(crate) fn map_device_error(message: &str) -> GenerateError {
 }
 
 /// The message comes from the GPU driver rather than from the model's maths.
-pub(crate) fn is_device_loss(message: &str) -> bool {
+#[must_use]
+pub fn is_device_loss(message: &str) -> bool {
     !message.contains(CUDA_OOM)
         && (message.contains("CUDA_ERROR") || message.contains("DriverError"))
 }

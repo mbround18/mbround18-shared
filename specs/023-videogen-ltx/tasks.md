@@ -42,7 +42,7 @@ The three P1 stories are ordered by dependency:
 
 ## Phase 2: Foundational (shared GPU pieces in `mbr-imagegen`; GPU-free)
 
-- [ ] T005 [P] Tests in `crates/mbr-imagegen/tests/local_cpu.rs` for `GpuLock` (data-model "GpuLock"), with fake releasers that record calls and a paused tokio clock. Each case:
+- [x] T005 [P] Tests in `crates/mbr-imagegen/tests/local_cpu.rs` for `GpuLock` (data-model "GpuLock"), with fake releasers that record calls and a paused tokio clock. Each case:
   - `try` acquire while held → `Busy`.
   - `with_wait(2s)` acquires when freed at 1 s, and gives `Busy` at 2 s.
   - The guard releases on drop even after a panic in the holder.
@@ -50,20 +50,21 @@ The three P1 stories are ordered by dependency:
   - `Exclusive`: A acquires then drops, B acquires → A's releaser is called once, before B's guard is returned; A again → B's releaser is called.
   - The same generator acquiring twice in a row calls no releaser.
   - The invariant "at most one resident while held" holds over 1,000 random interleavings from a seeded RNG.
-- [ ] T006 Implement `crates/mbr-imagegen/src/local/parts.rs` until T005 passes. Contents:
+- [x] T006 Implement `crates/mbr-imagegen/src/local/parts.rs` until T005 passes. Contents:
   - `GpuLock` (Clone, `Arc` inside), `Residency { Shared, Exclusive }` `#[non_exhaustive]`, `with_wait`.
   - Releaser registration (`register(id, Box<dyn Fn() -> Result<(), LoadError> + Send + Sync>)`).
   - The `pub use` re-exports named in `contracts/rust-api.md`: `load_tensors`, `fingerprint`, `open_device`, `map_device_error`, `is_device_loss`, `TileLayout`, `noise`. Change their visibility from `pub(crate)` to `pub`, with docs.
   - Export `parts` from `crates/mbr-imagegen/src/local/mod.rs`.
-- [ ] T007 [P] Tests in `crates/mbr-imagegen/tests/local_cpu.rs` for `LocalGeneratorBuilder::gpu_lock` and `LocalGenerator::release`, using the existing CPU fixtures and no models:
+- [x] T007 [P] Tests in `crates/mbr-imagegen/tests/local_cpu.rs` for `LocalGeneratorBuilder::gpu_lock` and `LocalGenerator::release`, using the existing CPU fixtures and no models:
   - `release()` before build-time failure paths returns cleanly.
   - A generator built with a lock that another holder keeps returns `GenerateError::Busy` from `generate` within 100 ms.
-- [ ] T008 Implement the `mbr-imagegen` side until T007 passes.
+- [x] T008 Implement the `mbr-imagegen` side until T007 passes.
   - Add `gpu_lock()` to the builder.
   - In `generator.rs`, the worker owns `Option<Models>`. A `Job::Release` drops them and acknowledges; the next `Generate` or `Upscale` reloads lazily inside the request, mapping load errors to `Unreachable`.
   - `submit()` takes the `GpuLock` guard (if set) before the busy guard, and moves it into the job.
   - Register the releaser at build time.
   - Behaviour without a lock is unchanged: the existing tests pass untouched.
+  - *Done as:* the lock tests live in `tests/gpu_lock.rs` (`local_cpu.rs` needs `upscale` and installs a global subscriber); the generator cases are unit tests in `generator.rs`. Registration is `GpuLock::join(releaser) -> GpuMember` (see contract). `submit()` takes its own busy flag first, so a second call to a running generator is `Busy` without touching the lock. A failed reload maps `Cancelled` and out-of-memory to their own codes, anything else to `Unreachable`.
   - Add a CHANGELOG `[Unreleased]` "Added" line for `mbr-imagegen`.
 
 **Checkpoint**: `make test lint doc` pass on a machine without a GPU, and `mbr-imagegen`'s existing tests are unchanged.

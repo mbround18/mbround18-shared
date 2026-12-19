@@ -5,26 +5,35 @@
 
 /// One tile: its top-left corner and its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Tile {
-    pub(crate) y: usize,
-    pub(crate) x: usize,
-    pub(crate) h: usize,
-    pub(crate) w: usize,
+pub struct Tile {
+    /// Top row.
+    pub y: usize,
+    /// Left column.
+    pub x: usize,
+    /// Height.
+    pub h: usize,
+    /// Width.
+    pub w: usize,
 }
 
 /// Tiles covering a `height` × `width` grid, each `tile` square (clamped to the grid), sharing
 /// `overlap` with each neighbour. The last tile on each axis is flush with the far edge.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct TileLayout {
-    pub(crate) height: usize,
-    pub(crate) width: usize,
-    pub(crate) overlap: usize,
-    pub(crate) tiles: Vec<Tile>,
+pub struct TileLayout {
+    /// Grid height.
+    pub height: usize,
+    /// Grid width.
+    pub width: usize,
+    /// Overlap between neighbours, after clamping.
+    pub overlap: usize,
+    /// Tiles, row by row.
+    pub tiles: Vec<Tile>,
 }
 
 impl TileLayout {
     /// The layout. `overlap` is clamped below half the tile so tiles always advance.
-    pub(crate) fn new(height: usize, width: usize, tile: usize, overlap: usize) -> Self {
+    #[must_use]
+    pub fn new(height: usize, width: usize, tile: usize, overlap: usize) -> Self {
         let (th, tw) = (tile.min(height).max(1), tile.min(width).max(1));
         let overlap = overlap.min(th.min(tw).saturating_sub(1) / 2);
         let mut tiles = Vec::new();
@@ -45,13 +54,15 @@ impl TileLayout {
     /// `rows[i] * cols[j]`; it ramps linearly across the overlap on every side that has a
     /// neighbour and is 1 elsewhere, so it is never 0 inside the tile.
     #[cfg_attr(not(feature = "upscale"), allow(dead_code))]
-    pub(crate) fn weights(&self, t: &Tile) -> (Vec<f32>, Vec<f32>) {
+    #[must_use]
+    pub fn weights(&self, t: &Tile) -> (Vec<f32>, Vec<f32>) {
         self.weights_scaled(t, 1)
     }
 
     /// [`weights`](Self::weights) for the tile's output at `scale` units per grid unit (8 for
     /// a decoded latent tile), ramping over `overlap · scale`.
-    pub(crate) fn weights_scaled(&self, t: &Tile, scale: usize) -> (Vec<f32>, Vec<f32>) {
+    #[must_use]
+    pub fn weights_scaled(&self, t: &Tile, scale: usize) -> (Vec<f32>, Vec<f32>) {
         let r = self.overlap * scale;
         (
             ramp(t.h * scale, r, t.y > 0, t.y + t.h < self.height),

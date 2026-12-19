@@ -106,9 +106,20 @@ pub mod local::parts {          // building blocks for sibling local generators
     impl GpuLock {
         pub fn new(r: Residency) -> Self;
         pub fn with_wait(self, d: Duration) -> Self;
+        pub fn residency(&self) -> Residency;
+        // A generator joins once, at build time. `releaser` asks its worker to drop its
+        // models and returns a receiver that resolves once they are gone (None: worker gone).
+        pub fn join(&self, releaser: impl Fn() -> Option<oneshot::Receiver<()>>
+            + Send + Sync + 'static) -> GpuMember;
     }
+    pub struct GpuMember;       // dropping it leaves the lock
+    impl GpuMember {
+        pub async fn acquire(&self) -> Result<GpuGuard, GenerateError>;  // Busy past the wait
+        pub fn released(&self); // this generator dropped its models on its own
+    }
+    pub struct GpuGuard;        // held for one job; drop frees the lock
     // Re-exported crate pieces, made pub: load_tensors, fingerprint, open_device,
-    // map_device_error, is_device_loss, TileLayout, noise
+    // map_device_error, is_device_loss, Tile, TileLayout, noise
 }
 impl LocalGeneratorBuilder { pub fn gpu_lock(self, lock: GpuLock) -> Self; }
 impl LocalGenerator { pub async fn release(&self) -> Result<()>; }
