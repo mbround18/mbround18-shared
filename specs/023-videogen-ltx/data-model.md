@@ -64,7 +64,7 @@ Port-level `validate()` checks only what every adapter shares: sizes and frames 
 | `gpu_lock` | none | A `GpuLock` shared with other local generators (R7). |
 | `decode_tile` | auto | The layout function picks one tile up to the default maximum (R9). |
 
-Image→video only: conditioning noise `image_cond_noise_scale` comes from the 0.9.8 preset (R4, confirmed while porting); the first-frame MAE target is ≤ 8 (SC-002).
+Image→video only: conditioning noise `image_cond_noise_scale` is **0.15**: not in candle-video or the 0.9.8 distilled YAML, so the default from Lightricks LTX-Video `ltx_video/inference.py`. It is applied before every step as `cond + 0.15 · noise · σ²` to the conditioned tokens only (R4). The first-frame MAE target is ≤ 8 (SC-002).
 
 ## GpuLock (in `mbr-imagegen::local::parts`)
 

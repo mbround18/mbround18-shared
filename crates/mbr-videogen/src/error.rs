@@ -31,7 +31,7 @@ pub enum VideoError {
     #[error("the video generator failed unexpectedly: {0}")]
     Protocol(String),
     /// The request is unusable; names the field (`width`, `height`, `frames`, `fps`,
-    /// `max_bytes`, `size` or `image`).
+    /// `max_bytes`, `size` or `input picture`).
     #[error("the request's {0} is not valid")]
     Invalid(&'static str),
     /// The frame count is not one the model makes; names the nearest that are.

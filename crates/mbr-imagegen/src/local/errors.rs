@@ -20,6 +20,9 @@ pub enum LoadError {
     /// The cancellation token was cancelled before loading began.
     #[error("cancelled")]
     Cancelled,
+    /// A builder setting is unusable; names it (e.g. `"max_frames"`).
+    #[error("the setting {0} is not valid")]
+    Invalid(&'static str),
 }
 
 /// The driver's out-of-memory code as it appears in framework errors.

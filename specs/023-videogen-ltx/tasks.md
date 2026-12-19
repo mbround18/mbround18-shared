@@ -111,23 +111,23 @@ The three P1 stories are ordered by dependency:
 
 ### CPU-safe pieces (tests first)
 
-- [ ] T017 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/settings.rs`:
+- [x] T017 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/settings.rs`:
   - `nearest_frame_counts(n)`: 100 → (97, 105); 97 → (97, 97); 1 → (9, 9); 8 → (9, 9).
   - Valid counts are `8n + 1` with `9 ≤ frames ≤ max_frames`, default 97. 105 is rejected at the default, with `InvalidFrames { requested: 105, below: 97, above: 97 }`.
   - Sizes must be multiples of 32, each side ≥ 256, and `width × height ≤ max_pixels`, default 393 216. 768 × 512, 512 × 768 and 512 × 512 pass; 800 × 512, 768 × 224 and 1024 × 512 fail with `Invalid("size")`.
   - The builder rejects a `max_frames` that is not `8n + 1`.
-- [ ] T018 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/encode.rs` (`encode_mp4`, research R3):
+- [x] T018 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/encode.rs` (`encode_mp4`, research R3):
   - Input: 9 synthetic 256 × 256 frames (a moving gradient, deterministic) at 24 fps and 500 kb/s.
   - The output starts with an `ftyp` box, and `moov` comes before `mdat` (fast-start).
   - Decoding with `rusty_h264-decoder` gives 9 frames at ≥ 35 dB mean luma PSNR against the inputs' I420.
   - The same input twice gives identical bytes.
   - `max_bytes` 1 → `BadOutput`, no bytes.
   - The encoder's empty outputs are skipped, not passed to `muxide`. Checked by a unit test on the internal `push_access_unit` with an empty slice.
-- [ ] T019 [P] [US2] Tests in `tests/local_cpu.rs` for decode tiling (research R9, via `mbr_imagegen::local::parts::TileLayout` plus a temporal layout in `src/local/ltx/vae.rs`):
+- [x] T019 [P] [US2] Tests in `tests/local_cpu.rs` for decode tiling (research R9, via `mbr_imagegen::local::parts::TileLayout` plus a temporal layout in `src/local/ltx/vae.rs`):
   - At the default maximum (768 × 512 × 97, latent 24 × 16 × 13), the layout is one tile.
   - At 1216 × 704 × 97 with `decode_tile` set, the tiles cover every latent position, overlaps blend to weight 1 within 1e-6, and temporal chunks keep the causal overlap.
-- [ ] T020 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/ltx/weights.rs` on a tiny fixture safetensors whose tensor names mimic the unified file's prefixes (`model.diffusion_model.*`, `vae.*`): names map to the transformer and VAE `VarBuilder` prefixes the port expects. A missing VAE tensor gives `LoadError::BadWeights` naming the tensor, not a path. Also `ModelFiles::locate` on a directory missing `text_encoder_gguf/tokenizer.json` → `LoadError::MissingFile("tokenizer")`.
-- [ ] T021 [US2] Implement `src/local/settings.rs` and `src/local/encode.rs` until T017–T018 pass.
+- [x] T020 [P] [US2] Tests in `tests/local_cpu.rs` for `src/local/ltx/weights.rs` on a tiny fixture safetensors whose tensor names mimic the unified file's prefixes (`model.diffusion_model.*`, `vae.*`): names map to the transformer and VAE `VarBuilder` prefixes the port expects. A missing VAE tensor gives `LoadError::BadWeights` naming the tensor, not a path. Also `ModelFiles::locate` on a directory missing `text_encoder_gguf/tokenizer.json` → `LoadError::MissingFile("tokenizer")`.
+- [x] T021 [US2] Implement `src/local/settings.rs` and `src/local/encode.rs` until T017–T018 pass.
   - **Settings** per data-model "Local generator settings".
   - **Encoding** follows research R3:
     - RGB8 → I420 using BT.601 limited range, the conversion the probe used;
@@ -140,7 +140,7 @@ The three P1 stories are ordered by dependency:
 
 ### Port (compiles and is tested on the CPU)
 
-- [ ] T022 [US2] Port the LTX modules into `src/local/ltx/` from `candle-video` (R1). Keep each file's Apache-2.0 header, plus a line "Adapted from candle-video c2d209b".
+- [x] T022 [US2] Port the LTX modules into `src/local/ltx/` from `candle-video` (R1). Keep each file's Apache-2.0 header, plus a line "Adapted from candle-video c2d209b".
   - `config.rs`: only the 0.9.8 2B distilled preset. That includes the timesteps 1000, 979, 959, 938, 918, 703, 99, `decode_timestep` 0.05 and `decode_noise_scale` 0.025.
   - `transformer.rs`, `vae.rs` (including `LtxVideoCausalConv3d` and tiling), `scheduler.rs`, and `t5.rs` from `quantized_t5_encoder.rs`.
   - Replace `VarBuilder::from_mmaped_safetensors` with `mbr_imagegen::local::parts::load_tensors` plus `VarBuilder::from_tensors`.
@@ -148,24 +148,32 @@ The three P1 stories are ordered by dependency:
   - Drop SVD, wgpu, vulkan and anything outside the preset.
   - Bring the code up to the workspace clippy lints. Allows are local, commented, and never crate-wide.
   - `cargo clippy -p mbr-videogen --features local -- -D warnings` passes.
-- [ ] T023 [US2] Implement `src/local/ltx/weights.rs` (`ModelFiles::locate`, prefix mapping, fingerprint through `parts::fingerprint`) until T019 (temporal part) and T020 pass.
-- [ ] T024 [P] [US2] Add a CPU smoke test in `tests/local_cpu.rs`: build the transformer and the VAE from a random-initialised `VarBuilder` at a toy config (2 layers, small dims, from `config.rs` test helpers). Run one forward pass on a 9-frame 64 × 64 latent; it returns the right shapes and no NaN. This proves the port runs on stock candle without a GPU.
+- [x] T023 [US2] Implement `src/local/ltx/weights.rs` (`ModelFiles::locate`, prefix mapping, fingerprint through `parts::fingerprint`) until T019 (temporal part) and T020 pass.
+- [x] T024 [P] [US2] Add a CPU smoke test in `tests/local_cpu.rs`: build the transformer and the VAE from a random-initialised `VarBuilder` at a toy config (2 layers, small dims, from `config.rs` test helpers). Run one forward pass on a 9-frame 64 × 64 latent; it returns the right shapes and no NaN. This proves the port runs on stock candle without a GPU.
+
+*Port done as:* a background agent ported T019 (temporal), T020, T022–T024, T031 and the transformer half of T032. Its tests are in `tests/ltx_cpu.rs`, and `ltx` is a `#[doc(hidden)] pub mod` so they can reach it. Header-only checks against the real checkpoint found every tensor present with the right shape: 941 used, plus 3 unused `per_channel_statistics` entries.
+- Encoder mid block: it uses `layers_per_block[-1]` resnets, as diffusers and the checkpoint do, where candle-video had one fewer.
+- Timesteps stay f32 (979.4, not 979).
+- Attention runs in 1024-query chunks; there is no flash-attn path for LTX yet, so `local-flash-attn` does not speed it up (follow-up).
+- Temporal tiling drops each later chunk's *first* decoded frame, where diffusers drops its last. To review in the first GPU window if a clip ever decodes in more than one chunk; the 768 × 512 × 97 default is one piece.
+- The single-piece rule is "fits in `chunk + 1` latent frames".
 
 ### Pipeline and generator
 
-- [ ] T025 [P] [US2] Tests in `tests/local_cpu.rs` for the generator without models:
+- [x] T025 [P] [US2] Tests in `tests/local_cpu.rs` for the generator without models:
   - `builder` on a missing directory → `LoadError::MissingFile("transformer weights")`;
   - an already-cancelled token → `LoadError::Cancelled`;
   - neither touches a device.
   - **SC-007 leak test** (as 022's): plant `MARKER-DIR-…` in the model path, plus marker prompts. No error message, `Debug` or tracing event, captured by a global subscriber, contains them.
-- [ ] T026 [US2] Implement `src/local/pipeline.rs` for prompt→video:
+  - *Done as:* `tests/leak_cpu.rs` (its own file, for the global subscriber); it also covers `LoadError::Invalid("max_frames")` (T017's builder rule, a new `mbr-imagegen` variant).
+- [x] T026 [US2] Implement `src/local/pipeline.rs` for prompt→video:
   - **T5**: kept loaded on the CPU, plus the encoding LRU keyed by SHA-256 of description and negative description (R2). Tokenize at most 128 tokens, emitting a warn event on truncation with no text in it.
   - **Noise**: seeded ChaCha8 on the CPU (R8).
   - **Denoising**: the distilled timesteps, checking cancellation before every step, with `debug` events on `videogen.step`.
   - **Decode**: through the tile layout, checking cancellation per tile; decode timestep and noise from the preset.
   - **Output**: frames to RGB8, then `encode_mp4`.
   - **Errors**: device errors through `parts::map_device_error`, then to `VideoError`.
-- [ ] T027 [US2] Implement `src/local/worker.rs` and `src/local/mod.rs`, mirroring 022's `generator.rs`:
+- [x] T027 [US2] Implement `src/local/worker.rs` and `src/local/mod.rs`, mirroring 022's `generator.rs`:
   - a thread named `videogen-local` owning the device and an `Option<Models>`;
   - jobs `Generate` and `Release`; the busy guard; the `GpuLock` guard, taken first;
   - `submit` with a child token and `select!` on cancellation, so cancel returns in ≤ 100 ms;
@@ -191,17 +199,17 @@ The three P1 stories are ordered by dependency:
 
 **Independent test**: animate 022's 1024 reference picture at 768 × 512 × 97. The first-frame MAE must be ≤ 8, within SC-001's bounds (SC-002).
 
-- [ ] T030 [P] [US1] Tests in `tests/local_cpu.rs` for `src/local/input.rs`:
+- [x] T030 [P] [US1] Tests in `tests/local_cpu.rs` for `src/local/input.rs`:
   - a 1024 × 1024 PNG is centre-cropped to 3:2, then resized (Lanczos3) to 768 × 512;
   - a 512 × 768 JPEG targeted at 512 × 768 is resized only;
   - a 200 × 600 picture (short side < 256) → `Invalid("input picture")`;
   - bytes that are not a picture → `BadOutput("input is not a picture")` with no bytes echoed;
   - the output is deterministic.
-- [ ] T031 [P] [US1] Test in `tests/local_cpu.rs` for per-token timesteps (R4) on the toy transformer from T024:
+- [x] T031 [P] [US1] Test in `tests/local_cpu.rs` for per-token timesteps (R4) on the toy transformer from T024:
   - Passing a `[B, N]` timestep tensor equal to the scalar everywhere gives the same output as the scalar `[B]` path, within 1e-5.
   - Passing 0 for the first latent frame's tokens changes only those tokens' modulation. Check by perturbing a timestep and diffing which outputs move.
-- [ ] T032 [US1] Implement `src/local/input.rs` until T030 passes. Extend `src/local/ltx/transformer.rs` to accept `[B, N]` timesteps in the time embedding, the blocks' scale/shift and the final modulation (R4) until T031 passes; prompt→video passes the broadcast form.
-- [ ] T033 [US1] Implement conditioning in `src/local/pipeline.rs` (R4):
+- [x] T032 [US1] Implement `src/local/input.rs` until T030 passes. Extend `src/local/ltx/transformer.rs` to accept `[B, N]` timesteps in the time embedding, the blocks' scale/shift and the final modulation (R4) until T031 passes; prompt→video passes the broadcast form.
+- [x] T033 [US1] Implement conditioning in `src/local/pipeline.rs` (R4):
   - VAE-encode the prepared picture as one latent frame at frame 0;
   - the conditioning mask, and the per-token timestep `t · (1 − mask)`;
   - `image_cond_noise_scale` noise seeded with `seed + 1` (confirm the value against the LTX 0.9.8 distilled reference config, and record it in `data-model.md`);

@@ -229,3 +229,52 @@ mod local {
         std::fs::write(path, &clip).unwrap();
     }
 }
+
+#[cfg(feature = "local")]
+mod input {
+    use std::io::Cursor;
+
+    use image::{ImageFormat, RgbImage};
+    use mbr_videogen::VideoError;
+    use mbr_videogen::local::prepare_image;
+
+    fn picture(w: u32, h: u32, format: ImageFormat) -> Vec<u8> {
+        let img = RgbImage::from_fn(w, h, |x, y| {
+            image::Rgb([x % 256, y % 256, (x + y) % 256].map(|c| u8::try_from(c).unwrap()))
+        });
+        let mut out = Cursor::new(Vec::new());
+        img.write_to(&mut out, format).unwrap();
+        out.into_inner()
+    }
+
+    #[test]
+    fn a_square_png_is_cropped_to_3_2_then_resized() {
+        let png = picture(1024, 1024, ImageFormat::Png);
+        let rgb = prepare_image(&png, 768, 512).unwrap();
+        assert_eq!(rgb.len(), 768 * 512 * 3);
+        // The crop keeps the middle rows: the top-left pixel comes from row ~171.
+        let green = rgb[1];
+        assert!((160..=185).contains(&green), "top-left green {green}");
+        assert_eq!(rgb, prepare_image(&png, 768, 512).unwrap(), "deterministic");
+    }
+
+    #[test]
+    fn a_portrait_jpeg_at_its_own_size_is_kept() {
+        let jpeg = picture(512, 768, ImageFormat::Jpeg);
+        let rgb = prepare_image(&jpeg, 512, 768).unwrap();
+        assert_eq!(rgb.len(), 512 * 768 * 3);
+    }
+
+    #[test]
+    fn small_or_broken_inputs_are_refused() {
+        let small = picture(200, 600, ImageFormat::Png);
+        assert_eq!(
+            prepare_image(&small, 512, 512),
+            Err(VideoError::Invalid("input picture"))
+        );
+        let junk = b"MARKER-NOT-A-PICTURE";
+        let err = prepare_image(junk, 512, 512).unwrap_err();
+        assert_eq!(err, VideoError::BadOutput("input is not a picture".into()));
+        assert!(!format!("{err:?}{err}").contains("MARKER"));
+    }
+}

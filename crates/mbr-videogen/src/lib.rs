@@ -67,6 +67,8 @@ mod mem;
 pub mod testkit;
 
 pub use error::{Result, VideoError};
+#[cfg(feature = "local")]
+pub use local::{LoadError, LocalVideoGenerator, LocalVideoGeneratorBuilder};
 #[cfg(feature = "mem")]
 pub use mem::MemVideoGenerator;
 pub use tokio_util::sync::CancellationToken;
@@ -183,8 +185,7 @@ impl HealthCheck for DynVideoGenerator {
 }
 
 /// Runs `health` inside the `videogen.health` span.
-// Until the local adapter uses these (spec 023 US2), only `mem` does.
-#[cfg_attr(not(feature = "mem"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "mem", feature = "local")), allow(dead_code))]
 pub(crate) async fn traced_health<F>(adapter: &'static str, health: F) -> Result<()>
 where
     F: Future<Output = Result<()>> + Send,
@@ -200,8 +201,7 @@ where
 }
 
 /// Runs `generate` inside the `videogen.generate` span and records its outcome.
-// Until the local adapter uses these (spec 023 US2), only `mem` does.
-#[cfg_attr(not(feature = "mem"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "mem", feature = "local")), allow(dead_code))]
 pub(crate) async fn traced<F>(
     adapter: &'static str,
     req: &VideoRequest,
