@@ -8,14 +8,19 @@
 //!
 //! Changes from candle-video: the GGUF is read through `gguf_file::Content` from a plain
 //! `File` (no memory map); the relative-position buckets come from the config; debug output
-//! is dropped. Weights stay quantised and are dequantised per use, as in candle-video.
+//! is dropped. Weights stay quantised in memory and are dequantised per use, as in
+//! candle-video, but in row chunks on every core rather than on one thread (which was most
+//! of a 15 s encode), and the embedding dequantises only the rows a description uses. The
+//! arithmetic is unchanged: `QMatMul`'s integer path was tried and rejected, because
+//! quantising T5-XXL's activations (which have large outliers) moved some token embeddings
+//! to a cosine of 0.5 against this path.
 
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::sync::Arc;
 
-use candle_core::quantized::{QTensor, gguf_file};
-use candle_core::{D, DType, Device, Module, Result, Tensor};
+use candle_core::quantized::{QTensor, ggml_file, gguf_file};
+use candle_core::{D, DType, Device, Result, Tensor};
 
 /// T5 encoder shapes.
 #[derive(Debug, Clone, PartialEq)]
@@ -91,13 +96,60 @@ impl Weights {
     }
 }
 
-/// `x @ Wᵀ` with `W` dequantised on use.
-struct QLinear(Arc<QTensor>);
+/// Splits a quantised `[rows, k]` matrix into row chunks, each its own `QTensor`. Rows are
+/// whole blocks, so a chunk is a contiguous byte range of the original.
+fn row_chunks(w: &QTensor, parts: usize) -> Result<Vec<QTensor>> {
+    let (rows, k) = w.shape().dims2()?;
+    let dtype = w.dtype();
+    let row_bytes = k / dtype.block_size() * dtype.type_size();
+    let data = w.data()?;
+    let per = rows.div_ceil(parts.clamp(1, rows));
+    (0..rows)
+        .step_by(per)
+        .map(|start| {
+            let n = per.min(rows - start);
+            ggml_file::qtensor_from_ggml(
+                dtype,
+                &data[start * row_bytes..(start + n) * row_bytes],
+                vec![n, k],
+                &w.device(),
+            )
+        })
+        .collect()
+}
+
+/// Dequantises every chunk at once, one thread each.
+fn dequantize_parallel(chunks: &[QTensor], device: &Device) -> Result<Vec<Tensor>> {
+    std::thread::scope(|s| {
+        let handles: Vec<_> = chunks
+            .iter()
+            .map(|c| s.spawn(move || c.dequantize(device)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err(candle_core::Error::Msg("dequantise thread".into())))
+            })
+            .collect()
+    })
+}
+
+/// `x @ Wᵀ` with `W` dequantised on use, in parallel row chunks; each chunk gives a slice of
+/// the output columns.
+struct QLinear(Vec<QTensor>);
 
 impl QLinear {
+    fn new(w: &QTensor) -> Result<Self> {
+        row_chunks(w, candle_core::utils::get_num_threads()).map(Self)
+    }
+
     fn forward(&self, x: &Tensor) -> Result<Tensor> {
-        let w = self.0.dequantize(x.device())?;
-        x.broadcast_matmul(&w.t()?)
+        let outs = dequantize_parallel(&self.0, x.device())?
+            .iter()
+            .map(|w| x.broadcast_matmul(&w.t()?))
+            .collect::<Result<Vec<_>>>()?;
+        Tensor::cat(&outs, D::Minus1)
     }
 }
 
@@ -129,6 +181,7 @@ struct Block {
 
 /// The quantised T5 encoder. Runs in f32 on the device it was loaded on.
 pub struct T5Encoder {
+    /// `[vocab, d_model]`, quantised; rows are dequantised as they are looked up.
     embedding: Arc<QTensor>,
     device: Device,
     rel_bias: Tensor,
@@ -175,14 +228,14 @@ impl T5Encoder {
                 let p = format!("enc.blk.{i}");
                 Ok(Block {
                     attn_norm: norm(&format!("{p}.attn_norm.weight"))?,
-                    q: QLinear(w.get([inner, dm], &format!("{p}.attn_q.weight"))?),
-                    k: QLinear(w.get([inner, dm], &format!("{p}.attn_k.weight"))?),
-                    v: QLinear(w.get([inner, dm], &format!("{p}.attn_v.weight"))?),
-                    o: QLinear(w.get([dm, inner], &format!("{p}.attn_o.weight"))?),
+                    q: QLinear::new(w.get([inner, dm], &format!("{p}.attn_q.weight"))?.as_ref())?,
+                    k: QLinear::new(w.get([inner, dm], &format!("{p}.attn_k.weight"))?.as_ref())?,
+                    v: QLinear::new(w.get([inner, dm], &format!("{p}.attn_v.weight"))?.as_ref())?,
+                    o: QLinear::new(w.get([dm, inner], &format!("{p}.attn_o.weight"))?.as_ref())?,
                     ffn_norm: norm(&format!("{p}.ffn_norm.weight"))?,
-                    up: QLinear(w.get([ff, dm], &format!("{p}.ffn_up.weight"))?),
-                    gate: QLinear(w.get([ff, dm], &format!("{p}.ffn_gate.weight"))?),
-                    down: QLinear(w.get([dm, ff], &format!("{p}.ffn_down.weight"))?),
+                    up: QLinear::new(w.get([ff, dm], &format!("{p}.ffn_up.weight"))?.as_ref())?,
+                    gate: QLinear::new(w.get([ff, dm], &format!("{p}.ffn_gate.weight"))?.as_ref())?,
+                    down: QLinear::new(w.get([dm, ff], &format!("{p}.ffn_down.weight"))?.as_ref())?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -216,8 +269,7 @@ impl T5Encoder {
     pub fn forward(&self, ids: &Tensor, mask: Option<&Tensor>) -> Result<Tensor> {
         let (b, l) = ids.dims2()?;
         let device = &self.device;
-        let mut h = candle_nn::Embedding::new(self.embedding.dequantize(device)?, self.cfg.d_model)
-            .forward(&ids.to_device(device)?)?;
+        let mut h = self.embed(ids)?.reshape((b, l, self.cfg.d_model))?;
         let pos = self.position_bias(l)?.to_device(device)?;
         let bias = match mask {
             Some(m) => {
@@ -248,6 +300,34 @@ impl T5Encoder {
             h = (h + blk.down.forward(&(g * blk.up.forward(&x)?)?)?)?;
         }
         self.final_norm.forward(&h)
+    }
+
+    /// Looks up token rows, dequantising only those rows: `[B·L, d_model]`.
+    fn embed(&self, ids: &Tensor) -> Result<Tensor> {
+        let table = &self.embedding;
+        let (vocab, d) = table.shape().dims2()?;
+        let dtype = table.dtype();
+        let row_bytes = d / dtype.block_size() * dtype.type_size();
+        let data = table.data()?;
+        let rows = ids
+            .flatten_all()?
+            .to_vec1::<u32>()?
+            .into_iter()
+            .map(|id| {
+                let id = id as usize;
+                if id >= vocab {
+                    candle_core::bail!("token id {id} is outside the vocabulary ({vocab})");
+                }
+                ggml_file::qtensor_from_ggml(
+                    dtype,
+                    &data[id * row_bytes..(id + 1) * row_bytes],
+                    vec![1, d],
+                    &Device::Cpu,
+                )?
+                .dequantize(&self.device)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Tensor::cat(&rows, 0)
     }
 
     /// Bidirectional relative-position bias `[1, heads, L, L]` (shared by all blocks).

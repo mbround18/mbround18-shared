@@ -485,5 +485,9 @@ fn t5_reads_llama_cpp_names_and_honours_the_mask() -> R {
     assert!(finite(&a)?);
     let d = max_abs(&(a.i((.., 0..3, ..))? - b.i((.., 0..3, ..))?)?)?;
     assert!(d < 1e-5, "padding leaked into real tokens: {d}");
+    // Encoding only the real tokens (what the pipeline does) gives the padded encode's rows.
+    let c = t5.forward(&Tensor::new(&[[3_u32, 7, 9]], &CPU)?, None)?;
+    let d = max_abs(&(a.i((.., 0..3, ..))? - c)?)?;
+    assert!(d < 1e-5, "trimmed encode differs from the padded one: {d}");
     Ok(())
 }

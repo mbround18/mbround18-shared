@@ -69,3 +69,19 @@ Not run yet. Playwright here has only Chromium builds, which lack H.264, and the
   
   The cache hides it for repeated descriptions. The owner has been told.
 - No LTX flash-attn path existed before this run; one is added now. Cross-attention to the text (masked) still uses the chunked path.
+
+## 2026-12-19: T044, the T5 encode time
+
+`tests/t5_real.rs`, CPU only, release, 34-token fox description. The reference is the embedding from the build before T044 (`85348cf`).
+
+| Build | 128 tokens (padded) | 34 tokens (trimmed) | Worst token cosine against the reference |
+|---|---|---|---|
+| Before (dequantise every weight on one thread, each call) | 17.2 s | 14.9 s | — |
+| `QMatMul`, integer dot products on 8-bit activations (rejected) | 3.0 s | 0.66 s | **0.52** trimmed, 0.90 padded |
+| Parallel row-chunk dequantisation, f32 matmuls (shipped) | 11.9 s | **8.8 s** | **1.000000** |
+
+- **`QMatMul` was rejected.** It is 20× faster, but it quantises the activations to 8 bits per 256-value block. T5-XXL's activations have large outliers, so the small values beside them are lost, and some token embeddings moved to a cosine of 0.5. That is too far from the encoding the clips were validated with.
+- **The cost was one thread.** Profiling showed single-threaded dequantisation (about 108 ms per FFN weight) took most of the old 15 s. The shipped build dequantises each weight in row chunks on all cores, and its output matches the old path exactly.
+- **Trimming is exact.** The pipeline now encodes only the description's own tokens, which matches the padded encode row for row.
+- **Pipeline cost:** a new description now costs about 9 s, down from 16.8 s. That is under T044's 10 s threshold for a typical description. A description near the 128-token limit still takes about 12 s.
+- **Remaining overhead:** 65 s of system time and 1.9 M page faults per run, from allocating fresh multi-MB buffers on every call, and dequantise threads contending with the matmul's own threads. A fused dequantise-and-multiply with reused buffers would cut this further.

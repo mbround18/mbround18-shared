@@ -88,7 +88,7 @@ Measured on an RTX 3090 Ti, flash attention, with the models loaded and the desc
 | 97 frames, 768 × 512, from a description | 13.3 s | 16.9 GB |
 | 97 frames, 768 × 512, from a picture | 13.3 s | 16.9 GB |
 
-Peak memory includes the desktop's ~3 GB. Of the 13.3 s, denoising takes about 4.7 s, decoding about 5.6 s and MP4 encoding about 3 s. A new description adds the T5 encoder on the CPU, about 17 s. Loading takes about 8 s.
+Peak memory includes the desktop's ~3 GB. Of the 13.3 s, denoising takes about 4.7 s, decoding about 5.6 s and MP4 encoding about 3 s. A new description adds the T5 encoder on the CPU: about 9 s for a sentence or two, about 12 s near its 128-token limit. Loading takes about 8 s.
 
 Longer or larger clips run out of memory: 257 frames at 1216 × 704 fails with `OutOfMemory` after ~40 s, and the generator keeps working afterwards. Raise `max_frames` or `max_pixels` only if you have measured it on your card.
 

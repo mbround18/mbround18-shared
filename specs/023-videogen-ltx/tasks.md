@@ -254,7 +254,8 @@ The three P1 stories are ordered by dependency:
 - [x] T041 [P] Update `CHANGELOG.md` `[Unreleased]` (Added: `mbr-videogen`, `mbr-imagegen::local::parts`, `GpuLock`, `release`). Update `llms.md` and regenerate `llms.txt` and `llms-full.txt` with `make llms`. Add the README "Local GPU" example in `no_run` form.
 - [ ] T042 Browser check (SC-004): open `target/videogen-gpu/t2v-768x512.mp4` and `i2v-768x512.mp4` in the current Chrome, Firefox and Safari, or ask the owner to check Safari on their Apple device. Record the versions and results in `test-ledger.md`.
 - [x] T043 Run the full gate once on the combined branch: `make fmt-check llms-check deny deps-check check-features lint doc test`. Run `make test` a further 9 times for `mbr-videogen` only, `cargo test $(VIDEOGEN_CPU)` (SC-006: 10 identical runs). Then update `plan.md` with an "as built" note on anything that changed.
-- [ ] T044 [US2] Cut the T5 text-encoder time below 10 s for a new description (measured 16.8 s on the CPU in T029, against the 10 s threshold). Try a Q4_K_M quant, more matmul threads, or encoding on the GPU between jobs. Measure with `LEDGER t5_encode_s=`.
+- [x] T044 [US2] Cut the T5 text-encoder time below 10 s for a new description (measured 16.8 s on the CPU in T029, against the 10 s threshold). Try a Q4_K_M quant, more matmul threads, or encoding on the GPU between jobs. Measure with `LEDGER t5_encode_s=`.
+  - *Done as:* parallel row-chunk dequantisation and trimmed encodes: 16.8 s → 8.8 s for a 34-token description, with output identical to before. `QMatMul` was 0.66 s but moved embeddings to a cosine of 0.52 and was rejected. See the 2026-12-19 section of `test-ledger.md`.
 
 ## Dependencies
 
