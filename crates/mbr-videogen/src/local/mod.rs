@@ -1,0 +1,21 @@
+//! In-process LTX-Video on a local GPU (feature `local`).
+//!
+//! The pieces that do not touch a GPU (request rules, MP4 encoding, tiling, the weights'
+//! layout) are built and tested on every machine.
+
+mod encode;
+mod input;
+#[doc(hidden)]
+pub mod ltx;
+mod pipeline;
+mod settings;
+mod worker;
+
+pub use encode::{RgbFrame, default_bitrate, encode_mp4};
+pub use input::prepare_image;
+pub use mbr_imagegen::LoadError;
+pub use settings::{
+    DEFAULT_MAX_FRAMES, DEFAULT_MAX_PIXELS, FRAME_STEP, MIN_FRAMES, MIN_SIDE, SIDE_STEP,
+    is_frame_count, nearest_frame_counts,
+};
+pub use worker::{ADAPTER, LICENCE, LocalVideoGenerator, LocalVideoGeneratorBuilder, MODEL};

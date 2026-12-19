@@ -197,7 +197,11 @@ fn read_at(file: &File, buf: &mut [u8], offset: u64) -> Result<(), LoadError> {
 
 /// Loads every tensor of `paths` onto `device` as `dtype`, one tensor at a time. Returns the
 /// tensors and the largest single buffer held in host memory.
-pub(crate) fn load_tensors(
+///
+/// # Errors
+/// [`LoadError::BadWeights`] for a file that is not valid safetensors;
+/// [`LoadError::Device`] when a tensor cannot be placed on `device`.
+pub fn load_tensors(
     paths: &[PathBuf],
     dtype: DType,
     device: &Device,
@@ -222,7 +226,10 @@ pub(crate) fn load_tensors(
 
 /// SHA-256 over each file's name relative to `root`, a zero byte, its size (u64 LE) and its
 /// header bytes, in the given order; hex.
-pub(crate) fn fingerprint(root: &Path, paths: &[PathBuf]) -> Result<String, LoadError> {
+///
+/// # Errors
+/// [`LoadError::BadWeights`] for a file that is not valid safetensors.
+pub fn fingerprint(root: &Path, paths: &[PathBuf]) -> Result<String, LoadError> {
     let mut hash = Sha256::new();
     for path in paths {
         let shard = Shard::open(path)?;

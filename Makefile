@@ -14,6 +14,9 @@ CARGO_FLAGS    ?= --workspace --locked
 # mbr-imagegen's local-cuda/local-flash-attn need the CUDA toolkit, so --all-features skips the
 # crate and it is built with every feature that runs on a CPU; `make test-gpu` covers the rest.
 IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
+# mbr-videogen (023) has the same CUDA features, so it gets the same treatment.
+VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local
+GPU_EXCLUDES  := --exclude mbr-imagegen --exclude mbr-videogen
 # sccache, opt-in: RUSTC_WRAPPER=sccache only when sccache is on PATH (an existing RUSTC_WRAPPER wins).
 ifneq ($(shell command -v sccache 2>/dev/null),)
 export RUSTC_WRAPPER ?= sccache
@@ -60,13 +63,18 @@ build: gc ## Build every crate (runs gc first)
 	cargo build $(CARGO_FLAGS)
 
 test: gc-incremental ## Run all tests (removes this repo's test containers afterwards)
-	cargo test $(CARGO_FLAGS) --all-features --exclude mbr-imagegen; rc=$$?; \
+	cargo test $(CARGO_FLAGS) --all-features $(GPU_EXCLUDES); rc=$$?; \
 		if [ $$rc -eq 0 ]; then cargo test $(IMAGEGEN_CPU); rc=$$?; fi; \
+		if [ $$rc -eq 0 ]; then cargo test $(VIDEOGEN_CPU); rc=$$?; fi; \
 		$(CLEAN_HOUSE) --quiet; exit $$rc
 
-test-gpu: ## mbr-imagegen GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 copy best); set CANDLE_FLASH_ATTN_BUILD_DIR to cache the ~45 min kernel build
+test-gpu: ## GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 copy best) and MBR_VIDEOGEN_MODEL_DIR (LTX-Video 0.9.8); set CANDLE_FLASH_ATTN_BUILD_DIR to cache the ~45 min kernel build
 	cargo test -p mbr-imagegen --locked --release --features local-flash-attn,upscale,mem,testkit \
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
+	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
+		--test local_gpu -- --ignored --test-threads=1 --nocapture
+	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
+		--test shared_gpu -- --ignored --nocapture
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
 	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \
@@ -81,7 +89,7 @@ integration-events: ## NATS JetStream, KV and outbox tests against Docker contai
 		rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 test-integration: ## All #[ignore] container tests (postgres, mongo, redis, minio; needs Docker)
-	cargo test $(CARGO_FLAGS) --all-features --exclude mbr-imagegen -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
+	cargo test $(CARGO_FLAGS) --all-features $(GPU_EXCLUDES) -- --ignored --test-threads=4; rc=$$?; $(CLEAN_HOUSE) --quiet; exit $$rc
 
 # kustomize: the standalone binary when installed, else kubectl's built-in copy.
 KUSTOMIZE ?= $(shell command -v kustomize >/dev/null 2>&1 && echo kustomize build || echo kubectl kustomize)
@@ -135,8 +143,9 @@ probe-build: ## Build the static mbr-probe for PROBE_TARGET (default x86_64 musl
 	  test $$size -lt 2097152 || { echo "mbr-probe exceeds 2 MiB"; exit 1; }
 
 lint: gc-incremental ## Clippy, warnings are errors
-	cargo clippy $(CARGO_FLAGS) --all-targets --all-features --exclude mbr-imagegen -- -D warnings
+	cargo clippy $(CARGO_FLAGS) --all-targets --all-features $(GPU_EXCLUDES) -- -D warnings
 	cargo clippy $(IMAGEGEN_CPU) --all-targets -- -D warnings
+	cargo clippy $(VIDEOGEN_CPU) --all-targets -- -D warnings
 
 fmt: ## Format
 	cargo fmt --all
@@ -148,8 +157,9 @@ deny: ## Licenses, advisories, bans
 	cargo deny check
 
 doc: ## Build rustdoc, warnings are errors
-	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features --exclude mbr-imagegen
+	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features $(GPU_EXCLUDES)
 	RUSTDOCFLAGS="-D warnings" cargo doc $(IMAGEGEN_CPU) --no-deps
+	RUSTDOCFLAGS="-D warnings" cargo doc $(VIDEOGEN_CPU) --no-deps
 
 feeds: ## Refresh mbr-toolchain's embedded release snapshot from endoflife.date and GitHub (network)
 	cargo run -q -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds
@@ -215,12 +225,16 @@ schema-bless: ## Rewrite packages/contracts/schema.graphql from the schema (refu
 
 check: fmt-check lint test deny llms-check templates-check deps-check bindings-check wasm-check ## Everything CI runs for Rust
 
-check-features: ## Compile the mbr-telemetry and mbr-imagegen (CPU) feature matrices
+check-features: ## Compile the mbr-telemetry, mbr-imagegen and mbr-videogen (CPU) feature matrices
 	cargo check --locked -p mbr-telemetry --no-default-features
 	cargo check --locked -p mbr-imagegen --no-default-features
 	cargo check --locked -p mbr-imagegen --features local
 	cargo check --locked -p mbr-imagegen --features local,upscale
 	cargo check --locked -p mbr-imagegen --features comfyui,mem,testkit,local,upscale
+	cargo check --locked -p mbr-videogen --no-default-features
+	cargo check --locked -p mbr-videogen --features mem
+	cargo check --locked -p mbr-videogen --features testkit
+	cargo check --locked -p mbr-videogen --features local
 	cargo check --locked -p mbr-telemetry --features otlp-http
 	cargo check --locked -p mbr-telemetry --features otlp-grpc
 	cargo check --locked -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing

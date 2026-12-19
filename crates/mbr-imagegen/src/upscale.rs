@@ -207,7 +207,7 @@ pub(crate) struct UpscaleJob {
     entry: usize,
     seed: u64,
     max_bytes: u64,
-    cancel: CancellationToken,
+    pub(crate) cancel: CancellationToken,
     pub(crate) reply: oneshot::Sender<Result<Vec<u8>>>,
 }
 

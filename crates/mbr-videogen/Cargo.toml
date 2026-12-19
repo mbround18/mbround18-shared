@@ -1,0 +1,87 @@
+[package]
+name = "mbr-videogen"
+description = "Video-generation port with an in-memory generator and an in-process LTX-Video adapter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["video-generation", "ltx-video", "diffusion", "port"]
+categories = ["multimedia::video"]
+
+[features]
+default = []
+## `MemVideoGenerator`: a fixed MP4 for tests and local development.
+mem = []
+## `testkit`: the conformance suite any adapter can run.
+testkit = []
+## `LocalVideoGenerator`: in-process LTX-Video 0.9.8 (CPU build; add `local-cuda` for a GPU).
+local = [
+  "dep:mbr-imagegen",
+  "dep:candle-core",
+  "dep:candle-nn",
+  "dep:candle-transformers",
+  "dep:tokenizers",
+  "dep:image",
+  "dep:half",
+  "dep:rand_chacha",
+  "dep:rand_core",
+  "dep:lru",
+  "dep:sha2",
+  "dep:rusty_h264-encoder",
+  "dep:rusty_h264-common",
+  "dep:muxide",
+]
+## CUDA support for `local` (needs the CUDA toolkit at build time).
+local-cuda = [
+  "local",
+  "mbr-imagegen/local-cuda",
+  "candle-core/cuda",
+  "candle-nn/cuda",
+  "candle-transformers/cuda",
+]
+## Fused (flash) attention for `local-cuda` (~45 min first build; set
+## CANDLE_FLASH_ATTN_BUILD_DIR to cache the kernels).
+local-flash-attn = [
+  "local-cuda",
+  "mbr-imagegen/local-flash-attn",
+  "candle-transformers/flash-attn",
+  "dep:candle-flash-attn",
+]
+
+[dependencies]
+bytes = { workspace = true }
+candle-core = { workspace = true, optional = true }
+candle-flash-attn = { workspace = true, optional = true }
+candle-nn = { workspace = true, optional = true }
+candle-transformers = { workspace = true, optional = true }
+half = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
+lru = { workspace = true, optional = true }
+mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", optional = true, features = ["local"] }
+muxide = { workspace = true, optional = true }
+rand_chacha = { workspace = true, optional = true }
+rand_core = { workspace = true, optional = true }
+rusty_h264-common = { workspace = true, optional = true }
+rusty_h264-encoder = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokenizers = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["time", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0" }
+rusty_h264-decoder = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+tracing-subscriber = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

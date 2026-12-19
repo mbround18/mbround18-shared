@@ -1,0 +1,13 @@
+mbr-videogen
+Copyright the mbround18-shared authors.
+
+src/local/ltx/ is adapted from candle-video (https://github.com/FerrisMind/candle-video,
+commit c2d209b), Copyright FerrisMind contributors, licensed under the Apache License,
+Version 2.0. candle-video in turn follows the LTX-Video implementation in Hugging Face
+diffusers (https://github.com/huggingface/diffusers), Copyright The HuggingFace Team,
+licensed under the Apache License, Version 2.0.
+
+You may obtain a copy of the Apache License at http://www.apache.org/licenses/LICENSE-2.0.
+Changes from the originals: ported to candle 0.11.1 from crates.io, safe weight loading
+instead of memory-mapped files, per-token timesteps for image conditioning, and the
+LTX-Video 0.9.8 2B distilled preset only.

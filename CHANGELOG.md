@@ -13,10 +13,20 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `local-cuda` runs it on an NVIDIA GPU; `local-flash-attn` adds fused attention (about 40 % faster at 1024 px; the first build takes about 45 minutes).
   - Feature `upscale`: `Upscaler` takes a picture to 4K (about 2½ min) or 8K (about 9 min) by tiled upscale-and-refine, with `RefineStrength` and a separate refine description. There are no tile seams.
   - Guide: `docs/guides/imagegen-local.md`.
+- `mbr-imagegen` (023): building blocks for a second in-process generator on the same GPU.
+  - `local::parts::GpuLock`: one GPU shared by several local generators, one job at a time (`Busy` at once, or after `with_wait`). With `Residency::Exclusive`, a generator taking the lock first makes the previous one release its models, so the image and video models never sit on a 24 GB card together.
+  - `LocalGeneratorBuilder::gpu_lock` and `LocalGenerator::release`: drop the models now; the next request reloads them.
+  - `local::parts` also makes public the safe weights loader, the fingerprint, device opening, device-error mapping, tiling and seeded noise.
+  - `LoadError::Invalid(setting)` for an unusable builder setting.
+- `mbr-videogen` (023): short clips behind a video port with the same error codes as `mbr-imagegen`.
+  - `VideoGenerator`, `DynVideoGenerator` (an `mbr-health` check named `videogen`), `VideoRequest` (from a description, or from a picture and a description) and `GeneratedClip` (an H.264 MP4 that plays in every current browser).
+  - Feature `mem`: `MemVideoGenerator`, a real 9-frame MP4 with delay, failure and unhealthy switches. Feature `testkit`: the conformance suite.
+  - Feature `local`: `LocalVideoGenerator` runs LTX-Video 0.9.8 2B distilled in-process; `encode_mp4` encodes RGB frames to a fast-start MP4 in pure Rust. `local-cuda` and `local-flash-attn` run it on an NVIDIA GPU.
 
 ### Changed
 
 - `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
+- The same goes for `mbr-videogen` (`mem,testkit,local`); `make test-gpu` also runs its GPU tests.
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
 
 ## [0.3.0] - 2026-12-18
