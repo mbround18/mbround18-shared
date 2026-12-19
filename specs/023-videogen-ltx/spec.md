@@ -149,7 +149,7 @@ On one machine, ThunderForge's worker may run both the image generator and the v
 
 ### Measurable Outcomes
 
-- **SC-001**: On an RTX 3090 Ti with 3 GB already in use, a 97-frame 768 × 512 clip from a description is ready in under 60 s with the models loaded, and peak GPU memory stays under 20 GB in total. *(Targets to be confirmed by the planning spike; adjust before tasks if the spike shows otherwise.)*
+- **SC-001**: On an RTX 3090 Ti with 3 GB already in use, a 97-frame 768 × 512 clip from a description is ready in under 20 s with the models loaded, and peak GPU memory stays under 18 GB in total. *(Confirmed by the 2026-12-18 spike: 11.6 s and 15.8 GB; see `spike.md`.)*
 - **SC-002**: An image→video clip of the same size and length meets the same bounds, and its first frame differs from the resized input by less than a small, documented per-pixel error.
 - **SC-003**: ThunderForge can add video jobs to its worker by reusing its image job flow, with error handling unchanged (the same codes), proven against the in-memory video generator.
 - **SC-004**: The clip plays in the current Chrome, Firefox and Safari releases without plugins.
