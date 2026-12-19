@@ -105,6 +105,7 @@ pub struct Scene {
     chooser: Option<Chooser>,
     seed: Option<u64>,
     progress: Option<Progress>,
+    raw_frames: bool,
 }
 
 impl std::fmt::Debug for Scene {
@@ -129,6 +130,7 @@ impl std::fmt::Debug for Scene {
             .field("chooser", &self.chooser.is_some())
             .field("seed", &self.seed)
             .field("progress", &self.progress.is_some())
+            .field("raw_frames", &self.raw_frames)
             .finish()
     }
 }
@@ -151,6 +153,7 @@ impl Scene {
             chooser: None,
             seed: None,
             progress: None,
+            raw_frames: false,
         }
     }
 
@@ -242,6 +245,13 @@ impl Scene {
     #[must_use]
     pub const fn seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
+        self
+    }
+
+    /// Also return the clip's frames as RGB8 ([`GeneratedClip::raw_frames`]), after the loop.
+    #[must_use]
+    pub const fn raw_frames(mut self) -> Self {
+        self.raw_frames = true;
         self
     }
 
@@ -356,6 +366,7 @@ impl Scene {
         };
         VideoRequest {
             image: picture,
+            raw_frames: self.raw_frames,
             ..req
         }
     }

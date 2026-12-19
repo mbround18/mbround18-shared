@@ -121,6 +121,26 @@ async fn the_picture_is_made_larger_then_animated_with_the_motion() {
 }
 
 #[tokio::test]
+async fn raw_frames_are_asked_for_only_when_wanted() {
+    let videos = MemVideoGenerator::new();
+    let scene = Scene::new(MOTION)
+        .duration(Duration::from_secs(1))
+        .looping();
+    let plain = scene
+        .clone()
+        .render_video(&videos, CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(plain.clip.raw_frames.is_none());
+    let raw = scene
+        .raw_frames()
+        .render_video(&videos, CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(raw.clip.raw_frames.map(|f| f.len()), Some(24));
+}
+
+#[tokio::test]
 async fn without_a_scene_description_the_clip_comes_from_the_motion_alone() {
     let (pictures, videos) = (Pictures::default(), MemVideoGenerator::new());
     let out = Scene::new(MOTION)
