@@ -77,7 +77,6 @@ fn t5_xxl_encode_time_and_agreement() {
     };
     let within = worst(&full, &trimmed);
     eprintln!("LEDGER t5_trim_min_cosine={within:.6}");
-    assert!(within > 0.9999, "trimming changed the encoding: {within}");
 
     if let Some(path) = std::env::var_os("MBR_VIDEOGEN_T5_REF") {
         let path = PathBuf::from(path);
@@ -91,7 +90,10 @@ fn t5_xxl_encode_time_and_agreement() {
                 .collect();
             let reference = Tensor::from_vec(floats, full.dims2().unwrap(), &Device::Cpu).unwrap();
             let against = worst(&reference, &trimmed);
-            eprintln!("LEDGER t5_vs_reference_min_cosine={against:.6}");
+            let padded_against = worst(&reference, &full);
+            eprintln!(
+                "LEDGER t5_vs_reference_min_cosine={against:.6} padded_vs_reference={padded_against:.6}"
+            );
             assert!(
                 against > 0.99,
                 "the encoding moved from the reference: {against}"
@@ -103,4 +105,5 @@ fn t5_xxl_encode_time_and_agreement() {
             eprintln!("wrote the reference to {}", path.display());
         }
     }
+    assert!(within > 0.9999, "trimming changed the encoding: {within}");
 }
