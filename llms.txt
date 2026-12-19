@@ -71,6 +71,7 @@
 - [mbr-textcheck](crates/mbr-textcheck/llms.md): Checks short member text.
 - [mbr-toolchain](crates/mbr-toolchain/llms.md): Toolchain support policy for project generators and doctors. Features: `fetch`, `testing`.
 - [mbr-typst](crates/mbr-typst/llms.md): Sandboxed, deterministic Typst rendering: a caller's template set, a brand and a JSON value to a PDF, page text and optional PNG pages.
+- [mbr-videogen](crates/mbr-videogen/llms.md): Video-generation port with an in-process LTX-Video 0.9.8 2B distilled generator for a local NVIDIA GPU and an in-memory generator. Features: `local`, `local-cuda`, `local-flash-attn`, `mem`, `testkit`.
 
 ## Packages
 - [@mbround18/a11y](packages/a11y/llms.md): Accessibility checks for Playwright suites, targeting WCAG 2.2 AA.

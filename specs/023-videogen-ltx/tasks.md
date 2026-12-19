@@ -75,29 +75,31 @@ The three P1 stories are ordered by dependency:
 
 **Independent test**: `cargo test -p mbr-videogen --features mem,testkit` passes the conformance suite against `MemVideoGenerator`.
 
-- [ ] T009 [P] [US3] Tests in `tests/local_cpu.rs` (feature-free part) for `VideoRequest::validate`:
+- [x] T009 [P] [US3] Tests in `tests/local_cpu.rs` (feature-free part) for `VideoRequest::validate`:
   - Rejects `width == 0`, `height == 0`, `frames == 0`, `fps == 0`, `fps > 60` and `max_bytes == 0` with `VideoError::Invalid(<field>)`.
   - Builder defaults are `fps` 24, no seed, empty negative prompt and run label.
   - `Debug` of a request containing marker strings for prompt, negative prompt and an image shows none of them; the image appears as its length only.
-- [ ] T010 [P] [US3] Test in `tests/local_cpu.rs`: for every `VideoError` variant the `code()` equals the corresponding `mbr_imagegen::GenerateError::code()` (research R6 table, data-model "VideoError"). `InvalidFrames { requested: 100, below: 97, above: 105 }` displays "frame count 100 is not valid; use 97 or 105". The test uses `mbr-imagegen` as a dev-dependency.
-- [ ] T011 [US3] Implement `src/types.rs`, `src/error.rs` and the port in `src/lib.rs` until T009–T010 pass, exactly per `contracts/rust-api.md`:
+- [x] T010 [P] [US3] Test in `tests/local_cpu.rs`: for every `VideoError` variant the `code()` equals the corresponding `mbr_imagegen::GenerateError::code()` (research R6 table, data-model "VideoError"). `InvalidFrames { requested: 100, below: 97, above: 105 }` displays "frame count 100 is not valid; use 97 or 105". The test uses `mbr-imagegen` as a dev-dependency.
+- [x] T011 [US3] Implement `src/types.rs`, `src/error.rs` and the port in `src/lib.rs` until T009–T010 pass, exactly per `contracts/rust-api.md`:
   - `VideoGenerator` with RPITIT `Send` futures;
   - `VideoGeneratorDyn` with a blanket impl;
   - `DynVideoGenerator`, with `impl mbr_health::HealthCheck` named `videogen` that reports `Down` with the error code;
   - `GeneratedClip`, `VideoGeneratorInfo`, `Result`, and a re-export of `CancellationToken`.
-- [ ] T012 [P] [US3] Write the conformance suite in `src/testkit.rs` (feature `testkit`). Each check:
+- [x] T012 [P] [US3] Write the conformance suite in `src/testkit.rs` (feature `testkit`). Each check:
   - `describe()` is stable across calls.
   - `health()` succeeds on a healthy generator.
   - `generate` returns `content_type == "video/mp4"`, `bytes` non-empty and no larger than `max_bytes`, `frames`/`width`/`height` echoing the request, and the given `seed` echoed.
   - `max_bytes` smaller than the clip → `BadOutput` with no bytes.
   - Cancelling 20 ms into a slow generate returns `Cancelled` within 100 ms.
-- [ ] T013 [P] [US3] Create the fixture `src/fixtures/mem-9f-64.mp4`: 9 frames of 64 × 64 at 24 fps, generated once by an `#[ignore]`d test, `write_mem_fixture` in `tests/local_cpu.rs` (feature `local`), using `encode_mp4` from T021. Until T034 lands, a placeholder test asserts the file starts with an MP4 `ftyp` box.
-- [ ] T014 [US3] Implement `MemVideoGenerator` in `src/mem.rs` (feature `mem`) per the contract:
+- [x] T013 [P] [US3] Create the fixture `src/fixtures/mem-9f-64.mp4`: 9 frames of 64 × 64 at 24 fps, generated once by an `#[ignore]`d test, `write_mem_fixture` in `tests/local_cpu.rs` (feature `local`), using `encode_mp4` from T021. Until T034 lands, a placeholder test asserts the file starts with an MP4 `ftyp` box.
+- [x] T014 [US3] Implement `MemVideoGenerator` in `src/mem.rs` (feature `mem`) per the contract:
   - returns `include_bytes!` of the fixture, with `frames: 9`, `width`/`height: 64`, `fps: 24`, and the request's seed or 0;
   - `delay` honours cancellation (`tokio::select!`);
   - `fail_with`, `unhealthy`, `calls`.
-- [ ] T015 [US3] Test `tests/conformance_mem.rs`: run `testkit::conformance` against `MemVideoGenerator`, plus a `fail_with` case for each error code.
-- [ ] T016 [US3] Write the crate `README.md` and `src/lib.rs` doc header with a `mem` wiring example (doctest gate `cfg(all(doctest, mem))`, mirroring `mbr-imagegen`'s `ReadmeDoctests`). Write `llms.md`. Add the crate to the root `README.md` crate table and run `make llms`.
+- [x] T015 [US3] Test `tests/conformance_mem.rs`: run `testkit::conformance` against `MemVideoGenerator`, plus a `fail_with` case for each error code.
+- [x] T016 [US3] Write the crate `README.md` and `src/lib.rs` doc header with a `mem` wiring example (doctest gate `cfg(all(doctest, mem))`, mirroring `mbr-imagegen`'s `ReadmeDoctests`). Write `llms.md`. Add the crate to the root `README.md` crate table and run `make llms`.
+
+*Done as:* the encoder (`encode_mp4`, the encode half of T018 and T021) was pulled forward so T013's fixture is a real clip from the start; the PSNR check runs as a unit test in `encode.rs` on the Annex-B stream, since the decoder reads Annex-B and the MP4 holds length-prefixed samples. The testkit mirrors `mbr-imagegen`'s: individual checks, `run_happy_path`, and `conformance(make)` running it on a fresh generator. `VideoRequest` keeps `raw_frames` as a public field set by `with_raw_frames()`. The root README gets a pointer line (it has no Rust crate table; `llms.txt` lists crates and is regenerated).
 
 **Checkpoint**: ThunderForge can build its video job flow against `MemVideoGenerator` (SC-003). This phase alone can ship as a release.
 

@@ -3564,6 +3564,46 @@ fn demo(root: &Path, version_id: &str, content: &serde_json::Value) -> Result<Ve
 None needed: renders are pure and in memory. Build a `TemplateSet` from inline strings, use `Brand::default()` (the bundled Inter covers text), and pin `Options::at(ts)` so assertions on `pages` text and `sha256` are stable. `tests/fixtures/sample` is an invented two-page template set.
 
 
+## mbr-videogen (0.3.0)
+
+### Purpose
+Video-generation port with an in-process LTX-Video 0.9.8 2B distilled generator for a local NVIDIA GPU and an in-memory generator. `VideoGenerator` has `describe()` (adapter, model, licence, fingerprint), `health()` and `generate(VideoRequest, CancellationToken) -> GeneratedClip`. A `VideoRequest` carries the description, the negative description, an optional picture (`image_to_video`), the width, the height, the frame count, `fps` (default 24, 1 to 60), an optional seed, a run label, `max_bytes` and `with_raw_frames()`. `validate()` checks only what every adapter shares: sizes, frames and `max_bytes` above zero, and `fps` in range. A `GeneratedClip` carries the MP4 bytes, `content_type` (`video/mp4`), `frames`, `fps`, `width`, `height`, `seed` and, when asked, `raw_frames` (RGB8). `DynVideoGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `videogen`; it is `Down` with the error code.
+
+`VideoError::code()` is one of `generator_unreachable`, `out_of_memory`, `bad_output`, `cancelled`, `timeout` or `other`, the same strings as `mbr_imagegen::GenerateError::code()`. `InvalidFrames { requested, below, above }` names the nearest valid counts. `Display` and `Debug` never carry the description, the negative description or the picture.
+
+Spans: `videogen.generate` (`videogen.adapter`, `videogen.width`, `videogen.height`, `videogen.frames`, `videogen.image`, `videogen.seed`, `videogen.bytes`, `outcome`) and `videogen.health`. The crate initialises no subscriber.
+
+### When not to use
+- Do not use it for hosted video APIs or other models without writing an adapter; implement `VideoGenerator` and run `testkit` against it.
+- Do not expect clips longer than 97 frames from `local`.
+- Do not expect it to queue jobs or store clips; the consumer does both.
+
+### Features
+- `mem`: `MemVideoGenerator::new()` returns `MemVideoGenerator::MP4`, a real 9-frame 64 × 64 H.264 MP4, and reports the request's frames, size, fps and seed (or `DEFAULT_SEED`, 0). Switches: `delay(Duration)` (honours cancel), `fail_with(fn() -> VideoError)`, `unhealthy()`. `calls()` counts started runs across clones.
+- `testkit`: `conformance(make)`, `run_happy_path`, `cancels_promptly` (within 100 ms), `fails_with(code)`, `health_is_up`, `health_is_down` and the individual checks.
+- `local`: `local::encode_mp4(&[RgbFrame], fps, bitrate, max_bytes)` encodes RGB8 frames as a fast-start H.264 MP4 (High profile, 4:2:0) in pure Rust; `bitrate` 0 means `default_bitrate(w, h)` (0.3 × w × h × 24 b/s). The same frames give the same bytes.
+- `local-cuda`, `local-flash-attn`: `local` on an NVIDIA GPU, with fused attention.
+
+### Environment
+None at run time. The crate's own GPU tests read `MBR_VIDEOGEN_MODEL_DIR`.
+
+### Wiring example
+```rust,no_run
+use mbr_videogen::{CancellationToken, DynVideoGenerator, VideoGenerator, VideoRequest};
+
+async fn run_one(generator: &DynVideoGenerator, job_id: &str, prompt: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    generator.health().await?; // or register generator.clone() with mbr-health
+    let cancel = CancellationToken::new(); // keep a clone to stop this job
+    let request = VideoRequest::new(prompt, 768, 512, 97, 32 << 20).with_run_label(job_id);
+    let clip = generator.generate(request, cancel).await?; // Err(e) => report e.code()
+    Ok(clip.bytes.to_vec())
+}
+```
+
+### Test adapter
+`MemVideoGenerator` (feature `mem`) needs no GPU: `MemVideoGenerator::new().delay(Duration::from_secs(60))` lets you test cancellation on `#[tokio::test(start_paused = true)]`, and `.fail_with(|| VideoError::Busy)` tests a failure path. For your own adapter, run `testkit::conformance(|| adapter.clone())` and the targeted checks (feature `testkit`).
+
+
 ## @mbround18/a11y (0.3.0)
 
 ### Purpose

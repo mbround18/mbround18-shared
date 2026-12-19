@@ -65,7 +65,12 @@ The fixture clip is a real H.264 MP4, made once by the encoder test and checked 
 ## Feature `testkit`
 
 ```rust
-pub async fn conformance<G: VideoGenerator>(make: impl Fn() -> G);   // describe, health, seed, max_bytes, cancel ≤ 100 ms, codes
+pub async fn conformance<G: VideoGenerator>(make: impl Fn() -> G);   // run_happy_path on make()
+pub async fn run_happy_path<G: VideoGenerator>(g: &G);  // describe stable, health, shape, seed, max_bytes, zero fields, pre-cancel
+pub async fn cancels_promptly<G: VideoGenerator>(g: &G); // slow generator: Cancelled ≤ 100 ms after a 20 ms cancel
+pub async fn fails_with<G: VideoGenerator>(g: &G, code: &str);
+pub async fn health_is_up<G: VideoGenerator>(g: &G);
+pub async fn health_is_down<G: VideoGenerator>(g: &G);
 ```
 
 ## Features `local`, `local-cuda`, `local-flash-attn`

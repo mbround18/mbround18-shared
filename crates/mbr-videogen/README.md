@@ -1,0 +1,73 @@
+# mbr-videogen
+
+One short clip for a description, or for a picture and a description, behind one port: an in-process LTX-Video generator for a local NVIDIA GPU, and an in-memory generator for tests. The port has the same shape and the same error codes as `mbr-imagegen`'s.
+
+```toml
+[dependencies]
+mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["local-flash-attn"] }
+
+[dev-dependencies]
+mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["mem", "testkit"] }
+```
+
+## Purpose
+
+`VideoGenerator` is the port: `describe()`, `health()` and `generate(request, cancel)`. A clip comes back as an H.264 MP4 that plays in every current browser. `DynVideoGenerator` is the cloneable handle for app state and an `mbr-health` check named `videogen`. Errors carry a stable code (`VideoError::code()`, the same strings as `mbr-imagegen`) and never the description or the picture.
+
+## When not to use
+
+- Hosted video APIs or other models: implement `VideoGenerator` yourself and run `testkit` against it.
+- Long clips: the local model makes up to 97 frames (about 4 s at 24 fps).
+- Job queues, storage and serving: those belong to the consumer.
+
+## Features
+
+| Feature | Adds |
+|---|---|
+| `mem` | `MemVideoGenerator`: a fixed 9-frame 64 × 64 MP4, with delay, failure and unhealthy switches |
+| `testkit` | `testkit`: the conformance checks every adapter must pass |
+| `local` | `LocalVideoGenerator`: LTX-Video 0.9.8 2B distilled in-process (CPU build; tests only), and the MP4 encoder |
+| `local-cuda` | `local` on an NVIDIA GPU (needs the CUDA toolkit to build) |
+| `local-flash-attn` | fused attention for `local-cuda`; the first build takes about 45 minutes |
+
+None is on by default. The port needs no feature.
+
+## Wiring example
+
+```rust,no_run
+use mbr_videogen::{CancellationToken, DynVideoGenerator, VideoGenerator, VideoRequest};
+
+async fn animate(generator: DynVideoGenerator) -> Result<(), Box<dyn std::error::Error>> {
+    let request = VideoRequest::new("a fox runs through fresh snow", 768, 512, 97, 32 << 20)
+        .with_seed(7)
+        .with_run_label("job-42");
+    let cancel = CancellationToken::new(); // cancel() stops only this run
+    match generator.generate(request, cancel).await {
+        Ok(clip) => std::fs::write("fox.mp4", &clip.bytes)?, // clip.content_type == "video/mp4"
+        Err(e) => eprintln!("no clip: {} ({e})", e.code()), // stable code, no description in the text
+    }
+    Ok(())
+}
+```
+
+## Testing
+
+```rust,no_run
+use std::time::Duration;
+use mbr_videogen::{CancellationToken, MemVideoGenerator, VideoError, VideoGenerator, VideoRequest, testkit};
+
+async fn worker_handles_out_of_memory() {
+    let generator = MemVideoGenerator::new().fail_with(|| VideoError::OutOfMemory); // or .delay(..), .unhealthy()
+    let request = VideoRequest::new("x", 512, 512, 9, 1 << 20);
+    let result = generator.generate(request, CancellationToken::new()).await;
+    assert_eq!(result.map(|_| ()), Err(VideoError::OutOfMemory));
+
+    // Your own adapter: run the same checks the shipped ones pass.
+    testkit::conformance(MemVideoGenerator::new).await;
+    testkit::cancels_promptly(&MemVideoGenerator::new().delay(Duration::MAX)).await;
+}
+```
+
+## Licence
+
+The crate is under the workspace licence. `src/local/ltx/` is adapted from `candle-video` and Hugging Face `diffusers` (Apache-2.0); see `NOTICE`. The LTX-Video weights are under the LTXV Open Weights License, which `describe()` reports; read it before you use the model.
