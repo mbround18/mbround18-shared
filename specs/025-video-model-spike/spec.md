@@ -133,10 +133,12 @@ The owner gets one recommendation (adopt a model, or keep the 2B) with its reaso
 - The machine is the one used for 022–024: an RTX 3090 Ti (24 GB, about 3 GB used by the desktop), 32 GB of RAM, and 2.1 TB of free disk.
 - The models need about 60–80 GB of downloads in all. Disk space is not a constraint.
 - Judging Wan with its authors' reference code is fair: a port would aim to match it, not beat it.
-- The 13B is tried in this order of preference, keeping the first form that fits:
-  1. a byte-verified quantised copy;
-  2. converting each layer from 8 bits as it runs;
+- The 13B is tried in this order of preference, keeping the first form that fits. All of them start from official files:
+  1. the official 8-bit file, converting each layer as it runs;
+  2. a quantised copy made on this machine from the official full-precision file;
   3. offloading blocks.
+
+  Third-party quantised copies cannot be byte-verified against an official file, so they are used only as an extra that is labelled unverified (amended during planning; see research R2).
 - The 2B baseline is run through the shipped `mbr-videogen` path, so its numbers match the 023 and 024 ledgers.
 - Timings are wall-clock times on a quiet card (desktop only). Time spent waiting for the other session is not counted.
 - Out of scope: shipping an adapter, changing the video port, cloud services, training or fine-tuning, video upscaling and frame interpolation.
