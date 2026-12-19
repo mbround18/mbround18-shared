@@ -332,9 +332,8 @@ impl Reload {
             load_ms = tracing::field::Empty,
         );
         let started = Instant::now();
-        let models = span.in_scope(|| {
-            Models::load(self.settings.clone(), self.files.clone(), cancel)
-        });
+        let models =
+            span.in_scope(|| Models::load(self.settings.clone(), self.files.clone(), cancel));
         span.record(
             "load_ms",
             u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),

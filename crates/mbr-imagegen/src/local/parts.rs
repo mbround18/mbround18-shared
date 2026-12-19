@@ -119,10 +119,7 @@ impl GpuLock {
         releaser: impl Fn() -> Option<oneshot::Receiver<()>> + Send + Sync + 'static,
     ) -> GpuMember {
         let id = self.shared.next_id.fetch_add(1, Ordering::Relaxed);
-        self.shared
-            .state()
-            .releasers
-            .insert(id, Arc::new(releaser));
+        self.shared.state().releasers.insert(id, Arc::new(releaser));
         GpuMember {
             lock: self.clone(),
             id,
@@ -156,7 +153,9 @@ impl GpuMember {
         let shared = &self.lock.shared;
         let permits = Arc::clone(&shared.permits);
         let permit = match self.lock.wait {
-            None => permits.try_acquire_owned().map_err(|_| GenerateError::Busy)?,
+            None => permits
+                .try_acquire_owned()
+                .map_err(|_| GenerateError::Busy)?,
             Some(wait) => tokio::time::timeout(wait, permits.acquire_owned())
                 .await
                 .map_err(|_| GenerateError::Busy)?

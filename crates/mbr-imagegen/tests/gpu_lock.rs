@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use mbr_imagegen::local::parts::{GpuLock, GpuMember, Residency};
 use mbr_imagegen::GenerateError;
+use mbr_imagegen::local::parts::{GpuLock, GpuMember, Residency};
 use tokio::sync::oneshot;
 
 /// A fake generator: `loaded` is its models' presence; its releaser clears it and counts calls.
@@ -108,11 +108,18 @@ async fn exclusive_residency_releases_the_other_generator_before_handing_over() 
     let lock = GpuLock::new(Residency::Exclusive);
     let (a, b) = (fake(&lock), fake(&lock));
     drop(a.run().await.unwrap());
-    assert_eq!(a.releases.load(Ordering::SeqCst), 0, "nobody to release yet");
+    assert_eq!(
+        a.releases.load(Ordering::SeqCst),
+        0,
+        "nobody to release yet"
+    );
 
     let g = b.member.acquire().await.unwrap();
     assert_eq!(a.releases.load(Ordering::SeqCst), 1);
-    assert!(!a.loaded.load(Ordering::SeqCst), "released before B got the guard");
+    assert!(
+        !a.loaded.load(Ordering::SeqCst),
+        "released before B got the guard"
+    );
     drop(g);
 
     drop(a.run().await.unwrap());
@@ -157,7 +164,10 @@ async fn exclusive_keeps_at_most_one_generator_loaded_over_random_interleavings(
             .iter()
             .filter(|f| f.loaded.load(Ordering::SeqCst))
             .count();
-        assert_eq!(loaded, 1, "exactly the holder is loaded while it holds the lock");
+        assert_eq!(
+            loaded, 1,
+            "exactly the holder is loaded while it holds the lock"
+        );
         drop(guard);
     }
 }
