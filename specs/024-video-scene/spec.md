@@ -77,7 +77,7 @@ A developer asks for three candidate pictures and supplies a way to choose one, 
 
 ### User Story 4 - Progress, cancellation and failures that make sense (Priority: P2)
 
-A developer shows progress in a UI ("making pictures 2/3", "animating", "looping", "encoding") and lets the person cancel at any point. A failure in either generator comes back with the same error codes the two ports already use.
+A developer shows progress in a UI ("making pictures 2/3", "picture 2 chosen", "animating") and lets the person cancel at any point. A failure in either generator comes back with the same error codes the two ports already use.
 
 **Why this priority**: A scene takes a minute or more. Without progress and prompt cancellation it is unusable in an interactive tool.
 
@@ -85,7 +85,7 @@ A developer shows progress in a UI ("making pictures 2/3", "animating", "looping
 
 **Acceptance Scenarios**:
 
-1. **Given** a scene with candidates and looping, **When** it is rendered, **Then** progress is reported in order: each picture, the animation, the loop, the encoding.
+1. **Given** a scene with candidates and looping, **When** it is rendered, **Then** progress is reported in order: each picture, the chosen one, the animation (which includes looping and encoding), done.
 2. **Given** a render in progress, **When** it is cancelled during the picture or the animation phase, **Then** it stops within the same time either generator alone takes to stop, and reports that it was cancelled.
 3. **Given** the picture generator runs out of GPU memory, **When** the scene is rendered, **Then** it fails with the out-of-memory code, not a generic one.
 
@@ -124,7 +124,7 @@ A developer shows progress in a UI ("making pictures 2/3", "animating", "looping
 - **FR-010**: A scene MUST work with any image generator and any video generator through their ports, so it can be tested with the in-memory generators and no GPU.
 - **FR-011**: The first-frame picture MUST be requested at the clip's shape and at least the clip's size, within the image generator's allowed sizes.
 - **FR-012**: With candidates, each candidate MUST use its own seed derived from the scene's seed. The chooser picks one by index; without a chooser the first is used.
-- **FR-013**: A scene MUST report progress through each phase, naming the phase and, for pictures, which one of how many.
+- **FR-013**: A scene MUST report progress through each phase (pictures, the choice, animation, done), naming the phase and, for pictures, which one of how many.
 - **FR-014**: Cancelling a scene MUST stop it in whichever phase it is in, and report cancellation.
 - **FR-015**: Failures from either generator MUST keep their error code (unreachable, out of memory, bad output, cancelled, timeout, other).
 - **FR-016**: A scene's result MUST include the clip, the animated picture (if any), every candidate picture made, and the seeds used.
@@ -139,7 +139,7 @@ A developer shows progress in a UI ("making pictures 2/3", "animating", "looping
 
 - **Scene**: what the caller wants. A scene description (optional), a motion description, size, duration, loop cross-fade (optional), candidate count, chooser (optional), seed (optional), supplied picture (optional).
 - **Scene result**: the clip, the animated picture, the candidates, and the seeds.
-- **Scene progress**: a phase (picture *k* of *n*, animating, looping, encoding) reported as the render goes.
+- **Scene progress**: a phase (picture *k* of *n*, the chosen picture, animating, done) reported as the render goes.
 - **Loop**: a cross-fade length in frames, applied after generation and before encoding.
 
 ## Success Criteria *(mandatory)*
