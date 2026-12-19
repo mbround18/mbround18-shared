@@ -289,11 +289,34 @@ impl Models {
                 "the description is longer than the text encoder reads; the rest is ignored"
             );
         }
-        ids.resize(limit, 0);
+        // Encode only the real tokens, then pad the result to `limit` with zero rows. T5 masks
+        // padded keys and its position bias depends only on distance, so the real rows are
+        // what a padded encode gives; the transformer masks the padded rows. A short
+        // description costs its own length, not `limit`.
+        // Tokens up to the first padding position (the tokenizer may pad to a fixed length).
+        let real = mask
+            .iter()
+            .take(limit)
+            .take_while(|&&m| m == 1)
+            .count()
+            .max(1);
+        ids.truncate(real);
+        mask.truncate(real);
+        let encoded = self
+            .t5
+            .forward(&Tensor::from_vec(ids, (1, real), &Device::Cpu)?, None)?;
+        let text = if real < limit {
+            let pad = Tensor::zeros(
+                (1, limit - real, self.t5.d_model()),
+                encoded.dtype(),
+                &Device::Cpu,
+            )?;
+            Tensor::cat(&[&encoded, &pad], 1)?
+        } else {
+            encoded
+        };
         mask.resize(limit, 0);
-        let ids = Tensor::from_vec(ids, (1, limit), &Device::Cpu)?;
         let mask = Tensor::from_vec(mask, (1, limit), &Device::Cpu)?;
-        let text = self.t5.forward(&ids, Some(&mask))?;
         tracing::debug!(name: "videogen.local.t5", ms = millis(started));
         let encoding = Encoding { text, mask };
         if let Some(cache) = self.encodings.as_mut() {

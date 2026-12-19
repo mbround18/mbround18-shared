@@ -8,13 +8,15 @@
 //!
 //! Changes from candle-video: the GGUF is read through `gguf_file::Content` from a plain
 //! `File` (no memory map); the relative-position buckets come from the config; debug output
-//! is dropped. Weights stay quantised and are dequantised per use, as in candle-video.
+//! is dropped. Matmuls run on the quantised weights directly (`QMatMul`, as llama.cpp does)
+//! instead of dequantising every weight on every call, and the embedding table is
+//! dequantised once at load.
 
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::sync::Arc;
 
-use candle_core::quantized::{QTensor, gguf_file};
+use candle_core::quantized::{QMatMul, QTensor, gguf_file};
 use candle_core::{D, DType, Device, Module, Result, Tensor};
 
 /// T5 encoder shapes.
@@ -91,13 +93,17 @@ impl Weights {
     }
 }
 
-/// `x @ Wᵀ` with `W` dequantised on use.
-struct QLinear(Arc<QTensor>);
+/// `x @ Wᵀ` on the quantised `W`: the activations are quantised per block and multiplied
+/// with integer dot products, so no f32 copy of `W` is ever made.
+struct QLinear(QMatMul);
 
 impl QLinear {
+    fn new(w: Arc<QTensor>) -> Result<Self> {
+        QMatMul::from_arc(w).map(Self)
+    }
+
     fn forward(&self, x: &Tensor) -> Result<Tensor> {
-        let w = self.0.dequantize(x.device())?;
-        x.broadcast_matmul(&w.t()?)
+        self.0.forward(x)
     }
 }
 
@@ -129,7 +135,8 @@ struct Block {
 
 /// The quantised T5 encoder. Runs in f32 on the device it was loaded on.
 pub struct T5Encoder {
-    embedding: Arc<QTensor>,
+    /// Dequantised once at load (f32, `[vocab, d_model]`).
+    embedding: Tensor,
     device: Device,
     rel_bias: Tensor,
     blocks: Vec<Block>,
@@ -175,19 +182,21 @@ impl T5Encoder {
                 let p = format!("enc.blk.{i}");
                 Ok(Block {
                     attn_norm: norm(&format!("{p}.attn_norm.weight"))?,
-                    q: QLinear(w.get([inner, dm], &format!("{p}.attn_q.weight"))?),
-                    k: QLinear(w.get([inner, dm], &format!("{p}.attn_k.weight"))?),
-                    v: QLinear(w.get([inner, dm], &format!("{p}.attn_v.weight"))?),
-                    o: QLinear(w.get([dm, inner], &format!("{p}.attn_o.weight"))?),
+                    q: QLinear::new(w.get([inner, dm], &format!("{p}.attn_q.weight"))?)?,
+                    k: QLinear::new(w.get([inner, dm], &format!("{p}.attn_k.weight"))?)?,
+                    v: QLinear::new(w.get([inner, dm], &format!("{p}.attn_v.weight"))?)?,
+                    o: QLinear::new(w.get([dm, inner], &format!("{p}.attn_o.weight"))?)?,
                     ffn_norm: norm(&format!("{p}.ffn_norm.weight"))?,
-                    up: QLinear(w.get([ff, dm], &format!("{p}.ffn_up.weight"))?),
-                    gate: QLinear(w.get([ff, dm], &format!("{p}.ffn_gate.weight"))?),
-                    down: QLinear(w.get([dm, ff], &format!("{p}.ffn_down.weight"))?),
+                    up: QLinear::new(w.get([ff, dm], &format!("{p}.ffn_up.weight"))?)?,
+                    gate: QLinear::new(w.get([ff, dm], &format!("{p}.ffn_gate.weight"))?)?,
+                    down: QLinear::new(w.get([dm, ff], &format!("{p}.ffn_down.weight"))?)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
-            embedding: w.get([cfg.vocab_size, dm], "token_embd.weight")?,
+            embedding: w
+                .get([cfg.vocab_size, dm], "token_embd.weight")?
+                .dequantize(device)?,
             device: device.clone(),
             rel_bias: w
                 .get(
@@ -216,7 +225,7 @@ impl T5Encoder {
     pub fn forward(&self, ids: &Tensor, mask: Option<&Tensor>) -> Result<Tensor> {
         let (b, l) = ids.dims2()?;
         let device = &self.device;
-        let mut h = candle_nn::Embedding::new(self.embedding.dequantize(device)?, self.cfg.d_model)
+        let mut h = candle_nn::Embedding::new(self.embedding.clone(), self.cfg.d_model)
             .forward(&ids.to_device(device)?)?;
         let pos = self.position_bias(l)?.to_device(device)?;
         let bias = match mask {
