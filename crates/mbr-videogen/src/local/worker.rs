@@ -350,7 +350,9 @@ fn work(mut models: Option<Models>, reload: &Reload, rx: &mpsc::Receiver<Job>) {
                 let _ = reply.send(result);
             }
             Job::Release(done) => {
-                if let Some(m) = models.take() {
+                // Frees the transformer and the VAE; T5 and its cache stay, so the next clip
+                // reloads only the device models.
+                if let Some(m) = models.as_mut() {
                     m.release();
                 }
                 let _ = done.send(());

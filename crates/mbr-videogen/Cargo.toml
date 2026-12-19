@@ -43,11 +43,17 @@ local-cuda = [
 ]
 ## Fused (flash) attention for `local-cuda` (~45 min first build; set
 ## CANDLE_FLASH_ATTN_BUILD_DIR to cache the kernels).
-local-flash-attn = ["local-cuda", "mbr-imagegen/local-flash-attn", "candle-transformers/flash-attn"]
+local-flash-attn = [
+  "local-cuda",
+  "mbr-imagegen/local-flash-attn",
+  "candle-transformers/flash-attn",
+  "dep:candle-flash-attn",
+]
 
 [dependencies]
 bytes = { workspace = true }
 candle-core = { workspace = true, optional = true }
+candle-flash-attn = { workspace = true, optional = true }
 candle-nn = { workspace = true, optional = true }
 candle-transformers = { workspace = true, optional = true }
 half = { workspace = true, optional = true }

@@ -40,6 +40,7 @@ struct WatchLayer;
 struct Numbers {
     step: Option<u64>,
     ms: Option<u64>,
+    phase: Option<String>,
 }
 
 impl Visit for Numbers {
@@ -55,6 +56,11 @@ impl Visit for Numbers {
             self.record_u64(field, v);
         }
     }
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if field.name() == "phase" {
+            self.phase = Some(value.to_owned());
+        }
+    }
     fn record_debug(&mut self, _: &Field, _: &dyn std::fmt::Debug) {}
 }
 
@@ -67,6 +73,9 @@ impl<S: tracing::Subscriber> Layer<S> for WatchLayer {
             "videogen.step" => {
                 let step = n.step.unwrap_or(0);
                 w.last_step.store(step, Ordering::SeqCst);
+                if std::env::var_os("MBR_VIDEOGEN_TRACE").is_some() {
+                    eprintln!("TRACE step={step} ms={:?}", n.ms);
+                }
                 let guard = w.cancel_after.lock().unwrap();
                 if let Some((after, token)) = guard.as_ref()
                     && step >= *after
@@ -75,6 +84,15 @@ impl<S: tracing::Subscriber> Layer<S> for WatchLayer {
                 }
             }
             "videogen.local.t5" => w.t5_ms.store(n.ms.unwrap_or(0), Ordering::SeqCst),
+            "videogen.local.phase" if std::env::var_os("MBR_VIDEOGEN_TRACE").is_some() => {
+                eprintln!(
+                    "TRACE {} {:?} step={:?} ms={:?}",
+                    event.metadata().name(),
+                    n.phase,
+                    n.step,
+                    n.ms
+                );
+            }
             _ => {}
         }
     }
@@ -101,6 +119,7 @@ fn generator() -> Option<&'static LocalVideoGenerator> {
                     .block_on(
                         LocalVideoGenerator::builder(dir)
                             .max_frames(257)
+                            .max_pixels(1216 * 704)
                             .build(CancellationToken::new()),
                     )
                     .expect("the generator loads");
@@ -275,7 +294,7 @@ async fn cancel_after_step_2_stops_before_step_3() {
 async fn too_long_a_clip_is_out_of_memory_and_recovers() {
     let Some(g) = generator() else { return };
     let result = g
-        .generate(t2v(768, 512, 257, 7), CancellationToken::new())
+        .generate(t2v(1216, 704, 257, 7), CancellationToken::new())
         .await;
     eprintln!(
         "LEDGER t2v_257_frames={:?}",

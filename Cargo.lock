@@ -6648,6 +6648,7 @@ version = "0.3.0"
 dependencies = [
  "bytes",
  "candle-core",
+ "candle-flash-attn",
  "candle-nn",
  "candle-transformers",
  "half",

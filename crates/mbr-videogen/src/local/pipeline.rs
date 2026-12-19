@@ -91,13 +91,21 @@ struct Encoding {
     mask: Tensor,
 }
 
-/// The loaded models. The transformer and the VAE live on the device; T5 stays on the CPU.
+/// The transformer and the VAE, on the device.
+struct DeviceModels {
+    transformer: Transformer,
+    vae: Vae,
+}
+
+/// The loaded models. The transformer and the VAE live on the device and are dropped by
+/// [`release`](Self::release); T5, its tokenizer and the encoding cache stay on the CPU, so a
+/// release frees GPU memory without costing a text-encoder reload.
 pub(crate) struct Models {
     device: Device,
     dtype: DType,
     preset: Preset,
-    transformer: Transformer,
-    vae: Vae,
+    files: ModelFiles,
+    gpu: Option<DeviceModels>,
     t5: T5Encoder,
     tokenizer: Tokenizer,
     encodings: Option<LruCache<[u8; 32], Encoding>>,
@@ -136,8 +144,8 @@ impl Models {
             device,
             dtype,
             preset,
-            transformer,
-            vae,
+            files: files.clone(),
+            gpu: Some(DeviceModels { transformer, vae }),
             t5,
             tokenizer,
             encodings: NonZeroUsize::new(settings.encoding_cache).map(LruCache::new),
@@ -150,11 +158,40 @@ impl Models {
         &self.fingerprint
     }
 
-    /// Drops the models and waits for the device to free their memory.
-    pub(crate) fn release(self) {
-        let device = self.device.clone();
-        drop(self);
-        let _ = device.synchronize();
+    /// Drops the device models and waits for the device to free their memory. The next clip
+    /// loads them again; T5 and the encoding cache are kept.
+    pub(crate) fn release(&mut self) {
+        if self.gpu.take().is_some() {
+            let _ = self.device.synchronize();
+        }
+    }
+
+    /// The device models, loaded again if they were released.
+    fn device_models(&mut self, cancel: &CancellationToken) -> std::result::Result<(), Stop> {
+        if self.gpu.is_some() {
+            return Ok(());
+        }
+        check(cancel)?;
+        let started = Instant::now();
+        let (transformer, vae) = self
+            .files
+            .load_models(&self.preset, self.dtype, &self.device)
+            .map_err(|e| match e {
+                LoadError::Cancelled => Stop::Cancelled,
+                LoadError::Device(m) if map_device_error(&m).code() == "out_of_memory" => {
+                    Stop::Failed(VideoError::OutOfMemory)
+                }
+                _ => Stop::Failed(VideoError::Unreachable),
+            })?;
+        tracing::debug!(name: "videogen.local.phase", phase = "reload", ms = millis(started));
+        self.gpu = Some(DeviceModels { transformer, vae });
+        Ok(())
+    }
+
+    fn gpu(&self) -> std::result::Result<&DeviceModels, Stop> {
+        self.gpu
+            .as_ref()
+            .ok_or(Stop::Failed(VideoError::Unreachable))
     }
 
     /// Waits for the device to drain after a failed job, so freed memory is really free.
@@ -176,7 +213,10 @@ impl Models {
             .as_ref()
             .map(|img| prepare_image(img, job.width, job.height))
             .transpose()?;
+        let phase = Instant::now();
         let encoding = self.encode(&job.prompt, &job.negative_prompt)?;
+        tracing::debug!(name: "videogen.local.phase", phase = "text", ms = millis(phase));
+        self.device_models(cancel)?;
         check(cancel)?;
         let shape = LatentShape::for_video(
             self.preset.transformer.in_channels,
@@ -187,8 +227,12 @@ impl Models {
         let condition = picture
             .map(|rgb| self.condition(&rgb, job.width as usize, job.height as usize))
             .transpose()?;
+        let phase = Instant::now();
         let latents = self.denoise(&encoding, shape, job.seed, condition.as_ref(), cancel)?;
+        tracing::debug!(name: "videogen.local.phase", phase = "denoise", ms = millis(phase));
+        let phase = Instant::now();
         let frames = self.decode(&latents, shape, job.seed, cancel)?;
+        tracing::debug!(name: "videogen.local.phase", phase = "decode", ms = millis(phase));
         check(cancel)?;
         let (w, h) = (job.width, job.height);
         let size = (w as usize) * (h as usize) * 3;
@@ -201,7 +245,9 @@ impl Models {
             })
             .collect();
         let span = tracing::info_span!("videogen.encode", frames = views.len());
+        let phase = Instant::now();
         let bytes = span.in_scope(|| encode_mp4(&views, job.fps, job.bitrate, job.max_bytes))?;
+        tracing::debug!(name: "videogen.local.phase", phase = "encode", ms = millis(phase));
         let raw_frames = job.raw_frames.then(|| {
             frames
                 .chunks_exact(size)
@@ -269,7 +315,10 @@ impl Models {
             .affine(2.0 / 255.0, -1.0)?
             .reshape((1, 3, 1, height, width))?
             .to_dtype(self.dtype)?;
-        let z = self.vae.normalize(&self.vae.encode(&pixels)?)?;
+        let z = {
+            let vae = &self.gpu()?.vae;
+            vae.normalize(&vae.encode(&pixels)?)?
+        };
         Ok(pack_latents(&z)?.to_dtype(DType::F32)?)
     }
 
@@ -327,9 +376,10 @@ impl Models {
                 }
                 _ => Tensor::full(t, 1, &self.device)?,
             };
-            let velocity = self
-                .transformer
-                .forward(&x, &text, Some(&mask), &timestep, &coords)?;
+            let velocity =
+                self.gpu()?
+                    .transformer
+                    .forward(&x, &text, Some(&mask), &timestep, &coords)?;
             x = sched.step(i, &velocity, &x)?;
             if let Some(cond) = condition {
                 x = Tensor::cat(&[cond, &x.i((.., cond_tokens.., ..))?], 1)?;
@@ -351,9 +401,8 @@ impl Models {
     ) -> std::result::Result<Vec<u8>, Stop> {
         let (f, h, w) = shape.grid();
         let c = shape.channels;
-        let z = self
-            .vae
-            .denormalize(&unpack_latents(latents, shape)?.to_dtype(self.dtype)?)?;
+        let vae = &self.gpu()?.vae;
+        let z = vae.denormalize(&unpack_latents(latents, shape)?.to_dtype(self.dtype)?)?;
         let s = f64::from(self.preset.sampling.decode_noise_scale);
         let extra = noise(seed.wrapping_add(0x5eed), (1, c, f, h * w), &self.device)?
             .reshape((1, c, f, h, w))?
@@ -370,8 +419,7 @@ impl Models {
                 ControlFlow::Continue(())
             }
         };
-        let video = self
-            .vae
+        let video = vae
             .decode_tiled(&z, &temb, &plan, &mut on_piece)?
             .ok_or(Stop::Cancelled)?;
         // [1, 3, T, H, W] in about [−1, 1] → [T, H, W, 3] bytes.

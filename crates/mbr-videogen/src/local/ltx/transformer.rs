@@ -8,7 +8,7 @@
 //! Changes from candle-video: the timestep may be `[B]` (one per clip) or `[B, N]` (one per
 //! latent token, for image conditioning), feeding the time embedding, every block's
 //! scale/shift/gate and the final modulation per token, as diffusers does; attention runs in
-//! query chunks to bound memory; skip-layer guidance, flash attention and the coordinate-free
+//! query chunks to bound memory (fused flash attention on CUDA with `local-flash-attn`); skip-layer guidance and the coordinate-free
 //! `RoPE` path are dropped (the distilled preset does not use them).
 
 use candle_core::{D, DType, Device, IndexOp, Module, Result, Tensor};
@@ -282,6 +282,30 @@ impl Attention {
             k = apply_rotary_emb(&k, cos, sin)?;
         }
         let dtype = q.dtype();
+        #[allow(clippy::cast_precision_loss)] // head width is 64
+        let scale = 1.0 / (self.head_dim as f64).sqrt();
+        // Fused attention on CUDA for the unmasked (self-attention) case, as the spike ran it:
+        // 2.5× faster per step than the chunked path below at 768 × 512 × 97.
+        #[cfg(feature = "local-flash-attn")]
+        if bias.is_none() && xs.device().is_cuda() {
+            let bhsd = |t: &Tensor, n: usize| -> Result<Tensor> {
+                t.reshape((b, n, self.heads, self.head_dim))?
+                    .to_dtype(DType::BF16)?
+                    .contiguous()
+            };
+            #[allow(clippy::cast_possible_truncation)] // 1/8: exact in f32
+            let out = candle_flash_attn::flash_attn(
+                &bhsd(&q, q_len)?,
+                &bhsd(&k, k_len)?,
+                &bhsd(&v, k_len)?,
+                scale as f32,
+                false,
+            )?;
+            let out = out
+                .reshape((b, q_len, self.heads * self.head_dim))?
+                .to_dtype(dtype)?;
+            return self.to_out.forward(&out);
+        }
         let heads = |t: Tensor, n: usize| -> Result<Tensor> {
             t.reshape((b, n, self.heads, self.head_dim))?
                 .transpose(1, 2)?
@@ -291,8 +315,6 @@ impl Attention {
         let q = heads(q, q_len)?;
         let kt = heads(k, k_len)?.t()?.contiguous()?;
         let v = heads(v, k_len)?;
-        #[allow(clippy::cast_precision_loss)] // head width is 64
-        let scale = 1.0 / (self.head_dim as f64).sqrt();
         let bias = bias
             .map(|m| m.to_dtype(DType::F32)?.unsqueeze(1))
             .transpose()?; // [B, 1, 1, K]
