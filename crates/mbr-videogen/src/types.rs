@@ -1,8 +1,10 @@
 //! What goes into a video generator and what comes out.
 
+use std::time::Duration;
+
 use bytes::Bytes;
 
-use crate::VideoError;
+use crate::{ClipPlan, VideoError};
 
 /// The frame rate a request gets unless it asks for another.
 pub const DEFAULT_FPS: u32 = 24;
@@ -25,7 +27,9 @@ pub struct VideoRequest {
     pub width: u32,
     /// Height in pixels; greater than zero.
     pub height: u32,
-    /// Frames in the clip; greater than zero. Adapters say which counts they make.
+    /// Frames in the clip; greater than zero. Adapters say which counts they make. With a
+    /// [`duration`](Self::duration) or a [loop](Self::crossfade) it is the least the result
+    /// keeps, and the adapter rounds up to a count it makes; see [`plan`](Self::plan).
     pub frames: u32,
     /// Frames per second written in the clip, 1 to [`MAX_FPS`] (default [`DEFAULT_FPS`]).
     pub fps: u32,
@@ -38,6 +42,12 @@ pub struct VideoRequest {
     /// Also return the decoded frames as RGB8 (off by default: 97 frames at 768 × 512 are
     /// 114 MB).
     pub raw_frames: bool,
+    /// The least the clip lasts, at [`fps`](Self::fps); replaces `frames` as the length.
+    /// `None`: `frames` is the length.
+    pub duration: Option<Duration>,
+    /// Loop the clip: this much of its end is cross-faded into its start and dropped, so it
+    /// plays seamlessly on repeat. The length describes the result after the cross-fade.
+    pub crossfade: Option<Duration>,
 }
 
 impl VideoRequest {
@@ -63,6 +73,8 @@ impl VideoRequest {
             run_label: String::new(),
             max_bytes,
             raw_frames: false,
+            duration: None,
+            crossfade: None,
         }
     }
 
@@ -111,6 +123,35 @@ impl VideoRequest {
         self
     }
 
+    /// Make the clip last at least `duration`, at the request's frame rate; the adapter rounds
+    /// up to a frame count it makes. Also sets [`frames`](Self::frames) to the frames that
+    /// takes at the current rate.
+    #[must_use]
+    pub fn with_duration(mut self, duration: Duration) -> Self {
+        self.duration = Some(duration);
+        if let Ok(plan) = ClipPlan::new(self.frames, self.fps, Some(duration), None) {
+            self.frames = plan.keep;
+        }
+        self
+    }
+
+    /// Loop the clip, cross-fading `crossfade` of its end into its start (1 s is a good
+    /// default). The clip's length is what is left after the cross-fade.
+    #[must_use]
+    pub const fn with_loop(mut self, crossfade: Duration) -> Self {
+        self.crossfade = Some(crossfade);
+        self
+    }
+
+    /// How many frames to make and keep for this request: see [`ClipPlan`].
+    ///
+    /// # Errors
+    /// [`VideoError::Invalid`] naming `duration` (zero, or too long to count in frames) or
+    /// `loop` (zero, under half a frame, or more than half of the frames made).
+    pub fn plan(&self) -> Result<ClipPlan, VideoError> {
+        ClipPlan::new(self.frames, self.fps, self.duration, self.crossfade)
+    }
+
     /// Also return the decoded frames ([`GeneratedClip::raw_frames`]).
     #[must_use]
     pub const fn with_raw_frames(mut self) -> Self {
@@ -121,9 +162,9 @@ impl VideoRequest {
     /// Checks what every adapter shares, before anything reaches a backend.
     ///
     /// # Errors
-    /// [`VideoError::Invalid`] naming `width`, `height`, `frames`, `max_bytes` (zero) or `fps`
-    /// (outside 1 to [`MAX_FPS`]).
-    pub const fn validate(&self) -> Result<(), VideoError> {
+    /// [`VideoError::Invalid`] naming `width`, `height`, `frames`, `max_bytes` (zero), `fps`
+    /// (outside 1 to [`MAX_FPS`]), or `duration` or `loop` (see [`plan`](Self::plan)).
+    pub fn validate(&self) -> Result<(), VideoError> {
         if self.width == 0 {
             Err(VideoError::Invalid("width"))
         } else if self.height == 0 {
@@ -135,7 +176,7 @@ impl VideoRequest {
         } else if self.max_bytes == 0 {
             Err(VideoError::Invalid("max_bytes"))
         } else {
-            Ok(())
+            self.plan().map(|_| ())
         }
     }
 }
@@ -157,6 +198,8 @@ impl std::fmt::Debug for VideoRequest {
             .field("run_label", &self.run_label)
             .field("max_bytes", &self.max_bytes)
             .field("raw_frames", &self.raw_frames)
+            .field("duration", &self.duration)
+            .field("crossfade", &self.crossfade)
             .finish()
     }
 }
@@ -194,6 +237,18 @@ impl std::fmt::Debug for GeneratedClip {
             .field("seed", &self.seed)
             .field("raw_frames", &self.raw_frames.as_ref().map(Vec::len))
             .finish()
+    }
+}
+
+impl GeneratedClip {
+    /// How long the clip plays: `frames / fps` (whole nanoseconds, rounded down).
+    #[must_use]
+    pub fn duration(&self) -> Duration {
+        if self.fps == 0 {
+            return Duration::ZERO;
+        }
+        let nanos = u128::from(self.frames) * 1_000_000_000 / u128::from(self.fps);
+        Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
     }
 }
 

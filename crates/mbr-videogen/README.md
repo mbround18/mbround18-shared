@@ -29,6 +29,7 @@ mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v
 | `local` | `LocalVideoGenerator`: LTX-Video 0.9.8 2B distilled in-process (CPU build; tests only), and the MP4 encoder |
 | `local-cuda` | `local` on an NVIDIA GPU (needs the CUDA toolkit to build) |
 | `local-flash-attn` | fused attention for `local-cuda`; the first build takes about 45 minutes |
+| `compose` | `Scene`: a first picture from any `mbr-imagegen` generator, animated by any video generator |
 
 None is on by default. The port needs no feature.
 
@@ -50,6 +51,32 @@ async fn animate(generator: DynVideoGenerator) -> Result<(), Box<dyn std::error:
 }
 ```
 
+## Scenes and loops
+
+Describe the first frame and the motion separately; the scene makes the picture, then a 10 s
+clip that plays seamlessly on repeat:
+
+```rust,no_run
+use std::time::Duration;
+use mbr_imagegen::LocalGenerator;
+use mbr_videogen::{CancellationToken, LocalVideoGenerator, Scene};
+
+async fn tavern(images: &LocalGenerator, videos: &LocalVideoGenerator) -> Result<(), mbr_videogen::VideoError> {
+    let out = Scene::new("she lifts the teacup, sips and smiles; the tavern bustles; static camera")
+        .picture_prompt("a tiefling with ram horns drinking tea in a bustling fantasy tavern")
+        .duration(Duration::from_secs(10))
+        .looping() // 1 s cross-fade from the end into the start
+        .candidates(3) // three pictures; .choose(|c| ...) picks one (default: the first)
+        .render(images, videos, CancellationToken::new())
+        .await?;
+    std::fs::write("tavern.mp4", &out.clip.bytes).ok();
+    Ok(())
+}
+```
+
+Without a scene: `VideoRequest::with_duration(d)` and `with_loop(crossfade)` work on any
+generator. Clips over 97 frames need `LocalVideoGeneratorBuilder::long_clips()` (265 frames).
+
 ## Local GPU
 
 ```rust,no_run
@@ -68,7 +95,7 @@ async fn start(model_dir: &str, picture: bytes::Bytes) -> Result<DynVideoGenerat
 }
 ```
 
-Sides are multiples of 32, frames are `8k + 1` up to 97, one job runs at a time (`Busy` otherwise), and a cancel stops the GPU within one step. To share one GPU with `mbr-imagegen`, give both builders the same `GpuLock`. See [docs/guides/videogen-local.md](../../docs/guides/videogen-local.md) for the model files, the licence, the timings and the GPU sharing.
+Sides are multiples of 32, frames are `8k + 1` up to 97 (265 with `long_clips()`; a duration or a loop rounds up for you), one job runs at a time (`Busy` otherwise), and a cancel stops the GPU within one step. To share one GPU with `mbr-imagegen`, give both builders the same `GpuLock`. See [docs/guides/videogen-local.md](../../docs/guides/videogen-local.md) for the model files, the licence, the timings and the GPU sharing.
 
 ## Testing
 

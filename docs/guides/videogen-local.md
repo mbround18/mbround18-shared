@@ -35,9 +35,10 @@ The crate cannot check either point for you. `describe()` reports the licence na
 | `local` | `LocalVideoGenerator` on the CPU (only practical for tests) | small |
 | `local-cuda` | runs it on the GPU | a few minutes |
 | `local-flash-attn` | fused attention: about 40 % faster | about 45 minutes the first time |
+| `compose` | `Scene`: a picture from `mbr-imagegen`, then a clip (section 7) | none |
 
 ```toml
-mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "vX.Y.Z", features = ["local-flash-attn"] }
+mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "vX.Y.Z", features = ["local-flash-attn", "compose"] }
 ```
 
 The flash-attention kernels compile once per build directory and are shared with `mbr-imagegen`. Set `CANDLE_FLASH_ATTN_BUILD_DIR` to a fixed path so `cargo clean` and new worktrees reuse them, and `CUDA_COMPUTE_CAP` (for example `86`) to build for your card only.
@@ -124,11 +125,57 @@ async fn both() -> Result<(), Box<dyn std::error::Error>> {
 
 If your traffic is mostly one kind, batch the other: every switch pays the reload.
 
-## 7. Errors
+## 7. Scenes and loops
+
+Most clips you want are "this picture, doing this, for this long, on repeat". Feature `compose` makes that one call. A `Scene` takes two descriptions: what the first frame shows, made by the image generator at 1.5 × the clip size so it is sharp after cropping, and what happens, given to the video generator.
+
+```rust,no_run
+use std::time::Duration;
+use mbr_imagegen::LocalGenerator;
+use mbr_videogen::{CancellationToken, LocalVideoGenerator, Scene, SceneProgress};
+
+async fn tavern(images: &LocalGenerator, videos: &LocalVideoGenerator) -> Result<(), mbr_videogen::VideoError> {
+    let out = Scene::new(
+        "She slowly lifts a steaming teacup to her lips, sips, lowers it and smiles. Behind her \
+         patrons laugh and clink tankards, the bard strums a lute. Static camera.",
+    )
+    .picture_prompt(
+        "A tiefling woman with curling ram horns and lavender skin at a worn oak table in a \
+         bustling high-fantasy tavern, holding a steaming porcelain teacup. Painterly realism.",
+    )
+    .duration(Duration::from_secs(10))
+    .looping()
+    .candidates(3)
+    .seed(17)
+    .on_progress(|p| if let SceneProgress::Picture { index, of } = p { println!("picture {index}/{of}") })
+    .render(images, videos, CancellationToken::new())
+    .await?;
+    std::fs::write("tavern.mp4", &out.clip.bytes).ok();
+    Ok(())
+}
+```
+
+- **Length.** `duration` is the length you get, at least: LTX makes `8k + 1` frames, so the count is rounded up. 10 s at 24 fps with a 1 s loop needs 264 frames, made as 265, and returns 241 frames (10.04 s).
+- **Long clips.** More than 97 frames need `LocalVideoGeneratorBuilder::long_clips()` (up to 265 frames). That size was measured to fit a 24 GB card at 768 × 512; 1216 × 704 at 257 frames runs out of memory. Without it, the request is `TooLong` before any work.
+- **Looping.** `looping()` cross-fades the last second into the first and drops it, so the last frame runs into the first. Ask for motion that returns to where it started ("lifts the cup, sips, lowers it") and a static camera: the cross-fade hides a small mismatch, not a camera move.
+- **Candidates.** Candidate `i` uses seed `seed + i`. The default chooser takes the first; `choose(|pictures| ...)` picks one by index. To let a person pick, render the pictures with the image generator yourself and pass the chosen one with `picture(bytes)`.
+- **Without a scene.** `VideoRequest::with_duration(d).with_loop(Duration::from_secs(1))` works on any `VideoGenerator`, `MemVideoGenerator` included.
+- **Sharing the GPU.** Give both generators one `GpuLock` (section 6). A scene switches once: pictures, then the clip.
+
+On an RTX 3090 Ti with flash attention and an `Exclusive` lock, the tavern scene above takes about 100 s in all:
+- three 1152 × 768 pictures in 44 s (the first includes 26 s of warm-up);
+- the switch to the video models and 265 frames in 58 s.
+
+The seam measures at the 69th percentile of the clip's own frame-to-frame changes, so it does not show.
+
+## 8. Errors
 
 | Error | Code | When |
 |---|---|---|
-| `Invalid("size")`, `Invalid("fps")`, `Invalid("input picture")`, `InvalidFrames` | `other` | the rules above |
+| `Invalid("size")`, `Invalid("fps")`, `Invalid("input picture")`, `Invalid("duration")`, `Invalid("loop")`, `InvalidFrames` | `other` | the rules above |
+| `TooLong { max_frames }` | `other` | the clip needs more frames than `max_frames`; use `long_clips()` or a shorter clip |
+| `Invalid("candidates")`, `Invalid("chosen candidate")`, `Invalid("picture generator")` | `other` | a scene asked for 0 or over 8 candidates, the chooser's index is out of range, or `render_video` was called on a scene that must make a picture |
+| `Refused` | `workflow_refused` | the image generator refused a scene's picture |
 | `Busy` | `other` | another job is running, or the GPU lock was not free in time |
 | `Cancelled` | `cancelled` | the token was cancelled |
 | `OutOfMemory` | `out_of_memory` | the GPU ran out; a smaller clip works |
@@ -137,7 +184,7 @@ If your traffic is mostly one kind, batch the other: every switch pays the reloa
 
 The codes are the same as `mbr-imagegen`'s, so one job queue can handle both. `LoadError` from `build` names the missing or broken part (`MissingFile("transformer weights")`), never a path.
 
-## 8. Testing
+## 9. Testing
 
 Code that uses the port is tested with `MemVideoGenerator`, which returns a real 9-frame MP4 at once, and `testkit::conformance`. No GPU is needed. The crate's own GPU tests run by hand:
 

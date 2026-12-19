@@ -23,10 +23,16 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `mem`: `MemVideoGenerator`, a real 9-frame MP4 with delay, failure and unhealthy switches. Feature `testkit`: the conformance suite.
   - Feature `local`: `LocalVideoGenerator` runs LTX-Video 0.9.8 2B distilled in-process; `encode_mp4` encodes RGB frames to a fast-start MP4 in pure Rust. `local-cuda` and `local-flash-attn` run it on an NVIDIA GPU.
 
+- `mbr-videogen` (024): clip length, looping and scenes.
+  - `VideoRequest::with_duration` and `with_loop`, `plan()` and `ClipPlan`, `crossfade_loop`, `GeneratedClip::duration()`: ask for "10 s, looping" on any generator. `local` rounds up to a frame count LTX makes and cross-fades before encoding; `LocalVideoGeneratorBuilder::long_clips()` allows 265 frames.
+  - `VideoError::TooLong` and `VideoError::Refused` (`workflow_refused`).
+  - Feature `compose`: `Scene` describes a clip as a first picture (made by any `mbr-imagegen` generator, from up to 8 candidates and a chooser) and a motion, with progress, cancellation and a `videogen.scene` span.
+  - `MemVideoGenerator::max_frames` and `requests()`; `testkit::loops_to_length` joins conformance.
+
 ### Changed
 
 - `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
-- The same goes for `mbr-videogen` (`mem,testkit,local`); `make test-gpu` also runs its GPU tests.
+- The same goes for `mbr-videogen` (`mem,testkit,local,compose`); `make test-gpu` also runs its GPU tests.
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
 
 ## [0.3.0] - 2026-12-18

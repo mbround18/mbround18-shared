@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::VideoError;
+use crate::{VideoError, VideoRequest};
 
 /// The smallest side accepted, in pixels.
 pub const MIN_SIDE: u32 = 256;
@@ -17,6 +17,9 @@ pub const FRAME_STEP: u32 = 8;
 pub const DEFAULT_MAX_PIXELS: u32 = 768 * 512;
 /// The default longest clip: 97 frames, about 4 s at 24 fps.
 pub const DEFAULT_MAX_FRAMES: u32 = 97;
+/// The longest clip measured to fit a 24 GB GPU at 768 × 512 (about 11 s at 24 fps), set by
+/// [`long_clips`](super::LocalVideoGeneratorBuilder::long_clips).
+pub const LONG_CLIP_FRAMES: u32 = 265;
 
 /// Everything [`LocalVideoGenerator`](super::LocalVideoGenerator) needs, with the spike's
 /// defaults.
@@ -56,11 +59,33 @@ impl LocalSettings {
         }
     }
 
-    /// Checks a request against these settings, after the port's own rules.
-    pub(crate) fn validate(&self, width: u32, height: u32, frames: u32) -> Result<(), VideoError> {
-        validate_size(width, height, self.max_pixels)?;
-        validate_frames(frames, self.max_frames)
+    /// Checks a request against these settings, after the port's own rules, and returns the
+    /// frames to make and the frames to cross-fade away.
+    ///
+    /// A plain frame count must be one the model makes (`InvalidFrames` otherwise, as before
+    /// spec 024). With a duration or a loop, the count is rounded up to the next `8k + 1`;
+    /// over `max_frames` is `TooLong`.
+    pub(crate) fn validate(&self, req: &VideoRequest) -> Result<(u32, u32), VideoError> {
+        validate_size(req.width, req.height, self.max_pixels)?;
+        let plan = req.plan()?;
+        if plan.strict {
+            validate_frames(plan.keep, self.max_frames)?;
+            return Ok((plan.keep, 0));
+        }
+        let made = round_up_frames(plan.make_at_least);
+        if made > self.max_frames {
+            return Err(VideoError::TooLong {
+                max_frames: self.max_frames,
+            });
+        }
+        Ok((made, plan.crossfade))
     }
+}
+
+/// The smallest frame count the model makes that is at least `n`.
+#[must_use]
+pub const fn round_up_frames(n: u32) -> u32 {
+    nearest_frame_counts(n).1
 }
 
 /// Whether `n` is a frame count the model makes: `8k + 1`, at least [`MIN_FRAMES`].
@@ -120,6 +145,37 @@ pub(crate) fn validate_size(width: u32, height: u32, max_pixels: u32) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durations_and_loops_round_up_and_respect_the_limit() {
+        use std::time::Duration;
+        let s = LocalSettings::new("/m".into());
+        let req = |frames| VideoRequest::new("x", 768, 512, frames, 1 << 20);
+        // Strict: unchanged rules.
+        assert_eq!(s.validate(&req(97)), Ok((97, 0)));
+        assert!(matches!(
+            s.validate(&req(100)),
+            Err(VideoError::InvalidFrames { .. })
+        ));
+        // 2 s at 24 fps = 48 frames → 49.
+        assert_eq!(
+            s.validate(&req(9).with_duration(Duration::from_secs(2))),
+            Ok((49, 0))
+        );
+        // The tavern: 240 + 24 = 264 → 265, over the default 97.
+        let tavern = req(9)
+            .with_duration(Duration::from_secs(10))
+            .with_loop(Duration::from_secs(1));
+        assert_eq!(
+            s.validate(&tavern),
+            Err(VideoError::TooLong { max_frames: 97 })
+        );
+        let mut long = LocalSettings::new("/m".into());
+        long.max_frames = LONG_CLIP_FRAMES;
+        assert_eq!(long.validate(&tavern), Ok((265, 24)));
+        assert_eq!(round_up_frames(1), 9);
+        assert_eq!(round_up_frames(264), 265);
+    }
 
     #[test]
     fn nearest_counts() {

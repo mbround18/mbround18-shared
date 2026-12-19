@@ -27,7 +27,7 @@ use super::ltx::vae::{DecodeTiling, Vae};
 pub(crate) use super::ltx::weights::ModelFiles;
 use super::ltx::{LatentShape, pack_latents, unpack_latents};
 use super::settings::LocalSettings;
-use crate::{GeneratedClip, Result, VideoError, VideoRequest};
+use crate::{GeneratedClip, Result, VideoError, VideoRequest, crossfade_loop};
 
 /// The frame rate the model is conditioned on; the clip is written at the request's `fps`.
 const MODEL_FPS: f64 = 24.0;
@@ -236,9 +236,18 @@ impl Models {
         check(cancel)?;
         let (w, h) = (job.width, job.height);
         let size = (w as usize) * (h as usize) * 3;
-        let views: Vec<RgbFrame<'_>> = frames
-            .chunks_exact(size)
-            .map(|data| RgbFrame {
+        // A loop cross-fades the end into the start before the one encode (spec 024).
+        let looped;
+        let kept: Vec<&[u8]> = if job.crossfade > 0 {
+            let all: Vec<&[u8]> = frames.chunks_exact(size).collect();
+            looped = crossfade_loop(&all, job.crossfade as usize);
+            looped.iter().map(Vec::as_slice).collect()
+        } else {
+            frames.chunks_exact(size).collect()
+        };
+        let views: Vec<RgbFrame<'_>> = kept
+            .iter()
+            .map(|&data| RgbFrame {
                 width: w,
                 height: h,
                 data,
@@ -248,12 +257,9 @@ impl Models {
         let phase = Instant::now();
         let bytes = span.in_scope(|| encode_mp4(&views, job.fps, job.bitrate, job.max_bytes))?;
         tracing::debug!(name: "videogen.local.phase", phase = "encode", ms = millis(phase));
-        let raw_frames = job.raw_frames.then(|| {
-            frames
-                .chunks_exact(size)
-                .map(Bytes::copy_from_slice)
-                .collect()
-        });
+        let raw_frames = job
+            .raw_frames
+            .then(|| kept.iter().map(|&f| Bytes::copy_from_slice(f)).collect());
         Ok(GeneratedClip {
             bytes,
             content_type: "video/mp4",
@@ -492,7 +498,10 @@ pub(crate) struct ClipJob {
     pub(crate) image: Option<Bytes>,
     pub(crate) width: u32,
     pub(crate) height: u32,
+    /// Frames to make (a count the model makes).
     pub(crate) frames: u32,
+    /// Frames to cross-fade away for a loop; 0 for none.
+    pub(crate) crossfade: u32,
     pub(crate) fps: u32,
     pub(crate) seed: u64,
     pub(crate) bitrate: u32,
@@ -502,15 +511,17 @@ pub(crate) struct ClipJob {
 }
 
 impl ClipJob {
-    /// The job for `req`, with a random seed when it has none.
-    pub(crate) fn new(req: &VideoRequest, bitrate: u32) -> Self {
+    /// The job for `req`, making `frames` and cross-fading `crossfade` of them away (from
+    /// the settings' check), with a random seed when it has none.
+    pub(crate) fn new(req: &VideoRequest, frames: u32, crossfade: u32, bitrate: u32) -> Self {
         Self {
             prompt: req.prompt.clone(),
             negative_prompt: req.negative_prompt.clone(),
             image: req.image.clone(),
             width: req.width,
             height: req.height,
-            frames: req.frames,
+            frames,
+            crossfade,
             fps: req.fps,
             seed: req.seed.unwrap_or_else(random_seed),
             bitrate,
@@ -576,8 +587,8 @@ mod tests {
     #[test]
     fn a_request_without_a_seed_gets_a_32_bit_one() {
         let req = VideoRequest::new("x", 512, 512, 9, 1);
-        let job = ClipJob::new(&req, 0);
+        let job = ClipJob::new(&req, 9, 0, 0);
         assert!(u32::try_from(job.seed).is_ok());
-        assert_eq!(ClipJob::new(&req.with_seed(9), 0).seed, 9);
+        assert_eq!(ClipJob::new(&req.with_seed(9), 9, 0, 0).seed, 9);
     }
 }
