@@ -189,7 +189,7 @@ The three P1 stories are ordered by dependency:
   - `max_frames(257)` with 257 frames gives `OutOfMemory`, and the next request succeeds (FR-014);
   - T5 encode-only time is printed as `LEDGER t5_encode_s=` (R2).
   - Clips go to `target/videogen-gpu/t2v-768x512.mp4`.
-- [ ] T029 [US2] Run `make test-gpu` in a GPU window (message ThunderForge first) and record the results in `specs/023-videogen-ltx/test-ledger.md`. If `t5_encode_s > 10`, add a follow-up task for R2's GPU-per-request mode and tell the owner.
+- [x] T029 [US2] Run `make test-gpu` in a GPU window (message ThunderForge first) and record the results in `specs/023-videogen-ltx/test-ledger.md`. If `t5_encode_s > 10`, add a follow-up task for R2's GPU-per-request mode and tell the owner.
 
 **Checkpoint**: prompt→video works end to end on the GPU, and everything else still passes in CI.
 
@@ -220,7 +220,7 @@ The three P1 stories are ordered by dependency:
   - same input and seed twice → identical bytes (US1-3);
   - a 1024 × 1024 input → the clip reports 768 × 512 (US1-2).
   - Write `target/videogen-gpu/i2v-768x512.mp4`.
-- [ ] T035 [US1] Run the US1 GPU tests in a GPU window and add the results to `test-ledger.md`. If MAE ≤ 8 cannot be met, record the measured value and ask the owner before changing SC-002.
+- [x] T035 [US1] Run the US1 GPU tests in a GPU window and add the results to `test-ledger.md`. If MAE ≤ 8 cannot be met, record the measured value and ask the owner before changing SC-002.
 
 **Checkpoint**: both P1 generation paths work on the GPU.
 
@@ -238,11 +238,11 @@ The three P1 stories are ordered by dependency:
   - peak memory stays < 23 GB including the desktop;
   - each switch's reload time is printed as `LEDGER switch_to_image_s=` / `switch_to_video_s=`.
   - *Done as:* its own binary, `tests/shared_gpu.rs`, run by `make test-gpu`, so the video tests' shared generator holds no memory during it. `mbr-imagegen`'s `local` comes through the normal dependency, so no extra dev-dependency was needed.
-- [ ] T038 [US4] Run T037 in a GPU window and add the results to `test-ledger.md`.
+- [x] T038 [US4] Run T037 in a GPU window and add the results to `test-ledger.md`.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T039 [P] Write `docs/guides/videogen-local.md`, then link it from `docs/guides/README.md` and `llms.md`. It covers (FR-021):
+- [x] T039 [P] Write `docs/guides/videogen-local.md`, then link it from `docs/guides/README.md` and `llms.md`. It covers (FR-021):
   - the LTXV Open Weights License 0.X, its $10M annual-revenue threshold, and that its use restrictions (Attachment A) must be passed on to users;
   - supported GPUs and the model files and where to get them;
   - features, and the flash-attn build cache;
@@ -250,10 +250,11 @@ The three P1 stories are ordered by dependency:
   - the `GpuLock` residency trade-off and the switch costs;
   - what `fps` re-timing means;
   - a `local` wiring example (`no_run`).
-- [ ] T040 [P] Write `specs/023-videogen-ltx/upstream-candle.md` (R10): a proposal to add LTX-Video to `candle-transformers`, with per-token timesteps, for the owner to send if they choose. Add a one-paragraph note for `rusty_h264` about the empty first output in constant-QP mode. Send nothing.
-- [ ] T041 [P] Update `CHANGELOG.md` `[Unreleased]` (Added: `mbr-videogen`, `mbr-imagegen::local::parts`, `GpuLock`, `release`). Update `llms.md` and regenerate `llms.txt` and `llms-full.txt` with `make llms`. Add the README "Local GPU" example in `no_run` form.
+- [x] T040 [P] Write `specs/023-videogen-ltx/upstream-candle.md` (R10): a proposal to add LTX-Video to `candle-transformers`, with per-token timesteps, for the owner to send if they choose. Add a one-paragraph note for `rusty_h264` about the empty first output in constant-QP mode. Send nothing.
+- [x] T041 [P] Update `CHANGELOG.md` `[Unreleased]` (Added: `mbr-videogen`, `mbr-imagegen::local::parts`, `GpuLock`, `release`). Update `llms.md` and regenerate `llms.txt` and `llms-full.txt` with `make llms`. Add the README "Local GPU" example in `no_run` form.
 - [ ] T042 Browser check (SC-004): open `target/videogen-gpu/t2v-768x512.mp4` and `i2v-768x512.mp4` in the current Chrome, Firefox and Safari, or ask the owner to check Safari on their Apple device. Record the versions and results in `test-ledger.md`.
-- [ ] T043 Run the full gate once on the combined branch: `make fmt-check llms-check deny deps-check check-features lint doc test`. Run `make test` a further 9 times for `mbr-videogen` only, `cargo test $(VIDEOGEN_CPU)` (SC-006: 10 identical runs). Then update `plan.md` with an "as built" note on anything that changed.
+- [x] T043 Run the full gate once on the combined branch: `make fmt-check llms-check deny deps-check check-features lint doc test`. Run `make test` a further 9 times for `mbr-videogen` only, `cargo test $(VIDEOGEN_CPU)` (SC-006: 10 identical runs). Then update `plan.md` with an "as built" note on anything that changed.
+- [ ] T044 [US2] Cut the T5 text-encoder time below 10 s for a new description (measured 16.8 s on the CPU in T029, against the 10 s threshold). Try a Q4_K_M quant, more matmul threads, or encoding on the GPU between jobs. Measure with `LEDGER t5_encode_s=`.
 
 ## Dependencies
 

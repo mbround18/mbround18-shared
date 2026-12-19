@@ -50,6 +50,26 @@ async fn animate(generator: DynVideoGenerator) -> Result<(), Box<dyn std::error:
 }
 ```
 
+## Local GPU
+
+```rust,no_run
+use mbr_videogen::{CancellationToken, DynVideoGenerator, LocalVideoGenerator, VideoGenerator, VideoRequest};
+
+async fn start(model_dir: &str, picture: bytes::Bytes) -> Result<DynVideoGenerator, Box<dyn std::error::Error>> {
+    let local = LocalVideoGenerator::builder(model_dir) // the LTX weights, T5 GGUF and tokenizer
+        .build(CancellationToken::new()) // loads the models: about 8 s
+        .await?;
+    let generator = DynVideoGenerator::new(local);
+    // Animate a picture: the clip's first frame is the picture, centre-cropped to 768 × 512.
+    let request = VideoRequest::image_to_video(picture, "mist drifts, the stag lifts its head", 768, 512, 97, 64 << 20);
+    let clip = generator.generate(request, CancellationToken::new()).await?; // about 13 s on an RTX 3090 Ti
+    std::fs::write("stag.mp4", &clip.bytes)?;
+    Ok(generator)
+}
+```
+
+Sides are multiples of 32, frames are `8k + 1` up to 97, one job runs at a time (`Busy` otherwise), and a cancel stops the GPU within one step. To share one GPU with `mbr-imagegen`, give both builders the same `GpuLock`. See [docs/guides/videogen-local.md](../../docs/guides/videogen-local.md) for the model files, the licence, the timings and the GPU sharing.
+
 ## Testing
 
 ```rust,no_run

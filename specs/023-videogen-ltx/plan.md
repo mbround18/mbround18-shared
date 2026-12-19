@@ -157,6 +157,21 @@ README.md  llms.txt  llms-full.txt  CHANGELOG.md
 
 Each GPU window needs a message to the ThunderForge session first, as in 022.
 
+## As built (2026-12-18)
+
+- **Flash attention in the LTX port.** The plan assumed `candle-transformers/flash-attn` would be enough. The port has its own attention, though, so `local-flash-attn` now also enables a direct optional `candle-flash-attn` dependency (0.11.1, already in the tree through candle-transformers). The unmasked self-attention uses it; the masked cross-attention to the text stays chunked. Without it a 97-frame clip took 21.9 s and failed SC-001; with it, 13.3 s.
+- **`release()` keeps T5.** For the video generator, `release()` drops only the transformer and the VAE. The CPU-side T5 encoder and its encoding cache stay, which cut the shared-GPU round trip from 56 s to 37 s. The image generator's `release()` is unchanged.
+- **Phase timings.** `videogen.local.phase` debug events (`text`, `reload`, `denoise`, `decode`, `encode`, with `ms`) were added for the ledger.
+- **SC-005's test** lives in its own binary, `tests/shared_gpu.rs`. It needs no extra dev-dependency.
+- **The out-of-memory test** uses 1216 × 704 × 257, because 768 × 512 × 257 fits on a 24 GB card.
+- **Measured** (see `test-ledger.md`):
+  - SC-001: 13.3 s and 16.9 GB;
+  - SC-002: first-frame MAE 4.72;
+  - SC-005: peak 22.9 GB, no `OutOfMemory`.
+- **Open:**
+  - T5 takes 16.8 s for a new description (T044);
+  - the browser check is the owner's (T042).
+
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
