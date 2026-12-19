@@ -73,6 +73,8 @@ test-gpu: ## GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
 	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
+	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
+		--test shared_gpu -- --ignored --nocapture
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
 	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \

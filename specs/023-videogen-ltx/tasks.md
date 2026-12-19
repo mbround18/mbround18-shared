@@ -181,7 +181,7 @@ The three P1 stories are ordered by dependency:
   - `describe()` returns adapter `local-ltx`, model `ltx-video-0.9.8-2b-distilled`, licence `LTXV Open Weights License 0.X`, and fingerprint `sha256:…` (FR-013);
   - spans `videogen.generate` and `videogen.local.load`, and span `videogen.encode` around encoding.
   - T025 must pass.
-- [ ] T028 [US2] GPU tests (`#[ignore]`) in `tests/local_gpu.rs`. They read `MBR_VIDEOGEN_MODEL_DIR`, skip with a message when it is unset, share one `OnceLock` generator, and sample memory with `nvidia-smi` (copy the sampler from `crates/mbr-imagegen/tests/local_gpu.rs`). Each test:
+- [x] T028 [US2] GPU tests (`#[ignore]`) in `tests/local_gpu.rs`. They read `MBR_VIDEOGEN_MODEL_DIR`, skip with a message when it is unset, share one `OnceLock` generator, and sample memory with `nvidia-smi` (copy the sampler from `crates/mbr-imagegen/tests/local_gpu.rs`). Each test:
   - `testkit::conformance` against `LocalVideoGenerator`;
   - after a warm-up clip: 97 frames at 768 × 512 from the spike's fox description, in < 20 s with peak < 18 GB including the desktop (SC-001); 97 frames, `video/mp4`; ffprobe reports `h264`;
   - the same seed twice gives identical bytes (FR-010);
@@ -215,7 +215,7 @@ The three P1 stories are ordered by dependency:
   - `image_cond_noise_scale` noise seeded with `seed + 1` (confirm the value against the LTX 0.9.8 distilled reference config, and record it in `data-model.md`);
   - restore the conditioned tokens after every scheduler step.
   - A request with `image: Some` uses this path, and `GeneratedClip.width`/`height` report the size used.
-- [ ] T034 [US1] GPU tests (`#[ignore]`) in `tests/local_gpu.rs`:
+- [x] T034 [US1] GPU tests (`#[ignore]`) in `tests/local_gpu.rs`:
   - image→video of `crates/mbr-imagegen`'s 1024 reference picture (from `target/imagegen-gpu/gen-1024-9.png`, regenerated if absent) at 768 × 512 × 97: within SC-001's bounds; first-frame MAE against the resized input printed as `LEDGER i2v_first_frame_mae=` and asserted ≤ 8 (SC-002);
   - same input and seed twice → identical bytes (US1-3);
   - a 1024 × 1024 input → the clip reports 768 × 512 (US1-2).
@@ -230,13 +230,14 @@ The three P1 stories are ordered by dependency:
 
 **Independent test**: 20 interleaved image and video requests under `Residency::Exclusive` all complete or return `Busy`, and none fail with `OutOfMemory` (SC-005).
 
-- [ ] T036 [P] [US4] Test in `tests/local_cpu.rs` (no models): a `LocalVideoGenerator` built with a `GpuLock` that a fake holder keeps returns `Busy` within 100 ms. With `with_wait(1s)` and the holder dropping at 500 ms, it proceeds to model loading, failing on the missing fixture model as expected.
-- [ ] T037 [US4] GPU test (`#[ignore]`) in `tests/local_gpu.rs`, which needs both `MBR_IMAGEGEN_MODEL_DIR` and `MBR_VIDEOGEN_MODEL_DIR` (`mbr-imagegen` with `local-flash-attn` as a dev-dependency):
+- [x] T036 [P] [US4] Test in `tests/local_cpu.rs` (no models): a `LocalVideoGenerator` built with a `GpuLock` that a fake holder keeps returns `Busy` within 100 ms. With `with_wait(1s)` and the holder dropping at 500 ms, it proceeds to model loading, failing on the missing fixture model as expected.
+- [x] T037 [US4] GPU test (`#[ignore]`) in `tests/local_gpu.rs`, which needs both `MBR_IMAGEGEN_MODEL_DIR` and `MBR_VIDEOGEN_MODEL_DIR` (`mbr-imagegen` with `local-flash-attn` as a dev-dependency):
   - one `GpuLock::new(Residency::Exclusive).with_wait(Duration::from_secs(120))` shared by both generators;
   - 20 requests alternating image 1024² and video 768 × 512 × 49, submitted from two tasks;
   - each completes or is `Busy`, with no `OutOfMemory` (SC-005);
   - peak memory stays < 23 GB including the desktop;
   - each switch's reload time is printed as `LEDGER switch_to_image_s=` / `switch_to_video_s=`.
+  - *Done as:* its own binary, `tests/shared_gpu.rs`, run by `make test-gpu`, so the video tests' shared generator holds no memory during it. `mbr-imagegen`'s `local` comes through the normal dependency, so no extra dev-dependency was needed.
 - [ ] T038 [US4] Run T037 in a GPU window and add the results to `test-ledger.md`.
 
 ## Phase 7: Polish and cross-cutting

@@ -278,3 +278,59 @@ mod input {
         assert!(!format!("{err:?}{err}").contains("MARKER"));
     }
 }
+
+#[cfg(feature = "local")]
+mod gpu_lock {
+    use std::time::{Duration, Instant};
+
+    use mbr_imagegen::local::parts::{GpuLock, Residency};
+    use mbr_videogen::CancellationToken;
+    use mbr_videogen::local::{LoadError, LocalVideoGenerator};
+
+    /// A directory the generator finds complete, whose weights are not safetensors.
+    fn junk_model_dir(root: &std::path::Path) -> std::path::PathBuf {
+        std::fs::create_dir_all(root.join("text_encoder_gguf")).unwrap();
+        std::fs::write(root.join("ltxv-2b-0.9.8-distilled.safetensors"), b"junk").unwrap();
+        std::fs::write(
+            root.join("text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf"),
+            b"",
+        )
+        .unwrap();
+        std::fs::write(root.join("text_encoder_gguf/tokenizer.json"), b"{}").unwrap();
+        root.to_path_buf()
+    }
+
+    #[tokio::test]
+    async fn a_held_lock_is_busy_quickly_and_a_wait_proceeds_when_freed() {
+        let dir = tempfile::tempdir().unwrap();
+        let models = junk_model_dir(dir.path());
+        let lock = GpuLock::new(Residency::Exclusive);
+        let holder = lock.join(|| None);
+        let held = holder.acquire().await.unwrap();
+
+        let started = Instant::now();
+        let e = LocalVideoGenerator::builder(&models)
+            .gpu_lock(lock.clone())
+            .build(CancellationToken::new())
+            .await
+            .unwrap_err();
+        assert!(matches!(e, LoadError::Device(_)), "{e:?}");
+        assert!(started.elapsed() < Duration::from_millis(100));
+
+        let waiting = lock.with_wait(Duration::from_secs(1));
+        let freer = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            drop(held);
+        });
+        let e = LocalVideoGenerator::builder(&models)
+            .gpu_lock(waiting)
+            .build(CancellationToken::new())
+            .await
+            .unwrap_err();
+        freer.await.unwrap();
+        assert!(
+            matches!(e, LoadError::BadWeights(_)),
+            "reached loading: {e:?}"
+        );
+    }
+}
