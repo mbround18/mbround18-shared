@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "description": "A plaintext guard for Kubernetes trees: SOPS-encrypted secrets only, no Secret manifests with data, no remote kustomize resources, and prune protection on data-holding kinds. Decrypts nothing and never prints a value.",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.24.0"
   },
   "bin": {
     "k8s-sops-check": "./src/cli.js"

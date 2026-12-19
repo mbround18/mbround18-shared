@@ -23,7 +23,7 @@
     "vite-plugin-wasm": "^3.6.0"
   },
   "peerDependencies": {
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "devDependencies": {
     "vite": "^8.4.4"
