@@ -1,8 +1,8 @@
 //! `MemVideoGenerator`: one fixed MP4, no GPU, for tests and local development.
 
 use std::future::Future;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -16,17 +16,23 @@ use crate::{
 ///
 /// The clip is a real H.264 MP4 (9 frames, 64 × 64, 24 fps) made once by this crate's
 /// encoder, so consumers can store, serve and play it. The reported `frames`, `width`,
-/// `height` and `fps` echo the request, so job flows see the shape they asked for.
+/// `height` and `fps` echo the request, so job flows see the shape they asked for. A
+/// duration or a loop is honoured as a real generator would: `frames` is what the request
+/// keeps after its cross-fade ([`ClipPlan::keep`](crate::ClipPlan)).
 ///
 /// Switches make it slow ([`delay`](Self::delay)), fail with a chosen error
 /// ([`fail_with`](Self::fail_with)) or be unreachable ([`unhealthy`](Self::unhealthy)). It
-/// honours cancellation like a real generator. Clones share the call counter.
+/// honours cancellation like a real generator. [`max_frames`](Self::max_frames) refuses longer
+/// clips with [`VideoError::TooLong`]. Clones share the call counter and the
+/// [`requests`](Self::requests) log.
 #[derive(Clone)]
 pub struct MemVideoGenerator {
     delay: Option<Duration>,
     failure: Option<fn() -> VideoError>,
     unhealthy: bool,
+    max_frames: Option<u32>,
     calls: Arc<AtomicUsize>,
+    requests: Arc<Mutex<Vec<VideoRequest>>>,
 }
 
 impl std::fmt::Debug for MemVideoGenerator {
@@ -35,7 +41,9 @@ impl std::fmt::Debug for MemVideoGenerator {
             .field("delay", &self.delay)
             .field("fails", &self.failure.map(|e| e().code()))
             .field("unhealthy", &self.unhealthy)
+            .field("max_frames", &self.max_frames)
             .field("calls", &self.calls())
+            .field("requests", &self.requests().len())
             .finish()
     }
 }
@@ -60,7 +68,9 @@ impl MemVideoGenerator {
             delay: None,
             failure: None,
             unhealthy: false,
+            max_frames: None,
             calls: Arc::new(AtomicUsize::new(0)),
+            requests: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -85,6 +95,23 @@ impl MemVideoGenerator {
         self
     }
 
+    /// Refuses requests that need more than `max_frames` frames (cross-fade included) with
+    /// [`VideoError::TooLong`], before any work, as the local generator does.
+    #[must_use]
+    pub const fn max_frames(mut self, max_frames: u32) -> Self {
+        self.max_frames = Some(max_frames);
+        self
+    }
+
+    /// Every request that started a run, oldest first, across clones: what reached the
+    /// port, for tests of code that builds requests.
+    #[must_use]
+    pub fn requests(&self) -> Vec<VideoRequest> {
+        self.requests
+            .lock()
+            .map_or_else(|poisoned| poisoned.into_inner().clone(), |log| log.clone())
+    }
+
     /// How many runs have started, across clones.
     #[must_use]
     pub fn calls(&self) -> usize {
@@ -93,10 +120,20 @@ impl MemVideoGenerator {
 
     async fn run(&self, req: VideoRequest, cancel: CancellationToken) -> Result<GeneratedClip> {
         req.validate()?;
+        let plan = req.plan()?;
+        if let Some(max_frames) = self.max_frames
+            && plan.make_at_least > max_frames
+        {
+            return Err(VideoError::TooLong { max_frames });
+        }
         if cancel.is_cancelled() {
             return Err(VideoError::Cancelled);
         }
         self.calls.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut log) = self.requests.lock() {
+            log.push(req.clone());
+        }
+        let frames = plan.result_frames(plan.make_at_least);
         if let Some(delay) = self.delay {
             tokio::select! {
                 biased;
@@ -114,12 +151,12 @@ impl MemVideoGenerator {
         }
         let raw_frames = req.raw_frames.then(|| {
             let frame = Bytes::from(vec![0; (req.width as usize) * (req.height as usize) * 3]);
-            vec![frame; req.frames as usize]
+            vec![frame; frames as usize]
         });
         Ok(GeneratedClip {
             bytes: Bytes::from_static(Self::MP4),
             content_type: "video/mp4",
-            frames: req.frames,
+            frames,
             fps: req.fps,
             width: req.width,
             height: req.height,

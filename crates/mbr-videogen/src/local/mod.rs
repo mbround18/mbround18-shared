@@ -15,7 +15,7 @@ pub use encode::{RgbFrame, default_bitrate, encode_mp4};
 pub use input::prepare_image;
 pub use mbr_imagegen::LoadError;
 pub use settings::{
-    DEFAULT_MAX_FRAMES, DEFAULT_MAX_PIXELS, FRAME_STEP, MIN_FRAMES, MIN_SIDE, SIDE_STEP,
-    is_frame_count, nearest_frame_counts,
+    DEFAULT_MAX_FRAMES, DEFAULT_MAX_PIXELS, FRAME_STEP, LONG_CLIP_FRAMES, MIN_FRAMES, MIN_SIDE,
+    SIDE_STEP, is_frame_count, nearest_frame_counts, round_up_frames,
 };
 pub use worker::{ADAPTER, LICENCE, LocalVideoGenerator, LocalVideoGeneratorBuilder, MODEL};

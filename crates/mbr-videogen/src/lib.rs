@@ -43,8 +43,15 @@
 //! ```
 #![forbid(unsafe_code)]
 
-/// The README and `llms.md` examples, compiled as doctests.
-#[cfg(all(doctest, feature = "mem", feature = "testkit"))]
+/// The README and `llms.md` examples, compiled as doctests (they use every CPU feature, as
+/// the Makefile's `VIDEOGEN_CPU` pass builds them).
+#[cfg(all(
+    doctest,
+    feature = "mem",
+    feature = "testkit",
+    feature = "local",
+    feature = "compose"
+))]
 #[doc = include_str!("../README.md")]
 #[doc = include_str!("../llms.md")]
 pub struct ReadmeDoctests;
@@ -57,6 +64,7 @@ use mbr_health::{HealthCheck, Status};
 use tracing::Instrument;
 
 mod error;
+mod looping;
 mod types;
 
 #[cfg(feature = "local")]
@@ -69,6 +77,7 @@ pub mod testkit;
 pub use error::{Result, VideoError};
 #[cfg(feature = "local")]
 pub use local::{LoadError, LocalVideoGenerator, LocalVideoGeneratorBuilder};
+pub use looping::{ClipPlan, crossfade_loop};
 #[cfg(feature = "mem")]
 pub use mem::MemVideoGenerator;
 pub use tokio_util::sync::CancellationToken;

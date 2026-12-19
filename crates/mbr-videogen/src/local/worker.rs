@@ -203,6 +203,14 @@ impl LocalVideoGeneratorBuilder {
         self
     }
 
+    /// Allows clips up to [`LONG_CLIP_FRAMES`](super::LONG_CLIP_FRAMES) frames (265, about
+    /// 11 s at 24 fps): the longest measured to fit a 24 GB GPU at 768 × 512, enough for a
+    /// 10 s loop with a 1 s cross-fade. Keep [`max_pixels`](Self::max_pixels) at its default
+    /// with it: larger clips this long run out of memory.
+    pub const fn long_clips(self) -> Self {
+        self.max_frames(super::settings::LONG_CLIP_FRAMES)
+    }
+
     /// How many descriptions' text encodings to keep (default 32; 0 keeps none).
     pub const fn encoding_cache(mut self, entries: usize) -> Self {
         self.settings.encoding_cache = entries;
@@ -406,8 +414,8 @@ impl VideoGenerator for LocalVideoGenerator {
         async move {
             traced(ADAPTER, &req, async {
                 req.validate()?;
-                inner.settings.validate(req.width, req.height, req.frames)?;
-                let job = ClipJob::new(&req, inner.settings.bitrate);
+                let (frames, crossfade) = inner.settings.validate(&req)?;
+                let job = ClipJob::new(&req, frames, crossfade, inner.settings.bitrate);
                 inner.submit(job, &cancel).await
             })
             .await

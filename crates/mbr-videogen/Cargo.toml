@@ -19,6 +19,7 @@ testkit = []
 ## `LocalVideoGenerator`: in-process LTX-Video 0.9.8 (CPU build; add `local-cuda` for a GPU).
 local = [
   "dep:mbr-imagegen",
+  "mbr-imagegen/local",
   "dep:candle-core",
   "dep:candle-nn",
   "dep:candle-transformers",
@@ -33,6 +34,9 @@ local = [
   "dep:rusty_h264-common",
   "dep:muxide",
 ]
+## `Scene`: a picture made by any `mbr-imagegen` generator, animated by any video generator,
+## with candidates, progress and looping. Needs only the image port, not a model.
+compose = ["dep:mbr-imagegen"]
 ## CUDA support for `local` (needs the CUDA toolkit at build time).
 local-cuda = [
   "local",
@@ -60,7 +64,7 @@ half = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 lru = { workspace = true, optional = true }
 mbr-health = { path = "../mbr-health", version = "0.3.0" }
-mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", optional = true, features = ["local"] }
+mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", optional = true }
 muxide = { workspace = true, optional = true }
 rand_chacha = { workspace = true, optional = true }
 rand_core = { workspace = true, optional = true }

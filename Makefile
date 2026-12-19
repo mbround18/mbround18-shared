@@ -15,7 +15,7 @@ CARGO_FLAGS    ?= --workspace --locked
 # crate and it is built with every feature that runs on a CPU; `make test-gpu` covers the rest.
 IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
 # mbr-videogen (023) has the same CUDA features, so it gets the same treatment.
-VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local
+VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local,compose
 GPU_EXCLUDES  := --exclude mbr-imagegen --exclude mbr-videogen
 # sccache, opt-in: RUSTC_WRAPPER=sccache only when sccache is on PATH (an existing RUSTC_WRAPPER wins).
 ifneq ($(shell command -v sccache 2>/dev/null),)
@@ -73,7 +73,7 @@ test-gpu: ## GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
 	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
-	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit \
+	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit,compose \
 		--test shared_gpu -- --ignored --nocapture
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
@@ -235,6 +235,7 @@ check-features: ## Compile the mbr-telemetry, mbr-imagegen and mbr-videogen (CPU
 	cargo check --locked -p mbr-videogen --features mem
 	cargo check --locked -p mbr-videogen --features testkit
 	cargo check --locked -p mbr-videogen --features local
+	cargo check --locked -p mbr-videogen --features compose
 	cargo check --locked -p mbr-telemetry --features otlp-http
 	cargo check --locked -p mbr-telemetry --features otlp-grpc
 	cargo check --locked -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing

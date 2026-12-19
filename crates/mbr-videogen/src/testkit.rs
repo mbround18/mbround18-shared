@@ -206,6 +206,46 @@ pub async fn health_is_down<G: VideoGenerator>(generator: &G) {
     );
 }
 
+/// A request for 1 s that loops with a 0.25 s cross-fade returns a clip of at least 1 s whose
+/// frame count, length and raw frames agree; a zero cross-fade is refused as `Invalid("loop")`.
+///
+/// # Panics
+/// If it does not.
+pub async fn loops_to_length<G: VideoGenerator>(generator: &G) {
+    let req = request(Some(3))
+        .with_duration(Duration::from_secs(1))
+        .with_loop(Duration::from_millis(250))
+        .with_raw_frames();
+    let clip = generator
+        .generate(req.clone(), CancellationToken::new())
+        .await
+        .unwrap_or_else(|e| panic!("loops_to_length: {e:?}"));
+    assert!(
+        clip.frames >= 24 && clip.duration() >= Duration::from_secs(1),
+        "loops_to_length: {} frames, {:?}",
+        clip.frames,
+        clip.duration()
+    );
+    if let Some(raw) = &clip.raw_frames {
+        assert_eq!(
+            raw.len(),
+            clip.frames as usize,
+            "loops_to_length: raw frames"
+        );
+    }
+    let refused = generator
+        .generate(
+            request(None).with_loop(Duration::ZERO),
+            CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(
+        refused.map(|_| ()),
+        Err(VideoError::Invalid("loop")),
+        "loops_to_length: a zero cross-fade"
+    );
+}
+
 /// Every check a working generator must pass.
 ///
 /// # Panics
@@ -218,6 +258,7 @@ pub async fn run_happy_path<G: VideoGenerator>(generator: &G) {
     refuses_a_cap_below_the_clip(generator).await;
     rejects_zero_sizes(generator).await;
     cancels_before_start(generator).await;
+    loops_to_length(generator).await;
 }
 
 /// [`run_happy_path`] on a generator from `make`.

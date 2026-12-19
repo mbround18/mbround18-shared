@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Change `crates/mbr-videogen/Cargo.toml` (R6):
+- [x] T001 Change `crates/mbr-videogen/Cargo.toml` (R6):
   - make `mbr-imagegen` optional with no features;
   - `local` adds `"mbr-imagegen/local"`;
   - add `compose = ["dep:mbr-imagegen"]`, with a doc comment.
@@ -15,8 +15,8 @@
 
 ## Phase 2: Foundational (core types; blocks every story)
 
-- [ ] T002 [P] Add `VideoError::Refused(String)` (code `workflow_refused`) and `TooLong { max_frames }` (code `other`) in `crates/mbr-videogen/src/error.rs`, with unit tests for the codes and `Display` text.
-- [ ] T003 [P] Write failing tests in `crates/mbr-videogen/tests/looping.rs`:
+- [x] T002 [P] Add `VideoError::Refused(String)` (code `workflow_refused`) and `TooLong { max_frames }` (code `other`) in `crates/mbr-videogen/src/error.rs`, with unit tests for the codes and `Display` text.
+- [x] T003 [P] Write failing tests in `crates/mbr-videogen/tests/looping.rs`:
   - `plan()`: strict, duration, loop and both; 10 s, 24 fps, 1 s loop → keep 240, crossfade 24, make 264; bad durations and loops refused;
   - `crossfade_loop`: weights per FR-004 on 1-pixel frames, the seam continuity, length `n − N`;
   - `GeneratedClip::duration()`.
@@ -27,14 +27,17 @@
 
 **Independent test**: `tests/looping.rs`, and conformance for `MemVideoGenerator`.
 
-- [ ] T004 [US1] Create `crates/mbr-videogen/src/looping.rs` with `ClipPlan` and `crossfade_loop`. Add `with_duration`, `with_loop`, `plan()` and the `duration`/`crossfade` fields in `types.rs`, update `Debug` and `validate()`, and add `GeneratedClip::duration()`. Re-export from `lib.rs`. T003 passes.
-- [ ] T005 [US1] In `src/mem.rs`, `MemVideoGenerator` reports `frames = plan.result_frames(plan.make_at_least)` and honours `TooLong` above an optional `max_frames`.
-- [ ] T006 [US1] Add `testkit::loops_to_length` in `src/testkit.rs` and add it to `conformance`. `tests/conformance_mem.rs` passes.
-- [ ] T007 [US1] Local:
+- [x] T004 [US1] Create `crates/mbr-videogen/src/looping.rs` with `ClipPlan` and `crossfade_loop`. Add `with_duration`, `with_loop`, `plan()` and the `duration`/`crossfade` fields in `types.rs`, update `Debug` and `validate()`, and add `GeneratedClip::duration()`. Re-export from `lib.rs`. T003 passes.
+- [x] T005 [US1] In `src/mem.rs`, `MemVideoGenerator` reports `frames = plan.result_frames(plan.make_at_least)` and honours `TooLong` above an optional `max_frames`.
+- [x] T006 [US1] Add `testkit::loops_to_length` in `src/testkit.rs` and add it to `conformance`. `tests/conformance_mem.rs` passes.
+- [x] T007 [US1] Local:
   - `settings.rs`: frames come from the plan. Strict requests keep `InvalidFrames`; others round up to `8k + 1`. Over `max_frames` gives `TooLong`.
   - `pipeline.rs`: apply `crossfade_loop` to the decoded frames before encoding. `raw_frames` returns the looped frames.
   - `worker.rs`: `builder.long_clips()` sets `max_frames(265)`.
   - Unit tests in `settings.rs`, and a CPU test in `tests/local_cpu.rs` that a too-long request is `TooLong` without loading.
+  - *Done as:* the `TooLong` check is a unit test in `settings.rs` (`validate` runs before any job). A `local_cpu` test would need a loaded generator, which junk weights cannot give.
+- *Also, T005:* `MemVideoGenerator` gained `max_frames` and `requests()` (a log of what reached the port), so scene tests and consumers can check the requests they build.
+- *Also:* the README doctests are now gated on `local` and `compose` as well. Since 023, the "Local GPU" example failed under `mem,testkit` alone.
 
 ## Phase 4: US2, picture first, then motion (P1)
 
