@@ -16,7 +16,7 @@ The three P1 stories are ordered by dependency:
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the crate and its dependencies.
+- [x] T001 Add the crate and its dependencies.
   - Create `crates/mbr-videogen/Cargo.toml`: workspace package fields, `[lints] workspace = true`, `#![forbid(unsafe_code)]` in `src/lib.rs`.
   - Features: `default = []`, `mem`, `testkit`, `local`, `local-cuda = ["local", "mbr-imagegen/local-cuda", "candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]`, `local-flash-attn = ["local-cuda", "mbr-imagegen/local-flash-attn", "candle-transformers/flash-attn"]`.
   - Add to the root `Cargo.toml` `[workspace.dependencies]`:
@@ -27,14 +27,14 @@ The three P1 stories are ordered by dependency:
   - Add the crate to the workspace `members`.
   - Run `cargo deny check`. Record any hit for the owner; never add an exception.
   - Confirm `cargo tree -p mbr-videogen -e normal --features local -i rusty_alloc` finds nothing. Research R3: the encoder's default `global-alloc` must stay off.
-- [ ] T002 Extend the root `Makefile` the way 022 did:
+- [x] T002 Extend the root `Makefile` the way 022 did:
   - Add `VIDEOGEN_CPU := -p mbr-videogen --locked --features mem,testkit,local`.
   - `test`, `lint`, `doc` and `test-integration` add `--exclude mbr-videogen` to their `--all-features` pass, plus a second pass with `$(VIDEOGEN_CPU)`.
   - `check-features` gains `cargo check --locked -p mbr-videogen` with no features, `--features mem`, `--features testkit`, and `--features local`.
   - `test-gpu` also runs `cargo test -p mbr-videogen --release --features local-flash-attn,mem,testkit -- --ignored --test-threads=1`.
   - Its help line names `MBR_VIDEOGEN_MODEL_DIR`.
-- [ ] T003 Check MSRV: `cargo +1.99.1 check -p mbr-videogen --features mem,testkit,local`. If it fails, stop and report the Rust version needed; never change `rust-toolchain.toml`.
-- [ ] T004 Create the module skeleton from plan "Source Code". `cargo check -p mbr-videogen` must pass with no features and with each feature alone.
+- [x] T003 Check MSRV: `cargo +1.99.1 check -p mbr-videogen --features mem,testkit,local`. If it fails, stop and report the Rust version needed; never change `rust-toolchain.toml`.
+- [x] T004 Create the module skeleton from plan "Source Code". `cargo check -p mbr-videogen` must pass with no features and with each feature alone.
   - `src/{lib,types,error,mem,testkit}.rs`
   - `src/local/{mod,settings,input,encode,worker,pipeline}.rs`
   - `src/local/ltx/{mod,config,transformer,vae,scheduler,t5,weights}.rs`
