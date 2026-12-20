@@ -8,6 +8,14 @@
 
 **Input**: Owner direction during spike 025 (2026-12-19), after watching the 2B and 13B clips: the 13B's hands are "leagues better", and "keeping both models on hand tho we could dual purpose allow previews in the light model and final render in the heavy weight model i think would be very valuable for a render pipeline". Also: "being able to pick and choose could be huge". Owner request: "draft the LTX quality tiers spec while we wait".
 
+## Clarifications
+
+### Session 2026-12-19
+
+- Q: Is the model chosen when a generator is built, or per request? → A: Both. Each generator has a tier set when it is built, and a request may override it.
+- Q: What is a preview? → A: Offer both kinds, as separate tiers. **Draft** is the 2B: fastest, and faithful only when anchored on a still. **Preview** is the 13B at lower cost: it predicts its own final. **Final** is the full 13B.
+- Q: How is the spike delivered? → A: Spike 025's ledger and recommendation go into the same PR as this spec, not a separate one.
+
 ## Context
 
 The shipped local video adapter (spec 023) runs one model: LTX-Video 0.9.8 2B distilled. Spike 025 showed that the 13B distilled model from the same family runs on the same machine (24 GB card, 32 GB RAM) through the same code, with a different model size and fp8 weights converted layer by layer. The results are in `specs/025-video-model-spike/ledger.md`.
@@ -68,17 +76,20 @@ A render pipeline keeps both models available. It makes quick previews with the 
 
 ### User Story 3 - Pick a tier without knowing the model internals (Priority: P2)
 
-A developer, or a tool built on the crate, wants to say "preview" or "final" rather than knowing model sizes, file names or decode settings. They also want to be able to name a specific model when that matters, for example in a test.
+A developer, or a tool built on the crate, wants to say "draft", "preview" or "final" rather than knowing model sizes, file names or decode settings. They also want to be able to name a specific model when that matters, for example in a test.
 
 **Why this priority**: It makes the pipeline easy to use and keeps future models (a Wan adapter, a later LTX) behind the same words. The models themselves still work without it.
 
-**Independent Test**: With the in-memory test generator, build one generator per tier. Check that each reports the tier and model it was given, and that the shared test suite passes for both.
+**Independent Test**: With the in-memory test generator, build a generator with a default tier and send requests that keep it or override it. Check that each result reports the tier and model that rendered it, and that the shared test suite passes for every tier.
 
 **Acceptance Scenarios**:
 
-1. **Given** a developer chooses the preview tier, **When** they look at the generator's description, **Then** it names the 2B model. Choosing the final tier names the 13B.
+1. **Given** a developer chooses the draft tier, **When** they look at the generator's description, **Then** it names the 2B model. The preview and final tiers name the 13B, and say which tier they are.
+4. **Given** a generator built with the final tier, **When** one request asks for draft, **Then** that clip is rendered by the 2B and says so. The next request without an override goes back to final. Switching models goes through the GPU lock like any other model switch.
 2. **Given** the in-memory test generator, **When** it is built for either tier, **Then** it behaves like the real one: same validation, same limits for that tier, same description fields. Tests can cover tier handling without a GPU.
-3. **Given** spike 025 shows that a cheaper 13B run predicts its own full render, **When** the preview tier is chosen, **Then** it uses whichever preview mode the spike recommended. Either way the developer-facing choice stays "preview" or "final".
+3. **Given** the preview tier, **When** a developer renders a shot as a preview and then as a final with the same request (prompt, seed, still), **Then** the preview is a fair guide to the final.
+   - Its settings (smaller size, fewer frames, or both) are the ones spike 025's chunk 3 shows keep the shot.
+   - If no cheaper setting keeps the shot, the preview tier is still offered, but the docs say plainly what it does and doesn't predict.
 
 ### Edge Cases
 
@@ -94,9 +105,11 @@ A developer, or a tool built on the crate, wants to say "preview" or "final" rat
 ### Functional Requirements
 
 - **FR-001**: The local adapter MUST be able to run the LTX-Video 0.9.8 13B distilled model as well as the 2B, from the official Lightricks fp8 file (`ltxv-13b-0.9.8-distilled-fp8.safetensors`).
-- **FR-002**: A developer MUST be able to choose the model when building a local generator, either by tier (preview or final) or by naming the model.
-  - The default stays the 2B, so existing callers are unaffected.
-- **FR-003**: A generator MUST describe the model it actually runs: its name, its licence, and a fingerprint of its weights.
+- **FR-002**: There MUST be three tiers: **draft** (the 2B), **preview** (the 13B at lower cost) and **final** (the full 13B). A developer MUST be able to choose the tier, or name a model, when building a local generator. The default stays the 2B at full settings, so existing callers are unaffected.
+- **FR-002a**: A request MUST be able to override the generator's tier for that one clip.
+  - A request without an override uses the generator's tier.
+  - A request for a tier whose files aren't available fails with a clear error. It never falls back silently.
+- **FR-003**: A generator MUST describe its default model: its name, its licence, and a fingerprint of its weights. Each generated clip MUST record the tier and the model that actually rendered it.
 - **FR-004**: The 13B's files MUST be found and verified the way the 2B's are. A missing or wrong file fails the build with an error naming it. Another model's files are never substituted.
 - **FR-005**: Each model MUST use its own defaults for the settings that differ: decode memory settings, and frame and pixel limits. The 13B's defaults MUST render a 121-frame 768 × 512 clip on a 24 GB card with the desktop running.
 - **FR-006**: A 2B generator, a 13B generator and the image generator MUST be able to share one card through the existing GPU lock, alternating jobs without running out of memory and without new locking.
@@ -104,10 +117,7 @@ A developer, or a tool built on the crate, wants to say "preview" or "final" rat
 - **FR-008**: The in-memory test generator MUST be able to stand in for either tier, with the same description fields and that tier's limits, and the shared test suite MUST pass for both tiers.
 - **FR-009**: The 13B's fp8 weights MUST produce exactly the values the official file stores.
   - The conversion MUST NOT depend on the broken fp8 conversion in the current version of the GPU library. Spike 025 found that library's kernel name doesn't match its compiled kernel.
-- **FR-010**: The preview tier's meaning MUST follow spike 025's recommendation:
-  - the 2B; or
-  - the 13B at lower cost, if the spike shows that predicts its own final render.
-  - Either way the developer-facing choice stays "preview" or "final".
+- **FR-010**: The preview tier's cost-saving settings (size, frame count, or both) MUST follow spike 025's chunk 3 measurements. Its documentation MUST state how closely a preview predicted the final in that measurement.
 - **FR-011**: The user guide and the crate's README MUST explain:
   - the tiers;
   - which files each needs and where to get them (official sources only);
@@ -119,24 +129,25 @@ A developer, or a tool built on the crate, wants to say "preview" or "final" rat
 
 - **Tier**: a quality level chosen by the caller (preview or final). It maps to a model and its settings.
 - **Model variant**: one LTX model (2B or 13B) with its name, licence, expected files, fingerprint and default settings.
-- **Generator description**: what a generator reports about itself (adapter, model, licence, fingerprint). It now varies by the model chosen.
+- **Generator description**: what a generator reports about itself (adapter, default model, licence, fingerprint). It now varies by the tier chosen.
+- **Clip provenance**: the tier and model recorded with each generated clip. It can differ from the generator's default when a request overrides the tier.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: On the 24 GB card with the desktop running, a final-tier 5 s clip at 768 × 512 renders in under 90 s with the model loaded, without running out of memory. Spike 025 measured 61 s.
-- **SC-002**: A preview-tier 5 s clip at 768 × 512 renders in under 40 s with the model loaded. Spike 025 measured 27 s for the 2B.
-- **SC-003**: Within one program, a sequence of preview, still, final, preview, final on a shared lock completes with all five jobs succeeding.
+- **SC-002**: A draft-tier 5 s clip at 768 × 512 renders in under 40 s with the model loaded. Spike 025 measured 27 s for the 2B.
+- **SC-003**: Within one program, a sequence of draft, still, preview, final and a draft override on a final-tier generator, all on a shared lock, completes with all five jobs succeeding.
 - **SC-004**: Existing users of the 2B change no code: every test from specs 023 and 024 passes unchanged.
-- **SC-005**: Switching a render from preview to final takes one changed setting in the caller's code.
+- **SC-005**: Switching a render between draft, preview and final takes one changed setting in the caller's code, on the generator or on the request.
+- **SC-007**: A preview-tier clip renders in at most half the final tier's time for the same request.
 - **SC-006**: The owner, viewing the same image-anchored shot as a preview and as a final, agrees the preview was a fair guide to the final's composition.
 
 ## Assumptions
 
-- **The model is chosen when a generator is built, not per request.** A pipeline holds one generator per tier, and the shared GPU lock arbitrates between them.
-  - Reason: this keeps the `VideoGenerator` port unchanged, matches the image adapter, and avoids loading two models into one worker.
-  - A per-request tier can be added later if a caller needs it.
+- **Overriding the tier per request adds an optional field to the request**, which is the only change to the shared video types.
+  - Mixing draft and final in one generator means switching models on the one card. The switch goes through the existing GPU lock and model release, so the 2B and the 13B are never both resident.
 - **The 13B's text encoder comes from the same files the 2B uses.** The 13B file holds its own picture decoder.
 - **Licence:** the 13B is under the same LTXV Open Weights License as the 2B, so nothing new is required to use it.
 - **Out of scope:** the Wan 2.2 adapter (its own later spec, sized by spike 025), upscaling, LoRAs and cloud generation.

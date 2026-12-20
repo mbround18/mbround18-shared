@@ -33,4 +33,4 @@
 
 - The spec names models, file names and the measured hardware, because the feature is choosing between specific models. It doesn't name code structure, libraries or APIs, except for one fact: FR-009's reason for avoiding the GPU library's fp8 conversion.
 - **One decision is deferred to evidence, not left unclear:** FR-010 makes the preview tier follow spike 025's chunk 3 result, so `/speckit-plan` should run after that chunk.
-- **Assumption to confirm in planning:** the model is chosen when a generator is built, not per request.
+- Clarified 2026-12-19: tiers are set when a generator is built and can be overridden per request; there are three tiers (draft, preview, final); spike 025 ships in the same PR.
