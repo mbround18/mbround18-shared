@@ -1,6 +1,6 @@
 # Spike 025 ledger
 
-*Being filled in. The ratings and findings are added after the blind rating (T014–T015).*
+*Complete as of 2026-12-19. The owner rated the clips labelled, not blind (see "Notes before the blind rating"); scores from a later pass in the local gallery, blind or labelled, would be added here. The LTX 13B at 1216 × 704 was not run: spec 026 caps the 13B at the measured 768 × 512.*
 
 ## Setup
 
@@ -104,3 +104,15 @@ Same settings as chunk 1 (bf16 DiT, CPU offload, precomputed T5, 50 steps), 121 
 | motion | 306 s | 19.6 GB | 14.8 GB |
 
 Load 17 s. Image-to-video costs the same as from a description (303–306 s in chunk 1): about 5× the LTX 13B final (61–63 s from a still).
+
+## Wan chunk 3 (2026-12-19): Wan 2.2 TI2V-5B at its native 1280 × 704
+
+From the 1280 × 704 stills, 121 frames, same settings as chunks 1 and 2.
+
+| Shot | Denoising (50 steps) | Outcome | Peak VRAM (with 1.9 GB desktop) | Peak RAM |
+|---|---|---|---|---|
+| hands | 13 min 34 s (16.3 s per step) | out of memory in the VAE decode, after 823 s | 23.9 GB | 12.8 GB |
+| eyes | 13 min 44 s (16.5 s per step) | out of memory in the VAE decode, after 837 s | 23.9 GB | 15.2 GB |
+
+- Denoising fits; the official code then decodes the whole clip at once, which does not fit beside a desktop on a 24 GB card. A tiled decode, as the LTX port already does, would be needed; the clips themselves were not made.
+- Even with that fixed, a native-size clip costs about 14 minutes of denoising: about 2.7× Wan at 768 × 512 and about 13× the LTX 13B final.
