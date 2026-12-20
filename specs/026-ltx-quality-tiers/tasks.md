@@ -105,14 +105,14 @@
 
 ## Phase 7: Polish
 
-- [ ] T024 [P] Add a "Quality tiers" section to `docs/guides/videogen-local.md` covering:
+- [x] T024 [P] Add a "Quality tiers" section to `docs/guides/videogen-local.md` covering:
   - the three tiers, the files and where to get them (official Lightricks only, with the SHA-256);
   - measured speed and memory;
   - the preview-then-final pattern, including that a text-only draft doesn't predict the final shot while an image-anchored one does;
   - per-request overrides and the cost of switching models.
-- [ ] T025 [P] Update the README tiers example (a doctest, gated like the existing ones), `crates/mbr-videogen/llms.md` (`make llms`), and `CHANGELOG.md`. The CHANGELOG lists Added (tiers, 13B) and Changed (the new public fields).
+- [x] T025 [P] Update the README tiers example (a doctest, gated like the existing ones), `crates/mbr-videogen/llms.md` (`make llms`), and `CHANGELOG.md`. The CHANGELOG lists Added (tiers, 13B) and Changed (the new public fields).
 - [ ] T026 Write `specs/025-video-model-spike/recommendation.md` and finish its ledger: chunks 2 and 3, the labelled-review note, a Wan port estimate, and the decision.
-- [ ] T027 Gates: `make fmt-check llms-check lint doc check-features deps-check deny test`, then the videogen CPU suite. Run `make test-gpu` (the 026 tests) in an agreed GPU window.
+- [x] T027 Gates: `make fmt-check llms-check lint doc check-features deps-check deny test`, then the videogen CPU suite. Run `make test-gpu` (the 026 tests) in an agreed GPU window.
 - [ ] T028 Archive the spike patch to `~/development/spikes/025/spike-code.patch`. Remove the `mbround18-crates-025-spike` worktree and the `025-spike-code` branch, and run `make clean-house`.
 
 ## Dependencies
