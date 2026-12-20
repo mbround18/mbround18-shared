@@ -9,6 +9,7 @@ mod input;
 pub mod ltx;
 mod pipeline;
 mod settings;
+mod variant;
 mod worker;
 
 pub use encode::{RgbFrame, default_bitrate, encode_mp4};
@@ -18,4 +19,11 @@ pub use settings::{
     DEFAULT_MAX_FRAMES, DEFAULT_MAX_PIXELS, FRAME_STEP, LONG_CLIP_FRAMES, MIN_FRAMES, MIN_SIDE,
     SIDE_STEP, is_frame_count, nearest_frame_counts, round_up_frames,
 };
-pub use worker::{ADAPTER, LICENCE, LocalVideoGenerator, LocalVideoGeneratorBuilder, MODEL};
+#[doc(hidden)]
+pub use variant::Variant;
+pub use variant::{
+    MAX_FRAMES_13B, MAX_PIXELS_13B, MODEL_2B, MODEL_13B, PREVIEW_STEPS, WEIGHTS_FILE_13B,
+};
+#[allow(deprecated)]
+pub use worker::MODEL;
+pub use worker::{ADAPTER, LICENCE, LocalVideoGenerator, LocalVideoGeneratorBuilder};

@@ -37,26 +37,26 @@
 
 **Independent test**: On the GPU, `final_tier_renders_in_time`: 121 frames at 768 × 512 in under 90 s, with `describe()` naming the 13B.
 
-- [ ] T006 [P] [US1] Write failing tests in `crates/mbr-videogen/src/local/ltx/config.rs`. `ltxv_098_13b_distilled()` matches the 2B preset except for attention head dim 128, cross-attention 4096 and 48 layers, with the same sigmas and VAE.
-- [ ] T007 [US1] Add `ltxv_098_13b_distilled()` to `crates/mbr-videogen/src/local/ltx/config.rs`, from the spike's preset.
-- [ ] T008 [P] [US1] Write failing CPU tests in `crates/mbr-videogen/src/local/ltx/transformer.rs`:
+- [x] T006 [P] [US1] Write failing tests in `crates/mbr-videogen/src/local/ltx/config.rs`. `ltxv_098_13b_distilled()` matches the 2B preset except for attention head dim 128, cross-attention 4096 and 48 layers, with the same sigmas and VAE.
+- [x] T007 [US1] Add `ltxv_098_13b_distilled()` to `crates/mbr-videogen/src/local/ltx/config.rs`, from the spike's preset.
+- [x] T008 [P] [US1] Write failing CPU tests in `crates/mbr-videogen/src/local/ltx/transformer.rs`:
   - a `Linear` built from a `u8` weight plus the table gives the same output as one built from the bf16 values those bytes decode to;
   - an fp8 tensor that isn't a linear weight is `BadWeights` naming it.
-- [ ] T009 [US1] In `crates/mbr-videogen/src/local/ltx/transformer.rs`, give the local `Linear` an optional fp8 table. Build it from a set of fp8 paths passed to `Transformer::new`, which replaces the spike's global `Mutex`, and convert per layer in `forward`.
-- [ ] T010 [US1] Add `crates/mbr-videogen/src/local/variant.rs` with crate-private `Variant { Ltx2b, Ltx13b }`, holding:
+- [x] T009 [US1] In `crates/mbr-videogen/src/local/ltx/transformer.rs`, give the local `Linear` an optional fp8 table. Build it from a set of fp8 paths passed to `Transformer::new`, which replaces the spike's global `Mutex`, and convert per layer in `forward`.
+- [x] T010 [US1] Add `crates/mbr-videogen/src/local/variant.rs` with crate-private `Variant { Ltx2b, Ltx13b }`, holding:
   - model name, file, licence, preset, decode tiling (13B: 12, 2, 4, 3) and missing-file label;
   - `resolve(tier) -> (Variant, steps)`, with `PREVIEW_STEPS` set provisionally to 4 (R6) in one place.
   - Add pub consts `MODEL_2B`, `MODEL_13B`, `WEIGHTS_FILE_13B` and `PREVIEW_STEPS` in `local/mod.rs`. `MODEL` becomes a deprecated alias of `MODEL_2B`.
-- [ ] T011 [US1] In `crates/mbr-videogen/src/local/ltx/weights.rs`:
+- [x] T011 [US1] In `crates/mbr-videogen/src/local/ltx/weights.rs`:
   - `ModelFiles::locate(dir, variant)` finds the weights file for that variant;
   - `load_models` uses `load_tensors_raw_fp8` and passes the fp8 paths to `build_models`;
   - add unit tests that `locate` reports the 13B's missing label.
-- [ ] T012 [US1] In `crates/mbr-videogen/src/local/pipeline.rs`:
+- [x] T012 [US1] In `crates/mbr-videogen/src/local/pipeline.rs`:
   - `Models` keeps T5 and the encoding cache;
   - it holds one variant's device models, with that variant's preset, steps and decode tiling;
   - remove the hard-coded `DecodeTiling::default()`;
   - `GeneratedClip.tier` and `.model` are set from the job.
-- [ ] T013 [US1] In `crates/mbr-videogen/src/local/worker.rs`:
+- [x] T013 [US1] In `crates/mbr-videogen/src/local/worker.rs`:
   - `LocalVideoGeneratorBuilder::tier(VideoTier)` (default Draft); `build()` locates and loads the default tier's variant;
   - `describe()` reports that variant's model, licence and fingerprint, plus `tier`;
   - the `videogen.generate` span records `tier` and `model`; the load span records `model` and `reason`.
@@ -74,11 +74,11 @@
   - same variant: run;
   - other variant: release then load;
   - a missing file for the requested variant: `Refused`, with the loaded models untouched.
-- [ ] T016 [US2] In `crates/mbr-videogen/src/local/worker.rs`, the worker resolves the job's tier (request override, or the generator default) to a variant.
+- [x] T016 [US2] In `crates/mbr-videogen/src/local/worker.rs`, the worker resolves the job's tier (request override, or the generator default) to a variant.
   - If the loaded variant differs, it releases the device models and loads the requested one, inside the job, so inside the lock.
   - A failed switch leaves nothing loaded and returns the job's error.
   - Per-tier limits are checked in `settings.validate` before submit.
-- [ ] T017 [US2] Add `ModelFiles` availability per variant, checked at build time with metadata only. A request for a missing variant gets `VideoError::Refused("the 13B weights are not installed")` before any GPU work.
+- [x] T017 [US2] Add `ModelFiles` availability per variant, checked at build time with metadata only. A request for a missing variant gets `VideoError::Refused("the 13B weights are not installed")` before any GPU work.
 - [ ] T018 [US2] Add the ignored `tiers_share_one_card` to `crates/mbr-videogen/tests/shared_gpu.rs`. On one Exclusive `GpuLock` it runs: draft, a Z-Image still, preview, final, then a draft override on a final-tier generator. All five succeed, each clip reports its tier and model, and the preview is at most half the final's time (SC-003, SC-007).
 
 ## Phase 5: User Story 3, choosing a tier without the internals (P2)

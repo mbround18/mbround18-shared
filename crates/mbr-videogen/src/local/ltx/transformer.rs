@@ -11,8 +11,11 @@
 //! query chunks to bound memory (fused flash attention on CUDA with `local-flash-attn`); skip-layer guidance and the coordinate-free
 //! `RoPE` path are dropped (the distilled preset does not use them).
 
+use std::collections::HashSet;
+
 use candle_core::{D, DType, Device, IndexOp, Module, Result, Tensor};
-use candle_nn::{Linear, VarBuilder, linear, linear_b};
+use candle_nn::VarBuilder;
+use mbr_imagegen::local::parts::f8e4m3_value;
 
 use super::config::TransformerConfig;
 
@@ -62,6 +65,99 @@ impl RmsNorm {
     }
 }
 
+/// The transformer weights stored as fp8 bytes (`u8` tensors), by path, and the table that
+/// turns a byte into its value.
+///
+/// Each such weight is converted when its layer runs, so only one layer's weight is ever held
+/// at full width; the table is exact, and needs no fp8 support from the device.
+#[derive(Debug, Clone, Default)]
+pub struct Fp8Weights {
+    paths: HashSet<String>,
+    table: Option<Tensor>,
+}
+
+impl Fp8Weights {
+    /// Weights at `paths` (e.g. `transformer_blocks.0.attn1.to_q.weight`) are fp8 bytes.
+    ///
+    /// # Errors
+    /// When the table cannot be placed on `device`.
+    pub fn new(paths: HashSet<String>, device: &Device) -> Result<Self> {
+        let table = if paths.is_empty() {
+            None
+        } else {
+            let values: Vec<f32> = (0..=255u8).map(f8e4m3_value).collect();
+            Some(Tensor::from_vec(values, 256, device)?.to_dtype(DType::BF16)?)
+        };
+        Ok(Self { paths, table })
+    }
+
+    /// Whether any weight is fp8.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
+}
+
+/// A linear layer whose weight is either ready to use or fp8 bytes plus their table.
+#[derive(Debug, Clone)]
+struct Linear {
+    weight: Tensor,
+    bias: Option<Tensor>,
+    table: Option<Tensor>,
+}
+
+impl Linear {
+    const fn weight(&self) -> &Tensor {
+        &self.weight
+    }
+}
+
+impl Module for Linear {
+    fn forward(&self, xs: &Tensor) -> Result<Tensor> {
+        let weight = match &self.table {
+            Some(table) => table
+                .index_select(&self.weight.flatten_all()?, 0)?
+                .reshape(self.weight.shape())?
+                .to_dtype(xs.dtype())?,
+            None => self.weight.clone(),
+        };
+        candle_nn::Linear::new(weight, self.bias.clone()).forward(xs)
+    }
+}
+
+/// A linear layer that may be stored as fp8 (see [`Fp8Weights`]).
+fn linear_b(
+    inp: usize,
+    out: usize,
+    bias: bool,
+    vb: &VarBuilder,
+    fp8: &Fp8Weights,
+) -> Result<Linear> {
+    let path = format!("{}.weight", vb.prefix());
+    let (weight, table) = match &fp8.table {
+        Some(table) if fp8.paths.contains(&path) => (
+            vb.get_with_hints_dtype((out, inp), "weight", candle_nn::Init::Const(0.), DType::U8)?,
+            Some(table.clone()),
+        ),
+        _ => (vb.get((out, inp), "weight")?, None),
+    };
+    let bias = if bias {
+        Some(vb.get(out, "bias")?)
+    } else {
+        None
+    };
+    Ok(Linear {
+        weight,
+        bias,
+        table,
+    })
+}
+
+/// A linear layer with a bias, never fp8.
+fn linear(inp: usize, out: usize, vb: &VarBuilder) -> Result<Linear> {
+    linear_b(inp, out, true, vb, &Fp8Weights::default())
+}
+
 /// tanh-approximated `GELU` in f32.
 fn gelu_approximate(x: &Tensor) -> Result<Tensor> {
     let dtype = x.dtype();
@@ -76,11 +172,11 @@ struct FeedForward {
 }
 
 impl FeedForward {
-    fn new(dim: usize, vb: &VarBuilder) -> Result<Self> {
+    fn new(dim: usize, vb: &VarBuilder, fp8: &Fp8Weights) -> Result<Self> {
         let hidden = dim * 4;
         Ok(Self {
-            proj: linear(dim, hidden, vb.pp("net.0").pp("proj"))?,
-            out: linear(hidden, dim, vb.pp("net.2"))?,
+            proj: linear_b(dim, hidden, true, &vb.pp("net.0").pp("proj"), fp8)?,
+            out: linear_b(hidden, dim, true, &vb.pp("net.2"), fp8)?,
         })
     }
 
@@ -101,8 +197,8 @@ struct Mlp2 {
 impl Mlp2 {
     fn new(inp: usize, hidden: usize, silu: bool, vb: &VarBuilder) -> Result<Self> {
         Ok(Self {
-            linear_1: linear(inp, hidden, vb.pp("linear_1"))?,
-            linear_2: linear(hidden, hidden, vb.pp("linear_2"))?,
+            linear_1: linear(inp, hidden, &vb.pp("linear_1"))?,
+            linear_2: linear(hidden, hidden, &vb.pp("linear_2"))?,
             silu,
         })
     }
@@ -141,7 +237,7 @@ impl AdaLayerNormSingle {
     fn new(dim: usize, vb: &VarBuilder) -> Result<Self> {
         Ok(Self {
             emb: Mlp2::new(256, dim, true, &vb.pp("emb").pp("timestep_embedder"))?,
-            linear: linear(dim, 6 * dim, vb.pp("linear"))?,
+            linear: linear(dim, 6 * dim, &vb.pp("linear"))?,
         })
     }
 
@@ -247,6 +343,7 @@ impl Attention {
         heads: usize,
         head_dim: usize,
         vb: &VarBuilder,
+        fp8: &Fp8Weights,
     ) -> Result<Self> {
         let inner = heads * head_dim;
         Ok(Self {
@@ -254,10 +351,10 @@ impl Attention {
             head_dim,
             norm_q: RmsNorm::new(inner, 1e-5, true, &vb.pp("norm_q"))?,
             norm_k: RmsNorm::new(inner, 1e-5, true, &vb.pp("norm_k"))?,
-            to_q: linear_b(query_dim, inner, true, vb.pp("to_q"))?,
-            to_k: linear_b(kv_dim, inner, true, vb.pp("to_k"))?,
-            to_v: linear_b(kv_dim, inner, true, vb.pp("to_v"))?,
-            to_out: linear_b(inner, query_dim, true, vb.pp("to_out").pp("0"))?,
+            to_q: linear_b(query_dim, inner, true, &vb.pp("to_q"), fp8)?,
+            to_k: linear_b(kv_dim, inner, true, &vb.pp("to_k"), fp8)?,
+            to_v: linear_b(kv_dim, inner, true, &vb.pp("to_v"), fp8)?,
+            to_out: linear_b(inner, query_dim, true, &vb.pp("to_out").pp("0"), fp8)?,
         })
     }
 
@@ -367,15 +464,15 @@ struct Block {
 }
 
 impl Block {
-    fn new(cfg: &TransformerConfig, vb: &VarBuilder) -> Result<Self> {
+    fn new(cfg: &TransformerConfig, vb: &VarBuilder, fp8: &Fp8Weights) -> Result<Self> {
         let dim = cfg.inner_dim();
         let (h, hd) = (cfg.num_attention_heads, cfg.attention_head_dim);
         Ok(Self {
             norm1: RmsNorm::new(dim, cfg.norm_eps, false, &vb.pp("norm1"))?,
-            attn1: Attention::new(dim, dim, h, hd, &vb.pp("attn1"))?,
+            attn1: Attention::new(dim, dim, h, hd, &vb.pp("attn1"), fp8)?,
             norm2: RmsNorm::new(dim, cfg.norm_eps, false, &vb.pp("norm2"))?,
-            attn2: Attention::new(dim, cfg.cross_attention_dim, h, hd, &vb.pp("attn2"))?,
-            ff: FeedForward::new(dim, &vb.pp("ff"))?,
+            attn2: Attention::new(dim, cfg.cross_attention_dim, h, hd, &vb.pp("attn2"), fp8)?,
+            ff: FeedForward::new(dim, &vb.pp("ff"), fp8)?,
             scale_shift_table: vb.get((6, dim), "scale_shift_table")?,
         })
     }
@@ -416,20 +513,21 @@ pub struct Transformer {
 
 impl Transformer {
     /// Builds the model from `vb`, whose paths are the diffusers names without a prefix
-    /// (`proj_in.weight`, `transformer_blocks.0.attn1.to_q.weight`, …).
+    /// (`proj_in.weight`, `transformer_blocks.0.attn1.to_q.weight`, …). Weights listed in
+    /// `fp8` are fp8 bytes, converted per layer when it runs.
     ///
     /// # Errors
     /// A missing or misshapen tensor.
-    pub fn new(cfg: &TransformerConfig, vb: &VarBuilder) -> Result<Self> {
+    pub fn new(cfg: &TransformerConfig, vb: &VarBuilder, fp8: &Fp8Weights) -> Result<Self> {
         let dim = cfg.inner_dim();
         if cfg.cross_attention_dim != dim {
             candle_core::bail!("cross_attention_dim must equal the model width");
         }
         let blocks = (0..cfg.num_layers)
-            .map(|i| Block::new(cfg, &vb.pp("transformer_blocks").pp(i)))
+            .map(|i| Block::new(cfg, &vb.pp("transformer_blocks").pp(i), fp8))
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
-            proj_in: linear(cfg.in_channels, dim, vb.pp("proj_in"))?,
+            proj_in: linear(cfg.in_channels, dim, &vb.pp("proj_in"))?,
             scale_shift_table: vb.get((2, dim), "scale_shift_table")?,
             time_embed: AdaLayerNormSingle::new(dim, &vb.pp("time_embed"))?,
             caption_projection: Mlp2::new(
@@ -439,7 +537,7 @@ impl Transformer {
                 &vb.pp("caption_projection"),
             )?,
             blocks,
-            proj_out: linear(dim, cfg.out_channels, vb.pp("proj_out"))?,
+            proj_out: linear(dim, cfg.out_channels, &vb.pp("proj_out"))?,
             inner_dim: dim,
         })
     }
@@ -540,6 +638,33 @@ pub fn video_coords(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_fp8_linear_matches_one_built_from_the_decoded_values() -> Result<()> {
+        let bytes: Vec<u8> = vec![0x38, 0xb8, 0x7e, 0x01, 0x40, 0x30];
+        let decoded: Vec<f32> = bytes.iter().map(|b| f8e4m3_value(*b)).collect();
+        let dev = Device::Cpu;
+        let mut map = std::collections::HashMap::new();
+        map.insert(
+            "w.weight".to_owned(),
+            Tensor::from_vec(bytes, (2, 3), &dev)?,
+        );
+        map.insert("w.bias".to_owned(), Tensor::new(&[0.5f32, -0.25], &dev)?);
+        let vb = VarBuilder::from_tensors(map, DType::F32, &dev);
+        let fp8 = Fp8Weights::new(HashSet::from(["w.weight".to_owned()]), &dev)?;
+        let layer = linear_b(3, 2, true, &vb.pp("w"), &fp8)?;
+        assert_eq!(layer.weight().dtype(), DType::U8);
+        let reference = candle_nn::Linear::new(
+            Tensor::from_vec(decoded, (2, 3), &dev)?,
+            Some(Tensor::new(&[0.5f32, -0.25], &dev)?),
+        );
+        let xs = Tensor::new(&[[1.0f32, 2.0, -3.0]], &dev)?;
+        assert_eq!(
+            layer.forward(&xs)?.to_vec2::<f32>()?,
+            reference.forward(&xs)?.to_vec2::<f32>()?
+        );
+        Ok(())
+    }
 
     #[test]
     fn coords_follow_token_order() -> Result<()> {

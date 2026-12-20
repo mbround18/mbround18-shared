@@ -19,15 +19,16 @@ use tokio_util::sync::CancellationToken;
 
 use super::encode::{RgbFrame, encode_mp4};
 use super::input::prepare_image;
-use super::ltx::config::{Preset, ltxv_098_2b_distilled};
+use super::ltx::config::Preset;
 use super::ltx::scheduler::Scheduler;
 use super::ltx::t5::T5Encoder;
 use super::ltx::transformer::{Transformer, video_coords};
-use super::ltx::vae::{DecodeTiling, Vae};
+use super::ltx::vae::Vae;
 pub(crate) use super::ltx::weights::ModelFiles;
 use super::ltx::{LatentShape, pack_latents, unpack_latents};
 use super::settings::LocalSettings;
-use crate::{GeneratedClip, Result, VideoError, VideoRequest, crossfade_loop};
+use super::variant::Variant;
+use crate::{GeneratedClip, Result, VideoError, VideoRequest, VideoTier, crossfade_loop};
 
 /// The frame rate the model is conditioned on; the clip is written at the request's `fps`.
 const MODEL_FPS: f64 = 24.0;
@@ -93,16 +94,19 @@ struct Encoding {
 
 /// The transformer and the VAE, on the device.
 struct DeviceModels {
+    variant: Variant,
     transformer: Transformer,
     vae: Vae,
 }
 
-/// The loaded models. The transformer and the VAE live on the device and are dropped by
-/// [`release`](Self::release); T5, its tokenizer and the encoding cache stay on the CPU, so a
-/// release frees GPU memory without costing a text-encoder reload.
+/// The loaded models. One model's transformer and VAE live on the device and are dropped by
+/// [`release`](Self::release), or swapped for the other model's when a job asks for it; T5,
+/// its tokenizer and the encoding cache stay on the CPU and serve both models, so neither a
+/// release nor a switch costs a text-encoder reload.
 pub(crate) struct Models {
     device: Device,
     dtype: DType,
+    /// The preset of the model on the device (or last on it).
     preset: Preset,
     files: ModelFiles,
     gpu: Option<DeviceModels>,
@@ -113,10 +117,11 @@ pub(crate) struct Models {
 }
 
 impl Models {
-    /// Opens the device and loads every model.
+    /// Opens the device and loads `variant` and the text encoder.
     pub(crate) fn load(
         settings: &LocalSettings,
         files: &ModelFiles,
+        variant: Variant,
         cancel: &CancellationToken,
     ) -> std::result::Result<Self, LoadError> {
         let cancelled = || {
@@ -127,17 +132,16 @@ impl Models {
             }
         };
         cancelled()?;
-        let fingerprint = files.fingerprint()?;
+        let fingerprint = files.fingerprint(variant)?;
         let device = open_device(settings.device)?;
         let dtype = if device.is_cuda() {
             DType::BF16
         } else {
             DType::F32
         };
-        let mut preset = ltxv_098_2b_distilled();
-        preset.sampling.sigmas = resample(&preset.sampling.sigmas, settings.steps);
+        let preset = variant.preset();
         cancelled()?;
-        let (transformer, vae) = files.load_models(&preset, dtype, &device)?;
+        let (transformer, vae) = files.load_models(variant, &preset, dtype, &device)?;
         cancelled()?;
         let (t5, tokenizer) = files.load_text_encoder()?;
         Ok(Self {
@@ -145,7 +149,11 @@ impl Models {
             dtype,
             preset,
             files: files.clone(),
-            gpu: Some(DeviceModels { transformer, vae }),
+            gpu: Some(DeviceModels {
+                variant,
+                transformer,
+                vae,
+            }),
             t5,
             tokenizer,
             encodings: NonZeroUsize::new(settings.encoding_cache).map(LruCache::new),
@@ -166,16 +174,25 @@ impl Models {
         }
     }
 
-    /// The device models, loaded again if they were released.
-    fn device_models(&mut self, cancel: &CancellationToken) -> std::result::Result<(), Stop> {
-        if self.gpu.is_some() {
-            return Ok(());
-        }
+    /// `variant`'s device models: loaded again if they were released, or swapped in for the
+    /// other model's (which are dropped first, so the two are never on the device together).
+    fn device_models(
+        &mut self,
+        variant: Variant,
+        cancel: &CancellationToken,
+    ) -> std::result::Result<(), Stop> {
+        let reason = match &self.gpu {
+            Some(m) if m.variant == variant => return Ok(()),
+            Some(_) => "switch",
+            None => "reload",
+        };
+        self.release();
         check(cancel)?;
         let started = Instant::now();
+        let preset = variant.preset();
         let (transformer, vae) = self
             .files
-            .load_models(&self.preset, self.dtype, &self.device)
+            .load_models(variant, &preset, self.dtype, &self.device)
             .map_err(|e| match e {
                 LoadError::Cancelled => Stop::Cancelled,
                 LoadError::Device(m) if map_device_error(&m).code() == "out_of_memory" => {
@@ -183,8 +200,18 @@ impl Models {
                 }
                 _ => Stop::Failed(VideoError::Unreachable),
             })?;
-        tracing::debug!(name: "videogen.local.phase", phase = "reload", ms = millis(started));
-        self.gpu = Some(DeviceModels { transformer, vae });
+        tracing::info!(
+            name: "videogen.local.load",
+            model = variant.model(),
+            reason,
+            ms = millis(started)
+        );
+        self.preset = preset;
+        self.gpu = Some(DeviceModels {
+            variant,
+            transformer,
+            vae,
+        });
         Ok(())
     }
 
@@ -216,7 +243,7 @@ impl Models {
         let phase = Instant::now();
         let encoding = self.encode(&job.prompt, &job.negative_prompt)?;
         tracing::debug!(name: "videogen.local.phase", phase = "text", ms = millis(phase));
-        self.device_models(cancel)?;
+        self.device_models(job.variant, cancel)?;
         check(cancel)?;
         let shape = LatentShape::for_video(
             self.preset.transformer.in_channels,
@@ -228,7 +255,14 @@ impl Models {
             .map(|rgb| self.condition(&rgb, job.width as usize, job.height as usize))
             .transpose()?;
         let phase = Instant::now();
-        let latents = self.denoise(&encoding, shape, job.seed, condition.as_ref(), cancel)?;
+        let latents = self.denoise(
+            &encoding,
+            shape,
+            job.seed,
+            job.steps,
+            condition.as_ref(),
+            cancel,
+        )?;
         tracing::debug!(name: "videogen.local.phase", phase = "denoise", ms = millis(phase));
         let phase = Instant::now();
         let frames = self.decode(&latents, shape, job.seed, cancel)?;
@@ -269,8 +303,8 @@ impl Models {
             height: h,
             seed: job.seed,
             raw_frames,
-            tier: None,
-            model: super::MODEL.to_owned(),
+            tier: Some(job.tier),
+            model: job.variant.model().to_owned(),
         })
     }
 
@@ -360,6 +394,7 @@ impl Models {
         encoding: &Encoding,
         shape: LatentShape,
         seed: u64,
+        steps: u32,
         condition: Option<&Tensor>,
         cancel: &CancellationToken,
     ) -> std::result::Result<Tensor, Stop> {
@@ -374,7 +409,9 @@ impl Models {
             .to_dtype(self.dtype)?;
         let mask = encoding.mask.to_device(&self.device)?;
         let coords = video_coords(1, shape.grid(), MODEL_FPS, &self.device)?;
-        let sched = Scheduler::new(&self.preset.sampling);
+        let mut sampling = self.preset.sampling.clone();
+        sampling.sigmas = resample(&sampling.sigmas, steps);
+        let sched = Scheduler::new(&sampling);
         let steps = sched.len();
         let timesteps = sched.timesteps();
         let sigmas = sched.sigmas().to_vec();
@@ -441,7 +478,7 @@ impl Models {
         let z = ((z * (1.0 - s))? + (extra * s)?)?;
         let temb = Tensor::full(self.preset.sampling.decode_timestep, 1, &self.device)?
             .to_dtype(self.dtype)?;
-        let plan = DecodeTiling::default().plan(f, h, w);
+        let plan = self.gpu()?.variant.tiling().plan(f, h, w);
         let mut on_piece = |i: usize, total: usize| {
             tracing::debug!(name: "videogen.decode.piece", piece = i + 1, pieces = total);
             if cancel.is_cancelled() {
@@ -509,13 +546,23 @@ pub(crate) struct ClipJob {
     pub(crate) bitrate: u32,
     pub(crate) max_bytes: u64,
     pub(crate) raw_frames: bool,
+    /// The tier asked for (or the generator's default) and the model and steps it maps to.
+    pub(crate) tier: VideoTier,
+    pub(crate) variant: Variant,
+    pub(crate) steps: u32,
     cancel: CancellationToken,
 }
 
 impl ClipJob {
     /// The job for `req`, making `frames` and cross-fading `crossfade` of them away (from
-    /// the settings' check), with a random seed when it has none.
-    pub(crate) fn new(req: &VideoRequest, frames: u32, crossfade: u32, bitrate: u32) -> Self {
+    /// the settings' check) at `tier` with `steps`, with a random seed when it has none.
+    pub(crate) fn new(
+        req: &VideoRequest,
+        (frames, crossfade): (u32, u32),
+        bitrate: u32,
+        tier: VideoTier,
+        steps: u32,
+    ) -> Self {
         Self {
             prompt: req.prompt.clone(),
             negative_prompt: req.negative_prompt.clone(),
@@ -529,6 +576,9 @@ impl ClipJob {
             bitrate,
             max_bytes: req.max_bytes,
             raw_frames: req.raw_frames,
+            tier,
+            variant: Variant::for_tier(tier),
+            steps,
             cancel: CancellationToken::new(),
         }
     }
@@ -589,8 +639,10 @@ mod tests {
     #[test]
     fn a_request_without_a_seed_gets_a_32_bit_one() {
         let req = VideoRequest::new("x", 512, 512, 9, 1);
-        let job = ClipJob::new(&req, 9, 0, 0);
+        let job = ClipJob::new(&req, (9, 0), 0, VideoTier::Draft, 7);
         assert!(u32::try_from(job.seed).is_ok());
-        assert_eq!(ClipJob::new(&req.with_seed(9), 9, 0, 0).seed, 9);
+        let job = ClipJob::new(&req.with_seed(9), (9, 0), 0, VideoTier::Final, 4);
+        assert_eq!(job.seed, 9);
+        assert_eq!((job.variant, job.steps), (Variant::Ltx13b, 4));
     }
 }

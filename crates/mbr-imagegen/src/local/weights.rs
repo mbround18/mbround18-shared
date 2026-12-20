@@ -201,9 +201,11 @@ fn read_at(file: &File, buf: &mut [u8], offset: u64) -> Result<(), LoadError> {
         .map_err(|_| LoadError::BadWeights("a weights file could not be read".to_owned()))
 }
 
-/// The value of one `F8_E4M3` byte (the "FN" variant: exponent bias 7, subnormals, no
-/// infinities, `0x7f` and `0xff` are NaN). Every byte has one exact `bf16`, so a 256-entry
-/// table of these converts fp8 weights without fp8 kernels.
+/// The value of one `F8_E4M3` byte.
+///
+/// This is the "FN" variant: exponent bias 7, subnormals, no infinities, and `0x7f` and
+/// `0xff` are NaN. Every byte has one exact `bf16`, so a 256-entry table of these converts
+/// fp8 weights without fp8 kernels.
 #[must_use]
 pub fn f8e4m3_value(byte: u8) -> f32 {
     let sign = if byte & 0x80 == 0 { 1.0 } else { -1.0 };

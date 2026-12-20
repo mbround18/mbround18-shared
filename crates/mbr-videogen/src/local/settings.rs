@@ -3,7 +3,8 @@
 
 use std::path::PathBuf;
 
-use crate::{VideoError, VideoRequest};
+use super::variant::Variant;
+use crate::{VideoError, VideoRequest, VideoTier};
 
 /// The smallest side accepted, in pixels.
 pub const MIN_SIDE: u32 = 256;
@@ -33,6 +34,8 @@ pub(crate) struct LocalSettings {
     /// Bits per second; 0 for [`default_bitrate`](super::default_bitrate).
     pub(crate) bitrate: u32,
     pub(crate) device: usize,
+    /// The tier for requests that do not ask for one.
+    pub(crate) tier: VideoTier,
 }
 
 impl LocalSettings {
@@ -45,6 +48,7 @@ impl LocalSettings {
             encoding_cache: 32,
             bitrate: 0,
             device: 0,
+            tier: VideoTier::Draft,
         }
     }
 
@@ -59,24 +63,28 @@ impl LocalSettings {
         }
     }
 
-    /// Checks a request against these settings, after the port's own rules, and returns the
-    /// frames to make and the frames to cross-fade away.
+    /// Checks a request against these settings as `variant` would run it (the 13B is capped at
+    /// what fits, see [`Variant::limits`]), after the port's own rules, and returns the frames
+    /// to make and the frames to cross-fade away.
     ///
     /// A plain frame count must be one the model makes (`InvalidFrames` otherwise, as before
     /// spec 024). With a duration or a loop, the count is rounded up to the next `8k + 1`;
     /// over `max_frames` is `TooLong`.
-    pub(crate) fn validate(&self, req: &VideoRequest) -> Result<(u32, u32), VideoError> {
-        validate_size(req.width, req.height, self.max_pixels)?;
+    pub(crate) fn validate(
+        &self,
+        req: &VideoRequest,
+        variant: Variant,
+    ) -> Result<(u32, u32), VideoError> {
+        let (max_pixels, max_frames) = variant.limits(self.max_pixels, self.max_frames);
+        validate_size(req.width, req.height, max_pixels)?;
         let plan = req.plan()?;
         if plan.strict {
-            validate_frames(plan.keep, self.max_frames)?;
+            validate_frames(plan.keep, max_frames)?;
             return Ok((plan.keep, 0));
         }
         let made = round_up_frames(plan.make_at_least);
-        if made > self.max_frames {
-            return Err(VideoError::TooLong {
-                max_frames: self.max_frames,
-            });
+        if made > max_frames {
+            return Err(VideoError::TooLong { max_frames });
         }
         Ok((made, plan.crossfade))
     }
@@ -152,14 +160,17 @@ mod tests {
         let s = LocalSettings::new("/m".into());
         let req = |frames| VideoRequest::new("x", 768, 512, frames, 1 << 20);
         // Strict: unchanged rules.
-        assert_eq!(s.validate(&req(97)), Ok((97, 0)));
+        assert_eq!(s.validate(&req(97), Variant::Ltx2b), Ok((97, 0)));
         assert!(matches!(
-            s.validate(&req(100)),
+            s.validate(&req(100), Variant::Ltx2b),
             Err(VideoError::InvalidFrames { .. })
         ));
         // 2 s at 24 fps = 48 frames → 49.
         assert_eq!(
-            s.validate(&req(9).with_duration(Duration::from_secs(2))),
+            s.validate(
+                &req(9).with_duration(Duration::from_secs(2)),
+                Variant::Ltx2b
+            ),
             Ok((49, 0))
         );
         // The tavern: 240 + 24 = 264 → 265, over the default 97.
@@ -167,12 +178,23 @@ mod tests {
             .with_duration(Duration::from_secs(10))
             .with_loop(Duration::from_secs(1));
         assert_eq!(
-            s.validate(&tavern),
+            s.validate(&tavern, Variant::Ltx2b),
             Err(VideoError::TooLong { max_frames: 97 })
         );
         let mut long = LocalSettings::new("/m".into());
         long.max_frames = LONG_CLIP_FRAMES;
-        assert_eq!(long.validate(&tavern), Ok((265, 24)));
+        assert_eq!(long.validate(&tavern, Variant::Ltx2b), Ok((265, 24)));
+        // The 13B is capped at 121 frames whatever the builder allows.
+        assert_eq!(
+            long.validate(&tavern, Variant::Ltx13b),
+            Err(VideoError::TooLong { max_frames: 121 })
+        );
+        assert_eq!(long.validate(&req(121), Variant::Ltx13b), Ok((121, 0)));
+        let big = VideoRequest::new("x", 1024, 576, 97, 1 << 20);
+        assert_eq!(
+            long.validate(&big, Variant::Ltx13b),
+            Err(VideoError::Invalid("size"))
+        );
         assert_eq!(round_up_frames(1), 9);
         assert_eq!(round_up_frames(264), 265);
     }

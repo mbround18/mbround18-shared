@@ -232,12 +232,18 @@ where
         videogen.image = req.image.is_some(),
         videogen.seed = tracing::field::Empty,
         videogen.bytes = tracing::field::Empty,
+        videogen.tier = tracing::field::Empty,
+        videogen.model = tracing::field::Empty,
         outcome = tracing::field::Empty,
     );
     let result = generate.instrument(span.clone()).await;
     if let Ok(clip) = &result {
         span.record("videogen.seed", clip.seed);
         span.record("videogen.bytes", clip.bytes.len());
+        if let Some(tier) = clip.tier {
+            span.record("videogen.tier", tier.as_str());
+        }
+        span.record("videogen.model", clip.model.as_str());
     }
     span.record("outcome", outcome(result.as_ref().map(|_| ())));
     result
