@@ -61,3 +61,15 @@
 |---|---|---|---|---|
 | LTX 13B | 23.8 (includes warm-up) | 73.3 | 21,624 | ok: 121 frames |
 | LTX 2B | see 024 (`tests/shared_gpu.rs`) | | | ok |
+
+## Notes before the blind rating
+
+- **2026-12-19, owner's first look, not blind.** The owner was sent the labelled 2B and 13B hands clips (text-to-video and image-to-video) and said the 13B is "leagues better".
+  - So the hands shot's 2B-versus-13B comparison is no longer blind. The blind rating still covers the other four shots and every comparison involving Wan.
+- **Same day, later.** The owner then watched every clip in the run folders, labelled ("they all look great"). From here on the rating is not blind for any shot: it is recorded as a labelled rating, which the decision has to allow for.
+- **Owner direction (2026-12-19):** keep both LTX models, the 2B for fast previews and the 13B for final renders, as a render pipeline.
+  - Evidence already in hand: with the same seed and prompt, the 2B and the 13B frame a text-to-video shot differently (hands), so a 2B text-only draft previews the idea, not the shot.
+  - Image-to-video from a shared still keeps composition across both.
+  - Still to measure in chunk 3: whether a cheaper 13B run (smaller size, same seed) predicts its own full render.
+- **Owner direction (2026-12-19), continued:** Wan 2.2 is "not bad at all", and being able to pick and choose between models is valuable.
+  - So the recommendation should cover more than one adapter behind the existing `VideoGenerator` port: the LTX quality tiers first, because they cost little; a Wan adapter as its own, larger spec. Wan's Apache-2.0 licence counts in its favour.
