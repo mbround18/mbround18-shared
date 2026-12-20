@@ -1,0 +1,57 @@
+# Spike 025 ledger
+
+*Being filled in. The ratings and findings are added after the blind rating (T014–T015).*
+
+## Setup
+
+- **Machine:** RTX 3090 Ti (24 GB; the desktop uses about 1.7 GB), 32 GB RAM, CUDA 12.0 (driver 595.104.02), Rust 1.100.1. Date: 2026-12-19.
+- **GPU windows:** coordinated with the ThunderForge session.
+  - Window 1 ran from 15:38 to 16:11. It made the stills, the LTX 2B and 13B clips, the shared-GPU check and the Wan text embeddings.
+- **Common settings:** 121 frames at 24 fps (5.04 s), a fixed seed per shot (`shots.toml`), and image-to-video stills from Z-Image-Turbo bf16 at 1152 × 768 and 1280 × 704. Z-Image took 14–15 s per still at 1152 × 768 on first use, and about 8.4 s at 1280 × 704.
+
+| Model | Files (official) | Size | SHA-256 (checked against the repository's LFS id) | Licence |
+|---|---|---|---|---|
+| LTX-Video 0.9.8 2B distilled (baseline) | `ltxv-2b-0.9.8-distilled.safetensors` (oxide-lab mirror, byte-identical to Lightricks, see 023 spike) | 6.34 GB | `76aa8c47…` | LTXV Open Weights License 0.X |
+| LTX-Video 0.9.8 13B distilled | `Lightricks/LTX-Video` `ltxv-13b-0.9.8-distilled-fp8.safetensors` | 15.69 GB | `111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3` ✓ | LTXV Open Weights License 0.X |
+| Wan 2.2 TI2V-5B | `Wan-AI/Wan2.2-TI2V-5B` (DiT in 3 shards, umT5-XXL bf16, VAE) | about 34 GB | every large file ✓ (`wan-lfs.sha256`) | Apache-2.0 |
+
+**How each model ran:**
+- **2B:** the shipped `mbr-videogen` path, in bf16 with flash attention.
+- **13B:** the same port with a 13B preset. The official fp8 weights are held as bytes and converted per layer through a lookup table, because candle 0.11.1's fp8 cast on CUDA is broken (tasks T008). The decode is tiled (`12,2,4,3`).
+  - The file's 480 fp8 tensors are exactly the 10 linear weights of each of the 48 blocks. It stores no scale tensors, and everything else is bf16.
+- **Wan:** the official `Wan-Video/Wan2.2` code at `1ea34ff`, in a `uv` venv on Python 3.12, with torch 2.6.0+cu124 and the flash-attn 2.7.4.post1 wheel.
+  - It uses the official defaults: 50 steps, guidance 5.0, shift 5.0, UniPC, and the official negative prompt.
+  - The umT5 embeddings are computed once by the official encoder and fed back, and the DiT is loaded as bf16. Both are numerically the official `--convert_model_dtype --t5_cpu` path, and they keep RAM inside what is free.
+  - 768 × 512 is not an official TI2V size. It is called through the library, bypassing the CLI's size check.
+
+## Runs
+
+| Shot | Mode | Size | Model | Form | Load (s) | Render (s) | Peak VRAM (MiB, incl. desktop) | Peak RSS (MiB) | Outcome |
+|---|---|---|---|---|---|---|---|---|---|
+| tavern | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 64.1 | 21457 | 7130 | ok |
+| tavern | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 28.8 | 16395 | 7260 | ok |
+| tavern | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.8 | 21265 | 7150 | ok |
+| tavern | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.7 | 16395 | 7245 | ok |
+| hands | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 63.0 | 21457 | 7130 | ok |
+| hands | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.8 | 16395 | 7131 | ok |
+| hands | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.9 | 21265 | 7150 | ok |
+| hands | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.0 | 16395 | 7176 | ok |
+| eyes | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 62.9 | 21457 | 7130 | ok |
+| eyes | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.3 | 16395 | 7137 | ok |
+| eyes | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 60.7 | 21265 | 7262 | ok |
+| eyes | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 26.5 | 16395 | 7146 | ok |
+| occlusion | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 62.8 | 21476 | 7137 | ok |
+| occlusion | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 28.0 | 16395 | 7138 | ok |
+| occlusion | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.1 | 21265 | 7260 | ok |
+| occlusion | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.1 | 16395 | 7242 | ok |
+| motion | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 61.5 | 21456 | 7137 | ok |
+| motion | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.8 | 16395 | 7138 | ok |
+| motion | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.0 | 21265 | 7266 | ok |
+| motion | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 26.9 | 16395 | 7172 | ok |
+
+## Sharing one card with the image model
+
+| Candidate | Still (s) | Switch and clip (s) | Peak VRAM (MiB) | Result |
+|---|---|---|---|---|
+| LTX 13B | 23.8 (includes warm-up) | 73.3 | 21,624 | ok: 121 frames |
+| LTX 2B | see 024 (`tests/shared_gpu.rs`) | | | ok |
