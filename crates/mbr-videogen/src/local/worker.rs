@@ -391,6 +391,7 @@ impl VideoGenerator for LocalVideoGenerator {
             model: MODEL.to_owned(),
             licence: LICENCE.to_owned(),
             fingerprint: format!("sha256:{}", self.inner.fingerprint),
+            tier: None,
         }
     }
 

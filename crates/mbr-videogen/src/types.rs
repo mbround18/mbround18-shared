@@ -11,6 +11,59 @@ pub const DEFAULT_FPS: u32 = 24;
 /// The highest frame rate a request may ask for.
 pub const MAX_FPS: u32 = 60;
 
+/// A quality level for a clip, chosen by the caller rather than by naming a model.
+///
+/// Adapters map tiers to their own models; one without tiers ignores them and reports `None`.
+/// The local LTX adapter maps [`Draft`](Self::Draft) to its fast 2B model, and
+/// [`Preview`](Self::Preview) and [`Final`](Self::Final) to its 13B model (the preview with
+/// fewer steps, so it predicts its own final at lower cost).
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VideoTier {
+    /// Fastest. With a description alone it shows the idea, not the final shot; anchored on a
+    /// picture it keeps the composition.
+    Draft,
+    /// Cheaper than [`Final`](Self::Final) with the same model, so it predicts the final.
+    Preview,
+    /// The best quality the adapter offers.
+    Final,
+}
+
+impl VideoTier {
+    /// Its name: `draft`, `preview` or `final`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Preview => "preview",
+            Self::Final => "final",
+        }
+    }
+}
+
+impl std::fmt::Display for VideoTier {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for VideoTier {
+    type Err = VideoError;
+
+    /// Parses `draft`, `preview` or `final`.
+    ///
+    /// # Errors
+    /// [`VideoError::Invalid`] naming `tier` for any other text.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "draft" => Ok(Self::Draft),
+            "preview" => Ok(Self::Preview),
+            "final" => Ok(Self::Final),
+            _ => Err(VideoError::Invalid("tier")),
+        }
+    }
+}
+
 /// One clip to make, from a description alone or from a picture and a description.
 ///
 /// `Debug` prints the lengths of the description, the negative description and the picture,
@@ -48,6 +101,9 @@ pub struct VideoRequest {
     /// Loop the clip: this much of its end is cross-faded into its start and dropped, so it
     /// plays seamlessly on repeat. The length describes the result after the cross-fade.
     pub crossfade: Option<Duration>,
+    /// The quality tier for this clip; `None` uses the generator's default. Adapters without
+    /// tiers ignore it.
+    pub tier: Option<VideoTier>,
 }
 
 impl VideoRequest {
@@ -75,6 +131,7 @@ impl VideoRequest {
             raw_frames: false,
             duration: None,
             crossfade: None,
+            tier: None,
         }
     }
 
@@ -152,6 +209,13 @@ impl VideoRequest {
         ClipPlan::new(self.frames, self.fps, self.duration, self.crossfade)
     }
 
+    /// Render this clip at `tier`, whatever the generator's default.
+    #[must_use]
+    pub const fn with_tier(mut self, tier: VideoTier) -> Self {
+        self.tier = Some(tier);
+        self
+    }
+
     /// Also return the decoded frames ([`GeneratedClip::raw_frames`]).
     #[must_use]
     pub const fn with_raw_frames(mut self) -> Self {
@@ -200,6 +264,7 @@ impl std::fmt::Debug for VideoRequest {
             .field("raw_frames", &self.raw_frames)
             .field("duration", &self.duration)
             .field("crossfade", &self.crossfade)
+            .field("tier", &self.tier)
             .finish()
     }
 }
@@ -223,6 +288,10 @@ pub struct GeneratedClip {
     pub seed: u64,
     /// RGB8 frames (`width × height × 3` bytes each), when the request asked for them.
     pub raw_frames: Option<Vec<Bytes>>,
+    /// The tier that rendered the clip; `None` from an adapter without tiers.
+    pub tier: Option<VideoTier>,
+    /// The model that rendered the clip, e.g. `ltx-video-0.9.8-13b-distilled`, or `mem`.
+    pub model: String,
 }
 
 impl std::fmt::Debug for GeneratedClip {
@@ -236,6 +305,8 @@ impl std::fmt::Debug for GeneratedClip {
             .field("height", &self.height)
             .field("seed", &self.seed)
             .field("raw_frames", &self.raw_frames.as_ref().map(Vec::len))
+            .field("tier", &self.tier)
+            .field("model", &self.model)
             .finish()
     }
 }
@@ -263,4 +334,7 @@ pub struct VideoGeneratorInfo {
     pub licence: String,
     /// `sha256:<hex>` over the weight files' names, sizes and headers; empty for `mem`.
     pub fingerprint: String,
+    /// The default tier, which `model`, `licence` and `fingerprint` describe; `None` for an
+    /// adapter without tiers.
+    pub tier: Option<VideoTier>,
 }

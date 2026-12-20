@@ -162,6 +162,8 @@ impl MemVideoGenerator {
             height: req.height,
             seed: req.seed.unwrap_or(Self::DEFAULT_SEED),
             raw_frames,
+            tier: None,
+            model: "mem".to_owned(),
         })
     }
 }
@@ -181,6 +183,7 @@ impl VideoGenerator for MemVideoGenerator {
             model: "in-memory".to_owned(),
             licence: String::new(),
             fingerprint: String::new(),
+            tier: None,
         }
     }
 

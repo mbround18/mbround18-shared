@@ -6,15 +6,15 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Bring spike 025's committed work onto this branch: cherry-pick the `025-video-model-spike` commits that aren't on `main` into `026-ltx-quality-tiers`, as signed commits that record their origin, under `specs/025-video-model-spike/`. This is the owner's decision to fold 025 into 026.
+- [x] T001 Bring spike 025's committed work onto this branch: cherry-pick the `025-video-model-spike` commits that aren't on `main` into `026-ltx-quality-tiers`, as signed commits that record their origin, under `specs/025-video-model-spike/`. This is the owner's decision to fold 025 into 026.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 [P] Write failing tests for the core tier type in `crates/mbr-videogen/tests/tiers.rs`:
+- [x] T002 [P] Write failing tests for the core tier type in `crates/mbr-videogen/tests/tiers.rs`:
   - `VideoTier::as_str` and `FromStr` round-trip ("draft", "preview", "final"), and an unknown name is `Invalid("tier")`;
   - `VideoRequest::with_tier` sets the field, and `validate()` ignores it;
   - `Debug` on the request prints the tier.
-- [ ] T003 Add `VideoTier` to `crates/mbr-videogen/src/types.rs`. It is `#[non_exhaustive]`, `Copy`, with `as_str`, `Display` and `FromStr`.
+- [x] T003 Add `VideoTier` to `crates/mbr-videogen/src/types.rs`. It is `#[non_exhaustive]`, `Copy`, with `as_str`, `Display` and `FromStr`.
   - Add `VideoRequest.tier: Option<VideoTier>` and `with_tier`.
   - Add `GeneratedClip.tier: Option<VideoTier>` and `GeneratedClip.model: String`, both shown in `Debug`.
   - Add `VideoGeneratorInfo.tier: Option<VideoTier>`.

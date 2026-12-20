@@ -85,7 +85,7 @@ pub use looping::{ClipPlan, crossfade_loop};
 #[cfg(feature = "mem")]
 pub use mem::MemVideoGenerator;
 pub use tokio_util::sync::CancellationToken;
-pub use types::{DEFAULT_FPS, GeneratedClip, MAX_FPS, VideoGeneratorInfo, VideoRequest};
+pub use types::{DEFAULT_FPS, GeneratedClip, MAX_FPS, VideoGeneratorInfo, VideoRequest, VideoTier};
 
 /// Makes one clip. Implementations are cheap to share.
 pub trait VideoGenerator: Send + Sync {

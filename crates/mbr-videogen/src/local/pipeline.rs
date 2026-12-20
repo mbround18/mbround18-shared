@@ -269,6 +269,8 @@ impl Models {
             height: h,
             seed: job.seed,
             raw_frames,
+            tier: None,
+            model: super::MODEL.to_owned(),
         })
     }
 
