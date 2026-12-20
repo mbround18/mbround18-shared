@@ -212,6 +212,7 @@ pub fn in_memory_with(config: &TelemetryConfig) -> TestTelemetry {
     };
     let mut deferred = subscriber::Deferred::default();
     let stack = subscriber::compose(config, Some(&providers), &mut deferred);
+    keep_callsites_interested();
     let scoped = tracing::subscriber::set_default(stack);
     for message in deferred.0 {
         tracing::warn!(target: crate::INIT_TARGET, "{message}");
@@ -220,4 +221,16 @@ pub fn in_memory_with(config: &TelemetryConfig) -> TestTelemetry {
     let mut guard = Guard::with_providers(providers);
     guard.scoped = Some(scoped);
     TestTelemetry { guard, spans, logs }
+}
+
+/// Keeps one always-interested subscriber registered for the whole process.
+///
+/// `tracing` caches, per callsite, whether any registered subscriber is interested. A callsite
+/// first reached on a thread with no subscriber can cache "never" at the moment another thread
+/// installs its own, and that thread's capture then misses the event. With this one held, the
+/// cache can only say "always", so each thread's own default decides. It is nobody's default,
+/// so it records nothing and leaves the global default free.
+fn keep_callsites_interested() {
+    static KEEP: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    KEEP.get_or_init(|| tracing::Dispatch::new(tracing_subscriber::registry()));
 }

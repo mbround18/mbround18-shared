@@ -257,6 +257,7 @@ fn tracing_events_name_sources_but_never_values() {
         ("DB_PASSWORD_FILE", "/run/secrets/db"),
         ("DB_PASSWORD_BASE64", B64_HUNTER2),
     ]);
+    keep_callsites_interested();
     tracing::subscriber::with_default(subscriber, || {
         assert_eq!(r.secret("DB_PASSWORD").unwrap().expose_secret(), "hunter2");
     });
@@ -269,4 +270,16 @@ fn tracing_events_name_sources_but_never_values() {
     assert!(debugs[0].contains("source=file"), "{text}");
     assert!(!text.contains("hunter2"), "{text}");
     assert!(!text.contains(B64_HUNTER2), "{text}");
+}
+
+/// Keeps one always-interested subscriber registered for the whole process.
+///
+/// `tracing` caches, per callsite, whether any registered subscriber is interested. A callsite
+/// first reached on a thread with no subscriber can cache "never" at the moment another thread
+/// installs its own, and that thread's capture then misses the event. With this one held, the
+/// cache can only say "always", so each thread's own default decides. It is nobody's default,
+/// so it records nothing and leaves the global default free.
+fn keep_callsites_interested() {
+    static KEEP: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    KEEP.get_or_init(|| tracing::Dispatch::new(tracing_subscriber::registry()));
 }
