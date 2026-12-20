@@ -6,6 +6,7 @@
 
 - **Machine:** RTX 3090 Ti (24 GB; the desktop uses about 1.7 GB), 32 GB RAM, CUDA 12.0 (driver 595.104.02), Rust 1.100.1. Date: 2026-12-19.
 - **GPU windows:** coordinated with the ThunderForge session.
+  - Wan chunk 1 (text-to-video, 768 × 512) ran from 16:32 to 16:58: about 303–306 s per clip.
   - Window 1 ran from 15:38 to 16:11. It made the stills, the LTX 2B and 13B clips, the shared-GPU check and the Wan text embeddings.
 - **Common settings:** 121 frames at 24 fps (5.04 s), a fixed seed per shot (`shots.toml`), and image-to-video stills from Z-Image-Turbo bf16 at 1152 × 768 and 1280 × 704. Z-Image took 14–15 s per still at 1152 × 768 on first use, and about 8.4 s at 1280 × 704.
 
@@ -32,22 +33,27 @@
 | tavern | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 28.8 | 16395 | 7260 | ok |
 | tavern | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.8 | 21265 | 7150 | ok |
 | tavern | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.7 | 16395 | 7245 | ok |
+| tavern | t2v | 768×512 | wan22-ti2v-5b | bf16, T5 embeddings precomputed, offload_model | 7.3 | 303.2 | 21928 | 12764 | ok |
 | hands | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 63.0 | 21457 | 7130 | ok |
 | hands | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.8 | 16395 | 7131 | ok |
 | hands | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.9 | 21265 | 7150 | ok |
 | hands | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.0 | 16395 | 7176 | ok |
+| hands | t2v | 768×512 | wan22-ti2v-5b | bf16, T5 embeddings precomputed, offload_model | 7.3 | 304.1 | 21928 | 16034 | ok |
 | eyes | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 62.9 | 21457 | 7130 | ok |
 | eyes | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.3 | 16395 | 7137 | ok |
 | eyes | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 60.7 | 21265 | 7262 | ok |
 | eyes | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 26.5 | 16395 | 7146 | ok |
+| eyes | t2v | 768×512 | wan22-ti2v-5b | bf16, T5 embeddings precomputed, offload_model | 7.3 | 304.5 | 19932 | 16516 | ok |
 | occlusion | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 62.8 | 21476 | 7137 | ok |
 | occlusion | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 28.0 | 16395 | 7138 | ok |
 | occlusion | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.1 | 21265 | 7260 | ok |
 | occlusion | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 27.1 | 16395 | 7242 | ok |
+| occlusion | t2v | 768×512 | wan22-ti2v-5b | bf16, T5 embeddings precomputed, offload_model | 7.3 | 305.4 | 19676 | 16433 | ok |
 | motion | i2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 16.0 | 61.5 | 21456 | 7137 | ok |
 | motion | i2v | 768×512 | ltx-2b | bf16 | 9.7 | 27.8 | 16395 | 7138 | ok |
 | motion | t2v | 768×512 | ltx-13b | fp8->bf16 per layer, decode tiles 12,2,4,3 | 17.0 | 61.0 | 21265 | 7266 | ok |
 | motion | t2v | 768×512 | ltx-2b | bf16 | 10.0 | 26.9 | 16395 | 7172 | ok |
+| motion | t2v | 768×512 | wan22-ti2v-5b | bf16, T5 embeddings precomputed, offload_model | 7.3 | 306.2 | 19078 | 16434 | ok |
 
 ## Sharing one card with the image model
 
