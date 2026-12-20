@@ -79,7 +79,7 @@
   - A failed switch leaves nothing loaded and returns the job's error.
   - Per-tier limits are checked in `settings.validate` before submit.
 - [x] T017 [US2] Add `ModelFiles` availability per variant, checked at build time with metadata only. A request for a missing variant gets `VideoError::Refused("the 13B weights are not installed")` before any GPU work.
-- [x] T018 [US2] Add the ignored `tiers_share_one_card` to `crates/mbr-videogen/tests/shared_gpu.rs`. On one Exclusive `GpuLock` it runs: draft, a Z-Image still, preview, final, then a draft override on a final-tier generator. All five succeed, each clip reports its tier and model, and the preview is at most half the final's time (SC-003, SC-007).
+- [x] T018 [US2] Add the ignored `tiers_share_one_card` to `crates/mbr-videogen/tests/shared_gpu.rs`. On one Exclusive `GpuLock` it runs: draft, a Z-Image still, preview, final, then a draft override on a final-tier generator. All five succeed, each clip reports its tier and model, and the preview is at most 70 % of the final's time (SC-003, SC-007).
 
 ## Phase 5: User Story 3, choosing a tier without the internals (P2)
 
@@ -99,7 +99,7 @@
 
 ## Phase 6: Spike 025 results into the defaults
 
-- [ ] T023 After chunk 3, set `PREVIEW_STEPS` and the 13B's measured limits in `crates/mbr-videogen/src/local/variant.rs` from the ledger.
+- [x] T023 *(Done from chunk 4: `PREVIEW_STEPS` stays 4 and the 13B limits stay 768 × 512 and 121 frames, both as measured; the owner relaxed SC-007 to 70 %.)* After chunk 3, set `PREVIEW_STEPS` and the 13B's measured limits in `crates/mbr-videogen/src/local/variant.rs` from the ledger.
   - Record the preview-vs-final SSIM in the guide (FR-010).
   - If neither fewer steps nor a smaller size keeps the shot, keep the cheapest setting and say so plainly in the docs.
 

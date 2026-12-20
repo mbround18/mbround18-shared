@@ -257,7 +257,7 @@ async fn timed(
 }
 
 /// 026 US1 / SC-001, SC-007: the final tier renders a 5 s clip in time on the 13B, and a
-/// preview of the same request takes at most half as long.
+/// preview of the same request takes at most 70 % as long.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs a GPU and MBR_VIDEOGEN_MODEL_DIR with the 2B and 13B files"]
 async fn final_tier_renders_in_time() {
@@ -285,7 +285,7 @@ async fn final_tier_renders_in_time() {
     eprintln!("LEDGER final_s={final_s:.1} preview_s={preview_s:.1}");
     assert!(final_s < 90.0, "SC-001: final took {final_s:.1} s");
     assert!(
-        preview_s <= final_s / 2.0,
+        preview_s <= final_s * 0.7,
         "SC-007: preview took {preview_s:.1} s against the final's {final_s:.1} s"
     );
 }

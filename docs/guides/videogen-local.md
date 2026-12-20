@@ -178,7 +178,7 @@ The local generator runs two models of the same family, and you pick by tier, no
 | Tier | Model | 5 s at 768 × 512, model loaded | Peak GPU memory | Use it for |
 |---|---|---|---|---|
 | `VideoTier::Draft` (default) | 2B | 27 s | 16.4 GB | trying ideas fast |
-| `VideoTier::Preview` | 13B, 4 steps | PREVIEW_S | PREVIEW_VRAM | checking a shot before its final |
+| `VideoTier::Preview` | 13B, 4 steps | 40 s | 21.3 GB | checking a shot before its final |
 | `VideoTier::Final` | 13B, 7 steps | 61 s | 21.3 GB | the render you keep |
 
 Measured on an RTX 3090 Ti with flash attention; peak memory includes about 1.7 GB of desktop.
@@ -202,7 +202,7 @@ async fn final_render(dir: &str, still: bytes::Bytes) -> Result<(), Box<dyn std:
 }
 ```
 
-- **What a preview predicts.** A preview runs the final's model from the same noise with fewer steps, so it keeps the final's shot. PREVIEW_SSIM
+- **What a preview predicts.** A preview runs the final's model from the same noise with fewer steps, so it keeps the final's shot: the same framing, the same subject and the same broad motion, with less detail and steadiness. Anchored on a picture it stays closer to the final than from a description alone (SSIM against the final 0.79–0.88, against 0.66–0.80). It takes about two-thirds of the final's time, not less, because decoding the frames costs the same at any step count.
 - **What a draft predicts.** From a description alone, the 2B and the 13B frame a shot differently even with the same seed, so a text-only draft shows the idea, not the shot. Anchored on a picture (`image_to_video`, or a `Scene`), both start from the same first frame and keep its composition.
 - **Overrides and switching.** `with_tier` on a request overrides the generator's default for that clip. When the tier needs the other model, the generator swaps them on the GPU inside that request: about 10 s to load the 2B, 17 s for the 13B. The T5 encoder serves both and stays loaded. Group requests by tier to avoid swapping back and forth.
 - **Limits.** The 13B is capped at 768 × 512 and 121 frames, whatever the builder allows; that's what was measured to fit 24 GB. A larger request at a 13B tier is `TooLong` or `Invalid("size")` before any work.

@@ -141,7 +141,7 @@ A developer, or a tool built on the crate, wants to say "draft", "preview" or "f
 - **SC-003**: Within one program, a sequence of draft, still, preview, final and a draft override on a final-tier generator, all on a shared lock, completes with all five jobs succeeding.
 - **SC-004**: Existing users of the 2B change no code: every test from specs 023 and 024 passes unchanged.
 - **SC-005**: Switching a render between draft, preview and final takes one changed setting in the caller's code, on the generator or on the request.
-- **SC-007**: A preview-tier clip renders in at most half the final tier's time for the same request.
+- **SC-007**: A preview-tier clip renders in at most about two-thirds of the final tier's time for the same request (at most 70 %). *(Changed 2026-12-19 from "at most half": the 13B pays about 23 s per clip that steps don't change, so half needs 2 steps, which keeps less of the final's shot. The owner chose 4 steps: 40 s against 61 s, 65 %; see the spike 025 ledger, chunk 4.)*
 - **SC-006**: The owner, viewing the same image-anchored shot as a preview and as a final, agrees the preview was a fair guide to the final's composition.
 
 ## Assumptions

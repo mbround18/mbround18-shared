@@ -19,7 +19,12 @@ pub const MODEL_13B: &str = "ltx-video-0.9.8-13b-distilled";
 /// (`Lightricks/LTX-Video`, SHA-256 `111a3d07…`).
 pub const WEIGHTS_FILE_13B: &str = "ltxv-13b-0.9.8-distilled-fp8.safetensors";
 /// Denoising steps for [`VideoTier::Preview`]: the 13B with fewer steps from the same noise,
-/// so a preview keeps its final's shot (spike 025).
+/// so a preview keeps its final's shot.
+///
+/// Measured in spike 025 at 768 × 512 and 121 frames:
+/// about 40 s against the final's 61 s, and an SSIM against the final of 0.79–0.88 from a
+/// still, 0.66–0.80 from a description alone. Fewer steps save little more, because decoding
+/// costs the same at any step count.
 pub const PREVIEW_STEPS: u32 = 4;
 /// The 13B's largest clip area by default, in pixels: 768 × 512, measured on a 24 GB GPU.
 pub const MAX_PIXELS_13B: u32 = 768 * 512;
