@@ -2,11 +2,12 @@
 
 **Outcome: adopt the LTX-Video 0.9.8 13B alongside the 2B as quality tiers (done in spec 026). Keep Wan 2.2 TI2V-5B as a candidate second adapter, specced on its own when there's a need for its look at five times the render time.**
 
-Every number below is in [ledger.md](ledger.md). The owner's ratings are labelled, not blind (see the ledger's "Notes before the blind rating"), so SC-004's one-point margin was judged by the owner directly rather than scored.
+Every number below is in [ledger.md](ledger.md). The owner rated all 60 clips (ledger, "Owner ratings"); most ratings were labelled, after a labelled first look, so they are an informed owner's judgement rather than a blind test.
 
 ## Why the 13B
 
 - **Quality.** The owner judged the 13B's hands "leagues better" than the 2B's, and kept both models: the 2B for fast drafts, the 13B for finals.
+- **Ratings.** The 13B averages 4.2 overall against the 2B's 3.4, and 5.0 against 3.3 on the hands, eyes and object-permanence tests (SC-004 asks for at least 1 point). From a still it scored 5 on every shot.
 - **Cost.** At 768 × 512 and 121 frames, a 13B clip takes 61–63 s against the 2B's 27–29 s, with a peak of 21.3–21.5 GB against 16.4 GB (both with about 1.7 GB of desktop). RAM stays at 7.2 GB, the same as the 2B.
 - **Fit.** It loads from Lightricks' official fp8 file through the same port as the 2B: same layout, same VAE, T5 and sigmas. Its decode needs smaller tiles, or it runs out of memory.
 - **Sharing the card.** A Z-Image still, then 13B clips, under one exclusive `GpuLock` works (chunk 4: peak 21.8 GB).
@@ -15,7 +16,7 @@ Every number below is in [ledger.md](ledger.md). The owner's ratings are labelle
 
 ## Why not Wan 2.2 yet
 
-- **Quality.** The owner found it "not bad at all", and wants to be able to pick between models.
+- **Quality.** The owner found it "not bad at all", and wants to be able to pick between models. Rated 3.6 overall, and the best model from a description alone (4.0, against the 13B's 3.4); from a still it rates 3.2. On the hands, eyes and permanence tests it averages 3.7, short of SC-004's one point over the 2B. So a Wan adapter earns its cost for description-only clips, not for picture-first scenes, where the 13B leads.
 - **Cost.** About 304–318 s per clip at 768 × 512, from a description or a still: five times the 13B final. Peak 19.6–22.1 GB of GPU memory, and 12.8–14.8 GB of RAM even with the text embeddings precomputed and the model offloaded to the CPU.
 - **Size.** Its native 1280 × 704 did not finish on this card: 50 steps took about 14 minutes, then the official code's whole-clip VAE decode ran out of memory beside the desktop (ledger, Wan chunk 3). A port would need a tiled decode, as the LTX one has, and even then a native-size clip takes about 13× the LTX 13B final.
 - **Licence.** Apache-2.0, with no revenue threshold: its main advantage.

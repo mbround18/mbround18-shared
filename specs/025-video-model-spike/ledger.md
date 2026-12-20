@@ -1,6 +1,6 @@
 # Spike 025 ledger
 
-*Complete as of 2026-12-19. The owner rated the clips labelled, not blind (see "Notes before the blind rating"); scores from a later pass in the local gallery, blind or labelled, would be added here. The LTX 13B at 1216 × 704 was not run: spec 026 caps the 13B at the measured 768 × 512.*
+*Complete as of 2026-12-20, with the owner's ratings of all 60 clips (section "Owner ratings"). The LTX 13B at 1216 × 704 was not run: spec 026 caps the 13B at the measured 768 × 512.*
 
 ## Setup
 
@@ -116,3 +116,50 @@ From the 1280 × 704 stills, 121 frames, same settings as chunks 1 and 2.
 
 - Denoising fits; the official code then decodes the whole clip at once, which does not fit beside a desktop on a 24 GB card. A tiled decode, as the LTX port already does, would be needed; the clips themselves were not made.
 - Even with that fixed, a native-size clip costs about 14 minutes of denoising: about 2.7× Wan at 768 × 512 and about 13× the LTX 13B final.
+
+## Owner ratings (2026-12-20)
+
+The owner rated all 60 clips in a local gallery: 1–5 for overall, for the shot's own test (hands, eyes and lids, object permanence, motion, scene life), and for following the prompt. 16 ratings were given blind (names, timings and order hidden), 44 labelled, after the owner had already watched every clip labelled; so these are an informed owner's judgement, not a blind test. No "best in group" picks were made.
+
+**Models, 768 × 512 (10 clips each: 5 shots, from a still and from a description):**
+
+| Model | Overall | Shot's own test | Follows prompt | Overall, from a still | Overall, from a description |
+|---|---|---|---|---|---|
+| LTX 2B | 3.4 | 3.2 | 3.5 | 3.2 | 3.6 |
+| LTX 13B | 4.2 | 4.4 | 4.2 | 5.0 | 3.4 |
+| Wan 2.2 5B | 3.6 | 3.6 | 4.0 | 3.2 | 4.0 |
+
+- **SC-004** (a candidate beats the 2B by at least 1 point on hands, eyes and object permanence): the 13B averages 5.0 on those shots' own test against the 2B's 3.3 (+1.7); Wan averages 3.7 (+0.3).
+- The 13B from a still scored 5 overall on every shot. From a description alone it drops to 3.4, below Wan's 4.0: Wan is the strongest model without a picture.
+- Per shot (overall / own test / prompt):
+
+| Shot | Mode | LTX 2B | LTX 13B | Wan 2.2 |
+|---|---|---|---|---|
+| tavern | still | 5 / 3 / 3 | 5 / 3 / 3 | 3 / 3 / 3 |
+| tavern | description | 4 / 4 / 3 | 3 / 3 / 3 | 5 / 5 / 5 |
+| hands | still | 3 / 4 / 3 | 5 / 5 / 5 | 5 / 5 / 5 |
+| hands | description | 3 / 4 / 5 | 3 / 5 / 3 | 5 / 3 / 5 |
+| eyes | still | 4 / 3 / 3 | 5 / 5 / 5 | 3 / 3 / 3 |
+| eyes | description | 4 / 3 / 3 | 3 / 5 / 5 | 5 / 5 / 5 |
+| occlusion | still | 1 / 1 / 1 | 5 / 5 / 5 | 3 / 3 / 5 |
+| occlusion | description | 5 / 5 / 5 | 5 / 5 / 5 | 2 / 3 / 3 |
+| motion | still | 3 / 3 / 4 | 5 / 5 / 5 | 2 / 3 / 3 |
+| motion | description | 2 / 2 / 5 | 3 / 3 / 3 | 3 / 3 / 3 |
+
+**Preview study (13B, tavern, hands and eyes, from a still and from a description; 6 clips each):**
+
+| Variant | Time | Overall | Overall, from a still | Overall, from a description |
+|---|---|---|---|---|
+| final, 7 steps | 51–63 s | 3.7 | 4.0 | 3.3 |
+| preview tier, 4 steps | 39–42 s | 3.5 | 3.7 | 3.3 |
+| 3 steps | 35 s | 3.2 | 4.0 | 2.3 |
+| 2 steps | 30–31 s | 1.2 | 1.3 | 1.0 |
+| 7 steps at 512 × 352 | 21–22 s | 3.0 | 3.3 | 2.7 |
+
+- The 4-step preview rates within 0.2 of its final; 2 steps collapses (1.2). This backs spec 026's choice of 4 steps over 2.
+
+**Owner's notes, by theme:**
+- **Eyes:** both LTX models flutter or lose focus ("eyes can't seem to focus", 2B; "flutters eyes weird, a bit over-exposed but good", 13B); Wan's tavern eyes "come off as drunk and phase through eyelids".
+- **Hands and cards:** the 13B's hands are good but "cards never move" from a description; from a still it "handles their movement well". On Wan and the 2B, faster motion hides the artefacts ("the faster pace of this one hides the jank").
+- **Motion:** the 2B's knight swaps sword and cape; Wan's sword is "rubber" and its motion "chokes".
+- **Style:** the 13B's tavern from a description is "very cartoon"; so are Wan's hands from a description.
