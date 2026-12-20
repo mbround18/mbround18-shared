@@ -73,3 +73,20 @@
   - Still to measure in chunk 3: whether a cheaper 13B run (smaller size, same seed) predicts its own full render.
 - **Owner direction (2026-12-19), continued:** Wan 2.2 is "not bad at all", and being able to pick and choose between models is valuable.
   - So the recommendation should cover more than one adapter behind the existing `VideoGenerator` port: the LTX quality tiers first, because they cost little; a Wan adapter as its own, larger spec. Wan's Apache-2.0 licence counts in its favour.
+
+## Chunk 4 (2026-12-19, spec 026): the tiers on the GPU, and what a cheap 13B run predicts
+
+RTX 3090 Ti, flash attention, 768 × 512, 121 frames, models loaded, through the crate's own `LocalVideoGenerator` (not the spike harness). SSIM is each cheap clip against the 7-step final of the same request and seed (cheap clip scaled to 768 × 512 first); 1.0 is identical.
+
+| Variant | Time per clip | SSIM, from a still (3 shots) | SSIM, from a description (3 shots) |
+|---|---|---|---|
+| final, 13B 7 steps | 51–63 s | — | — |
+| preview tier, 13B 4 steps | 39–42 s | 0.79 / 0.86 / 0.88 | 0.66 / 0.70 / 0.80 |
+| 13B 3 steps | 35 s | 0.78 / 0.85 / 0.85 | 0.63 / 0.66 / 0.79 |
+| 13B 2 steps | 30–31 s | 0.76 / 0.81 / 0.80 | 0.61 / 0.64 / 0.76 |
+| 13B 7 steps at 512 × 352 | 21–22 s | 0.59 / 0.67 / 0.68 | 0.40 / 0.48 / 0.49 |
+
+- About 4 s per step and about 23 s fixed (decode in the 13B's small tiles, plus encode), so fewer steps can't get much below half the final's time.
+- A still-anchored clip runs about 10 s longer than a description-only one at 7 steps (63 against 52 s).
+- `final_tier_renders_in_time`: final 61.2 s (SC-001 passes, under 90 s); preview 39.6 s, 65 % of the final, so SC-007 (at most half) fails at 4 steps.
+- `tiers_share_one_card` passes: draft 32.1 s, a Z-Image still 25.2 s, preview 51.3 s and final 51.5 s (each including the switch it needed), draft override 23.0 s; peak 21.8 GB with the desktop.
