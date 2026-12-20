@@ -90,3 +90,17 @@ RTX 3090 Ti, flash attention, 768 × 512, 121 frames, models loaded, through the
 - A still-anchored clip runs about 10 s longer than a description-only one at 7 steps (63 against 52 s).
 - `final_tier_renders_in_time`: final 61.2 s (SC-001 passes, under 90 s); preview 39.6 s, 65 % of the final, so SC-007 (at most half) fails at 4 steps.
 - `tiers_share_one_card` passes: draft 32.1 s, a Z-Image still 25.2 s, preview 51.3 s and final 51.5 s (each including the switch it needed), draft override 23.0 s; peak 21.8 GB with the desktop.
+
+## Wan chunk 2 (2026-12-19): Wan 2.2 TI2V-5B from a still, 768 × 512
+
+Same settings as chunk 1 (bf16 DiT, CPU offload, precomputed T5, 50 steps), 121 frames, each shot started from its 1152 × 768 still.
+
+| Shot | Render | Peak VRAM (with 1.9 GB desktop) | Peak RAM |
+|---|---|---|---|
+| tavern | 318 s | 22.1 GB | 12.8 GB |
+| hands | 304 s | 22.1 GB | 14.7 GB |
+| eyes | 304 s | 19.7 GB | 14.8 GB |
+| occlusion | 306 s | 19.6 GB | 14.8 GB |
+| motion | 306 s | 19.6 GB | 14.8 GB |
+
+Load 17 s. Image-to-video costs the same as from a description (303–306 s in chunk 1): about 5× the LTX 13B final (61–63 s from a still).
