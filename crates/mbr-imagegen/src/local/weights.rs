@@ -24,6 +24,8 @@ pub(crate) enum StoredDtype {
     F32,
     F16,
     BF16,
+    /// 8-bit float, 4 exponent bits and 3 mantissa bits (`F8_E4M3`, the "FN" variant).
+    F8E4M3,
 }
 
 impl StoredDtype {
@@ -32,6 +34,7 @@ impl StoredDtype {
             "F32" => Some(Self::F32),
             "F16" => Some(Self::F16),
             "BF16" => Some(Self::BF16),
+            "F8_E4M3" => Some(Self::F8E4M3),
             _ => None,
         }
     }
@@ -41,6 +44,7 @@ impl StoredDtype {
             Self::F32 => "F32",
             Self::F16 => "F16",
             Self::BF16 => "BF16",
+            Self::F8E4M3 => "F8_E4M3",
         }
     }
 
@@ -48,6 +52,7 @@ impl StoredDtype {
         match self {
             Self::F32 => 4,
             Self::F16 | Self::BF16 => 2,
+            Self::F8E4M3 => 1,
         }
     }
 
@@ -56,6 +61,7 @@ impl StoredDtype {
             Self::F32 => DType::F32,
             Self::F16 => DType::F16,
             Self::BF16 => DType::BF16,
+            Self::F8E4M3 => DType::F8E4M3,
         }
     }
 }
@@ -195,16 +201,57 @@ fn read_at(file: &File, buf: &mut [u8], offset: u64) -> Result<(), LoadError> {
         .map_err(|_| LoadError::BadWeights("a weights file could not be read".to_owned()))
 }
 
+/// The value of one `F8_E4M3` byte (the "FN" variant: exponent bias 7, subnormals, no
+/// infinities, `0x7f` and `0xff` are NaN). Every byte has one exact `bf16`, so a 256-entry
+/// table of these converts fp8 weights without fp8 kernels.
+#[must_use]
+pub fn f8e4m3_value(byte: u8) -> f32 {
+    let sign = if byte & 0x80 == 0 { 1.0 } else { -1.0 };
+    if byte & 0x7f == 0x7f {
+        return f32::NAN;
+    }
+    let exponent = i32::from((byte >> 3) & 0x0f);
+    let mantissa = f32::from(byte & 0x07) / 8.0;
+    if exponent == 0 {
+        sign * mantissa * 2f32.powi(-6)
+    } else {
+        sign * (1.0 + mantissa) * 2f32.powi(exponent - 7)
+    }
+}
+
 /// Loads every tensor of `paths` onto `device` as `dtype`, one tensor at a time. Returns the
 /// tensors and the largest single buffer held in host memory.
 ///
 /// # Errors
-/// [`LoadError::BadWeights`] for a file that is not valid safetensors;
-/// [`LoadError::Device`] when a tensor cannot be placed on `device`.
+/// [`LoadError::BadWeights`] for a file that is not valid safetensors, or that stores an
+/// `F8_E4M3` tensor (use [`load_tensors_raw_fp8`]); [`LoadError::Device`] when a tensor cannot
+/// be placed on `device`.
 pub fn load_tensors(
     paths: &[PathBuf],
     dtype: DType,
     device: &Device,
+) -> Result<(HashMap<String, Tensor>, usize), LoadError> {
+    load(paths, dtype, device, false)
+}
+
+/// As [`load_tensors`], but `F8_E4M3` tensors are kept as their stored bytes, as
+/// [`DType::U8`]; convert them with [`f8e4m3_value`]. Everything else is cast to `dtype`.
+///
+/// # Errors
+/// As [`load_tensors`], without the fp8 refusal.
+pub fn load_tensors_raw_fp8(
+    paths: &[PathBuf],
+    dtype: DType,
+    device: &Device,
+) -> Result<(HashMap<String, Tensor>, usize), LoadError> {
+    load(paths, dtype, device, true)
+}
+
+fn load(
+    paths: &[PathBuf],
+    dtype: DType,
+    device: &Device,
+    raw_fp8: bool,
 ) -> Result<(HashMap<String, Tensor>, usize), LoadError> {
     let mut out = HashMap::new();
     let mut peak = 0;
@@ -213,11 +260,22 @@ pub fn load_tensors(
         let file = File::open(path)
             .map_err(|_| LoadError::BadWeights("a weights file could not be opened".to_owned()))?;
         for t in &shard.tensors {
+            let fp8 = t.dtype == StoredDtype::F8E4M3;
+            if fp8 && !raw_fp8 {
+                return Err(LoadError::BadWeights(format!(
+                    "tensor {} is stored as fp8, which this model does not load",
+                    t.name
+                )));
+            }
             let bytes = shard.read_bytes(&file, t)?;
             peak = peak.max(bytes.len());
-            let tensor = Tensor::from_raw_buffer(&bytes, t.dtype.candle(), &t.shape, device)
-                .and_then(|x| x.to_dtype(dtype))
-                .map_err(|e| LoadError::Device(e.to_string()))?;
+            let tensor = if fp8 {
+                Tensor::from_raw_buffer(&bytes, DType::U8, &t.shape, device)
+            } else {
+                Tensor::from_raw_buffer(&bytes, t.dtype.candle(), &t.shape, device)
+                    .and_then(|x| x.to_dtype(dtype))
+            }
+            .map_err(|e| LoadError::Device(e.to_string()))?;
             out.insert(t.name.clone(), tensor);
         }
     }
@@ -329,5 +387,67 @@ pub(crate) mod tests {
         bytes[i] = b'z'; // rename a tensor: same size, different header
         std::fs::write(&p, bytes).expect("write");
         assert_ne!(a, fingerprint(dir.path(), &[p]).expect("fp"));
+    }
+
+    /// Writes a safetensors file holding one `F8_E4M3` tensor of `bytes` and one `F32` tensor.
+    fn write_fp8_fixture(path: &Path, bytes: &[u8]) {
+        let f32_start = bytes.len();
+        let header = serde_json::json!({
+            "w.weight": { "dtype": "F8_E4M3", "shape": [bytes.len()], "data_offsets": [0, bytes.len()] },
+            "w.bias": { "dtype": "F32", "shape": [1], "data_offsets": [f32_start, f32_start + 4] },
+        })
+        .to_string();
+        let mut out = (header.len() as u64).to_le_bytes().to_vec();
+        out.extend_from_slice(header.as_bytes());
+        out.extend_from_slice(bytes);
+        out.extend_from_slice(&1.5f32.to_le_bytes());
+        std::fs::write(path, out).expect("write");
+    }
+
+    #[test]
+    fn every_fp8_byte_decodes_as_the_format_defines() {
+        // The framework's own CPU conversion is the reference: it does not use our table.
+        let all: Vec<u8> = (0..=255).collect();
+        let reference = Tensor::from_raw_buffer(&all, DType::F8E4M3, &[256], &Device::Cpu)
+            .and_then(|t| t.to_dtype(DType::F32))
+            .and_then(|t| t.to_vec1::<f32>())
+            .expect("reference");
+        for (b, want) in all.iter().zip(reference) {
+            let got = f8e4m3_value(*b);
+            if want.is_nan() {
+                assert!(got.is_nan(), "{b:#04x}");
+            } else {
+                assert_eq!(got.to_bits(), want.to_bits(), "{b:#04x}");
+            }
+        }
+        assert_eq!(f8e4m3_value(0x38), 1.0);
+        assert_eq!(f8e4m3_value(0x7e), 448.0);
+        assert_eq!(f8e4m3_value(0x01), 2f32.powi(-9));
+        assert_eq!(f8e4m3_value(0xb8), -1.0);
+        assert!(f8e4m3_value(0x7f).is_nan() && f8e4m3_value(0xff).is_nan());
+    }
+
+    #[test]
+    fn the_plain_loader_refuses_fp8_rather_than_misreading_it() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let p = dir.path().join("w.safetensors");
+        write_fp8_fixture(&p, &[0x38, 0xb8, 0x7e]);
+        let err = load_tensors(&[p], DType::BF16, &Device::Cpu).expect_err("fp8");
+        assert!(
+            matches!(&err, LoadError::BadWeights(m) if m.contains("w.weight")),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn the_raw_fp8_loader_keeps_the_stored_bytes() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let p = dir.path().join("w.safetensors");
+        write_fp8_fixture(&p, &[0x38, 0xb8, 0x7e]);
+        let (t, _) = load_tensors_raw_fp8(&[p], DType::BF16, &Device::Cpu).expect("load");
+        let w = &t["w.weight"];
+        assert_eq!(w.dtype(), DType::U8);
+        assert_eq!(w.to_vec1::<u8>().expect("bytes"), vec![0x38, 0xb8, 0x7e]);
+        assert_eq!(t["w.bias"].dtype(), DType::BF16);
     }
 }

@@ -17,7 +17,7 @@ use crate::GenerateError;
 pub use super::errors::{is_device_loss, map_device_error};
 pub use super::pipeline::{noise, open_device};
 pub use super::tiles::{Tile, TileLayout};
-pub use super::weights::{fingerprint, load_tensors};
+pub use super::weights::{f8e4m3_value, fingerprint, load_tensors, load_tensors_raw_fp8};
 
 /// Whether generators sharing a [`GpuLock`] keep their models loaded while another computes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

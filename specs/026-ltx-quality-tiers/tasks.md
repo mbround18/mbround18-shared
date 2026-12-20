@@ -19,11 +19,11 @@
   - Add `GeneratedClip.tier: Option<VideoTier>` and `GeneratedClip.model: String`, both shown in `Debug`.
   - Add `VideoGeneratorInfo.tier: Option<VideoTier>`.
   - Re-export from `src/lib.rs`, and update every struct literal: `src/mem.rs`, `src/local/pipeline.rs`, `src/local/worker.rs`, `tests/looping.rs`.
-- [ ] T004 [P] Write failing tests in `crates/mbr-imagegen/src/local/weights.rs` (unit tests):
+- [x] T004 [P] Write failing tests in `crates/mbr-imagegen/src/local/weights.rs` (unit tests):
   - every byte `0x00..=0xff` decodes to the F8E4M3FN value: bias 7, subnormals at e=0, `0x7f`/`0xff` NaN, no infinities;
   - `load_tensors` refuses an `F8_E4M3` tensor with `BadWeights`;
   - `load_tensors_raw_fp8` keeps one as `u8` with the stored bytes, using a tiny safetensors fixture written in the test.
-- [ ] T005 In `crates/mbr-imagegen/src/local/weights.rs` and `convert.rs`:
+- [x] T005 In `crates/mbr-imagegen/src/local/weights.rs` and `convert.rs`:
   - recognise `F8_E4M3` (size 1);
   - add `pub fn f8e4m3_value(u8) -> f32` and `pub fn load_tensors_raw_fp8(...)` (re-exported in `local::parts`);
   - make `load_tensors` refuse fp8 rather than mis-convert.
