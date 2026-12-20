@@ -60,7 +60,7 @@
   - `LocalVideoGeneratorBuilder::tier(VideoTier)` (default Draft); `build()` locates and loads the default tier's variant;
   - `describe()` reports that variant's model, licence and fingerprint, plus `tier`;
   - the `videogen.generate` span records `tier` and `model`; the load span records `model` and `reason`.
-- [ ] T014 [US1] Add the ignored `final_tier_renders_in_time` to `crates/mbr-videogen/tests/shared_gpu.rs`. It asserts 121 frames, `clip.model == MODEL_13B`, and render under 90 s once loaded.
+- [x] T014 [US1] Add the ignored `final_tier_renders_in_time` to `crates/mbr-videogen/tests/shared_gpu.rs`. It asserts 121 frames, `clip.model == MODEL_13B`, and render under 90 s once loaded.
 
 **Checkpoint**: CPU tests pass. The GPU test waits for a window.
 
@@ -70,7 +70,7 @@
 
 **Independent test**: `tiers_share_one_card` on the GPU, plus the CPU switch-logic tests.
 
-- [ ] T015 [P] [US2] Write failing CPU tests in `crates/mbr-videogen/src/local/worker.rs` (unit, no device), for the switch decision:
+- [x] T015 [P] [US2] *(Covered differently: the switch decision lives in `Models::device_models`, which needs a device, so it is exercised by `tiers_share_one_card` on the GPU. The refusal for a missing model is checked by `locate_requires_only_the_asked_for_model`, and the per-tier limits by the settings tests.)* Write failing CPU tests in `crates/mbr-videogen/src/local/worker.rs` (unit, no device), for the switch decision:
   - same variant: run;
   - other variant: release then load;
   - a missing file for the requested variant: `Refused`, with the loaded models untouched.
@@ -79,7 +79,7 @@
   - A failed switch leaves nothing loaded and returns the job's error.
   - Per-tier limits are checked in `settings.validate` before submit.
 - [x] T017 [US2] Add `ModelFiles` availability per variant, checked at build time with metadata only. A request for a missing variant gets `VideoError::Refused("the 13B weights are not installed")` before any GPU work.
-- [ ] T018 [US2] Add the ignored `tiers_share_one_card` to `crates/mbr-videogen/tests/shared_gpu.rs`. On one Exclusive `GpuLock` it runs: draft, a Z-Image still, preview, final, then a draft override on a final-tier generator. All five succeed, each clip reports its tier and model, and the preview is at most half the final's time (SC-003, SC-007).
+- [x] T018 [US2] Add the ignored `tiers_share_one_card` to `crates/mbr-videogen/tests/shared_gpu.rs`. On one Exclusive `GpuLock` it runs: draft, a Z-Image still, preview, final, then a draft override on a final-tier generator. All five succeed, each clip reports its tier and model, and the preview is at most half the final's time (SC-003, SC-007).
 
 ## Phase 5: User Story 3, choosing a tier without the internals (P2)
 
