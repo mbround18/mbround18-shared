@@ -29,11 +29,20 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `compose`: `Scene` describes a clip as a first picture (made by any `mbr-imagegen` generator, from up to 8 candidates and a chooser) and a motion, with progress, cancellation and a `videogen.scene` span.
   - `MemVideoGenerator::max_frames` and `requests()`; `testkit::loops_to_length` joins conformance.
 
+- `mbr-videogen` (026): quality tiers, and LTX-Video 0.9.8 13B distilled.
+  - `VideoTier` (`Draft`, `Preview`, `Final`), `VideoRequest::with_tier`, and provenance on every clip (`GeneratedClip::tier`, `GeneratedClip::model`) and generator (`VideoGeneratorInfo::tier`).
+  - `local`: `LocalVideoGeneratorBuilder::tier`. Draft runs the 2B; preview and final run the 13B from Lightricks' official fp8 file (preview with `PREVIEW_STEPS` steps, so it keeps the final's shot). A request for the other model swaps them on the GPU inside that request; the text encoder is shared. The 13B is capped at 768 × 512 and 121 frames (`MAX_PIXELS_13B`, `MAX_FRAMES_13B`) and decodes in smaller tiles. `MODEL_2B`, `MODEL_13B`, `WEIGHTS_FILE_13B`.
+  - `MemVideoGenerator::tier` and `tier_max_frames`; `testkit::reports_its_tier` joins conformance; `Scene::tier`.
+  - Spans `videogen.generate` record `videogen.tier` and `videogen.model`; `videogen.local.load` events say which model loaded and why.
+- `mbr-imagegen` (026): `local::parts::load_tensors_raw_fp8` keeps `F8_E4M3` tensors as their bytes, `f8e4m3_value` decodes one exactly, and `convert_to_bf16` converts fp8 files.
+
 ### Changed
 
 - `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
 - The same goes for `mbr-videogen` (`mem,testkit,local,compose`); `make test-gpu` also runs its GPU tests.
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
+- `mbr-videogen` (026): `VideoRequest`, `GeneratedClip` and `VideoGeneratorInfo` each gained a public field (`tier`; the clip also `model`), so code that builds them with struct literals must set it. `local::MODEL` is deprecated in favour of `MODEL_2B` and `MODEL_13B`.
+- `mbr-imagegen` (026): `local::parts::load_tensors` refuses a file with `F8_E4M3` tensors (`BadWeights` naming the tensor) instead of misreading it.
 
 ## [0.3.0] - 2026-12-18
 

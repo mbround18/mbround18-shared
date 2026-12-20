@@ -16,15 +16,18 @@ The crate cannot check either point for you. `describe()` reports the licence na
 - An NVIDIA GPU with at least 24 GB of memory and compute capability 8.0 or newer (RTX 3090, 4090, A5000 and up). On a 24 GB card that also drives a display, about 21 GB is left.
 - The CUDA toolkit at build time (`nvcc` on `PATH`) and the NVIDIA driver at run time.
 - About 32 GB of RAM: the T5 text encoder runs on the CPU.
-- About 10 GB of disk. One directory holds three files:
+- About 10 GB of disk, or 26 GB with the 13B. One directory holds these files:
 
 | File | What it is | Size |
 |---|---|---|
-| `ltxv-2b-0.9.8-distilled.safetensors` | transformer and VAE | 6.3 GB |
+| `ltxv-2b-0.9.8-distilled.safetensors` | the 2B's transformer and VAE (draft tier) | 6.3 GB |
+| `ltxv-13b-0.9.8-distilled-fp8.safetensors` | the 13B's transformer and VAE (preview and final tiers; optional) | 15.7 GB |
 | `text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf` | T5-XXL encoder, quantised | 3.4 GB |
 | `text_encoder_gguf/tokenizer.json` | T5 tokenizer | 1.4 MB |
 
-`oxide-lab/LTX-Video-0.9.8-2B-distilled` on Hugging Face has this layout. The files may also sit at the top of the directory. Downloading is up to you: the crate never fetches anything.
+`oxide-lab/LTX-Video-0.9.8-2B-distilled` on Hugging Face has this layout. The 13B file comes from Lightricks' own repository, `Lightricks/LTX-Video`; its SHA-256 is `111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3`. Use that exact file: third-party quantisations are refused. The text-encoder files may also sit at the top of the directory. Downloading is up to you: the crate never fetches anything.
+
+Only the default tier's model has to be present (section 8).
 
 ## 3. Choose the features
 
@@ -168,7 +171,47 @@ On an RTX 3090 Ti with flash attention and an `Exclusive` lock, the tavern scene
 
 The seam measures at the 69th percentile of the clip's own frame-to-frame changes, so it does not show.
 
-## 8. Errors
+## 8. Quality tiers
+
+The local generator runs two models of the same family, and you pick by tier, not by model:
+
+| Tier | Model | 5 s at 768 × 512, model loaded | Peak GPU memory | Use it for |
+|---|---|---|---|---|
+| `VideoTier::Draft` (default) | 2B | 27 s | 16.4 GB | trying ideas fast |
+| `VideoTier::Preview` | 13B, 4 steps | PREVIEW_S | PREVIEW_VRAM | checking a shot before its final |
+| `VideoTier::Final` | 13B, 7 steps | 61 s | 21.3 GB | the render you keep |
+
+Measured on an RTX 3090 Ti with flash attention; peak memory includes about 1.7 GB of desktop.
+
+```rust,no_run
+use mbr_videogen::{CancellationToken, LocalVideoGenerator, VideoGenerator, VideoRequest, VideoTier};
+
+async fn final_render(dir: &str, still: bytes::Bytes) -> Result<(), Box<dyn std::error::Error>> {
+    let videos = LocalVideoGenerator::builder(dir)
+        .tier(VideoTier::Final) // the default for requests that don't say
+        .max_frames(121)
+        .build(CancellationToken::new())
+        .await?;
+    let shot = VideoRequest::image_to_video(still, "she lifts the cup and smiles", 768, 512, 121, 64 << 20)
+        .with_seed(17);
+    let look = videos.generate(shot.clone().with_tier(VideoTier::Preview), CancellationToken::new()).await?;
+    std::fs::write("preview.mp4", &look.bytes)?;
+    let keep = videos.generate(shot, CancellationToken::new()).await?; // final, same seed
+    std::fs::write("final.mp4", &keep.bytes)?;
+    Ok(())
+}
+```
+
+- **What a preview predicts.** A preview runs the final's model from the same noise with fewer steps, so it keeps the final's shot. PREVIEW_SSIM
+- **What a draft predicts.** From a description alone, the 2B and the 13B frame a shot differently even with the same seed, so a text-only draft shows the idea, not the shot. Anchored on a picture (`image_to_video`, or a `Scene`), both start from the same first frame and keep its composition.
+- **Overrides and switching.** `with_tier` on a request overrides the generator's default for that clip. When the tier needs the other model, the generator swaps them on the GPU inside that request: about 10 s to load the 2B, 17 s for the 13B. The T5 encoder serves both and stays loaded. Group requests by tier to avoid swapping back and forth.
+- **Limits.** The 13B is capped at 768 × 512 and 121 frames, whatever the builder allows; that's what was measured to fit 24 GB. A larger request at a 13B tier is `TooLong` or `Invalid("size")` before any work.
+- **Missing files.** `build` needs only the default tier's model. A request for a tier whose model is missing is `Refused` ("the 13B weights are not installed"); it never falls back to the other model.
+- **Provenance.** `describe()` names the default tier's model; every clip records its `tier` and `model`.
+- **Scenes.** `Scene::tier(VideoTier::Final)` renders the scene's clip at that tier.
+- **fp8 weights.** The 13B's official file stores its block weights as 8-bit floats. The adapter keeps those bytes on the GPU and turns each layer's weights into bf16 exactly as the layer runs, so it needs no fp8 hardware (the RTX 30 series has none).
+
+## 9. Errors
 
 | Error | Code | When |
 |---|---|---|
@@ -184,7 +227,7 @@ The seam measures at the 69th percentile of the clip's own frame-to-frame change
 
 The codes are the same as `mbr-imagegen`'s, so one job queue can handle both. `LoadError` from `build` names the missing or broken part (`MissingFile("transformer weights")`), never a path.
 
-## 9. Testing
+## 10. Testing
 
 Code that uses the port is tested with `MemVideoGenerator`, which returns a real 9-frame MP4 at once, and `testkit::conformance`. No GPU is needed. The crate's own GPU tests run by hand:
 
