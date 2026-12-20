@@ -87,15 +87,15 @@
 
 **Independent test**: `tests/tiers.rs` passes with `mem` for every default tier and every override.
 
-- [ ] T019 [P] [US3] Write failing tests in `crates/mbr-videogen/tests/tiers.rs`:
+- [x] T019 [P] [US3] Write failing tests in `crates/mbr-videogen/tests/tiers.rs`:
   - `MemVideoGenerator::tier(t)` reports `info.tier == Some(t)`;
   - clips carry the resolved tier and `model == "mem"`;
   - `tier_max_frames` limits only that tier;
   - `testkit::run_happy_path` passes for each default tier;
   - `Scene::tier(Final)` sends `tier = Some(Final)` on every clip request (via `requests()`).
-- [ ] T020 [US3] In `crates/mbr-videogen/src/mem.rs`, add `tier`, `tier_max_frames` and provenance.
-- [ ] T021 [US3] In `crates/mbr-videogen/src/testkit.rs`, when `describe().tier` is `Some`, check that the default tier and each override are reported on the clip.
-- [ ] T022 [US3] In `crates/mbr-videogen/src/compose.rs`, add `Scene::tier`, which passes the tier to each clip request. Document it.
+- [x] T020 [US3] In `crates/mbr-videogen/src/mem.rs`, add `tier`, `tier_max_frames` and provenance.
+- [x] T021 [US3] In `crates/mbr-videogen/src/testkit.rs`, when `describe().tier` is `Some`, check that the default tier and each override are reported on the clip.
+- [x] T022 [US3] In `crates/mbr-videogen/src/compose.rs`, add `Scene::tier`, which passes the tier to each clip request. Document it.
 
 ## Phase 6: Spike 025 results into the defaults
 

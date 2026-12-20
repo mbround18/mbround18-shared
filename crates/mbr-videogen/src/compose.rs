@@ -33,7 +33,9 @@ use bytes::Bytes;
 use mbr_imagegen::{GenerateError, GenerateRequest, GeneratedImage, ImageGenerator};
 use tracing::Instrument;
 
-use crate::{CancellationToken, GeneratedClip, Result, VideoError, VideoGenerator, VideoRequest};
+use crate::{
+    CancellationToken, GeneratedClip, Result, VideoError, VideoGenerator, VideoRequest, VideoTier,
+};
 
 /// The most candidate pictures a scene makes.
 pub const MAX_CANDIDATES: u32 = 8;
@@ -106,6 +108,7 @@ pub struct Scene {
     seed: Option<u64>,
     progress: Option<Progress>,
     raw_frames: bool,
+    tier: Option<VideoTier>,
 }
 
 impl std::fmt::Debug for Scene {
@@ -131,6 +134,7 @@ impl std::fmt::Debug for Scene {
             .field("seed", &self.seed)
             .field("progress", &self.progress.is_some())
             .field("raw_frames", &self.raw_frames)
+            .field("tier", &self.tier)
             .finish()
     }
 }
@@ -154,6 +158,7 @@ impl Scene {
             seed: None,
             progress: None,
             raw_frames: false,
+            tier: None,
         }
     }
 
@@ -252,6 +257,14 @@ impl Scene {
     #[must_use]
     pub const fn raw_frames(mut self) -> Self {
         self.raw_frames = true;
+        self
+    }
+
+    /// Renders the clip at `tier` (draft, preview or final) whatever the video generator's
+    /// default; the pictures are unaffected.
+    #[must_use]
+    pub const fn tier(mut self, tier: VideoTier) -> Self {
+        self.tier = Some(tier);
         self
     }
 
@@ -367,6 +380,7 @@ impl Scene {
         VideoRequest {
             image: picture,
             raw_frames: self.raw_frames,
+            tier: self.tier,
             ..req
         }
     }
