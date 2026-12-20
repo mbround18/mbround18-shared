@@ -113,7 +113,7 @@
 - [x] T025 [P] Update the README tiers example (a doctest, gated like the existing ones), `crates/mbr-videogen/llms.md` (`make llms`), and `CHANGELOG.md`. The CHANGELOG lists Added (tiers, 13B) and Changed (the new public fields).
 - [x] T026 Write `specs/025-video-model-spike/recommendation.md` and finish its ledger: chunks 2 and 3, the labelled-review note, a Wan port estimate, and the decision.
 - [x] T027 Gates: `make fmt-check llms-check lint doc check-features deps-check deny test`, then the videogen CPU suite. Run `make test-gpu` (the 026 tests) in an agreed GPU window.
-- [ ] T028 Archive the spike patch to `~/development/spikes/025/spike-code.patch`. Remove the `mbround18-crates-025-spike` worktree and the `025-spike-code` branch, and run `make clean-house`.
+- [x] T028 Archive the spike patch to `~/development/spikes/025/spike-code.patch`. Remove the `mbround18-crates-025-spike` worktree and the `025-spike-code` branch, and run `make clean-house`.
 
 ## Dependencies
 
