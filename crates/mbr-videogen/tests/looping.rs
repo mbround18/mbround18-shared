@@ -139,6 +139,8 @@ fn a_clip_reports_its_length() {
         height: 512,
         seed: 0,
         raw_frames: None,
+        tier: None,
+        model: String::new(),
     };
     assert_eq!(clip.duration(), Duration::from_nanos(10_041_666_666));
 }

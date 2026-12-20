@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use crate::{CancellationToken, VideoError, VideoGenerator, VideoRequest};
+use crate::{CancellationToken, VideoError, VideoGenerator, VideoRequest, VideoTier};
 
 /// The longest a generator may take to return [`VideoError::Cancelled`] after its token is
 /// cancelled.
@@ -259,6 +259,37 @@ pub async fn run_happy_path<G: VideoGenerator>(generator: &G) {
     rejects_zero_sizes(generator).await;
     cancels_before_start(generator).await;
     loops_to_length(generator).await;
+    reports_its_tier(generator).await;
+}
+
+/// A generator with tiers reports on each clip the tier that made it.
+///
+/// With `describe().tier` set, a request without an override reports that default and one
+/// with an override reports the request's tier. An override for a tier whose model the
+/// adapter lacks may be [`VideoError::Refused`]. Generators without tiers pass at once.
+///
+/// # Panics
+/// If a clip reports another tier, or an override fails otherwise.
+pub async fn reports_its_tier<G: VideoGenerator>(generator: &G) {
+    let Some(default) = generator.describe().tier else {
+        return;
+    };
+    let clip = generator
+        .generate(request(Some(3)), CancellationToken::new())
+        .await
+        .unwrap_or_else(|e| panic!("reports_its_tier (default): {e:?}"));
+    assert_eq!(clip.tier, Some(default), "reports_its_tier (default)");
+    assert!(!clip.model.is_empty(), "reports_its_tier: model");
+    for tier in [VideoTier::Draft, VideoTier::Preview, VideoTier::Final] {
+        match generator
+            .generate(request(Some(3)).with_tier(tier), CancellationToken::new())
+            .await
+        {
+            Ok(clip) => assert_eq!(clip.tier, Some(tier), "reports_its_tier ({tier})"),
+            Err(VideoError::Refused(_)) => {}
+            Err(e) => panic!("reports_its_tier ({tier}): {e:?}"),
+        }
+    }
 }
 
 /// [`run_happy_path`] on a generator from `make`.

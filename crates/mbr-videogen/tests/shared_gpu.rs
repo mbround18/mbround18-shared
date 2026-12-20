@@ -230,3 +230,137 @@ async fn tavern_scene_loops_for_ten_seconds() {
         "SC-003: seam {seam:.2} vs 90th-percentile step {p90:.2} (median {median:.2})"
     );
 }
+
+/// 026: a request at 768 × 512 for 121 frames (5 s), as the spec's success criteria measure.
+fn five_seconds(seed: u64) -> VideoRequest {
+    VideoRequest::new(
+        "a hand deals playing cards onto a wooden table, close-up, warm light",
+        768,
+        512,
+        121,
+        64 << 20,
+    )
+    .with_seed(seed)
+}
+
+/// Seconds to render `req` with the models already loaded.
+async fn timed(
+    video: &LocalVideoGenerator,
+    req: VideoRequest,
+) -> (mbr_videogen::GeneratedClip, f64) {
+    let started = Instant::now();
+    let clip = video
+        .generate(req, CancellationToken::new())
+        .await
+        .expect("clip renders");
+    (clip, started.elapsed().as_secs_f64())
+}
+
+/// 026 US1 / SC-001, SC-007: the final tier renders a 5 s clip in time on the 13B, and a
+/// preview of the same request takes at most 70 % as long.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a GPU and MBR_VIDEOGEN_MODEL_DIR with the 2B and 13B files"]
+async fn final_tier_renders_in_time() {
+    use mbr_videogen::VideoTier;
+    use mbr_videogen::local::MODEL_13B;
+    let Some(video_dir) = std::env::var_os("MBR_VIDEOGEN_MODEL_DIR") else {
+        eprintln!("MBR_VIDEOGEN_MODEL_DIR is needed: skipping");
+        return;
+    };
+    let video = LocalVideoGenerator::builder(video_dir)
+        .tier(VideoTier::Final)
+        .max_frames(121)
+        .build(CancellationToken::new())
+        .await
+        .expect("the 13B loads");
+    assert_eq!(video.describe().model, MODEL_13B);
+    assert_eq!(video.describe().tier, Some(VideoTier::Final));
+    // Warm-up: kernels and allocator, as the spike measured with the models loaded.
+    let _ = timed(&video, VideoRequest::new("warm-up", 768, 512, 9, 64 << 20)).await;
+    let (clip, final_s) = timed(&video, five_seconds(101)).await;
+    assert_eq!((clip.frames, clip.model.as_str()), (121, MODEL_13B));
+    assert_eq!(clip.tier, Some(VideoTier::Final));
+    let (preview, preview_s) = timed(&video, five_seconds(101).with_tier(VideoTier::Preview)).await;
+    assert_eq!(preview.tier, Some(VideoTier::Preview));
+    eprintln!("LEDGER final_s={final_s:.1} preview_s={preview_s:.1}");
+    assert!(final_s < 90.0, "SC-001: final took {final_s:.1} s");
+    assert!(
+        preview_s <= final_s * 0.7,
+        "SC-007: preview took {preview_s:.1} s against the final's {final_s:.1} s"
+    );
+}
+
+/// 026 US2 / SC-003: draft, a still, preview, final and a draft override on a final-tier
+/// generator, all on one exclusive lock with the image generator: every job succeeds and
+/// reports the tier and model that made it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a GPU, MBR_IMAGEGEN_MODEL_DIR and MBR_VIDEOGEN_MODEL_DIR with both LTX files"]
+async fn tiers_share_one_card() {
+    use mbr_videogen::VideoTier;
+    use mbr_videogen::local::{MODEL_2B, MODEL_13B};
+    let (Some(image_dir), Some(video_dir)) = (
+        std::env::var_os("MBR_IMAGEGEN_MODEL_DIR"),
+        std::env::var_os("MBR_VIDEOGEN_MODEL_DIR"),
+    ) else {
+        eprintln!("MBR_IMAGEGEN_MODEL_DIR and MBR_VIDEOGEN_MODEL_DIR are needed: skipping");
+        return;
+    };
+    let lock = GpuLock::new(Residency::Exclusive).with_wait(Duration::from_secs(300));
+    let (stop, peak) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicU64::new(0)),
+    );
+    let sampler = sample_peak(Arc::clone(&stop), Arc::clone(&peak));
+    let image = LocalGenerator::builder(image_dir)
+        .gpu_lock(lock.clone())
+        .build(CancellationToken::new())
+        .await
+        .expect("image generator loads");
+    let video = LocalVideoGenerator::builder(video_dir)
+        .tier(VideoTier::Final)
+        .max_frames(121)
+        .gpu_lock(lock.clone())
+        .build(CancellationToken::new())
+        .await
+        .expect("video generator loads");
+
+    let mut log = Vec::new();
+    let (draft, s) = timed(&video, five_seconds(1).with_tier(VideoTier::Draft)).await;
+    assert_eq!(
+        (draft.tier, draft.model.as_str()),
+        (Some(VideoTier::Draft), MODEL_2B)
+    );
+    log.push(("draft", s));
+    let started = Instant::now();
+    image
+        .generate(
+            GenerateRequest::new("a card table in a tavern, warm light", 1152, 768, 32 << 20)
+                .with_seed(1),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("still renders");
+    log.push(("still", started.elapsed().as_secs_f64()));
+    for (tier, model, name) in [
+        (Some(VideoTier::Preview), MODEL_13B, "preview"),
+        (None, MODEL_13B, "final"),
+        (Some(VideoTier::Draft), MODEL_2B, "draft override"),
+    ] {
+        let req = tier.map_or_else(|| five_seconds(1), |t| five_seconds(1).with_tier(t));
+        let (clip, s) = timed(&video, req).await;
+        assert_eq!(clip.tier, Some(tier.unwrap_or(VideoTier::Final)), "{name}");
+        assert_eq!(clip.model, model, "{name}");
+        assert_eq!(clip.frames, 121, "{name}");
+        log.push((name, s));
+    }
+    stop.store(true, Ordering::Relaxed);
+    sampler.join().unwrap();
+    for (name, s) in &log {
+        eprintln!("LEDGER shared {name}_s={s:.1}");
+    }
+    eprintln!(
+        "LEDGER shared peak_vram_mib={}",
+        peak.load(Ordering::Relaxed)
+    );
+    drop((image, video));
+}

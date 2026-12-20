@@ -14,15 +14,21 @@ use tokio_util::sync::CancellationToken;
 
 use super::pipeline::{ClipJob, ModelFiles, Models};
 use super::settings::LocalSettings;
+use super::variant::{MODEL_2B, Variant, steps_for};
 use crate::{
-    GeneratedClip, Result, VideoError, VideoGenerator, VideoGeneratorInfo, VideoRequest, traced,
-    traced_health,
+    GeneratedClip, Result, VideoError, VideoGenerator, VideoGeneratorInfo, VideoRequest, VideoTier,
+    traced, traced_health,
 };
 
 /// The adapter name in [`VideoGeneratorInfo`] and in traces.
 pub const ADAPTER: &str = "local-ltx";
-/// The model in [`VideoGeneratorInfo`].
-pub const MODEL: &str = "ltx-video-0.9.8-2b-distilled";
+/// The 2B model's name; use [`MODEL_2B`](super::MODEL_2B), or `describe().model`, which
+/// follows the generator's tier.
+#[deprecated(
+    since = "0.4.0",
+    note = "use MODEL_2B or MODEL_13B; describe() names the tier's model"
+)]
+pub const MODEL: &str = MODEL_2B;
 /// The model's licence in [`VideoGeneratorInfo`].
 pub const LICENCE: &str = "LTXV Open Weights License 0.X";
 
@@ -71,6 +77,8 @@ struct Inner {
     failed: Arc<AtomicBool>,
     fingerprint: String,
     settings: LocalSettings,
+    /// Which models' files exist (paths only; checked before a request reaches the worker).
+    files: ModelFiles,
     gpu: Option<GpuMember>,
 }
 
@@ -119,10 +127,14 @@ impl Inner {
     }
 }
 
-/// In-process LTX-Video 0.9.8 2B distilled on a local GPU, behind the [`VideoGenerator`] port.
+/// In-process LTX-Video 0.9.8 distilled on a local GPU, behind the [`VideoGenerator`] port:
+/// the 2B for [`VideoTier::Draft`], the 13B for [`VideoTier::Preview`] and
+/// [`VideoTier::Final`] (see [`tier`](LocalVideoGeneratorBuilder::tier)).
 ///
 /// One worker thread owns the device and the models, which stay loaded until the last clone
-/// is dropped or [`release`](Self::release) is called. One clip at a time: a second call
+/// is dropped or [`release`](Self::release) is called. A request for a tier served by the
+/// other model swaps the models on the device inside that request (10–17 s); the text
+/// encoder is shared and stays loaded. One clip at a time: a second call
 /// while one is running returns [`VideoError::Busy`] at once. Cancelling the token, or
 /// dropping the future, returns [`VideoError::Cancelled`] at once and stops the run before
 /// its next denoising step or decode tile; the generator is busy until then.
@@ -143,9 +155,10 @@ impl std::fmt::Debug for LocalVideoGenerator {
 
 impl LocalVideoGenerator {
     /// Settings for a generator over the LTX-Video files in `model_dir`:
-    /// `ltxv-2b-0.9.8-distilled.safetensors`, plus
+    /// `ltxv-2b-0.9.8-distilled.safetensors` (draft tier) and/or
+    /// `ltxv-13b-0.9.8-distilled-fp8.safetensors` (preview and final tiers), plus
     /// `text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf` and
-    /// `text_encoder_gguf/tokenizer.json`.
+    /// `text_encoder_gguf/tokenizer.json`. Only the default tier's model must be present.
     pub fn builder(model_dir: impl Into<PathBuf>) -> LocalVideoGeneratorBuilder {
         LocalVideoGeneratorBuilder {
             settings: LocalSettings::new(model_dir.into()),
@@ -184,20 +197,31 @@ pub struct LocalVideoGeneratorBuilder {
 }
 
 impl LocalVideoGeneratorBuilder {
-    /// Denoising steps per clip (default 7, the distilled preset's timesteps).
+    /// The tier for requests that do not set one (default [`VideoTier::Draft`], the 2B).
+    /// `build` loads, and requires, that tier's model; `describe()` names it.
+    pub const fn tier(mut self, tier: VideoTier) -> Self {
+        self.settings.tier = tier;
+        self
+    }
+
+    /// Denoising steps per clip for the draft and final tiers (default 7, the distilled
+    /// preset's timesteps); the preview tier uses at most
+    /// [`PREVIEW_STEPS`](super::PREVIEW_STEPS).
     pub const fn steps(mut self, steps: u32) -> Self {
         self.settings.steps = if steps == 0 { 1 } else { steps };
         self
     }
 
-    /// The largest clip area accepted, in pixels (default 768 × 512 = 393 216).
+    /// The largest clip area accepted, in pixels (default 768 × 512 = 393 216). The 13B is
+    /// capped at [`MAX_PIXELS_13B`](super::MAX_PIXELS_13B) whatever this says.
     pub const fn max_pixels(mut self, pixels: u32) -> Self {
         self.settings.max_pixels = pixels;
         self
     }
 
     /// The longest clip accepted, in frames (default 97). Must be `8n + 1`; checked by
-    /// [`build`](Self::build).
+    /// [`build`](Self::build). The 13B is capped at
+    /// [`MAX_FRAMES_13B`](super::MAX_FRAMES_13B) whatever this says.
     pub const fn max_frames(mut self, frames: u32) -> Self {
         self.settings.max_frames = frames;
         self
@@ -243,7 +267,7 @@ impl LocalVideoGeneratorBuilder {
     /// # Errors
     /// [`LoadError::Cancelled`] if `cancel` is cancelled before or during loading;
     /// [`LoadError::Invalid`] naming an unusable setting; [`LoadError::MissingFile`] naming
-    /// the absent part; [`LoadError::BadWeights`] or [`LoadError::Device`] when the files or
+    /// the absent part (the default tier's model, the text encoder or the tokenizer); [`LoadError::BadWeights`] or [`LoadError::Device`] when the files or
     /// the GPU cannot be used, or when the GPU lock stays held by another generator.
     pub async fn build(
         self,
@@ -254,7 +278,9 @@ impl LocalVideoGeneratorBuilder {
         }
         let settings = self.settings;
         settings.check().map_err(LoadError::Invalid)?;
-        let files = ModelFiles::locate(&settings.model_dir)?;
+        let variant = Variant::for_tier(settings.tier);
+        let files = ModelFiles::locate(&settings.model_dir, variant)?;
+        let worker_files = files.clone();
         let (jobs, rx) = mpsc::channel::<Job>();
         // The member's releaser asks this generator's worker to drop its models.
         let gpu = self.gpu_lock.map(|lock| {
@@ -282,7 +308,8 @@ impl LocalVideoGeneratorBuilder {
                 let _exit = exit;
                 let reload = Reload {
                     settings: worker_settings,
-                    files,
+                    files: worker_files,
+                    variant,
                 };
                 match reload.load(&cancel) {
                     Ok(models) => {
@@ -307,6 +334,7 @@ impl LocalVideoGeneratorBuilder {
                 failed,
                 fingerprint,
                 settings,
+                files,
                 gpu,
             }),
         })
@@ -317,6 +345,8 @@ impl LocalVideoGeneratorBuilder {
 struct Reload {
     settings: LocalSettings,
     files: ModelFiles,
+    /// The default tier's model, loaded first.
+    variant: Variant,
 }
 
 impl Reload {
@@ -324,10 +354,13 @@ impl Reload {
         let span = tracing::info_span!(
             "videogen.local.load",
             device = self.settings.device,
+            model = self.variant.model(),
+            reason = "first",
             load_ms = tracing::field::Empty,
         );
         let started = Instant::now();
-        let models = span.in_scope(|| Models::load(&self.settings, &self.files, cancel));
+        let models =
+            span.in_scope(|| Models::load(&self.settings, &self.files, self.variant, cancel));
         span.record(
             "load_ms",
             u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
@@ -386,11 +419,13 @@ fn run(models: &mut Option<Models>, reload: &Reload, job: &ClipJob) -> Result<Ge
 
 impl VideoGenerator for LocalVideoGenerator {
     fn describe(&self) -> VideoGeneratorInfo {
+        let tier = self.inner.settings.tier;
         VideoGeneratorInfo {
             adapter: ADAPTER,
-            model: MODEL.to_owned(),
+            model: Variant::for_tier(tier).model().to_owned(),
             licence: LICENCE.to_owned(),
             fingerprint: format!("sha256:{}", self.inner.fingerprint),
+            tier: Some(tier),
         }
     }
 
@@ -414,8 +449,17 @@ impl VideoGenerator for LocalVideoGenerator {
         async move {
             traced(ADAPTER, &req, async {
                 req.validate()?;
-                let (frames, crossfade) = inner.settings.validate(&req)?;
-                let job = ClipJob::new(&req, frames, crossfade, inner.settings.bitrate);
+                let tier = req.tier.unwrap_or(inner.settings.tier);
+                let variant = Variant::for_tier(tier);
+                if inner.files.weights(variant).is_none() {
+                    return Err(VideoError::Refused(format!(
+                        "the {} weights are not installed",
+                        variant.size()
+                    )));
+                }
+                let plan = inner.settings.validate(&req, variant)?;
+                let steps = steps_for(tier, inner.settings.steps);
+                let job = ClipJob::new(&req, plan, inner.settings.bitrate, tier, steps);
                 inner.submit(job, &cancel).await
             })
             .await

@@ -205,9 +205,34 @@ pub fn toy() -> Preset {
     p
 }
 
+/// LTX-Video 0.9.8 13B distilled (`ltxv-13b-0.9.8-distilled.yaml`, first pass): the 2B's VAE
+/// and sampling, with a 48-block transformer 4096 wide (32 heads of 128).
+#[must_use]
+pub fn ltxv_098_13b_distilled() -> Preset {
+    let mut p = ltxv_098_2b_distilled();
+    p.transformer.attention_head_dim = 128;
+    p.transformer.cross_attention_dim = 4096;
+    p.transformer.num_layers = 48;
+    p
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_13b_differs_from_the_2b_only_in_the_transformer_size() {
+        let big = ltxv_098_13b_distilled();
+        assert_eq!(big.transformer.inner_dim(), 4096);
+        assert_eq!(big.transformer.cross_attention_dim, 4096);
+        assert_eq!(big.transformer.num_layers, 48);
+        let mut back = big;
+        let small = ltxv_098_2b_distilled();
+        back.transformer.attention_head_dim = small.transformer.attention_head_dim;
+        back.transformer.cross_attention_dim = small.transformer.cross_attention_dim;
+        back.transformer.num_layers = small.transformer.num_layers;
+        assert_eq!(back, small);
+    }
 
     #[test]
     fn preset_matches_the_reference() {

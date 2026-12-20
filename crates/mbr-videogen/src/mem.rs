@@ -1,5 +1,6 @@
 //! `MemVideoGenerator`: one fixed MP4, no GPU, for tests and local development.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -9,7 +10,7 @@ use bytes::Bytes;
 
 use crate::{
     CancellationToken, GeneratedClip, Result, VideoError, VideoGenerator, VideoGeneratorInfo,
-    VideoRequest, traced, traced_health,
+    VideoRequest, VideoTier, traced, traced_health,
 };
 
 /// A generator that returns [`MemVideoGenerator::MP4`] for every successful request.
@@ -25,12 +26,18 @@ use crate::{
 /// honours cancellation like a real generator. [`max_frames`](Self::max_frames) refuses longer
 /// clips with [`VideoError::TooLong`]. Clones share the call counter and the
 /// [`requests`](Self::requests) log.
+///
+/// Tiers ([`tier`](Self::tier)) behave as in the local generator: a request's own tier wins
+/// over the default, clips report the tier that made them (and the model `mem`), and
+/// [`tier_max_frames`](Self::tier_max_frames) limits one tier only.
 #[derive(Clone)]
 pub struct MemVideoGenerator {
     delay: Option<Duration>,
     failure: Option<fn() -> VideoError>,
     unhealthy: bool,
     max_frames: Option<u32>,
+    tier: Option<VideoTier>,
+    tier_max_frames: HashMap<VideoTier, u32>,
     calls: Arc<AtomicUsize>,
     requests: Arc<Mutex<Vec<VideoRequest>>>,
 }
@@ -42,6 +49,8 @@ impl std::fmt::Debug for MemVideoGenerator {
             .field("fails", &self.failure.map(|e| e().code()))
             .field("unhealthy", &self.unhealthy)
             .field("max_frames", &self.max_frames)
+            .field("tier", &self.tier)
+            .field("tier_max_frames", &self.tier_max_frames)
             .field("calls", &self.calls())
             .field("requests", &self.requests().len())
             .finish()
@@ -69,6 +78,8 @@ impl MemVideoGenerator {
             failure: None,
             unhealthy: false,
             max_frames: None,
+            tier: None,
+            tier_max_frames: HashMap::new(),
             calls: Arc::new(AtomicUsize::new(0)),
             requests: Arc::new(Mutex::new(Vec::new())),
         }
@@ -103,6 +114,22 @@ impl MemVideoGenerator {
         self
     }
 
+    /// The tier for requests that do not set one; `describe()` reports it. Without it the
+    /// generator has no tiers until a request asks for one.
+    #[must_use]
+    pub const fn tier(mut self, tier: VideoTier) -> Self {
+        self.tier = Some(tier);
+        self
+    }
+
+    /// Refuses requests rendered at `tier` that need more than `frames` frames, with
+    /// [`VideoError::TooLong`], as the local generator caps its larger model.
+    #[must_use]
+    pub fn tier_max_frames(mut self, tier: VideoTier, frames: u32) -> Self {
+        self.tier_max_frames.insert(tier, frames);
+        self
+    }
+
     /// Every request that started a run, oldest first, across clones: what reached the
     /// port, for tests of code that builds requests.
     #[must_use]
@@ -121,7 +148,13 @@ impl MemVideoGenerator {
     async fn run(&self, req: VideoRequest, cancel: CancellationToken) -> Result<GeneratedClip> {
         req.validate()?;
         let plan = req.plan()?;
-        if let Some(max_frames) = self.max_frames
+        let tier = req.tier.or(self.tier);
+        let tier_cap = tier.and_then(|t| self.tier_max_frames.get(&t).copied());
+        let cap = match (self.max_frames, tier_cap) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        if let Some(max_frames) = cap
             && plan.make_at_least > max_frames
         {
             return Err(VideoError::TooLong { max_frames });
@@ -162,6 +195,8 @@ impl MemVideoGenerator {
             height: req.height,
             seed: req.seed.unwrap_or(Self::DEFAULT_SEED),
             raw_frames,
+            tier,
+            model: "mem".to_owned(),
         })
     }
 }
@@ -181,6 +216,7 @@ impl VideoGenerator for MemVideoGenerator {
             model: "in-memory".to_owned(),
             licence: String::new(),
             fingerprint: String::new(),
+            tier: self.tier,
         }
     }
 

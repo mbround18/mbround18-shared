@@ -11,9 +11,10 @@ use candle_core::quantized::{GgmlDType, QTensor, gguf_file};
 use candle_core::{DType, Device, IndexOp, Tensor};
 use candle_nn::{VarBuilder, VarMap};
 use mbr_imagegen::LoadError;
+use mbr_videogen::local::Variant;
 use mbr_videogen::local::ltx::config::{Preset, toy};
 use mbr_videogen::local::ltx::t5::{T5Config, T5Encoder};
-use mbr_videogen::local::ltx::transformer::{Transformer, video_coords};
+use mbr_videogen::local::ltx::transformer::{Fp8Weights, Transformer, video_coords};
 use mbr_videogen::local::ltx::vae::{DecodeTiling, Vae};
 use mbr_videogen::local::ltx::weights::{
     ModelFiles, Part, T5_FILE, TOKENIZER_FILE, WEIGHTS_FILE, map_name, native_name,
@@ -77,7 +78,9 @@ fn random<T>(
 }
 
 fn toy_models(seed: u64, preset: &Preset) -> R<(Transformer, Vae, HashMap<String, Tensor>)> {
-    let (tr, tr_t) = random(seed, |vb| Transformer::new(&preset.transformer, vb))?;
+    let (tr, tr_t) = random(seed, |vb| {
+        Transformer::new(&preset.transformer, vb, &Fp8Weights::default())
+    })?;
     let (vae, vae_t) = random(seed + 1, |vb| Vae::new(&preset.vae, vb))?;
     let mut native = HashMap::new();
     for (k, v) in tr_t {
@@ -375,11 +378,11 @@ fn unified_names_map_to_module_paths() -> R {
 
     let dir = tempfile::tempdir()?;
     write_dir(dir.path(), &native, true)?;
-    let files = ModelFiles::locate(dir.path())?;
-    let fp = files.fingerprint()?;
+    let files = ModelFiles::locate(dir.path(), Variant::Ltx2b)?;
+    let fp = files.fingerprint(Variant::Ltx2b)?;
     assert_eq!(fp.len(), 64);
-    assert_eq!(fp, files.fingerprint()?);
-    let (tr, vae) = files.load_models(&p, DType::F32, &CPU)?;
+    assert_eq!(fp, files.fingerprint(Variant::Ltx2b)?);
+    let (tr, vae) = files.load_models(Variant::Ltx2b, &p, DType::F32, &CPU)?;
     assert_eq!(tr.dtype(), DType::F32);
     assert_eq!(vae.dtype(), DType::F32);
     Ok(())
@@ -392,9 +395,9 @@ fn a_missing_vae_tensor_is_named_without_a_path() -> R {
     native.remove("vae.decoder.conv_in.conv.weight");
     let dir = tempfile::tempdir()?;
     write_dir(dir.path(), &native, true)?;
-    let files = ModelFiles::locate(dir.path())?;
+    let files = ModelFiles::locate(dir.path(), Variant::Ltx2b)?;
     let err = files
-        .load_models(&p, DType::F32, &CPU)
+        .load_models(Variant::Ltx2b, &p, DType::F32, &CPU)
         .err()
         .ok_or("loaded")?;
     let LoadError::BadWeights(msg) = &err else {
@@ -413,17 +416,17 @@ fn a_missing_vae_tensor_is_named_without_a_path() -> R {
 fn locate_names_the_missing_part() -> R {
     let dir = tempfile::tempdir()?;
     assert_eq!(
-        ModelFiles::locate(dir.path()),
+        ModelFiles::locate(dir.path(), Variant::Ltx2b),
         Err(LoadError::MissingFile("transformer weights"))
     );
     write_dir(dir.path(), &HashMap::new(), false)?;
     assert_eq!(
-        ModelFiles::locate(dir.path()),
+        ModelFiles::locate(dir.path(), Variant::Ltx2b),
         Err(LoadError::MissingFile("tokenizer"))
     );
     std::fs::remove_file(dir.path().join(T5_FILE))?;
     assert_eq!(
-        ModelFiles::locate(dir.path()),
+        ModelFiles::locate(dir.path(), Variant::Ltx2b),
         Err(LoadError::MissingFile("text encoder"))
     );
     Ok(())

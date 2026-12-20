@@ -156,6 +156,11 @@ fn to_bf16(raw: &[u8], dtype: StoredDtype) -> Vec<u8> {
             .iter()
             .flat_map(|c| bf16::from_f32(f16::from_le_bytes(*c).to_f32()).to_le_bytes())
             .collect(),
+        // Exact: every F8_E4M3 value is a bf16 value.
+        StoredDtype::F8E4M3 => raw
+            .iter()
+            .flat_map(|b| bf16::from_f32(super::weights::f8e4m3_value(*b)).to_le_bytes())
+            .collect(),
     }
 }
 

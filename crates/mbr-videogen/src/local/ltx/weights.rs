@@ -10,6 +10,7 @@
 //!
 //! ```text
 //! ltxv-2b-0.9.8-distilled.safetensors        transformer (model.diffusion_model.*) + VAE (vae.*)
+//! ltxv-13b-0.9.8-distilled-fp8.safetensors   the 13B, same layout (optional; spec 026)
 //! text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf
 //! text_encoder_gguf/tokenizer.json
 //! ```
@@ -18,7 +19,7 @@
 //! statistics the model does not use are dropped, weights are read with the safe streaming
 //! loader instead of a memory map, and errors name tensors, never paths.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
@@ -29,9 +30,10 @@ use mbr_imagegen::LoadError;
 use mbr_imagegen::local::parts;
 use tokenizers::Tokenizer;
 
+use super::super::variant::Variant;
 use super::config::Preset;
 use super::t5::{T5Config, T5Encoder};
-use super::transformer::Transformer;
+use super::transformer::{Fp8Weights, Transformer};
 use super::vae::Vae;
 
 /// The unified checkpoint's file name.
@@ -234,10 +236,65 @@ fn build_error(part: Part, e: &candle_core::Error) -> LoadError {
     }
 }
 
-/// Builds the transformer and the VAE from a unified checkpoint's tensors.
+/// Whether `path` is one of a transformer block's linear weights, the only tensors stored as
+/// fp8 in the official 13B checkpoint.
+fn is_block_linear_weight(path: &str) -> bool {
+    const LINEARS: [&str; 10] = [
+        "attn1.to_q.weight",
+        "attn1.to_k.weight",
+        "attn1.to_v.weight",
+        "attn1.to_out.0.weight",
+        "attn2.to_q.weight",
+        "attn2.to_k.weight",
+        "attn2.to_v.weight",
+        "attn2.to_out.0.weight",
+        "ff.net.0.proj.weight",
+        "ff.net.2.weight",
+    ];
+    path.strip_prefix("transformer_blocks.")
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(idx, tail)| idx.parse::<usize>().is_ok() && LINEARS.contains(&tail))
+}
+
+/// The transformer tensors kept as fp8 bytes (`u8`), checked: only block linear weights may be
+/// fp8, and the VAE none.
+fn fp8_paths(
+    tr: &HashMap<String, Tensor>,
+    vae: &HashMap<String, Tensor>,
+) -> Result<HashSet<String>, LoadError> {
+    if let Some(path) = vae
+        .iter()
+        .find(|(_, t)| t.dtype() == DType::U8)
+        .map(|(p, _)| p)
+    {
+        return Err(LoadError::BadWeights(format!(
+            "tensor {} is fp8, which the VAE does not support",
+            native_name(Part::Vae, path)
+        )));
+    }
+    let mut paths = HashSet::new();
+    for (path, t) in tr {
+        if t.dtype() != DType::U8 {
+            continue;
+        }
+        if !is_block_linear_weight(path) {
+            return Err(LoadError::BadWeights(format!(
+                "tensor {} is fp8, which is only supported for block linear weights",
+                native_name(Part::Transformer, path)
+            )));
+        }
+        paths.insert(path.clone());
+    }
+    Ok(paths)
+}
+
+/// Builds the transformer and the VAE from a unified checkpoint's tensors. Block linear
+/// weights may be fp8 bytes (`u8`, from `parts::load_tensors_raw_fp8`); they are converted
+/// per layer when it runs.
 ///
 /// # Errors
-/// [`LoadError::BadWeights`] naming a missing or misshapen tensor; [`LoadError::Device`].
+/// [`LoadError::BadWeights`] naming a missing or misshapen tensor, or an fp8 tensor that is
+/// not a block linear weight; [`LoadError::Device`].
 pub fn build_models<S: BuildHasher>(
     tensors: HashMap<String, Tensor, S>,
     preset: &Preset,
@@ -245,8 +302,10 @@ pub fn build_models<S: BuildHasher>(
     device: &Device,
 ) -> Result<(Transformer, Vae), LoadError> {
     let (tr, vae) = split_unified(tensors);
+    let fp8 = Fp8Weights::new(fp8_paths(&tr, &vae)?, device)
+        .map_err(|e| LoadError::Device(e.to_string()))?;
     let vb = VarBuilder::from_tensors(tr, dtype, device);
-    let transformer = Transformer::new(&preset.transformer, &vb)
+    let transformer = Transformer::new(&preset.transformer, &vb, &fp8)
         .map_err(|e| build_error(Part::Transformer, &e))?;
     let vb = VarBuilder::from_tensors(vae, dtype, device);
     let vae = Vae::new(&preset.vae, &vb).map_err(|e| build_error(Part::Vae, &e))?;
@@ -258,8 +317,10 @@ pub fn build_models<S: BuildHasher>(
 pub struct ModelFiles {
     /// The directory.
     pub root: PathBuf,
-    /// The unified transformer + VAE checkpoint.
-    pub weights: PathBuf,
+    /// The 2B's unified transformer + VAE checkpoint, when present.
+    pub weights_2b: Option<PathBuf>,
+    /// The 13B's unified checkpoint, when present.
+    pub weights_13b: Option<PathBuf>,
     /// The T5 encoder GGUF.
     pub text_encoder: PathBuf,
     /// The tokenizer.
@@ -267,15 +328,22 @@ pub struct ModelFiles {
 }
 
 impl ModelFiles {
-    /// Finds the files under `dir`. Touches only file metadata.
+    /// Finds the files under `dir`: `required`'s weights, the text encoder and the tokenizer
+    /// must be there; the other model's weights are noted if present. Touches only file
+    /// metadata.
     ///
     /// # Errors
-    /// [`LoadError::MissingFile`] with `"transformer weights"`, `"text encoder"` or
-    /// `"tokenizer"`.
-    pub fn locate(dir: &Path) -> Result<Self, LoadError> {
-        let weights = dir.join(WEIGHTS_FILE);
-        if !weights.is_file() {
-            return Err(LoadError::MissingFile("transformer weights"));
+    /// [`LoadError::MissingFile`] with `"transformer weights"` (2B),
+    /// `"13B transformer weights"`, `"text encoder"` or `"tokenizer"`.
+    pub fn locate(dir: &Path, required: Variant) -> Result<Self, LoadError> {
+        let found = |v: Variant| Some(dir.join(v.weights_file())).filter(|p| p.is_file());
+        let (weights_2b, weights_13b) = (found(Variant::Ltx2b), found(Variant::Ltx13b));
+        let have = match required {
+            Variant::Ltx2b => weights_2b.is_some(),
+            Variant::Ltx13b => weights_13b.is_some(),
+        };
+        if !have {
+            return Err(LoadError::MissingFile(required.missing_label()));
         }
         let text_encoder = dir.join(T5_FILE);
         if !text_encoder.is_file() {
@@ -287,35 +355,54 @@ impl ModelFiles {
         }
         Ok(Self {
             root: dir.to_path_buf(),
-            weights,
+            weights_2b,
+            weights_13b,
             text_encoder,
             tokenizer,
         })
     }
 
-    /// SHA-256 (hex) of the checkpoint's relative name, size and header
+    /// `variant`'s weights file, if it was found.
+    #[must_use]
+    pub const fn weights(&self, variant: Variant) -> Option<&PathBuf> {
+        match variant {
+            Variant::Ltx2b => self.weights_2b.as_ref(),
+            Variant::Ltx13b => self.weights_13b.as_ref(),
+        }
+    }
+
+    fn require(&self, variant: Variant) -> Result<&PathBuf, LoadError> {
+        self.weights(variant)
+            .ok_or_else(|| LoadError::MissingFile(variant.missing_label()))
+    }
+
+    /// SHA-256 (hex) of `variant`'s checkpoint: relative name, size and header
     /// (`parts::fingerprint`); reads only the header.
     ///
     /// # Errors
-    /// [`LoadError::BadWeights`] for a file that is not valid safetensors.
-    pub fn fingerprint(&self) -> Result<String, LoadError> {
-        parts::fingerprint(&self.root, std::slice::from_ref(&self.weights))
+    /// [`LoadError::MissingFile`] when that model's file is absent; [`LoadError::BadWeights`]
+    /// for a file that is not valid safetensors.
+    pub fn fingerprint(&self, variant: Variant) -> Result<String, LoadError> {
+        let weights = self.require(variant)?;
+        parts::fingerprint(&self.root, std::slice::from_ref(weights))
     }
 
-    /// Loads the checkpoint onto `device` as `dtype` (one tensor at a time) and builds the
-    /// transformer and the VAE (encoder and decoder).
+    /// Loads `variant`'s checkpoint onto `device` (one tensor at a time; fp8 weights stay as
+    /// bytes, everything else becomes `dtype`) and builds the transformer and the VAE.
     ///
     /// # Errors
-    /// [`LoadError::BadWeights`] for an unreadable file or a missing or misshapen tensor;
-    /// [`LoadError::Device`].
+    /// [`LoadError::MissingFile`] when that model's file is absent; [`LoadError::BadWeights`]
+    /// for an unreadable file or a missing or misshapen tensor; [`LoadError::Device`].
     pub fn load_models(
         &self,
+        variant: Variant,
         preset: &Preset,
         dtype: DType,
         device: &Device,
     ) -> Result<(Transformer, Vae), LoadError> {
+        let weights = self.require(variant)?;
         let (tensors, _peak) =
-            parts::load_tensors(std::slice::from_ref(&self.weights), dtype, device)?;
+            parts::load_tensors_raw_fp8(std::slice::from_ref(weights), dtype, device)?;
         build_models(tensors, preset, dtype, device)
     }
 
@@ -408,5 +495,62 @@ mod tests {
         }
         assert_eq!(map_name("vae.per_channel_statistics.channel"), None);
         assert_eq!(map_name("text_encoders.foo"), None);
+    }
+
+    #[test]
+    fn only_block_linear_weights_may_be_fp8() {
+        assert!(is_block_linear_weight(
+            "transformer_blocks.47.attn2.to_out.0.weight"
+        ));
+        assert!(is_block_linear_weight(
+            "transformer_blocks.0.ff.net.0.proj.weight"
+        ));
+        assert!(!is_block_linear_weight(
+            "transformer_blocks.0.attn1.to_q.bias"
+        ));
+        assert!(!is_block_linear_weight(
+            "transformer_blocks.x.ff.net.2.weight"
+        ));
+        assert!(!is_block_linear_weight("proj_in.weight"));
+        let byte = |dt| Tensor::zeros(2, dt, &Device::Cpu).expect("t");
+        let tr = HashMap::from([
+            (
+                "transformer_blocks.3.attn1.to_q.weight".to_owned(),
+                byte(DType::U8),
+            ),
+            ("proj_in.weight".to_owned(), byte(DType::F32)),
+        ]);
+        let none = HashMap::new();
+        assert_eq!(fp8_paths(&tr, &none).expect("ok").len(), 1);
+        let bad = HashMap::from([("proj_in.weight".to_owned(), byte(DType::U8))]);
+        let err = fp8_paths(&bad, &none).expect_err("not a block linear");
+        assert!(
+            matches!(&err, LoadError::BadWeights(m) if m.contains("model.diffusion_model.patchify_proj.weight")),
+            "{err:?}"
+        );
+        let vae = HashMap::from([("latents_mean".to_owned(), byte(DType::U8))]);
+        assert!(matches!(
+            fp8_paths(&none, &vae),
+            Err(LoadError::BadWeights(_))
+        ));
+    }
+
+    #[test]
+    fn locate_requires_only_the_asked_for_model() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let d = dir.path();
+        std::fs::create_dir_all(d.join("text_encoder_gguf")).expect("mkdir");
+        for f in [WEIGHTS_FILE, T5_FILE, TOKENIZER_FILE] {
+            std::fs::write(d.join(f), b"x").expect("write");
+        }
+        let files = ModelFiles::locate(d, Variant::Ltx2b).expect("2B present");
+        assert!(files.weights(Variant::Ltx13b).is_none());
+        assert_eq!(
+            ModelFiles::locate(d, Variant::Ltx13b),
+            Err(LoadError::MissingFile("13B transformer weights"))
+        );
+        std::fs::write(d.join(Variant::Ltx13b.weights_file()), b"x").expect("write");
+        let files = ModelFiles::locate(d, Variant::Ltx13b).expect("13B present");
+        assert!(files.weights(Variant::Ltx2b).is_some());
     }
 }

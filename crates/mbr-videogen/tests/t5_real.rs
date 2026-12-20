@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use candle_core::{Device, IndexOp, Tensor};
+use mbr_videogen::local::Variant;
 use mbr_videogen::local::ltx::weights::ModelFiles;
 
 const FOX: &str = "A red fox trots through fresh snow in a birch forest at golden hour, \
@@ -23,7 +24,7 @@ fn t5_xxl_encode_time_and_agreement() {
         return;
     };
     let started = Instant::now();
-    let (t5, tokenizer) = ModelFiles::locate(&PathBuf::from(dir))
+    let (t5, tokenizer) = ModelFiles::locate(&PathBuf::from(dir), Variant::Ltx2b)
         .unwrap()
         .load_text_encoder()
         .unwrap();

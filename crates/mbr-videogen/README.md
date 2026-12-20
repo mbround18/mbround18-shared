@@ -77,6 +77,29 @@ async fn tavern(images: &LocalGenerator, videos: &LocalVideoGenerator) -> Result
 Without a scene: `VideoRequest::with_duration(d)` and `with_loop(crossfade)` work on any
 generator. Clips over 97 frames need `LocalVideoGeneratorBuilder::long_clips()` (265 frames).
 
+## Quality tiers
+
+The local generator offers three tiers: `Draft` (the 2B, about 27 s for 5 s of video),
+`Preview` (the 13B with fewer steps, which keeps the final's shot) and `Final` (the 13B,
+about 61 s). Set a default on the builder and override it per request:
+
+```rust,no_run
+use mbr_videogen::{CancellationToken, LocalVideoGenerator, VideoGenerator, VideoRequest, VideoTier};
+
+async fn render(dir: &str, still: bytes::Bytes) -> Result<(), Box<dyn std::error::Error>> {
+    let videos = LocalVideoGenerator::builder(dir).tier(VideoTier::Final).max_frames(121)
+        .build(CancellationToken::new()).await?;
+    let shot = VideoRequest::image_to_video(still, "she lifts the cup", 768, 512, 121, 64 << 20).with_seed(17);
+    let preview = videos.generate(shot.clone().with_tier(VideoTier::Preview), CancellationToken::new()).await?;
+    let fin = videos.generate(shot, CancellationToken::new()).await?;
+    assert_eq!((preview.tier, fin.tier), (Some(VideoTier::Preview), Some(VideoTier::Final)));
+    Ok(())
+}
+```
+
+Only the default tier's model must be downloaded; the 13B is Lightricks' official fp8 file.
+See the guide's "Quality tiers" section for the files, timings and what each tier predicts.
+
 ## Local GPU
 
 ```rust,no_run
