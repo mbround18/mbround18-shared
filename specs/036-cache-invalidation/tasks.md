@@ -153,7 +153,7 @@ The guard is built first because every other story stores through it.
   - ThunderForge's grant cache as the worked example (a revoke path calling `forget`).
 
   Add a README table row and a CHANGELOG entry under Unreleased.
-- [ ] T022 Clippy `-D warnings` per feature and with `--all-features --all-targets`; `cargo doc -D warnings`; then the full gate, together with 035's T032. Then run `make clean-house`.
+- [X] T022 Clippy `-D warnings` per feature and with `--all-features --all-targets`; `cargo doc -D warnings`; then the full gate, together with 035's T032. Then run `make clean-house`.
 - [ ] T023 After release, tell ThunderForge it can replace `TtlCache` and its grant-forget plumbing (SC-004), and that each replica needs the same `MBR_CACHE_<NAME>_SALT`.
 
 ## Dependencies

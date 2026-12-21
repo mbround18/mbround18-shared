@@ -209,7 +209,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
   Add README table rows and a CHANGELOG entry under Unreleased.
 - [X] T031 A test showing no row contents in logs or spans (FR-014): use `mbr_auth_testkit::capture_spans` with a payload marker on a poll and an error, in `crates/mbr-feed-core/tests/no_values.rs`.
-- [ ] T032 Clippy `-D warnings` per feature and with `--all-features --all-targets`; `cargo doc -D warnings`; then the full gate:
+- [X] T032 Clippy `-D warnings` per feature and with `--all-features --all-targets`; `cargo doc -D warnings`; then the full gate:
 
   ```sh
   make fmt-check llms-check templates-check lint doc check-features deps-check deny test
