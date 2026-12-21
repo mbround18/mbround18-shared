@@ -24,6 +24,8 @@ sqlite = ["dep:mbr-auth-store-sqlite"]
 postgres = ["dep:mbr-auth-store-postgres"]
 ## `DebugDump` for `MongoAuthStore`, so the MongoDB crate can run the session conformance suite.
 mongo = ["dep:mbr-auth-store-mongo"]
+## `grant_store_conformance!`: the `mbr-auth-server` `GrantStore` suite.
+server = ["dep:mbr-auth-server"]
 
 [dependencies]
 base64 = { workspace = true }
@@ -48,6 +50,7 @@ axum = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 mbr-testkit-http = { workspace = true, optional = true }
+mbr-auth-server = { workspace = true, optional = true }
 mbr-auth-store-mongo = { workspace = true, optional = true }
 mbr-auth-store-postgres = { workspace = true, optional = true }
 mbr-auth-store-sqlite = { workspace = true, optional = true }
