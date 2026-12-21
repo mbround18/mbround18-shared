@@ -114,6 +114,28 @@ async fn missing_scope_gets_step_up_over_http() {
 }
 
 #[tokio::test]
+async fn tools_passed_in_are_scoped_and_stepped_up() {
+    let clock = clock();
+    let authz = server(&clock);
+    let app = McpApp::builder(&authz)
+        .server_with_tools("/mcp", Lore::tools(), Lore::new)
+        .finish()
+        .unwrap();
+    let t = token(&authz, "lore:read").await;
+    let s = session(&app, "/mcp", Some(&t)).await.unwrap();
+    let (_, _, reply) = send(&app, "/mcp", Some(&t), &s, &list()).await;
+    assert_eq!(names(&reply), ["search", "version"]);
+    let (status, headers, _) = send(&app, "/mcp", Some(&t), &s, &call("write")).await;
+    assert_eq!(status, 403);
+    assert!(
+        headers["www-authenticate"]
+            .to_str()
+            .unwrap()
+            .contains("scope=\"lore:read lore:write\""),
+    );
+}
+
+#[tokio::test]
 async fn step_up_round_trip() {
     let clock = clock();
     let authz = server(&clock);

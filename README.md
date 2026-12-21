@@ -16,6 +16,7 @@ See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
 Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md); to let Claude Code and other clients sign people in, with scopes per tool, see [docs/guides/mcp-auth-server.md](docs/guides/mcp-auth-server.md).
 Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
 Need writes and uploads that survive a bad connection? See [docs/guides/offline.md](docs/guides/offline.md).
+Have a GraphQL API? Turn marked fields into MCP tools with [docs/guides/mcp-graphql.md](docs/guides/mcp-graphql.md).
 Generating pictures? See [docs/guides/imagegen.md](docs/guides/imagegen.md) for the port and ComfyUI, and [docs/guides/imagegen-local.md](docs/guides/imagegen-local.md) to run Z-Image-Turbo in-process on your own GPU, with 4K/8K upscaling (`mbr-imagegen`).
 
 Generating short clips? `mbr-videogen` has a video port with the same error codes, an in-memory generator for tests and an in-process LTX-Video generator; see [crates/mbr-videogen/README.md](crates/mbr-videogen/README.md), and [docs/guides/videogen-local.md](docs/guides/videogen-local.md) to run it on your own GPU.

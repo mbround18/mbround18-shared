@@ -14,6 +14,7 @@ All notable changes to this repository are recorded here. The format follows
   - Features `axum` (the OAuth router, bearer layers, the `GrantIdentity` extractor), `graphql` (`GrantContext`, `ScopeGuard`), `client-metadata` (client ID metadata documents behind SSRF guards), `mem` (`MemGrantStore`) and `otel` (`mbr_authz.*` counters).
   - `mbr-auth-store-postgres` feature `server`: `PgGrantStore` with its own migration history; `mbr-auth-testkit` feature `server`: `grant_store_conformance!`.
   - Example `mcp-demo` for Claude Code and MCP Inspector. Guide: `docs/guides/mcp-auth-server.md`.
+  - `McpAppBuilder::server_with_tools(path, tools, factory)` mounts a server whose tool list is built at run time (such as `mbr-mcp-graphql`'s); `server` now delegates to it.
 - `mbr-svggen` (028): pictures as real vector documents, never a raster in an SVG wrapper.
   - `SvgGenerator`, `DynSvgGenerator` (an `mbr-health` check named `svggen`), `SvgRequest`, `SvgRevision` and `VectorImage` with a PNG preview and provenance.
   - `VectorPolicy::check`: parses and rebuilds a document from an allow-list. Rasters, `foreignObject`, scripts, handlers, animation and external references are removed and recorded (repair) or refused (strict); DTDs are always refused; size, element, depth and path limits are errors.
@@ -26,6 +27,12 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `download`: `Store::ensure` downloads what is missing, resuming partial files, sharing the cache's lock files with other tools, checking free space, reporting progress and cancelling cleanly; the token goes only to the Hub's host. `Manifest::pin` makes a manifest from a repository.
   - `mbr-imagegen` and `mbr-videogen` feature `models`: `from_store` builders and pinned manifests for Z-Image-Turbo and LTX-Video 2B and 13B.
   - Guide: `docs/guides/models.md`.
+- `mbr-mcp-graphql` (034): MCP tools generated from a GraphQL schema.
+  - The `@mcp(scope, writes)` mark (`mcp` type directive, feature `async-graphql`; `MCP_DIRECTIVE_SDL` for SDL by hand). `McpSurface::from_schema` / `from_sdl` builds one tool per marked query or mutation field: snake-case name, the field's description, an input schema from its arguments, a default selection set, read-only annotations on queries and the scope in `_meta` `io.mbround18/scopes`. Every bad mark is reported at once.
+  - `GraphQlToolServer`, an rmcp server: calls run as GraphQL operations with variables through the `ToolExecutor` port (`SchemaExecutor` for an in-process schema, with `request_context`; `FnExecutor`), output cut to a byte budget, GraphQL errors as error results. `ToolFilter` (`AllowAll`, `ScopeFilter`) hides tools per caller; hidden tools answer like unknown ones.
+  - Feature `auth-server`: `McpApp::builder(&authz).graphql_tools(path, server)` and `GrantFilter` for spec 033.
+  - `Classification` for a test that every root field is a tool or listed as not exposed; feature `testkit`: `assert_tool_matches_request`; feature `otel`: call and denial counters.
+  - Guide: `docs/guides/mcp-graphql.md`.
 
 ## [0.4.0] - 2026-12-21
 
