@@ -26,6 +26,8 @@ pub mod store;
 
 #[cfg(feature = "client-metadata")]
 mod client_metadata;
+#[cfg(feature = "graphql")]
+pub mod graphql;
 #[cfg(feature = "axum")]
 pub mod http;
 #[cfg(feature = "mcp")]

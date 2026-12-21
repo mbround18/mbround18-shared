@@ -152,11 +152,11 @@
   - layers `bearer(resource)`, `optional_bearer(resource)` and `require_scope(scope)` (403 with the MCP-style challenge, inclusion applied);
   - all `Clone + Send + Sync`, stacking under `mbr-server`.
   Tests in `tests/routes.rs` on `POST /api/lore`.
-- [ ] T036 [P] [US5] Write failing tests, then implement `crates/mbr-auth-server/src/graphql.rs` (feature `graphql`, R19):
+- [X] T036 [P] [US5] Write failing tests, then implement `crates/mbr-auth-server/src/graphql.rs` (feature `graphql`, R19):
   - `GrantContext` (`mbr_graphql_axum::RequestContext`) copies `GrantIdentity` into the operation data;
   - `ScopeGuard::new(scope)` refuses with field error `extensions.code = "INSUFFICIENT_SCOPE"` and `extensions.scopes`; `ScopeGuard::declared()` lists the guards' scopes.
   Tests in `tests/graphql.rs`: a query with a guarded and an unguarded field returns data for one and the error for the other; inclusion applies; every declared guard scope is in the catalogue.
-- [ ] T037 [US5] Write `crates/mbr-auth-server/tests/every_path.rs` (SC-008). For each surface (MCP over HTTP, the `Scoped` server directly, the REST route, the GraphQL field) and each caller (no token, `lore:read`, `lore:write`, a token for another resource, a revoked token), assert the outcome from one table. Every refusal must be the documented one.
+- [X] T037 [US5] Write `crates/mbr-auth-server/tests/every_path.rs` (SC-008). For each surface (MCP over HTTP, the `Scoped` server directly, the REST route, the GraphQL field) and each caller (no token, `lore:read`, `lore:write`, a token for another resource, a revoked token), assert the outcome from one table. Every refusal must be the documented one.
 
 ## Phase 6: User Story 3 - Disconnect (P2)
 

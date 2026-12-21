@@ -56,6 +56,7 @@ tower = { workspace = true, optional = true }
 [dev-dependencies]
 async-graphql = { workspace = true }
 mbr-auth-testkit = { workspace = true, features = ["server"] }
+mbr-graphql-axum = { workspace = true, features = ["axum"] }
 mbr-mcp-http = { workspace = true }
 mbr-testkit-http = { workspace = true }
 rmcp = { workspace = true, features = ["server", "macros", "transport-streamable-http-server"] }
@@ -86,3 +87,11 @@ required-features = ["axum", "mem"]
 [[test]]
 name = "mcp"
 required-features = ["mcp", "mem"]
+
+[[test]]
+name = "graphql"
+required-features = ["graphql", "mem"]
+
+[[test]]
+name = "every_path"
+required-features = ["mcp", "graphql", "mem"]
