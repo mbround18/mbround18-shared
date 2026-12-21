@@ -16,6 +16,9 @@ A new crate, `mbr-auth-server`, issues OAuth tokens to MCP clients for a service
 - **Feature `client-metadata`:** fetches client ID metadata documents over a guarded HTTP client (no redirects, public addresses only, size and time caps, cached).
 - **Feature `mem`:** the in-memory store. **Postgres:** `mbr-auth-store-postgres` feature `server`, sqlx with embedded migrations. **Conformance:** `grant_store_conformance!` in `mbr-auth-testkit` feature `server`, run by both stores.
 - **Feature `otel`:** counters on the global meter, as `mbr-auth-axum` does.
+- **Scopes as a first-class model (owner direction):** a scope catalogue with inclusion (R16), checked the same way everywhere.
+- **Feature `mcp`:** rmcp tools declare scopes in `#[tool(meta = mcp_scopes([...]))]` (R13). `Scoped<S>` filters and refuses tools inside any rmcp server; the bearer layer answers 403 `insufficient_scope` for step-up (R14). `McpApp` mounts servers, OAuth routes, metadata and checks in one call, built from the tools' own declarations (R17). Step-up re-consent replaces the old grant (R15).
+- **Features `axum` and `graphql`:** a `GrantIdentity` extractor and `bearer` / `require_scope` layers for any route (R18); `GrantContext` and `ScopeGuard` for async-graphql fields, with 034's generated tools fitting the same model (R19).
 
 ## Technical Context
 
@@ -25,6 +28,8 @@ A new crate, `mbr-auth-server`, issues OAuth tokens to MCP clients for a service
 - core: `mbr-auth-core` (PKCE, token hashing), `mbr-testkit` (`Clock`, `RandomSource`), `serde`, `serde_json`, `url`, `secrecy`, `thiserror`, `tracing`, `tokio` (sync only);
 - `axum`: `axum` 0.8, `tower` 0.5, `http`, `serde_urlencoded`;
 - `client-metadata`: `reqwest` 0.13 with `rustls`, `ipnet`;
+- `mcp`: `rmcp` 3.16, `mbr-mcp-http` (implies `axum`);
+- `graphql`: `async-graphql` 7.2, `mbr-graphql-axum` (implies `axum`);
 - `otel`: `opentelemetry` 0.33;
 - Postgres: `sqlx` 0.9 (in `mbr-auth-store-postgres`).
 No new third-party crate.
@@ -41,7 +46,7 @@ No new third-party crate.
 
 **Constraints**: no `unsafe`; no default features; no secret in logs, spans or errors; `https` issuer off loopback.
 
-**Scale/Scope**: about 3,000 lines of code and tests, plus the guide and a migration.
+**Scale/Scope**: about 4,500 lines of code and tests, plus the guide and a migration.
 
 ## Constitution Check
 
@@ -63,7 +68,7 @@ No violations. Post-design re-check: still none (see Complexity Tracking).
 specs/033-mcp-auth-server/
 ├── spec.md
 ├── plan.md              this file
-├── research.md          decisions R1–R12
+├── research.md          decisions R1–R19
 ├── data-model.md        clients, requests, grants, codes, tokens
 ├── contracts/api.md     the Rust API and the HTTP endpoints
 ├── quickstart.md        how to validate
@@ -75,7 +80,7 @@ specs/033-mcp-auth-server/
 
 ```text
 crates/mbr-auth-server/
-├── Cargo.toml          features: axum, client-metadata, mem, otel
+├── Cargo.toml          features: axum, client-metadata, mcp, graphql, mem, otel
 ├── README.md, llms.md
 ├── src/lib.rs          re-exports, wiring doctest
 ├── src/error.rs        AuthzError, OAuth error codes
@@ -86,12 +91,15 @@ crates/mbr-auth-server/
 ├── src/consent.rs      Consent port, Decision
 ├── src/server.rs       AuthorizationServer: register, authorize, decide, exchange, refresh, revoke, verify
 ├── src/cache.rs        short verified-token cache
+├── src/scopes.rs       ScopeCatalog, inclusion closure, ScopeSet checks
 ├── src/metadata.rs     RFC 8414 and RFC 9728 documents
 ├── src/client_metadata.rs   guarded fetch and cache            (client-metadata)
-├── src/http/           router, forms, errors, bearer layer, CORS (axum)
+├── src/http/           router, forms, errors, bearer / require_scope layers, extractor, CORS (axum)
+├── src/mcp/            mcp_scopes, ToolScopes, Scoped<S>, step-up check, McpApp, tool_catalog! (mcp)
+├── src/graphql.rs      GrantContext, ScopeGuard                (graphql)
 ├── src/mem.rs          MemGrantStore                          (mem)
 ├── src/metrics.rs      counters                               (otel)
-└── tests/              flow.rs, security.rs, http.rs, mcp.rs, client_metadata.rs
+└── tests/              flow.rs, security.rs, revoke.rs, mcp.rs, scopes.rs, stepup.rs, routes.rs, graphql.rs, client_metadata.rs
 
 crates/mbr-auth-store-postgres/   feature `server`: PgGrantStore, migrations/server/*
 crates/mbr-auth-testkit/          feature `server`: grant_store_conformance!
@@ -106,4 +114,6 @@ docs/guides/mcp-auth-server.md
 | Choice | Why | Simpler alternative rejected because |
 |---|---|---|
 | Axum glue as a feature of the new crate, not a separate `mbr-auth-server-axum` | The router and bearer layer are small, and the core stays HTTP-free behind the feature. Adapters as features are the workspace norm (`mbr-svggen`, `mbr-models`). | A second crate doubles the release and docs surface for about 600 lines. |
+| rmcp and GraphQL integrations as features of the same crate | They share the scope catalogue and `GrantIdentity`; separate crates would need a shared core crate for those two types alone. Each is optional. | `mbr-auth-server-mcp` + `-graphql` crates: three releases and three docs for one model. |
+| Two-layer tool enforcement (in server and at HTTP) | Only HTTP enables step-up; only the server covers every transport (R14). | Either alone leaves a gap (SC-008, SC-009). |
 | Opaque tokens with a store read per verification | Revocation within 5 s (FR-012) without a revocation list. | JWT access tokens would need a deny list or short lifetimes to meet FR-012; they stay a later option. |

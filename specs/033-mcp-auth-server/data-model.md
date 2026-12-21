@@ -41,7 +41,7 @@ A dynamic client with no grant is deleted by `sweep()` 24 hours after `created_a
 | `resource` | URL | Bound for the grant's life (R9). |
 | `extra` | JSON value | The service's data, at most 16 KiB serialised; returned on every verification. |
 | `created_at`, `last_used_at` | time | `last_used_at` is written at most hourly (R10). |
-| `ended_at`, `end_reason` | optional | `revoked_by_service`, `revoked_by_client`, `refresh_reuse`, `code_reuse`, `idle`, `max_lifetime`. |
+| `ended_at`, `end_reason` | optional | `revoked_by_service`, `revoked_by_client`, `refresh_reuse`, `code_reuse`, `idle`, `max_lifetime`, `superseded` (a step-up grant replaced it, R15). |
 
 **States**: `Active → Ended(reason)`. Ending a grant ends every token in it. A grant is idle-expired when `now - last_used_at > idle_limit`.
 
@@ -74,4 +74,16 @@ Each grant has exactly one current refresh token.
 
 ## Scope
 
-`{ id, description }`. The ID is 1–64 characters of `[a-z0-9:._-]`; the description is plain words for the consent page. A `default` flag marks the set used when a request names none.
+`{ id, description, includes }`. The ID is 1–64 characters of `[a-z0-9:._-]`; the description is plain words for the consent page, 1–200 characters. A `default` flag marks the set used when a request names none. `includes` lists other declared scopes it grants (R16); the catalogue's closure must have no loop.
+
+## ScopeCatalog
+
+The declared scopes plus, for each, its closure. `ScopeSet::allows(&catalog, needed)` is true when the closure of the held set contains every needed scope. Published as `scopes_supported` (declared IDs only, sorted).
+
+## ToolScopes
+
+For each tool name: `Public` or `Requires(non-empty set of declared scope IDs)`. Read from the tool's `_meta` keys `io.mbround18/scopes` (array of strings) or `io.mbround18/public` (`true`) (R13). A tool with neither, both, an empty array, or an undeclared scope is a `config` error naming it.
+
+## ConsentRequest
+
+`{ id, client_name, client_host, scopes: [(id, description)], already_granted: [scope id], resource }`. `already_granted` is non-empty only for step-up (R15).

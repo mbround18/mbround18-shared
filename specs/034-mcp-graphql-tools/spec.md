@@ -138,7 +138,8 @@ The service's own tests check that every root field was classified on purpose, s
 - The MCP library is rmcp, as in `mbr-mcp-core`.
 - Tool names are the field names in snake case; where a service wants another name, the mark may later gain an optional `name`.
 - The snapshot test runs in-process; `mbr-mcp-testkit`'s snapshot helper takes a stdio client today, so a variant taking a tool list is added.
-- The adapter from spec 033's grant identity to the filter is a small documented function, behind a feature, so this crate doesn't require 033.
+- Generated tools carry their scopes in the tool's `_meta` exactly as spec 033 defines (`io.mbround18/scopes`, R13 there). So 033's `McpApp` validates, filters, enforces and steps them up like hand-written rmcp tools, and the scope list is published from the same declarations. The executor puts the caller's `GrantIdentity` into the operation's data, so the fields' own `ScopeGuard`s apply as well (033 FR-030).
+- 033's `Scoped` server and step-up check replace this crate's own filter port when 033 is used; the `ToolFilter` port remains for services without 033.
 
 ## Out of Scope
 

@@ -6,6 +6,7 @@
 let server = AuthorizationServer::builder(issuer: Url, resource: Url)   // https off loopback, else Err(Config)
     .resource(another: Url)                       // optional further resources
     .scope("lore:read", "Read your lore")         // id, plain words; .default_scope(..) marks defaults
+    .scope("lore:write", "Change your lore").includes(["lore:read"])   // inclusion (R16)
     .registration(Registration::Both)             // Dynamic | MetadataDocuments | Both | None
     .consent(Arc<dyn Consent>)
     .store(Arc<dyn GrantStore>)
@@ -78,6 +79,7 @@ A `DynGrantStore` wrapper gives the `Arc<dyn …>` form. `MemGrantStore` (featur
 - `config`
 - `store`
 - `fetch`
+- `superseded`
 
 The HTTP layer maps them to the standard responses. No variant carries a secret or an input value.
 
@@ -121,6 +123,63 @@ Bearer layer answers:
 - Bad, expired, revoked or wrong-resource token: 401 with `error="invalid_token"` added.
 - Token in the query string: 400.
 
+## Feature `axum`: any route (R18)
+
+```rust
+async fn handler(who: GrantIdentity) -> impl IntoResponse { … }      // 401 challenge if absent
+let api = Router::new()
+    .route("/api/lore", post(write_lore))
+    .route_layer(authz.require_scope("lore:write"))                   // 403 insufficient_scope
+    .layer(authz.bearer(resource));                                   // or optional_bearer
+```
+
+`GrantIdentity::has(scope) -> bool` and `require(scope) -> Result<(), AuthzError>` both apply inclusion.
+
+## Feature `mcp`: rmcp (R13, R14, R17)
+
+```rust
+#[tool_router]
+impl Lore {
+    #[tool(description = "Search lore", meta = mcp_scopes(["lore:read"]))]
+    async fn search(&self, ..) -> Result<CallToolResult, McpError> { … }
+    #[tool(description = "Write lore", meta = mcp_scopes(["lore:write"]))]
+    async fn write(&self, ctx: RequestContext<RoleServer>, ..) -> … {
+        let who = identity_from_context::<GrantIdentity>(&ctx);       // subject, scopes, extra
+        …
+    }
+    #[tool(description = "Version", meta = mcp_public())]
+    async fn version(&self) -> … { … }
+}
+tool_catalog!(Lore);                       // impl ToolCatalog via Self::tool_router().list_all()
+
+let app: Router = McpApp::builder(&authz)
+    .server("/mcp", Lore::new)
+    .finish()?;                            // OAuth routes + metadata + bearer with step-up + Scoped<Lore>
+```
+
+| Item | Behaviour |
+|---|---|
+| `mcp_scopes([..])`, `mcp_public()` | `Meta` values with keys `io.mbround18/scopes` / `io.mbround18/public`. |
+| `ToolScopes::from_tools(&[Tool], &ScopeCatalog)` | Validates per data-model.md; `Err(Config)` names the tool. |
+| `Scoped::new(server, ToolScopes)` | `ServerHandler`; `list_tools` filtered by the caller's closure; `call_tool` refused with JSON-RPC `-32003` and `data.error = "insufficient_scope"`, `data.scopes`. No identity → public tools only. |
+| Step-up check (in `bearer` when built with `ToolScopes`) | `tools/call` (or a batch) needing a missing scope → 403, `WWW-Authenticate: Bearer error="insufficient_scope", scope="<held ∪ needed>", resource_metadata="…"`; the body is passed on unchanged otherwise; body capped at the mount's limit. |
+| `McpApp::builder(&authz).server(path, factory).body_limit(..).finish()` | Registers each path as a resource, adds tool scopes to `scopes_supported`, mounts with `mbr-mcp-http`, merges the OAuth router. |
+| `ConsentRequest.already_granted` | Set on step-up; approval ends the previous grant as `superseded` (R15). |
+
+## Feature `graphql` (R19)
+
+```rust
+let gql = GraphqlApp::builder(schema).request_context(GrantContext).finish();
+#[Object] impl Query {
+    #[graphql(guard = "ScopeGuard::new(\"lore:read\")")]
+    async fn lore(&self, ctx: &Context<'_>) -> Result<Vec<Lore>> {
+        let who = ctx.data::<GrantIdentity>()?; …
+    }
+}
+```
+
+A refusal is a field error, `extensions.code = "INSUFFICIENT_SCOPE"`, `extensions.scopes = [...]`. `ScopeGuard::declared()` lists every guard's scope for a test against the catalogue.
+
 ## Spans and counters
 
 | Span | Attributes |
@@ -131,5 +190,6 @@ Bearer layer answers:
 | `authz.token` | `grant_type`, `client_id`, `outcome` |
 | `authz.revoke` | `source`, `outcome` |
 | `authz.verify` | `cached`, `outcome` |
+| `authz.scope_check` | `surface` (`mcp_http`, `mcp_server`, `route`, `graphql`), `outcome` (never the scope list of the caller) |
 
-Counters (feature `otel`): `mbr_authz.registrations`, `mbr_authz.authorizations`, `mbr_authz.tokens`, `mbr_authz.revocations`, `mbr_authz.reuse_detected`, with labels from fixed sets only (research, Counters).
+Counters (feature `otel`): `mbr_authz.registrations`, `mbr_authz.authorizations`, `mbr_authz.tokens`, `mbr_authz.revocations`, `mbr_authz.reuse_detected`, `mbr_authz.scope_denials{surface}`, with labels from fixed sets only (research, Counters).

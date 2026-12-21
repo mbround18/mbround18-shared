@@ -140,3 +140,90 @@ Expired rows are swept by `AuthorizationServer::sweep()`, which the service runs
 ## Counters (FR-020)
 
 **Decision**: behind `otel`: `mbr_authz.registrations{mode,outcome}`, `mbr_authz.authorizations{outcome}`, `mbr_authz.tokens{grant_type,outcome}`, `mbr_authz.revocations{source}`, `mbr_authz.reuse_detected{kind}`. The client ID appears in spans only, never as a label: metadata-document client IDs are arbitrary URLs, and labels must come from small fixed sets (as in `mbr-auth-axum`). The spec's FR-020 is updated to match.
+
+## R13. Declaring a tool's scope (rmcp)
+
+**Decision**: scopes travel in the tool's `_meta`, under the key `io.mbround18/scopes`, as an array of scope IDs. Public tools carry `io.mbround18/public: true`. Helpers build the value:
+```rust
+#[tool(description = "Write a lore entry", meta = mcp_scopes(["lore:write"]))]
+#[tool(description = "Server version", meta = mcp_public())]
+```
+rmcp 3.16's `#[tool]` macro accepts `meta = <expr>` (checked in `rmcp-macros` 3.16.0), and `ToolRouter::list_all()` returns the tools with their `meta`. So the scope map is read from the router, with no second list to keep in step.
+
+**Validation at mount**: a tool with neither key, or naming a scope missing from the catalogue, fails with `AuthzError::Config`, naming the tool and the scope.
+
+**Rejected**: a separate `.tool("name", scopes)` map (it drifts from the code); a custom attribute macro (it would fork rmcp's macro).
+
+## R14. Enforcing tool scopes
+
+**Decision**: enforcement happens in two places, and both must pass.
+1. **Inside the server.** `Scoped<S: ServerHandler>` wraps any rmcp server.
+   - `list_tools` returns only the tools the caller's `GrantIdentity` allows.
+   - `call_tool` refuses a disallowed tool with JSON-RPC error `-32003`, carrying `data: { "error": "insufficient_scope", "scopes": [...] }`, before delegating.
+   - The caller is read with `identity_from_context`. A call with no `GrantIdentity` sees only public tools. That covers stdio, test harnesses, or a mount someone forgot to protect.
+2. **At the HTTP layer, for step-up.** The bearer layer, built with the tool scope map, reads the JSON-RPC body (capped at the mount's body limit, 1 MiB by default). For each `tools/call` it looks up the tool's scopes. If any are missing, it answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="<held ∪ needed>", resource_metadata="…"`. A batch is judged as a whole. The body is then handed on unchanged.
+
+**Why both**: only the HTTP answer triggers a client's step-up (R1). The in-server check makes the rule hold on every transport (SC-008).
+
+**Rejected**: only the HTTP check (stdio and direct calls would skip it); only the in-server check (clients can't step up from a JSON-RPC error).
+
+## R15. Step-up and superseded grants
+
+**Decision**: an authorisation request carries the scopes the client asks for. When the person already holds a grant for the same client and resource, `ConsentRequest` also carries `already_granted`, so the page can show only the new scopes.
+
+On approval:
+1. The new grant is created with the full approved set.
+2. Then the old grant is ended with reason `superseded`.
+If the person declines, the old grant is left as it was.
+
+**Rejected**: widening the existing grant in place (it would break the rule that a grant's scopes never widen, which the refresh check relies on); keeping both grants (callers would hold two overlapping grants and revocation would be confusing).
+
+## R16. Scope inclusion
+
+**Decision**: `.scope("lore:write", "…").includes(["lore:read"])`. At `finish()` the catalogue computes the closure: each scope maps to the full set it grants. Loops are a `Config` error naming the cycle.
+
+Every check (`GrantIdentity::has`, `require`, the tool filter, the route layer, the GraphQL guard) tests against the closure of the grant's scopes. Tokens and consent show only the scopes approved, not the closure.
+
+**Rejected**: wildcards (`lore:*`) — they make the consent page say less than the grant gives; inclusion is explicit.
+
+## R17. One-call mounting (autowiring)
+
+**Decision**: feature `mcp` adds `McpApp`:
+```rust
+let app = McpApp::builder(&authz)
+    .server("/mcp", MyServer::new)          // S: ServerHandler + ToolCatalog
+    .server("/mcp/admin", AdminServer::new)
+    .finish()?;                             // axum::Router
+```
+`ToolCatalog` is a one-method trait, `fn tools() -> Vec<Tool>`. The macro `mbr_auth_server::tool_catalog!(MyServer)` implements it as `Self::tool_router().list_all()`; rmcp's `#[tool_router]` generates that associated function.
+
+`finish()` does the following:
+- reads each server's tools and validates the scopes (R13);
+- adds the tool scopes to the published `scopes_supported`;
+- registers each path as a resource;
+- builds an `mbr-mcp-http` `MountTable` with `Layers { auth: bearer with step-up, metadata: protected-resource route }`, wrapping every server in `Scoped`;
+- merges the OAuth router.
+The result merges into an `mbr-server` app like any router.
+
+**Rejected**: reading tools from a running instance's `list_tools` (that needs a fake request context); requiring a hand-written scope list.
+
+## R18. axum and tower
+
+**Decision**: feature `axum` adds:
+- **`GrantIdentity` as an extractor** (`FromRequestParts`). Without a verified caller it rejects with the 401 challenge.
+- **`authz.bearer(resource)`**: a tower layer for any router. It verifies the caller and inserts `GrantIdentity`, refusing with 401 when no valid token is present.
+- **`authz.require_scope("lore:write")`**: a tower layer for `route_layer`. It answers 403 `insufficient_scope` with the same challenge as MCP.
+- **`authz.optional_bearer(resource)`**: like `bearer`, but lets anonymous callers through, for routes that serve both.
+
+All three are `Clone + Send + Sync`, and their futures are `Send`, so they stack with `mbr-server`'s layers.
+
+## R19. GraphQL
+
+**Decision**: feature `graphql` (async-graphql, `mbr-graphql-axum`) adds:
+- `GrantContext`, a `mbr_graphql_axum::RequestContext` that copies `GrantIdentity` from the request extensions into the operation's data.
+- `ScopeGuard::new("lore:read")`, an `async_graphql::Guard`, used as `#[graphql(guard = "ScopeGuard::new(\"lore:read\")")]`. A refusal is a field error with `extensions.code = "INSUFFICIENT_SCOPE"` and `extensions.scopes`; other fields resolve.
+- `scopes_in_sdl(sdl)`, which lists the scopes named by `ScopeGuard`s registered through `ScopeGuard::declare`, so a test can assert that every guard's scope is in the catalogue.
+
+For spec 034: its `@mcp(scope:)` tools give a `Vec<Tool>` with the same `_meta` keys (R13). So `McpApp::server` validates and enforces them like hand-written tools, and the tool executor runs the operation with the caller's `GrantIdentity` in its data. The field guards apply too (FR-030).
+
+**Rejected**: an async-graphql directive-based guard here (034 owns the directive; guards are the library's own mechanism).

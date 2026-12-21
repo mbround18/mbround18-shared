@@ -38,16 +38,27 @@ Expected: the same conformance suite passes against a container; test containers
 
 Expected: passes with the manual clock; no sockets.
 
+## 3b. Scopes everywhere, in-process (SC-007, SC-008)
+
+`tests/scopes.rs`, `tests/stepup.rs`, `tests/routes.rs` and `tests/graphql.rs` use one test service: `Lore` with `search` (`lore:read`), `write` (`lore:write`, which includes `lore:read`) and `version` (public), a REST route and a GraphQL field, each scoped. Expected:
+- A grant with `lore:read` lists `search` and `version` only.
+- Calling `write` over HTTP gets 403 `insufficient_scope` with `scope="lore:read lore:write"`, and the server isn't reached.
+- Calling `write` on the server directly gets JSON-RPC `-32003`.
+- After a step-up approval, the old grant is `superseded` and `write` succeeds.
+- The route and field answer 403 and `INSUFFICIENT_SCOPE`, while other fields in the same query resolve.
+- A server with an unscoped tool, or an undeclared scope, fails `finish()` naming it.
+
 ## 4. Real clients (manual, SC-001)
 
 Run the example service:
 ```sh
-cargo run -p mbr-auth-server --example mcp-demo --features axum,mem,client-metadata
+cargo run -p mbr-auth-server --example mcp-demo --features mcp,graphql,mem,client-metadata
 ```
-It serves `http://localhost:8787/mcp`, with a consent page that asks only "approve as `demo`?".
+It serves `http://localhost:8787/mcp`, with `lore:read` and `lore:write` tools and a consent page that lists the scopes and approves as `demo`, letting you untick any.
 
 - **Claude Code**: `claude mcp add --transport http demo http://localhost:8787/mcp`, then `/mcp`, authenticate, approve in the browser, and call the `whoami` tool. Expected: it answers with subject `demo` and the approved scopes.
 - **MCP Inspector**: `npx @modelcontextprotocol/inspector`, connect to the same URL, and go through its OAuth flow. Expected: the same, and the inspector shows the metadata documents it read.
+- **Step-up (SC-009)**: approve only `lore:read` at first, then ask Claude Code to write lore. Expected: it is told to re-authenticate. The consent page shows only `lore:write` as new. After approval the call succeeds.
 - **Revocation**: open the demo's `/grants` page and revoke the grant. Expected: the next tool call fails within 5 seconds (SC-003).
 
 ## 5. Adoption (SC-004, SC-006)
