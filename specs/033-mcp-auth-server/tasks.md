@@ -192,8 +192,8 @@
 
 ## Phase 8: Polish & cross-cutting
 
-- [ ] T045 [P] Add spans (`authz.register`, `authz.authorize`, `authz.decide`, `authz.token`, `authz.revoke`, `authz.verify`, `authz.scope_check` with the attributes in contracts/api.md, and the `mbr_authz.scope_denials` counter) and the `otel` counters in `crates/mbr-auth-server/src/metrics.rs`, following `crates/mbr-auth-axum/src/metrics.rs`, with labels from fixed sets only.
-- [ ] T046 Write `crates/mbr-auth-server/tests/no_secrets.rs`: run the full flow and every failure path under `mbr_auth_testkit::capture_spans`. Assert that no token, code, verifier, `state` or challenge value appears in any captured span, event or error `Display` (SC-005).
+- [X] T045 [P] Add spans (`authz.register`, `authz.authorize`, `authz.decide`, `authz.token`, `authz.revoke`, `authz.verify`, `authz.scope_check` with the attributes in contracts/api.md, and the `mbr_authz.scope_denials` counter) and the `otel` counters in `crates/mbr-auth-server/src/metrics.rs`, following `crates/mbr-auth-axum/src/metrics.rs`, with labels from fixed sets only.
+- [X] T046 Write `crates/mbr-auth-server/tests/no_secrets.rs`: run the full flow and every failure path under `mbr_auth_testkit::capture_spans`. Assert that no token, code, verifier, `state` or challenge value appears in any captured span, event or error `Display` (SC-005).
 - [ ] T047 [P] Write `crates/mbr-auth-server/llms.md` and `docs/guides/mcp-auth-server.md`. The guide covers:
   - consent-page duties from R8 (check the signed-in person, forbid framing) and showing the new scopes on step-up;
   - declaring scopes on tools, routes and fields, and inclusion;

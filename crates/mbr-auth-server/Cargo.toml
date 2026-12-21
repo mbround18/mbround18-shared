@@ -98,3 +98,7 @@ required-features = ["mcp", "graphql", "mem"]
 [[test]]
 name = "client_metadata"
 required-features = ["client-metadata", "mem"]
+
+[[test]]
+name = "no_secrets"
+required-features = ["mem"]
