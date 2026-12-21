@@ -7,7 +7,8 @@ SHELL := /bin/bash
 GC_DAYS        ?= 14
 GC_DOCKER_KEEP ?= 40GB
 # scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (default 2 per crate) and GC_INCREMENTAL_MAX_MB (default 20480 per profile).
-# scripts/gc-build-dir.sh prunes target/*/build/<crate>/<hash>/ dirs idle for GC_DAYS (spec 020).
+# scripts/gc-build-dir.sh prunes target/*/build/<crate>/<hash>/ dirs: the newest GC_BUILD_KEEP (default 3)
+# per build unit stay, and of the rest those idle for GC_DAYS go (spec 020).
 BIN            ?= example-service
 IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
@@ -252,7 +253,7 @@ clean-house: ## Remove this repo's test containers, then gc (safe while other pr
 gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
 	@scripts/gc-incremental.sh
 
-gc-build-dir: ## Prune build/<crate>/<hash>/ dirs idle for GC_DAYS (cargo-sweep misses them); skips a profile that is building
+gc-build-dir: ## Prune build/<crate>/<hash>/ dirs past GC_BUILD_KEEP per unit or idle for GC_DAYS (cargo-sweep misses them); skips a profile that is building
 	@GC_DAYS=$(GC_DAYS) scripts/gc-build-dir.sh
 
 gc: gc-incremental gc-build-dir ## Prune stale target/ output and Docker build cache; never fails

@@ -205,3 +205,107 @@ fn exits_zero_with_a_note_when_flock_is_missing() {
     assert_eq!(stdout(&out), "gc: flock not found; build dirs not pruned\n");
     assert!(exists(t.path(), &format!("foo/{STALE}")));
 }
+
+/// Like `run`, with extra environment.
+fn run_env(root: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
+    let out = Command::new("bash")
+        .arg(script())
+        .args(args)
+        .current_dir(root)
+        .envs(env.iter().copied())
+        .env_remove("CARGO_TARGET_DIR")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "exit {:?}: {}",
+        out.status,
+        stdout(&out)
+    );
+    out
+}
+
+/// A variant of unit `unit` (its fingerprint name) in crate `foo`, last built `days` ago.
+fn variant(root: &Path, hash: &str, unit: &str, days: u64) {
+    let dir = root.join("target/debug/build/foo").join(hash);
+    file(&dir.join("out/lib.rlib"), 256, days);
+    file(
+        &dir.join("fingerprint").join(format!("{unit}.json")),
+        1,
+        days,
+    );
+}
+
+/// `foo` has five builds of its lib, two of its tests, and one dir with no fingerprint; all
+/// inside the day window, so only the per-unit cap can remove anything.
+fn churned_tree() -> tempfile::TempDir {
+    let t = tempfile::tempdir().unwrap();
+    file(&t.path().join("target/debug/.cargo-lock"), 0, 0);
+    for (i, days) in (0..5).enumerate() {
+        variant(t.path(), &format!("000000000000000{i}"), "lib-foo", days);
+    }
+    variant(t.path(), "1000000000000000", "test-lib-foo", 3);
+    variant(t.path(), "1000000000000001", "test-lib-foo", 4);
+    file(
+        &t.path()
+            .join("target/debug/build/foo/2000000000000000/out/x"),
+        4,
+        5,
+    );
+    t
+}
+
+#[test]
+fn keeps_only_the_newest_builds_of_each_unit() {
+    if !have_flock() {
+        return;
+    }
+    let t = churned_tree();
+    let env = [("GC_DAYS", "30"), ("GC_BUILD_KEEP", "2")];
+    let dry = stdout(&run_env(t.path(), &["--dry-run"], &env));
+    assert!(exists(t.path(), "foo/0000000000000004"), "dry run removed");
+    let real = stdout(&run_env(t.path(), &[], &env));
+    assert_eq!(
+        mib(&dry, "would free"),
+        mib(&real, "freed"),
+        "{dry} / {real}"
+    );
+    for (hash, kept) in [
+        ("0000000000000000", true),
+        ("0000000000000001", true),
+        ("0000000000000002", false),
+        ("0000000000000003", false),
+        ("0000000000000004", false),
+        ("1000000000000000", true),
+        ("1000000000000001", true),
+        ("2000000000000000", true),
+    ] {
+        assert_eq!(
+            exists(t.path(), &format!("foo/{hash}")),
+            kept,
+            "{hash}: {real}"
+        );
+    }
+}
+
+#[test]
+fn keep_of_zero_turns_the_cap_off() {
+    if !have_flock() {
+        return;
+    }
+    let t = churned_tree();
+    run_env(t.path(), &[], &[("GC_DAYS", "30"), ("GC_BUILD_KEEP", "0")]);
+    assert!(exists(t.path(), "foo/0000000000000004"));
+}
+
+#[test]
+fn bad_keep_value_is_a_note_not_a_failure() {
+    let t = churned_tree();
+    let out = stdout(&run_env(
+        t.path(),
+        &[],
+        &[("GC_DAYS", "30"), ("GC_BUILD_KEEP", "x")],
+    ));
+    assert!(out.contains("GC_BUILD_KEEP=x"), "{out}");
+    assert!(exists(t.path(), "foo/0000000000000004"));
+}
