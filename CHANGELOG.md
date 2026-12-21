@@ -73,6 +73,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `scripts/gc-build-dir.sh` (and the mbr-gen template copy) also caps each build unit at its newest `GC_BUILD_KEEP` variants (default 3). Every variant was younger than `GC_DAYS` in a busy workspace, so the age rule alone let `target/debug/build` reach 152 GB; the cap brings that checkout down by about 106 GB.
 - `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
 - The same goes for `mbr-videogen` (`mem,testkit,local,compose`); `make test-gpu` also runs its GPU tests.
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
