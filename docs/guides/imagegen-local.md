@@ -10,7 +10,17 @@
 
 ## 2. Get the model
 
-Download `Tongyi-MAI/Z-Image-Turbo` from Hugging Face in its diffusers layout. The directory needs `transformer/`, `vae/`, `text_encoder/` and `tokenizer/tokenizer.json`. Downloading is up to you: the crate never fetches anything.
+The easiest way is the `models` feature: `LocalGenerator::from_store` takes the model from an [`mbr-models`](models.md) store, which is your Hugging Face cache. If the files are already there it checks them and uses them in place; if not it downloads them (about 33 GB) and checks them first.
+
+```rust,ignore
+let store = mbr_models::Store::builder().finish()?;
+let generator = LocalGenerator::from_store(&store, &mbr_models::Fetch::default())
+    .await?
+    .build(cancel)
+    .await?;
+```
+
+You can also download `Tongyi-MAI/Z-Image-Turbo` yourself in its diffusers layout and pass the folder to `LocalGenerator::builder`. The directory needs `transformer/`, `vae/`, `text_encoder/` and `tokenizer/tokenizer.json`. Without `models` the crate never fetches anything.
 
 The published transformer is f32 (23 GB) and takes about 20 s to load. Make a bf16 copy once, which loads in about 8 s and gives the same pictures:
 
@@ -20,6 +30,8 @@ cargo run --release -p mbr-imagegen --features local --example convert_bf16 -- \
 ```
 
 The copy converts only the transformer. Everything else is linked on Unix, or copied on other systems. The conversion reads one tensor at a time, so it needs little memory.
+
+To keep the copy in the store as a derived entry, so it is listed, checked and tied to the model it came from, see [Derived copies](models.md#5-derived-copies-adapters-and-assets). Then build with `LocalGenerator::from_installed(store.open(&copy).await?)`.
 
 ## 3. Choose the features
 

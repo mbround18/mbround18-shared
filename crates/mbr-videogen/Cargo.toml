@@ -34,6 +34,9 @@ local = [
   "dep:rusty_h264-common",
   "dep:muxide",
 ]
+## `LocalVideoGenerator::from_store`: the LTX models from an `mbr-models` store,
+## downloaded on first use.
+models = ["local", "dep:mbr-models", "mbr-models/download"]
 ## `Scene`: a picture made by any `mbr-imagegen` generator, animated by any video generator,
 ## with candidates, progress and looping. Needs only the image port, not a model.
 compose = ["dep:mbr-imagegen"]
@@ -64,6 +67,7 @@ half = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 lru = { workspace = true, optional = true }
 mbr-health = { workspace = true }
+mbr-models = { workspace = true, optional = true }
 mbr-imagegen = { workspace = true, optional = true }
 muxide = { workspace = true, optional = true }
 rand_chacha = { workspace = true, optional = true }

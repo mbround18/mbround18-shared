@@ -35,6 +35,14 @@ tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
 wiremock = { workspace = true }
 
+[[example]]
+name = "pin"
+required-features = ["download"]
+
+[[example]]
+name = "adopt"
+required-features = ["download"]
+
 [package.metadata.docs.rs]
 all-features = true
 

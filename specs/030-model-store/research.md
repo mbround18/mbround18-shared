@@ -32,10 +32,10 @@ Where the store lives:
 ## R2 — Our records live beside the hub, not in it
 
 **Decision**: our records go in a sidecar folder, `$HF_HOME/mbr/` by default (configurable):
-- manifests: `manifests/<repo-folder>/<commit>.toml`;
+- manifests: `manifests/<name>.toml` (by entry name, since two entries may share one repository and revision);
 - verification stamps: `verified/<sha256>`;
-- last use: `usage/<repo-folder>`;
-- in-use locks: `inuse/<repo-folder>.lock`.
+- last use: `usage/<name>`;
+- in-use locks: `inuse/<name>.lock`.
 
 Nothing is added inside `<hub>`, apart from what the Hub library itself would write.
 
@@ -108,7 +108,7 @@ How we follow redirects:
 Locks are taken with `std::fs::File::lock` (stable since Rust 1.89) on the blocking pool. Inside one process, a keyed async mutex stops two tasks from tying up threads waiting on the same lock.
 
 Removal and use:
-- Opening an entry takes a **shared** lock on `$HF_HOME/mbr/inuse/<repo-folder>.lock`, held by the `Installed` handle.
+- Opening an entry takes a **shared** lock on `$HF_HOME/mbr/inuse/<name>.lock`, held by the `Installed` handle.
 - Removal takes a non-blocking **exclusive** lock and fails with `in_use` if anyone holds it.
 
 A crash releases `flock` locks, so there are no stale locks to clean up (edge case: a crash during a download).
@@ -141,7 +141,7 @@ A crash releases `flock` locks, so there are no stale locks to clean up (edge ca
 **Decision**: one `Manifest` type with `kind`:
 - `Model`;
 - `Derived { from: Vec<Sha256>, converter: name and version }`;
-- `Adapter { base: repo and revision, defaults: strength and triggers }`;
+- `Adapter { base (free text: a repository, or the architecture its metadata names), base revision, strength, triggers }`;
 - `Asset`.
 
 Entries with no Hugging Face repository live under `models--local--<name>`:
@@ -193,7 +193,7 @@ The `Installed` handle moves into the generator, so a model in use can't be remo
 
 `Store::view(name, &[&Installed])` builds that folder:
 - it lives at `$HF_HOME/mbr/views/<name>/`;
-- it holds relative links to each entry's snapshot files;
+- it holds links to each entry's snapshot files (absolute, since the records folder and the hub may be on different paths);
 - it is rebuilt on each call;
 - a path claimed by two entries is an error.
 
@@ -202,3 +202,10 @@ A view holds no data, and the `Installed` handles it came from keep their entrie
 **Subsets.** A manifest may list only some of a repository's files: the 13B manifest takes one file from the large `Lightricks/LTX-Video` repository. `Manifest::pin` takes an optional list of paths or glob patterns.
 
 `mbr-svggen`'s in-process model waits for spec 029.
+
+## Implementation notes (2026-12-21)
+
+- **Manifests accept `http` to this machine** for `url` sources, as the HTTP layer does, so tests and local mirrors work; any other `http` URL is refused.
+- **The Hub's revision endpoint** (`/api/models/{repo}/revision/{branch}`, field `sha`) gives the commit for `pin`; checked live. `Lightricks/LTX-Video`'s listing is 69 entries, but `pin` follows `Link: rel="next"` pages anyway.
+- **Pinned 2026-12-21**: Z-Image-Turbo at `f332072a…` (the owner's cached snapshot), the LTX 2B at `97a56ae4…` (cached), and Lightricks' 13B fp8 file at `8984fa25…`, SHA-256 `111a3d07…` (as measured in spike 025).
+- **Hashing speed**: a debug build hashes far below disk speed; the `adopt` example is meant to run with `--release`. Stamps made by an interrupted run are kept, so a second run continues where the first stopped.

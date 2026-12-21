@@ -51,6 +51,7 @@ mbr-graphql-axum = { path = "crates/mbr-graphql-axum", version = "0.4.0", defaul
 mbr-health = { path = "crates/mbr-health", version = "0.4.0" }
 mbr-idempotency = { path = "crates/mbr-idempotency", version = "0.4.0" }
 mbr-imagegen = { path = "crates/mbr-imagegen", version = "0.4.0" }
+mbr-models = { path = "crates/mbr-models", version = "0.4.0" }
 mbr-kube = { path = "crates/mbr-kube", version = "0.4.0", default-features = false }
 mbr-mcp-clap = { path = "crates/mbr-mcp-clap", version = "0.4.0" }
 mbr-mcp-core = { path = "crates/mbr-mcp-core", version = "0.4.0", default-features = false }

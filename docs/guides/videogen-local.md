@@ -25,7 +25,9 @@ The crate cannot check either point for you. `describe()` reports the licence na
 | `text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf` | T5-XXL encoder, quantised | 3.4 GB |
 | `text_encoder_gguf/tokenizer.json` | T5 tokenizer | 1.4 MB |
 
-`oxide-lab/LTX-Video-0.9.8-2B-distilled` on Hugging Face has this layout. The 13B file comes from Lightricks' own repository, `Lightricks/LTX-Video`; its SHA-256 is `111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3`. Use that exact file: third-party quantisations are refused. The text-encoder files may also sit at the top of the directory. Downloading is up to you: the crate never fetches anything.
+`oxide-lab/LTX-Video-0.9.8-2B-distilled` on Hugging Face has this layout. The 13B file comes from Lightricks' own repository, `Lightricks/LTX-Video`; its SHA-256 is `111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3`. Use that exact file: third-party quantisations are refused. The text-encoder files may also sit at the top of the directory.
+
+With the `models` feature, `LocalVideoGenerator::from_store(&store, &fetch, &[VideoTier::Draft, VideoTier::Final])` gets the files the tiers need from an [`mbr-models`](models.md) store (your Hugging Face cache). It downloads and checks what is missing, and joins the two repositories into one folder of links. Without `models` the crate never fetches anything: download the files yourself and pass the folder to `LocalVideoGenerator::builder`.
 
 Only the default tier's model has to be present (section 8).
 

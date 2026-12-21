@@ -42,7 +42,7 @@
 - [mbr-graphql-axum](crates/mbr-graphql-axum/llms.md): async-graphql on axum with hardened defaults. Features: `axum`, `contract`, `flags`, `upload`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services: a `HealthCheck` trait every adapter implements once, a `HealthChecks` registry that classifies checks as hard (a `Down` fails readiness with 503) or soft (a `Down` only degrades), runs them concurrently with a per-check timeout and panic isolation, and renders a `Report` as text or JSON. Features: `axum`.
 - [mbr-idempotency](crates/mbr-idempotency/llms.md): `Idempotency-Key` Tower layer for Axum. Features: `auth`, `integration`, `postgres`.
-- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image-generation port with a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `testkit`, `upscale`.
+- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image-generation port with a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`, `upscale`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod: `TokenCell` / `ServiceAccountToken` re-read the projected service-account token at `/var/run/secrets/kubernetes.io/serviceaccount/token` every 60 s without a restart (`bearer()` for `Authorization`), `ImpersonationLayer` adds `Impersonate-User` / `Impersonate-Group` headers to API-server requests from an `mbr-auth-core` `Identity` (`ImpersonationConfig { user_from, group_prefix, extra_groups }`) or fails closed when no identity is present, and `get_secret_key(lookup, "NAME")` loads a 32-byte key from `NAME` (hex) or `NAME_FILE` (raw or hex, mode must be 0600 or stricter).
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
 - [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.
@@ -53,6 +53,7 @@
 - [mbr-mcp-runner](crates/mbr-mcp-runner/llms.md): Bounded subprocesses for MCP servers. Features: `testing`.
 - [mbr-mcp-testkit](crates/mbr-mcp-testkit/llms.md): Test helpers for MCP servers, independent of `mbr-mcp-core`.
 - [mbr-metrics-text](crates/mbr-metrics-text/llms.md): Prometheus text-format metrics registry with declared label values and a single dependency (`thiserror`). Features: `axum`.
+- [mbr-models](crates/mbr-models/llms.md): Model files in the Hugging Face hub cache layout, with pinned manifests and verified use. Features: `download`.
 - [mbr-offline](crates/mbr-offline/llms.md): The pure offline-sync policy core, shared by the server crates and, compiled to WASM, by `@mbround18/offline` in the browser. Features: `ts`, `wasm`.
 - [mbr-people](crates/mbr-people/llms.md): People met at encounters (spec 015, C2), with provenance on every field. Features: `integration`, `postgres`, `ts`, `wasm`.
 - [mbr-resumable](crates/mbr-resumable/llms.md): Server half of the resumable upload protocol (spec 014, `contracts/resumable-http.md`): large files arrive as CRC-checked chunks, in any order and in parallel, survive page reloads, server restarts and a change of device, and are handed to a `Store` exactly once. Features: `axum`, `blob`, `mem`.
@@ -72,7 +73,7 @@
 - [mbr-textcheck](crates/mbr-textcheck/llms.md): Checks short member text.
 - [mbr-toolchain](crates/mbr-toolchain/llms.md): Toolchain support policy for project generators and doctors. Features: `fetch`, `testing`.
 - [mbr-typst](crates/mbr-typst/llms.md): Sandboxed, deterministic Typst rendering: a caller's template set, a brand and a JSON value to a PDF, page text and optional PNG pages.
-- [mbr-videogen](crates/mbr-videogen/llms.md): Video-generation port with an in-process LTX-Video 0.9.8 generator (2B and 13B distilled, chosen by quality tier) for a local NVIDIA GPU and an in-memory generator. Features: `compose`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `testkit`.
+- [mbr-videogen](crates/mbr-videogen/llms.md): Video-generation port with an in-process LTX-Video 0.9.8 generator (2B and 13B distilled, chosen by quality tier) for a local NVIDIA GPU and an in-memory generator. Features: `compose`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`.
 
 ## Packages
 - [@mbround18/a11y](packages/a11y/llms.md): Accessibility checks for Playwright suites, targeting WCAG 2.2 AA.

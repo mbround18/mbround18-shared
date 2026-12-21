@@ -32,7 +32,7 @@ One entry in the store. Written as TOML; the generator crates ship theirs, and c
 | `size` | u64 | Bytes. |
 | `sha256` | 64-hex | The file's content hash; always checked. |
 | `etag` | string, optional | Blob name for Hugging Face entries (SHA-256 for LFS files, git SHA-1 otherwise). Defaults to `sha256`. 40 or 64 hex. |
-| `url` | https URL, only for `url` sources | No credentials or query string with secrets. |
+| `url` | URL, only and always for `url` sources | `https`, or `http` to this machine. No credentials. |
 
 ### Derived
 
@@ -47,7 +47,8 @@ States: **ok**; **stale** (the consumer expects a different converter version); 
 
 | Field | Type | Rules |
 |---|---|---|
-| `base` | `{ repo, revision? }` | The model it fits. |
+| `base` | string, optional | The model it fits: a repository, or the architecture its metadata names. |
+| `base_revision` | string, optional | The base model's revision, when known. |
 | `strength` | f32, optional | Default weight, 0.0–2.0. |
 | `triggers` | list of strings | Trigger words, possibly empty. |
 

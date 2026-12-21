@@ -11,6 +11,8 @@
 pub(crate) mod convert;
 pub(crate) mod errors;
 pub(crate) mod generator;
+#[cfg(feature = "models")]
+pub mod models;
 pub mod parts;
 pub(crate) mod pipeline;
 pub(crate) mod schedule;

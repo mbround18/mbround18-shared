@@ -14,6 +14,11 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `trace`: `TraceGenerator` traces a flat picture from any `mbr-imagegen` generator into colour layers with `vtracer`, and `trace_picture` traces a picture you have.
   - Features `render` (`render_png`, `outline_text` with `resvg`), `mem` and `testkit` (the suite, `ssim`, `groups`).
   - Guide: `docs/guides/svggen.md`.
+- `mbr-models` (030): model files in the Hugging Face cache layout, checked before use.
+  - `Manifest` (models, derived copies, adapters, assets; each file pinned by size and SHA-256), `Store` with `open`, `list`, `verify`, `remove`, `import` and `view`.
+  - Feature `download`: `Store::ensure` downloads what is missing, resuming partial files, sharing the cache's lock files with other tools, checking free space, reporting progress and cancelling cleanly; the token goes only to the Hub's host. `Manifest::pin` makes a manifest from a repository.
+  - `mbr-imagegen` and `mbr-videogen` feature `models`: `from_store` builders and pinned manifests for Z-Image-Turbo and LTX-Video 2B and 13B.
+  - Guide: `docs/guides/models.md`.
 
 ## [0.4.0] - 2026-12-21
 

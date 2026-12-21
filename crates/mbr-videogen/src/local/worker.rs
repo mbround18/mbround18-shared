@@ -163,6 +163,8 @@ impl LocalVideoGenerator {
         LocalVideoGeneratorBuilder {
             settings: LocalSettings::new(model_dir.into()),
             gpu_lock: None,
+            #[cfg(feature = "models")]
+            held: Vec::new(),
         }
     }
 
@@ -194,9 +196,24 @@ impl LocalVideoGenerator {
 pub struct LocalVideoGeneratorBuilder {
     settings: LocalSettings,
     gpu_lock: Option<GpuLock>,
+    /// The store entries the files come from, held in use for the generator's life.
+    #[cfg(feature = "models")]
+    held: Vec<mbr_models::Installed>,
 }
 
 impl LocalVideoGeneratorBuilder {
+    /// The folder the models are loaded from.
+    #[must_use]
+    pub fn model_dir(&self) -> &std::path::Path {
+        &self.settings.model_dir
+    }
+
+    #[cfg(feature = "models")]
+    pub(crate) fn hold(mut self, installed: Vec<mbr_models::Installed>) -> Self {
+        self.held = installed;
+        self
+    }
+
     /// The tier for requests that do not set one (default [`VideoTier::Draft`], the 2B).
     /// `build` loads, and requires, that tier's model; `describe()` names it.
     pub const fn tier(mut self, tier: VideoTier) -> Self {
@@ -277,6 +294,8 @@ impl LocalVideoGeneratorBuilder {
             return Err(LoadError::Cancelled);
         }
         let settings = self.settings;
+        #[cfg(feature = "models")]
+        let held = self.held;
         settings.check().map_err(LoadError::Invalid)?;
         let variant = Variant::for_tier(settings.tier);
         let files = ModelFiles::locate(&settings.model_dir, variant)?;
@@ -306,6 +325,8 @@ impl LocalVideoGeneratorBuilder {
             .name("videogen-local".to_owned())
             .spawn(move || {
                 let _exit = exit;
+                #[cfg(feature = "models")]
+                let _held = held;
                 let reload = Reload {
                     settings: worker_settings,
                     files: worker_files,
