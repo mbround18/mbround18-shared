@@ -24,6 +24,13 @@ This feature adds **one shared crate** that knows what files each model needs, w
 
 It is also the foundation for a **local model service** for ThunderForge: a long-running process on the GPU machine that installs and runs models for other programs. That service is a later spec. This crate gives it everything it needs to manage files: progress it can report, cancellation, and safe behaviour when two processes share one store.
 
+## Clarifications
+
+### Session 2026-12-21
+
+- Q: What else besides published models does the store hold? → A: Three more kinds: **derived** files (a conversion of a model's files, such as the bf16 Z-Image copy, recorded with its source files and converter version), **adapters** (LoRAs and the like, recorded with the base model and revision they fit, licence and defaults such as strength and trigger words), and **assets** (small pinned files such as the fonts SVG rendering uses, so renders repeat across machines). Each is listed, verified, imported and removed like a model. Loading adapters into the generators is a later spec.
+- Q: What layout does the store use? → A: It mirrors the Hugging Face hub cache layout (`models--org--name/` with `blobs/`, `snapshots/<revision>/` and `refs/`), defaulting to the standard Hugging Face cache and honouring `HF_HOME` and `HF_HUB_CACHE`, so existing downloads are the store and other tools (transformers, diffusers, mistral.rs, `huggingface-cli`) see the same files. On top of it: the crate's manifests (kind, source, revision, each file's size and SHA-256, licence, and the adapter or derived details) in a sidecar folder other tools ignore; entries that don't come from a Hugging Face repository (derived files, adapters from elsewhere, assets) live under a local namespace in the same layout; downloads honour the cache's own lock files; and every file is checked against its manifest's SHA-256 before it is used, whatever the layout says.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A generator gets its model without manual steps (Priority: P1)
@@ -92,7 +99,24 @@ The owner already has Z-Image, LTX-Video and other files downloaded for earlier 
 
 ---
 
-### User Story 5 - The generators use the store (Priority: P2)
+### User Story 5 - Derived files, adapters and assets (Priority: P2)
+
+The owner keeps the bf16 copy of Z-Image, a LoRA for the video model and the fonts SVG rendering uses in the same store as the models, and sees for each what it is, where it came from and what it fits.
+
+**Why this priority**: These files are as large or as important as the models, and today they sit in loose folders with no record of their origin.
+
+**Independent Test**: Record a derived file made from a test model by a stated converter version, an adapter for that model, and a font asset; list them with their kind and links; remove the source model and see the derived file reported as orphaned; verify all three.
+
+**Acceptance Scenarios**:
+
+1. **Given** a derived file, **When** it is recorded, **Then** its source files (by checksum) and converter name and version are kept, and it is reported stale when its source or converter changes.
+2. **Given** an adapter, **When** it is recorded, **Then** the base model and revision it fits, its licence and its defaults are kept, read from the file's own metadata where present.
+3. **Given** an asset, **When** a consumer asks for it by name, **Then** it gets the verified file, as for a model.
+4. **Given** any of the three, **When** the store is listed or verified, **Then** it appears with its kind and is checked like a model.
+
+---
+
+### User Story 6 - The generators use the store (Priority: P2)
 
 `mbr-imagegen`'s and `mbr-videogen`'s local generators can be built from a model name through the store, as well as from a directory as today.
 
@@ -133,6 +157,9 @@ The owner already has Z-Image, LTX-Video and other files downloaded for earlier 
 - **FR-013**: `mbr-imagegen` and `mbr-videogen` local generators MUST be buildable from a model name through the store, keeping their current directory-based builders.
 - **FR-014**: The crate MUST emit spans and events for downloads, verification and removal, with no tokens or full URLs carrying credentials.
 - **FR-015**: The crate MUST meet the constitution: no `unsafe`, errors with stable codes, pedantic lints, no default features, pure Rust.
+- **FR-016a**: The store MUST support three kinds besides models: derived files (with source checksums and converter name and version, reported stale or orphaned when those change or disappear), adapters (with base model and revision, licence and defaults, read from the file's metadata where present) and assets (small pinned files fetched and verified like models).
+- **FR-016b**: The store MUST use the Hugging Face hub cache layout, defaulting to the standard cache location and honouring `HF_HOME` and `HF_HUB_CACHE`; keep its manifests in a sidecar folder other tools ignore; put entries without a Hugging Face source under a local namespace in the same layout; and honour the cache's lock files.
+- **FR-016c**: Files placed in the store by other tools MUST be adopted only after their size and SHA-256 match a manifest.
 - **FR-016**: Tests MUST run without the internet, against a local test server and small test files; no model file is committed to the repository.
 
 ### Key Entities
@@ -141,6 +168,7 @@ The owner already has Z-Image, LTX-Video and other files downloaded for earlier 
 - **Model file**: a path within the model, a size and a checksum.
 - **Store**: the local directory of installed models, with its locks and partial downloads.
 - **Installed model**: a verified copy of a manifest in the store, with its size and last use.
+- **Kind**: model, derived, adapter or asset, with the details each kind records.
 - **Progress**: bytes done and total for a file and a model, delivered as the download runs.
 
 ## Success Criteria *(mandatory)*
@@ -150,15 +178,17 @@ The owner already has Z-Image, LTX-Video and other files downloaded for earlier 
 - **SC-001**: A developer builds a local image, video or SVG generator from a model name with no manual file steps.
 - **SC-002**: An interrupted download of a multi-gigabyte file resumes and finishes without starting over, when the source supports resuming.
 - **SC-003**: No damaged or partly downloaded file is ever handed to a generator, across a test suite that interrupts, corrupts and races downloads.
-- **SC-004**: Adopting the owner's existing model files downloads nothing for any file that matches its manifest.
+- **SC-004**: Adopting the owner's existing model files downloads nothing for any file that matches its manifest, and the existing Hugging Face cache is used in place without copying.
+- **SC-007**: A model fetched by the store loads in a Hugging Face tool pointed at the same cache, and one fetched by such a tool is adopted by the store after verification.
 - **SC-005**: Listing and verifying the store answer within seconds for listing and within the time to read the files once for verifying.
 - **SC-006**: The image and video generators' existing tests pass unchanged after they adopt the store.
 
 ## Assumptions
 
 - Official sources are the model publishers' own repositories (today mostly Hugging Face), pinned to a revision. Mirrors are out of scope.
-- The default store is under the user's cache directory; the owner may point it at a larger disk.
+- The default store is the standard Hugging Face cache (as decided in Clarifications); the owner may point it at a larger disk with `HF_HOME` or `HF_HUB_CACHE`.
 - The access token for gated models is read from the environment or the standard token file of the source, as the spikes did, and is never printed.
 - The ThunderForge-facing local model service, which installs and runs models for other programs, is a later spec; this crate provides the file-management side of it, including progress and multi-process safety.
-- Conversions (bf16 copies, fp8 handling) stay in the generator crates; the store keeps the files as published, and may also hold a generator's derived files under the model's entry.
+- Conversions (bf16 copies, fp8 handling) stay in the generator crates; the store records their output as derived files.
+- A Hugging Face cache clean-up run by another tool may remove files the store expects; the store then reports the entry as damaged or missing and fetches it again, and never loads a partial set.
 - Licence and terms acceptance for gated models stays with the person; the crate does not accept terms on their behalf.
