@@ -20,9 +20,9 @@ telemetry = ["dep:mbr-telemetry"]
 tls = ["dep:tokio-rustls", "dep:rustls", "dep:rustls-pki-types", "dep:ipnet"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0", features = ["axum"], optional = true }
-mbr-telemetry = { path = "../mbr-telemetry", version = "0.3.0", default-features = false, optional = true }
+mbr-config = { workspace = true }
+mbr-health = { workspace = true, features = ["axum"], optional = true }
+mbr-telemetry = { workspace = true, optional = true }
 
 axum = { workspace = true }
 http = { workspace = true }
@@ -41,12 +41,12 @@ tokio-rustls = { workspace = true, optional = true }
 [dev-dependencies]
 bytes = { workspace = true }
 clap = { workspace = true }
-mbr-config = { path = "../mbr-config", features = ["clap"] }
-mbr-health = { path = "../mbr-health", features = ["axum"] }
-mbr-server-layers = { path = "../mbr-server-layers" }
-mbr-spa = { path = "../mbr-spa", features = ["clap"] }
-mbr-telemetry = { path = "../mbr-telemetry", features = ["config-clap"] }
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-config = { workspace = true, features = ["clap"] }
+mbr-health = { workspace = true, features = ["axum"] }
+mbr-server-layers = { workspace = true, default-features = true }
+mbr-spa = { workspace = true, features = ["clap"] }
+mbr-telemetry = { workspace = true, default-features = true, features = ["config-clap"] }
+mbr-testkit-http = { workspace = true }
 rcgen = { workspace = true }
 reqwest = { workspace = true, features = ["http2"] }
 tempfile = { workspace = true }

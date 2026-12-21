@@ -63,8 +63,8 @@ candle-transformers = { workspace = true, optional = true }
 half = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 lru = { workspace = true, optional = true }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
-mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", optional = true }
+mbr-health = { workspace = true }
+mbr-imagegen = { workspace = true, optional = true }
 muxide = { workspace = true, optional = true }
 rand_chacha = { workspace = true, optional = true }
 rand_core = { workspace = true, optional = true }
@@ -78,7 +78,7 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-mbr-imagegen = { path = "../mbr-imagegen", version = "0.3.0", features = ["mem"] }
+mbr-imagegen = { workspace = true, features = ["mem"] }
 rusty_h264-decoder = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }

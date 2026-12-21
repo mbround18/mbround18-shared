@@ -22,7 +22,7 @@ http = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-testkit-http = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [package.metadata.docs.rs]

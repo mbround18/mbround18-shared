@@ -18,9 +18,9 @@ mem = []
 [dependencies]
 base64 = { workspace = true }
 http = { workspace = true }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-errors = { workspace = true }
+mbr-health = { workspace = true }
+mbr-testkit = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -34,7 +34,7 @@ url = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit" }
+mbr-auth-testkit = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
 
 

@@ -22,9 +22,9 @@ axum = ["dep:axum", "dep:mbr-errors", "dep:http", "dep:http-body-util"]
 
 [dependencies]
 bytes = { workspace = true }
-mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.3.0" }
-mbr-offline = { path = "../mbr-offline", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-metrics-text = { workspace = true }
+mbr-offline = { workspace = true }
+mbr-testkit = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -35,11 +35,11 @@ axum = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }
-mbr-blob-core = { path = "../mbr-blob-core", version = "0.3.0", optional = true }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0", features = ["axum"], optional = true }
+mbr-blob-core = { workspace = true, optional = true }
+mbr-errors = { workspace = true, features = ["axum"], optional = true }
 
 [dev-dependencies]
-mbr-blob-core = { path = "../mbr-blob-core", version = "0.3.0", features = ["mem"] }
+mbr-blob-core = { workspace = true, features = ["mem"] }
 rand_chacha = { workspace = true }
 rand_core = { workspace = true }
 tempfile = { workspace = true }

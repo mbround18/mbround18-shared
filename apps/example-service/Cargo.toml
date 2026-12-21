@@ -11,46 +11,46 @@ publish = false
 
 [dependencies]
 async-graphql = { workspace = true }
-example-contracts = { path = "contracts", features = ["graphql"] }
+example-contracts = { workspace = true, features = ["graphql"] }
 futures = { workspace = true }
-mbr-flags = { path = "../../crates/mbr-flags", features = ["axum", "watch"] }
-mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags"] }
+mbr-flags = { workspace = true, features = ["axum", "watch"] }
+mbr-graphql-axum = { workspace = true, default-features = true, features = ["flags"] }
 axum = { workspace = true }
 clap = { workspace = true }
-mbr-auth-axum = { path = "../../crates/mbr-auth-axum", default-features = false, features = ["passkeys", "postgres", "sqlite", "providers", "macros"] }
-mbr-auth-providers = { path = "../../crates/mbr-auth-providers" }
-mbr-auth-core = { path = "../../crates/mbr-auth-core", features = ["mem"] }
-mbr-auth-jwt = { path = "../../crates/mbr-auth-jwt" }
-mbr-auth-passkeys = { path = "../../crates/mbr-auth-passkeys" }
-mbr-blob-core = { path = "../../crates/mbr-blob-core" }
-mbr-blob-fs = { path = "../../crates/mbr-blob-fs" }
+mbr-auth-axum = { workspace = true, features = ["passkeys", "postgres", "sqlite", "providers", "macros"] }
+mbr-auth-providers = { workspace = true, default-features = true }
+mbr-auth-core = { workspace = true, default-features = true, features = ["mem"] }
+mbr-auth-jwt = { workspace = true, default-features = true }
+mbr-auth-passkeys = { workspace = true }
+mbr-blob-core = { workspace = true }
+mbr-blob-fs = { workspace = true }
 # PodEnv only: no Kubernetes client crates.
-mbr-kube = { path = "../../crates/mbr-kube", default-features = false }
-mbr-seal = { path = "../../crates/mbr-seal" }
-mbr-config = { path = "../../crates/mbr-config", features = ["clap", "figment"] }
-mbr-errors = { path = "../../crates/mbr-errors", features = ["axum", "graphql"] }
-mbr-events-core = { path = "../../crates/mbr-events-core" }
-mbr-events-nats = { path = "../../crates/mbr-events-nats", features = ["clap", "mem", "otel"] }
-mbr-events-outbox = { path = "../../crates/mbr-events-outbox" }
-mbr-health = { path = "../../crates/mbr-health", features = ["axum"] }
-mbr-annotations = { path = "../../crates/mbr-annotations" }
-mbr-encounters = { path = "../../crates/mbr-encounters", features = ["people", "metrics"] }
-mbr-export = { path = "../../crates/mbr-export" }
-mbr-gatherings = { path = "../../crates/mbr-gatherings" }
-mbr-metrics-text = { path = "../../crates/mbr-metrics-text" }
-mbr-people = { path = "../../crates/mbr-people" }
-mbr-tenancy = { path = "../../crates/mbr-tenancy" }
+mbr-kube = { workspace = true }
+mbr-seal = { workspace = true }
+mbr-config = { workspace = true, features = ["clap", "figment"] }
+mbr-errors = { workspace = true, features = ["axum", "graphql"] }
+mbr-events-core = { workspace = true }
+mbr-events-nats = { workspace = true, features = ["clap", "mem", "otel"] }
+mbr-events-outbox = { workspace = true }
+mbr-health = { workspace = true, features = ["axum"] }
+mbr-annotations = { workspace = true }
+mbr-encounters = { workspace = true, features = ["people", "metrics"] }
+mbr-export = { workspace = true }
+mbr-gatherings = { workspace = true }
+mbr-metrics-text = { workspace = true }
+mbr-people = { workspace = true }
+mbr-tenancy = { workspace = true }
 chrono = { workspace = true }
-mbr-idempotency = { path = "../../crates/mbr-idempotency" }
-mbr-offline = { path = "../../crates/mbr-offline" }
-mbr-resumable = { path = "../../crates/mbr-resumable", features = ["axum", "blob"] }
-mbr-server = { path = "../../crates/mbr-server", features = ["tls"] }
-mbr-server-layers = { path = "../../crates/mbr-server-layers" }
-mbr-spa = { path = "../../crates/mbr-spa", features = ["clap"] }
-mbr-store-postgres = { path = "../../crates/mbr-store-postgres" }
+mbr-idempotency = { workspace = true }
+mbr-offline = { workspace = true }
+mbr-resumable = { workspace = true, features = ["axum", "blob"] }
+mbr-server = { workspace = true, default-features = true, features = ["tls"] }
+mbr-server-layers = { workspace = true, default-features = true }
+mbr-spa = { workspace = true, features = ["clap"] }
+mbr-store-postgres = { workspace = true, default-features = true }
 sqlx = { workspace = true }
-mbr-telemetry = { path = "../../crates/mbr-telemetry", features = ["otlp-http", "otlp-grpc", "axum", "json"] }
-mbr-testkit = { path = "../../crates/mbr-testkit" }
+mbr-telemetry = { workspace = true, default-features = true, features = ["otlp-http", "otlp-grpc", "axum", "json"] }
+mbr-testkit = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -61,16 +61,16 @@ url = { workspace = true }
 uuid = { workspace = true }
 
 [build-dependencies]
-mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", default-features = false, features = ["contract"] }
-mbr-store-postgres = { path = "../../crates/mbr-store-postgres", default-features = false }
+mbr-graphql-axum = { workspace = true, features = ["contract"] }
+mbr-store-postgres = { workspace = true }
 
 [dev-dependencies]
 base64 = { workspace = true }
-mbr-graphql-axum = { path = "../../crates/mbr-graphql-axum", features = ["flags", "contract"] }
-mbr-auth-testkit = { path = "../../crates/mbr-auth-testkit", features = ["http", "passkeys", "wiremock"] }
-mbr-testkit-http = { path = "../../crates/mbr-testkit-http" }
-mbr-store-testkit = { path = "../../crates/mbr-store-testkit", features = ["integration"] }
-mbr-store-postgres = { path = "../../crates/mbr-store-postgres", features = ["testkit"] }
+mbr-graphql-axum = { workspace = true, default-features = true, features = ["flags", "contract"] }
+mbr-auth-testkit = { workspace = true, features = ["http", "passkeys", "wiremock"] }
+mbr-testkit-http = { workspace = true }
+mbr-store-testkit = { workspace = true, features = ["integration"] }
+mbr-store-postgres = { workspace = true, default-features = true, features = ["testkit"] }
 http = { workspace = true }
 bytes = { workspace = true }
 tempfile = { workspace = true }

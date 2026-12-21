@@ -5,7 +5,7 @@ members = ["apps/*", "crates/*", "apps/example-service/contracts"]
 exclude = ["apps/example-web"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99.1"
 license = "Apache-2.0"
@@ -13,6 +13,68 @@ repository = "https://github.com/mbround18/mbround18-shared"
 authors = ["Michael Bruno"]
 
 [workspace.dependencies]
+# This workspace's own crates. `make release-version V=x.y.z` bumps these with the workspace
+# version. Crates with default features are declared without them; a member that wants
+# them says `default-features = true`.
+example-contracts = { path = "apps/example-service/contracts", version = "0.4.0" }
+mbr-annotations = { path = "crates/mbr-annotations", version = "0.4.0" }
+mbr-auth-axum = { path = "crates/mbr-auth-axum", version = "0.4.0", default-features = false }
+mbr-auth-core = { path = "crates/mbr-auth-core", version = "0.4.0", default-features = false }
+mbr-auth-jwt = { path = "crates/mbr-auth-jwt", version = "0.4.0", default-features = false }
+mbr-auth-macros = { path = "crates/mbr-auth-macros", version = "0.4.0" }
+mbr-auth-oauth = { path = "crates/mbr-auth-oauth", version = "0.4.0", default-features = false }
+mbr-auth-oidc = { path = "crates/mbr-auth-oidc", version = "0.4.0", default-features = false }
+mbr-auth-passkeys = { path = "crates/mbr-auth-passkeys", version = "0.4.0" }
+mbr-auth-providers = { path = "crates/mbr-auth-providers", version = "0.4.0", default-features = false }
+mbr-auth-store-mongo = { path = "crates/mbr-auth-store-mongo", version = "0.4.0" }
+mbr-auth-store-postgres = { path = "crates/mbr-auth-store-postgres", version = "0.4.0" }
+mbr-auth-store-sqlite = { path = "crates/mbr-auth-store-sqlite", version = "0.4.0" }
+mbr-auth-testkit = { path = "crates/mbr-auth-testkit", version = "0.4.0" }
+mbr-auth-webhooks = { path = "crates/mbr-auth-webhooks", version = "0.4.0" }
+mbr-blob-core = { path = "crates/mbr-blob-core", version = "0.4.0" }
+mbr-blob-fs = { path = "crates/mbr-blob-fs", version = "0.4.0" }
+mbr-cache-redis = { path = "crates/mbr-cache-redis", version = "0.4.0" }
+mbr-codes = { path = "crates/mbr-codes", version = "0.4.0" }
+mbr-config = { path = "crates/mbr-config", version = "0.4.0" }
+mbr-contract-kit = { path = "crates/mbr-contract-kit", version = "0.4.0" }
+mbr-encounters = { path = "crates/mbr-encounters", version = "0.4.0" }
+mbr-errors = { path = "crates/mbr-errors", version = "0.4.0" }
+mbr-events-core = { path = "crates/mbr-events-core", version = "0.4.0" }
+mbr-events-nats = { path = "crates/mbr-events-nats", version = "0.4.0" }
+mbr-events-outbox = { path = "crates/mbr-events-outbox", version = "0.4.0" }
+mbr-events-testkit = { path = "crates/mbr-events-testkit", version = "0.4.0" }
+mbr-export = { path = "crates/mbr-export", version = "0.4.0" }
+mbr-flags = { path = "crates/mbr-flags", version = "0.4.0" }
+mbr-gatherings = { path = "crates/mbr-gatherings", version = "0.4.0" }
+mbr-gen = { path = "crates/mbr-gen", version = "0.4.0" }
+mbr-graphql-axum = { path = "crates/mbr-graphql-axum", version = "0.4.0", default-features = false }
+mbr-health = { path = "crates/mbr-health", version = "0.4.0" }
+mbr-idempotency = { path = "crates/mbr-idempotency", version = "0.4.0" }
+mbr-imagegen = { path = "crates/mbr-imagegen", version = "0.4.0" }
+mbr-kube = { path = "crates/mbr-kube", version = "0.4.0", default-features = false }
+mbr-mcp-clap = { path = "crates/mbr-mcp-clap", version = "0.4.0" }
+mbr-mcp-core = { path = "crates/mbr-mcp-core", version = "0.4.0", default-features = false }
+mbr-mcp-install = { path = "crates/mbr-mcp-install", version = "0.4.0" }
+mbr-mcp-runner = { path = "crates/mbr-mcp-runner", version = "0.4.0" }
+mbr-mcp-testkit = { path = "crates/mbr-mcp-testkit", version = "0.4.0" }
+mbr-metrics-text = { path = "crates/mbr-metrics-text", version = "0.4.0" }
+mbr-offline = { path = "crates/mbr-offline", version = "0.4.0" }
+mbr-people = { path = "crates/mbr-people", version = "0.4.0" }
+mbr-resumable = { path = "crates/mbr-resumable", version = "0.4.0" }
+mbr-seal = { path = "crates/mbr-seal", version = "0.4.0" }
+mbr-server = { path = "crates/mbr-server", version = "0.4.0", default-features = false }
+mbr-server-layers = { path = "crates/mbr-server-layers", version = "0.4.0", default-features = false }
+mbr-spa = { path = "crates/mbr-spa", version = "0.4.0" }
+mbr-store-core = { path = "crates/mbr-store-core", version = "0.4.0" }
+mbr-store-mongo = { path = "crates/mbr-store-mongo", version = "0.4.0" }
+mbr-store-postgres = { path = "crates/mbr-store-postgres", version = "0.4.0", default-features = false }
+mbr-store-testkit = { path = "crates/mbr-store-testkit", version = "0.4.0" }
+mbr-telemetry = { path = "crates/mbr-telemetry", version = "0.4.0", default-features = false }
+mbr-tenancy = { path = "crates/mbr-tenancy", version = "0.4.0" }
+mbr-testkit = { path = "crates/mbr-testkit", version = "0.4.0" }
+mbr-testkit-http = { path = "crates/mbr-testkit-http", version = "0.4.0" }
+mbr-toolchain = { path = "crates/mbr-toolchain", version = "0.4.0" }
+
 # Shared pins. Crates reference these with `{ workspace = true }` so one bump moves the tree.
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env"] }

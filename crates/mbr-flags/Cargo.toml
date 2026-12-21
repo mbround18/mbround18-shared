@@ -18,7 +18,7 @@ axum = ["dep:axum", "dep:tower", "dep:http"]
 watch = ["dep:notify", "tokio/rt"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-config = { workspace = true }
 arc-swap = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
@@ -36,7 +36,7 @@ notify = { workspace = true, optional = true }
 tower = { workspace = true, optional = true }
 
 [dev-dependencies]
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-testkit-http = { workspace = true }
 axum = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }

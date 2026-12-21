@@ -22,26 +22,26 @@ postgres = ["dep:mbr-store-postgres", "dep:sqlx", "mbr-tenancy/postgres"]
 integration = ["postgres"]
 
 [dependencies]
-mbr-tenancy = { path = "../mbr-tenancy", version = "0.3.0" }
-mbr-codes = { path = "../mbr-codes", version = "0.3.0" }
+mbr-tenancy = { workspace = true }
+mbr-codes = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 
-mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
+mbr-contract-kit = { workspace = true, optional = true }
 ts-rs = { workspace = true, optional = true, features = ["chrono-impl"] }
 wasm-bindgen = { workspace = true, optional = true }
 serde-wasm-bindgen = { workspace = true, optional = true }
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", optional = true }
+mbr-store-postgres = { workspace = true, default-features = true, optional = true }
 sqlx = { workspace = true, features = ["postgres", "chrono", "uuid", "json"], optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", features = ["testkit"] }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
+mbr-config = { workspace = true }
+mbr-store-postgres = { workspace = true, default-features = true, features = ["testkit"] }
+mbr-store-testkit = { workspace = true, features = ["integration"] }
 uuid = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
