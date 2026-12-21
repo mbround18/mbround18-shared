@@ -120,7 +120,9 @@ impl Fragment {
             .map(|(_, b)| b.as_str())
     }
 
-    /// First sentence of the Purpose section: the index one-liner.
+    /// The index one-liner: the Purpose section's first sentence, up to its first `: ` or `; `
+    /// outside code and brackets, so the index stays brief (llmstxt.org asks for "brief,
+    /// informative descriptions"); the API detail after it is in the fragment.
     pub(crate) fn one_liner(&self) -> String {
         let purpose = self.section("Purpose").unwrap_or_default();
         let first_paragraph = purpose.split("\n\n").next().unwrap_or_default();
@@ -128,10 +130,10 @@ impl Fragment {
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        flat.find(". ").map_or_else(
-            || flat.trim_end_matches('.').to_owned() + ".",
-            |idx| flat[..=idx].to_owned(),
-        )
+        let sentence = flat.find(". ").map_or(flat.as_str(), |idx| &flat[..idx]);
+        let sentence = drop_long_asides(sentence);
+        let short = &sentence[..clause_end(&sentence)];
+        short.trim_end_matches(['.', ',', ' ']).to_owned() + "."
     }
 
     /// The fragment re-rendered with every H2 demoted to H3, for `llms-full.txt`.
@@ -149,6 +151,43 @@ impl Fragment {
 }
 
 /// `(heading text, byte offset of the heading line)` for every H2.
+/// The text without parentheticals longer than 40 characters (lists of type names, version
+/// notes), with the space before each removed.
+fn drop_long_asides(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find(" (") {
+        let Some(len) = rest[open..].find(')') else {
+            break;
+        };
+        let close = open + len;
+        out.push_str(&rest[..open]);
+        if close - open - 2 <= 40 {
+            out.push_str(&rest[open..=close]);
+        }
+        rest = &rest[close + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where the first clause ends: the first `: ` or `; ` outside backticks and brackets, or the
+/// end of the text.
+fn clause_end(text: &str) -> usize {
+    let (mut code, mut depth) = (false, 0usize);
+    let bytes = text.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'`' => code = !code,
+            b'(' | b'[' if !code => depth += 1,
+            b')' | b']' if !code => depth = depth.saturating_sub(1),
+            b':' | b';' if !code && depth == 0 && bytes.get(i + 1) == Some(&b' ') => return i,
+            _ => {}
+        }
+    }
+    text.len()
+}
+
 fn h2_headings(text: &str) -> Vec<(String, usize)> {
     let mut out = Vec::new();
     let mut current: Option<(String, usize)> = None;
@@ -187,6 +226,33 @@ mod tests {
         let f = Fragment::parse(GOOD).unwrap();
         assert_eq!(f.one_liner(), "Does a thing.");
         assert_eq!(f.section("Test adapter"), Some("`Fake`."));
+    }
+
+    #[test]
+    fn one_liner_stops_at_the_first_colon_or_semicolon_outside_code() {
+        let with = |purpose: &str| {
+            Fragment::parse(&GOOD.replace("Does a thing. More detail.", purpose))
+                .unwrap()
+                .one_liner()
+        };
+        assert_eq!(
+            with(
+                "A cache whose forgets reach every replica: `get_or_load(k)` takes a ticket. More."
+            ),
+            "A cache whose forgets reach every replica."
+        );
+        assert_eq!(with("Parses feeds; nothing else. More."), "Parses feeds.");
+        assert_eq!(
+            with(
+                "Postgres for every port (`SessionStore`, `UserDirectory`, `ChallengeStore`), with migrations. More."
+            ),
+            "Postgres for every port, with migrations."
+        );
+        assert_eq!(with("Short (kept), done. More."), "Short (kept), done.");
+        assert_eq!(
+            with("Reads `a::b` and `c; d` (see: below), then stops. More."),
+            "Reads `a::b` and `c; d` (see: below), then stops."
+        );
     }
 
     #[test]

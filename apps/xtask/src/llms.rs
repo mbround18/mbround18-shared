@@ -226,10 +226,26 @@ pub(crate) fn render(members: &[Member]) -> Rendered {
     }
 }
 
+/// The llms.txt top section (llmstxt.org v2.1): title, summary, base URL, then details.
+const HEADER: &str = "\
+# mbround18-shared
+
+> Shared Rust crates (`mbr-*`) and TypeScript packages (`@mbround18/*`) for mbround18 services: \
+config, errors, health, telemetry, auth, storage, events, GraphQL, MCP and more. Every crate is an \
+agnostic core with a trait per external dependency, adapters behind cargo features (none on by \
+default) and an in-memory adapter for tests. Depend on a release tag, never a branch: \
+`mbr-config = { git = \"https://github.com/mbround18/mbround18-shared\", tag = \"vX.Y.Z\" }`; \
+TypeScript packages install as `github:mbround18/mbround18-shared#vX.Y.Z&path:packages/<name>`.
+
+Base URL: https://raw.githubusercontent.com/mbround18/mbround18-shared/main/
+
+Each linked `llms.md` has the same sections: Purpose, When not to use, Features, Environment, \
+Wiring example and Test adapter. Read \"When not to use\" before picking a crate. Guides for \
+whole tasks are under `docs/guides/`.
+";
+
 fn render_index(members: &[Member]) -> String {
-    let mut out = String::from(
-        "# mbround18-shared\n\n> Shared Rust crates and TypeScript packages for mbround18 services. Pin git dependencies to a tag.\n",
-    );
+    let mut out = String::from(HEADER);
     for (kind, title) in [
         (Kind::Crate, "Crates"),
         (Kind::Package, "Packages"),
