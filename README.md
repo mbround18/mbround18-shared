@@ -9,7 +9,7 @@ Every crate follows the same shape: an agnostic core with a trait per external d
 Point your assistant at [`llms.txt`](llms.txt) (one line per crate) or [`llms-full.txt`](llms-full.txt) (full reference), then pin a git tag:
 
 ```toml
-mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0" }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0" }
 ```
 
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
@@ -17,6 +17,7 @@ Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md); to 
 Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
 Pushing new rows to websockets, or caching lookups that must be forgotten on every replica at once? See [docs/guides/feed.md](docs/guides/feed.md) (`mbr-feed-core`, `mbr-feed-postgres`) and [docs/guides/cache-local.md](docs/guides/cache-local.md) (`mbr-cache-local`).
 Need writes and uploads that survive a bad connection? See [docs/guides/offline.md](docs/guides/offline.md).
+Have a GraphQL API? Turn marked fields into MCP tools with [docs/guides/mcp-graphql.md](docs/guides/mcp-graphql.md).
 Generating pictures? See [docs/guides/imagegen.md](docs/guides/imagegen.md) for the port and ComfyUI, and [docs/guides/imagegen-local.md](docs/guides/imagegen-local.md) to run Z-Image-Turbo in-process on your own GPU, with 4K/8K upscaling (`mbr-imagegen`).
 
 Generating short clips? `mbr-videogen` has a video port with the same error codes, an in-memory generator for tests and an in-process LTX-Video generator; see [crates/mbr-videogen/README.md](crates/mbr-videogen/README.md), and [docs/guides/videogen-local.md](docs/guides/videogen-local.md) to run it on your own GPU.
@@ -41,7 +42,7 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/k8s-sops-check`](packages/k8s-sops-check/llms.md) | Plaintext guard for Kubernetes trees: SOPS-only secrets to the agreed age recipients, no Secret manifests with data, no remote kustomize resources, prune protection on data kinds; a dependency-free CLI that never prints a value |
 
 ```json
-"@mbround18/api-client": "github:mbround18/mbround18-shared#v0.4.0&path:packages/api-client"
+"@mbround18/api-client": "github:mbround18/mbround18-shared#v0.5.0&path:packages/api-client"
 ```
 
 See [docs/guides/adopting-ts-packages.md](docs/guides/adopting-ts-packages.md).

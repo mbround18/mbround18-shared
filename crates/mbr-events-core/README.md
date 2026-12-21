@@ -4,7 +4,7 @@ Transport-agnostic events: the `Event`/`Envelope` contract, `Publisher`/`Subscri
 
 ```toml
 [dependencies]
-mbr-events-core = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["mem"] }
+mbr-events-core = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["mem"] }
 ```
 
 Guide: [`docs/guides/events.md`](../../docs/guides/events.md). Spec: [`specs/008-events`](../../specs/008-events/spec.md).

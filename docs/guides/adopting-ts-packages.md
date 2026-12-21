@@ -27,14 +27,14 @@ repository:
 ```json
 {
   "dependencies": {
-    "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.4.0&path:packages/api-client",
-    "@mbround18/auth-client": "github:mbround18/mbround18-shared#v0.4.0&path:packages/auth-client",
-    "@mbround18/contracts": "github:mbround18/mbround18-shared#v0.4.0&path:packages/contracts"
+    "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.5.0&path:packages/api-client",
+    "@mbround18/auth-client": "github:mbround18/mbround18-shared#v0.5.0&path:packages/auth-client",
+    "@mbround18/contracts": "github:mbround18/mbround18-shared#v0.5.0&path:packages/contracts"
   },
   "devDependencies": {
-    "@mbround18/vite-config": "github:mbround18/mbround18-shared#v0.4.0&path:packages/vite-config",
-    "@mbround18/playwright-config": "github:mbround18/mbround18-shared#v0.4.0&path:packages/playwright-config",
-    "@mbround18/wasm-loader": "github:mbround18/mbround18-shared#v0.4.0&path:packages/wasm-loader"
+    "@mbround18/vite-config": "github:mbround18/mbround18-shared#v0.5.0&path:packages/vite-config",
+    "@mbround18/playwright-config": "github:mbround18/mbround18-shared#v0.5.0&path:packages/playwright-config",
+    "@mbround18/wasm-loader": "github:mbround18/mbround18-shared#v0.5.0&path:packages/wasm-loader"
   }
 }
 ```
@@ -46,8 +46,8 @@ tag in your `pnpm-workspace.yaml`. Git sub-dependencies also have to be allowed:
 ```yaml
 blockExoticSubdeps: false
 overrides:
-  "@mbround18/contracts": "github:mbround18/mbround18-shared#v0.4.0&path:packages/contracts"
-  "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.4.0&path:packages/api-client"
+  "@mbround18/contracts": "github:mbround18/mbround18-shared#v0.5.0&path:packages/contracts"
+  "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.5.0&path:packages/api-client"
 ```
 
 Without the overrides, `pnpm install` fails with "Cannot resolve package from workspace". With

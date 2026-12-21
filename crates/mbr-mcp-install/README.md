@@ -5,7 +5,7 @@ assistant's config file without disturbing anything else, atomically and idempot
 
 ```toml
 [dependencies]
-mbr-mcp-install = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0" }
+mbr-mcp-install = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0" }
 ```
 
 ```sh

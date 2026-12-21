@@ -18,6 +18,10 @@ All notable changes to this repository are recorded here. The format follows
   - `mbr-feed-postgres` feature `invalidations`: `PgInvalidations`, on the process's one listener.
   - Guide: `docs/guides/cache-local.md`.
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
 - `mbr-auth-server` (033): an OAuth 2.1 authorisation server for MCP services, following MCP authorization revision 2025-11-25.
   - `AuthorizationServer`, an HTTP-free core over the `GrantStore` and `Consent` ports. Tokens are opaque and stored only as hashes. It covers PKCE `S256`, RFC 8707 resources and RFC 9207 `iss`; dynamic registration; strict refresh rotation, where reusing a code or refresh token ends the grant; revocation seen within 2 s; and `sweep()`.
   - One scope model for every surface. `ScopeCatalog` declares scopes with inclusion. Tools take `mcp_scopes` / `mcp_public` tags, routes `require_scope`, and GraphQL fields `ScopeGuard`. Scopes the builder doesn't declare fail at start-up.
@@ -25,6 +29,7 @@ All notable changes to this repository are recorded here. The format follows
   - Features `axum` (the OAuth router, bearer layers, the `GrantIdentity` extractor), `graphql` (`GrantContext`, `ScopeGuard`), `client-metadata` (client ID metadata documents behind SSRF guards), `mem` (`MemGrantStore`) and `otel` (`mbr_authz.*` counters).
   - `mbr-auth-store-postgres` feature `server`: `PgGrantStore` with its own migration history; `mbr-auth-testkit` feature `server`: `grant_store_conformance!`.
   - Example `mcp-demo` for Claude Code and MCP Inspector. Guide: `docs/guides/mcp-auth-server.md`.
+  - `McpAppBuilder::server_with_tools(path, tools, factory)` mounts a server whose tool list is built at run time (such as `mbr-mcp-graphql`'s); `server` now delegates to it.
 - `mbr-svggen` (028): pictures as real vector documents, never a raster in an SVG wrapper.
   - `SvgGenerator`, `DynSvgGenerator` (an `mbr-health` check named `svggen`), `SvgRequest`, `SvgRevision` and `VectorImage` with a PNG preview and provenance.
   - `VectorPolicy::check`: parses and rebuilds a document from an allow-list. Rasters, `foreignObject`, scripts, handlers, animation and external references are removed and recorded (repair) or refused (strict); DTDs are always refused; size, element, depth and path limits are errors.
@@ -37,6 +42,16 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `download`: `Store::ensure` downloads what is missing, resuming partial files, sharing the cache's lock files with other tools, checking free space, reporting progress and cancelling cleanly; the token goes only to the Hub's host. `Manifest::pin` makes a manifest from a repository.
   - `mbr-imagegen` and `mbr-videogen` feature `models`: `from_store` builders and pinned manifests for Z-Image-Turbo and LTX-Video 2B and 13B.
   - Guide: `docs/guides/models.md`.
+- `mbr-mcp-graphql` (034): MCP tools generated from a GraphQL schema.
+  - The `@mcp(scope, writes)` mark (`mcp` type directive, feature `async-graphql`; `MCP_DIRECTIVE_SDL` for SDL by hand). `McpSurface::from_schema` / `from_sdl` builds one tool per marked query or mutation field: snake-case name, the field's description, an input schema from its arguments, a default selection set, read-only annotations on queries and the scope in `_meta` `io.mbround18/scopes`. Every bad mark is reported at once.
+  - `GraphQlToolServer`, an rmcp server: calls run as GraphQL operations with variables through the `ToolExecutor` port (`SchemaExecutor` for an in-process schema, with `request_context`; `FnExecutor`), output cut to a byte budget, GraphQL errors as error results. `ToolFilter` (`AllowAll`, `ScopeFilter`) hides tools per caller; hidden tools answer like unknown ones.
+  - Feature `auth-server`: `McpApp::builder(&authz).graphql_tools(path, server)` and `GrantFilter` for spec 033.
+  - `Classification` for a test that every root field is a tool or listed as not exposed; feature `testkit`: `assert_tool_matches_request`; feature `otel`: call and denial counters.
+  - Guide: `docs/guides/mcp-graphql.md`.
+
+### Fixed
+
+- `mbr-telemetry`: the log filter (`log_filter`, `RUST_LOG`) now applies to the console. It sat in one layer `Vec` with the console layer, and a `Vec` caches each callsite at its most permissive member's interest, so under the global subscriber every event reached the console whatever the filter said. Reported by kicad-mcp, whose `--log` was ignored.
 
 ## [0.4.0] - 2026-12-21
 
@@ -73,6 +88,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `scripts/gc-build-dir.sh` (and the mbr-gen template copy) also caps each build unit at its newest `GC_BUILD_KEEP` variants (default 3). Every variant was younger than `GC_DAYS` in a busy workspace, so the age rule alone let `target/debug/build` reach 152 GB; the cap brings that checkout down by about 106 GB.
 - `make test`, `lint`, `doc` and `test-integration` build `mbr-imagegen` with its CPU features (`comfyui,mem,testkit,local,upscale`) instead of `--all-features`, because its CUDA features need the CUDA toolkit. `make test-gpu` runs its GPU tests by hand.
 - The same goes for `mbr-videogen` (`mem,testkit,local,compose`); `make test-gpu` also runs its GPU tests.
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.

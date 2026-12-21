@@ -24,7 +24,9 @@ pub(crate) const NOISE_TARGETS: &[&str] = &[
 
 const DEFAULT_FILTER: &str = "info";
 
-type BoxedLayer = Box<dyn Layer<Registry> + Send + Sync>;
+/// The registry with the log filter applied; every other layer stacks on this.
+type Filtered = tracing_subscriber::layer::Layered<EnvFilter, Registry>;
+type BoxedLayer = Box<dyn Layer<Filtered> + Send + Sync>;
 
 /// Warnings that must wait until the subscriber is installed so they reach the console.
 #[derive(Debug, Default)]
@@ -134,20 +136,24 @@ pub(crate) fn compose(
     #[cfg(feature = "otlp")] providers: Option<&crate::guard::Providers>,
     deferred: &mut Deferred,
 ) -> Box<dyn tracing::Subscriber + Send + Sync> {
-    // The filter is a plain layer at the bottom of the stack, so it gates every layer above it.
+    // The filter wraps the registry on its own, beneath the other layers. Inside the `Vec` it
+    // would gate nothing: a `Vec` caches each callsite at the most permissive interest of its
+    // members, so with the console layer beside it every event was "always" enabled and the
+    // filter was never asked (kicad-mcp: `--log warn` printed trace output).
     #[cfg_attr(not(feature = "otlp"), allow(unused_mut))]
-    let mut layers: Vec<BoxedLayer> = vec![
-        Box::new(build_filter(config, deferred)),
-        Box::new(crate::noise::OtelNoiseLayer::new(
-            fmt_layer(config, deferred),
-            mbr_testkit::SystemClock,
-        )),
-    ];
+    let mut layers: Vec<BoxedLayer> = vec![Box::new(crate::noise::OtelNoiseLayer::new(
+        fmt_layer(config, deferred),
+        mbr_testkit::SystemClock,
+    ))];
     #[cfg(feature = "otlp")]
     if let Some(providers) = providers {
         layers.extend(otel_layers(providers));
     }
-    Box::new(Registry::default().with(layers))
+    Box::new(
+        Registry::default()
+            .with(build_filter(config, deferred))
+            .with(layers),
+    )
 }
 
 #[cfg(feature = "otlp")]

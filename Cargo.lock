@@ -2763,7 +2763,7 @@ dependencies = [
 
 [[package]]
 name = "example-contracts"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-graphql",
  "mbr-contract-kit",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "example-service"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-graphql",
  "axum",
@@ -5334,7 +5334,7 @@ checksum = "4facc753ae494aeb6e3c22f839b158aebd4f9270f55cd3c79906c45476c47ab4"
 
 [[package]]
 name = "mbr"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "mbr-gen",
@@ -5353,7 +5353,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-annotations"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "mbr-config",
@@ -5374,7 +5374,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-axum"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -5417,7 +5417,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "http",
@@ -5440,7 +5440,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-jwt"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "jsonwebtoken",
@@ -5460,7 +5460,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-macros"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-axum",
  "mbr-auth-providers",
@@ -5472,7 +5472,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-oauth"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-core",
  "mbr-auth-testkit",
@@ -5490,7 +5490,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-oidc"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-core",
  "mbr-auth-jwt",
@@ -5510,7 +5510,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-passkeys"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "mbr-auth-core",
@@ -5533,7 +5533,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-providers"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -5554,7 +5554,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-server"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-graphql",
  "axum",
@@ -5585,7 +5585,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-store-mongo"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "futures",
  "mbr-auth-core",
@@ -5604,7 +5604,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-store-postgres"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-core",
  "mbr-auth-server",
@@ -5626,7 +5626,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-store-sqlite"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-core",
  "mbr-auth-testkit",
@@ -5644,7 +5644,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-testkit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5681,7 +5681,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-auth-webhooks"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "hmac",
  "http",
@@ -5698,7 +5698,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-blob-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -5720,7 +5720,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-blob-fs"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "blake3",
  "bytes",
@@ -5740,7 +5740,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-blob-s3"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aws-credential-types",
  "aws-sigv4",
@@ -5768,7 +5768,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-botcheck"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "getrandom 0.4.4",
  "hex",
@@ -5781,7 +5781,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-cache-local"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -5797,7 +5797,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-cache-redis"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "futures",
  "hex",
@@ -5822,7 +5822,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-capture-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-annotations",
  "mbr-codes",
@@ -5834,7 +5834,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-codes"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-contract-kit",
  "mbr-metrics-text",
@@ -5850,7 +5850,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-config"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -5870,7 +5870,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-contract-kit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "getrandom 0.4.4",
  "mbr-graphql-axum",
@@ -5888,7 +5888,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-encounters"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "hex",
@@ -5918,7 +5918,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-errors"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-graphql",
  "axum",
@@ -5935,7 +5935,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-event-feeds"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "icalendar",
@@ -5948,7 +5948,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-events-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -5968,7 +5968,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-events-nats"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arc-swap",
  "async-nats",
@@ -6005,7 +6005,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-events-outbox"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -6030,7 +6030,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-events-testkit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -6055,7 +6055,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-export"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-contract-kit",
  "serde",
@@ -6069,7 +6069,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-feed-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "mbr-auth-testkit",
  "mbr-health",
@@ -6083,7 +6083,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-feed-postgres"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "mbr-cache-local",
@@ -6099,7 +6099,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-ffmpeg"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6112,7 +6112,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-flags"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arc-swap",
  "axum",
@@ -6133,7 +6133,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-gatherings"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "jiff 1.1.1",
@@ -6156,7 +6156,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-gen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "hex",
@@ -6175,7 +6175,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-github-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "futures",
  "jsonwebtoken",
@@ -6197,7 +6197,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-graphql-axum"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "async-graphql",
@@ -6227,7 +6227,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-health"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "futures",
@@ -6242,7 +6242,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-idempotency"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6268,7 +6268,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-imagegen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6301,7 +6301,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-k8s-auth"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "http",
  "mbr-auth-core",
@@ -6319,7 +6319,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-kube"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "futures",
@@ -6347,7 +6347,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mail"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "lettre",
  "mbr-config",
@@ -6367,7 +6367,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mcp-clap"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "mbr-config",
@@ -6385,7 +6385,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mcp-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "mbr-mcp-testkit",
@@ -6403,8 +6403,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-mcp-graphql"
+version = "0.5.0"
+dependencies = [
+ "async-graphql",
+ "async-graphql-parser",
+ "async-graphql-value",
+ "axum",
+ "http",
+ "mbr-auth-core",
+ "mbr-auth-server",
+ "mbr-auth-testkit",
+ "mbr-graphql-axum",
+ "mbr-mcp-core",
+ "mbr-mcp-http",
+ "mbr-mcp-testkit",
+ "mbr-testkit",
+ "mbr-testkit-http",
+ "opentelemetry",
+ "rmcp",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "mbr-mcp-http"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "clap",
@@ -6426,7 +6455,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mcp-install"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "mbr-config",
@@ -6438,7 +6467,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mcp-runner"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -6448,7 +6477,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-mcp-testkit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rmcp",
  "schemars 1.2.3",
@@ -6462,7 +6491,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-metrics-text"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "http",
@@ -6474,7 +6503,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-models"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "fs4",
  "hex",
@@ -6495,7 +6524,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-offline"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "hex",
@@ -6512,7 +6541,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-people"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "mbr-codes",
@@ -6535,7 +6564,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-probe"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "assert_cmd",
  "axum",
@@ -6547,7 +6576,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-resumable"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6572,7 +6601,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-seal"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "chacha20poly1305",
@@ -6592,7 +6621,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-server"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6621,7 +6650,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-server-layers"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6647,7 +6676,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-spa"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6670,7 +6699,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-store-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -6688,7 +6717,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-store-mongo"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bson",
  "chrono",
@@ -6715,7 +6744,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-store-postgres"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "futures",
@@ -6741,7 +6770,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-store-testkit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -6763,7 +6792,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-svggen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -6789,7 +6818,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-telemetry"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "clap",
@@ -6820,7 +6849,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-tenancy"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "mbr-config",
@@ -6837,7 +6866,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-testkit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "getrandom 0.4.4",
  "rand_chacha 0.10.1",
@@ -6846,7 +6875,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-testkit-http"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6863,7 +6892,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-textcheck"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "regex",
  "thiserror 2.0.21",
@@ -6872,7 +6901,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-toolchain"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "etcetera",
  "futures",
@@ -6890,7 +6919,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-typst"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "jiff 1.1.1",
  "serde",
@@ -6907,7 +6936,7 @@ dependencies = [
 
 [[package]]
 name = "mbr-videogen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "candle-core",
@@ -12979,7 +13008,7 @@ checksum = "5a9ad9395d31fa8d98f36d24dd4385da5ddf54e17dfa2a1a95e3cc5036e9b9a2"
 
 [[package]]
 name = "xtask"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "cargo_metadata",

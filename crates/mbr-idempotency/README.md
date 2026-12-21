@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-mbr-idempotency = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["postgres", "auth"] }
+mbr-idempotency = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["postgres", "auth"] }
 ```
 
 ```rust

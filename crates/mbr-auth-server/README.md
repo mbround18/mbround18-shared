@@ -7,7 +7,7 @@ field is enforced the same way on every surface, and missing scopes trigger a st
 
 ```toml
 [dependencies]
-mbr-auth-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["mcp", "mem"] }
+mbr-auth-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["mcp", "mem"] }
 ```
 
 Guide: [`docs/guides/mcp-auth-server.md`](../../docs/guides/mcp-auth-server.md). Spec:

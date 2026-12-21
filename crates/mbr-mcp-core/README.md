@@ -6,7 +6,7 @@ formatting, and read-only / confirm guards.
 
 ```toml
 [dependencies]
-mbr-mcp-core = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0" }
+mbr-mcp-core = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0" }
 ```
 
 ```rust

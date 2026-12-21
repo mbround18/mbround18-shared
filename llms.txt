@@ -52,6 +52,7 @@
 - [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.
 - [mbr-mcp-clap](crates/mbr-mcp-clap/llms.md): Serve a clap CLI's subcommands as MCP tools.
 - [mbr-mcp-core](crates/mbr-mcp-core/llms.md): The shared bootstrap for stdio MCP servers on `rmcp` 3.x, so a server's `main.rs` is a CLI struct and one call. Features: `server`, `telemetry`.
+- [mbr-mcp-graphql](crates/mbr-mcp-graphql/llms.md): MCP tools generated from a GraphQL schema (spec 034). Features: `async-graphql`, `auth-server`, `otel`, `testkit`.
 - [mbr-mcp-http](crates/mbr-mcp-http/llms.md): Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` app.
 - [mbr-mcp-install](crates/mbr-mcp-install/llms.md): Registers an MCP server with assistant config files. Features: `cli`.
 - [mbr-mcp-runner](crates/mbr-mcp-runner/llms.md): Bounded subprocesses for MCP servers. Features: `testing`.

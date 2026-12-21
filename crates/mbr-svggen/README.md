@@ -4,10 +4,10 @@ Pictures as real vector documents: paths, shapes, gradients and text you can sca
 
 ```toml
 [dependencies]
-mbr-svggen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["author-chat", "trace"] }
+mbr-svggen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["author-chat", "trace"] }
 
 [dev-dependencies]
-mbr-svggen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["mem", "testkit"] }
+mbr-svggen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["mem", "testkit"] }
 ```
 
 Guide: [`docs/guides/svggen.md`](../../docs/guides/svggen.md).
