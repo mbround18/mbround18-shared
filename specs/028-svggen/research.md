@@ -49,9 +49,10 @@ Decisions R1–R10 for [plan.md](plan.md). Crate versions and licences were chec
 ## R6. The model port
 
 - **Decision:** A small port in `mbr-svggen` behind the `author` feature: `LanguageModel::complete(messages) -> String`, where a message holds text and PNG images. The author and critic can be the same model or two.
-  - Adapters: `author-openai` for the OpenAI-compatible chat API (it also covers local servers: llama.cpp, vLLM, Ollama) and `author-anthropic` for the Anthropic Messages API, both on `reqwest` with `rustls`. API keys are `SecretString`.
+  - Adapters: `author-chat` for the OpenAI-compatible chat API (it also covers local servers: llama.cpp, vLLM, Ollama) on `reqwest` with `rustls`. API keys are `SecretString`.
   - Neither adapter has a default model: the caller names it. The guide recommends models from the rating round (SC-002), with model ids checked against the provider's docs at implementation time.
 - **Rationale:** The spec says no provider is hard-wired (FR-004). A port this small doesn't warrant its own crate yet.
+- **Update (2026-12-21):** the owner dropped `author-anthropic`: authoring runs on a local model on the GPU, served over the OpenAI-compatible API (llama.cpp, Ollama or vLLM), so `author-chat` is the only adapter and its API key is optional. The owner wants no vendor lock-in: the core knows only the `LanguageModel` port, and the adapter speaks the generic chat-completions protocol any of those servers serve, so changing server or model is a URL and a name.
 - **Follow-up:** if a second crate needs a model port, it moves into its own crate (`mbr-llm`) with these adapters.
 - **Alternatives:** a vendor SDK (violates principle I in the core); only one adapter (excludes either local or cloud use).
 

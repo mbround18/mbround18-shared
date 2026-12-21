@@ -14,8 +14,8 @@
 //! - `testkit`: the conformance suite any adapter can run, and an SSIM measure.
 //! - `author`: `AuthorGenerator`: a language model writes the SVG, it is rendered, a vision
 //!   model critiques the render, and the model revises it; the best round wins. Models plug
-//!   in through the `LanguageModel` port: `author-openai` (the OpenAI-compatible API, which
-//!   llama.cpp, vLLM and Ollama also serve) and `author-anthropic`.
+//!   in through the `LanguageModel` port; `author-chat` speaks the OpenAI-compatible chat
+//!   API that local model servers (llama.cpp, Ollama, vLLM) serve.
 //! - `trace`: `TraceGenerator`: a picture, given or made by any `mbr-imagegen` generator in a
 //!   flat style, traced into layered colour paths with `vtracer`.
 //!

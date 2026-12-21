@@ -1,6 +1,10 @@
 //! The trace route, offline: synthetic pictures and a fake image generator.
 #![cfg(all(feature = "trace", feature = "testkit"))]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::unused_async_trait_impl)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::unused_async_trait_impl
+)]
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};

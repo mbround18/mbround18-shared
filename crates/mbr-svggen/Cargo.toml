@@ -19,11 +19,9 @@ mem = []
 ## `testkit`: the conformance suite any adapter can run, and `ssim`.
 testkit = ["dep:image"]
 ## `AuthorGenerator`: a language model writes the SVG, a vision model critiques the render.
-author = ["render", "dep:serde_json", "dep:serde", "dep:image"]
-## The OpenAI-compatible chat API (also llama.cpp, vLLM, Ollama).
-author-openai = ["author", "dep:reqwest", "dep:secrecy", "dep:base64", "dep:url"]
-## The Anthropic Messages API.
-author-anthropic = ["author", "dep:reqwest", "dep:secrecy", "dep:base64", "dep:url"]
+author = ["render", "dep:serde_json", "dep:serde"]
+## The OpenAI-compatible chat API, as local model servers speak it (llama.cpp, Ollama, vLLM).
+author-chat = ["author", "dep:reqwest", "dep:secrecy", "dep:base64", "dep:url"]
 ## `TraceGenerator`: a picture, made by any `mbr-imagegen` generator or given, traced into paths.
 trace = ["render", "dep:vtracer", "dep:image", "dep:mbr-imagegen"]
 
