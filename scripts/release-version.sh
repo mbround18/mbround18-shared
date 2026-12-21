@@ -34,8 +34,8 @@ fi
 echo "release-version: $old -> $new"
 
 # Cargo manifests and lockfile.
-cargo set-version --workspace "$new" >/dev/null
-cargo update --workspace >/dev/null 2>&1
+out=$(cargo set-version --workspace "$new" 2>&1) || { echo "$out" >&2; exit 1; }
+out=$(cargo update --workspace 2>&1) || { echo "$out" >&2; exit 1; }
 
 # Paths that keep the old version: history, specs and test fixtures.
 keep=(':!CHANGELOG.md' ':!specs' ':!Cargo.lock' ':!pnpm-lock.yaml' ':!apps/xtask/tests/fixture_workspace')
