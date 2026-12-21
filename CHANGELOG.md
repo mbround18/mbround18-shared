@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 
 - `mbr-imagegen` (022): pictures on your own GPU, with no Python, container or ComfyUI.
@@ -43,6 +45,12 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-imagegen`: `GenerateError::Invalid`'s message is now "the request's {field} is not valid", since it also covers sizes.
 - `mbr-videogen` (026): `VideoRequest`, `GeneratedClip` and `VideoGeneratorInfo` each gained a public field (`tier`; the clip also `model`), so code that builds them with struct literals must set it. `local::MODEL` is deprecated in favour of `MODEL_2B` and `MODEL_13B`.
 - `mbr-imagegen` (026): `local::parts::load_tensors` refuses a file with `F8_E4M3` tensors (`BadWeights` naming the tensor) instead of misreading it.
+- Dependencies: `tokio` 1.55, `notify` 9.0.1 and `quick-xml` 0.43, plus compatible lockfile updates. `tokenizers` stays on 0.23: 1.0 pins `unicode-normalization` to 0.1.25, which `mbr-textcheck` is past.
+- `mbr-export`, `mbr-annotations` and `mbr-tenancy` no longer depend on `mbr-contract-kit` outside their tests, so their `ts` feature no longer turns on `mbr-contract-kit/ts`. Call `mbr_contract_kit::export_ts` from your own crate, as before. `mbr-store-core` drops an unused `futures` dependency.
+
+### Fixed
+
+- Tests that capture tracing with a thread-scoped subscriber, including the capture helpers in `mbr-events-testkit`, `mbr-telemetry` (`testing`) and `mbr-testkit-http`, no longer miss events when other tests run in parallel. `tracing`'s per-callsite interest cache could record "never" while another thread installed its capture.
 
 ## [0.3.0] - 2026-12-18
 

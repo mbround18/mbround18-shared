@@ -4,7 +4,7 @@ Generate a Rust project already wired to the `mbr-*` crates, keep it in step wit
 and check that the machine's toolchain is still supported.
 
 ```sh
-cargo install --locked --git https://github.com/mbround18/mbround18-shared --tag v0.3.0 mbr
+cargo install --locked --git https://github.com/mbround18/mbround18-shared --tag v0.4.0 mbr
 mbr doctor
 mbr new roanoke --kind service --with postgres,nats,auth,k8s
 ```

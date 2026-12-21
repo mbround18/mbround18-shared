@@ -4,7 +4,7 @@ Register and authenticate passkeys with `webauthn-rs`, storing challenges and cr
 
 ```toml
 [dependencies]
-mbr-auth-passkeys = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
+mbr-auth-passkeys = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0" }
 ```
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).
