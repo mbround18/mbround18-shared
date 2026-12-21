@@ -4,7 +4,7 @@ Cache port with Redis adapter: namespaced keys, TTL get/set, `get_or_compute` wi
 
 ```toml
 [dependencies]
-mbr-cache-redis = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["redis", "errors"] }
+mbr-cache-redis = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["redis", "errors"] }
 ```
 
 Guide: [`docs/guides/storage.md`](../../docs/guides/storage.md). Spec: [`specs/007-storage`](../../specs/007-storage/spec.md).

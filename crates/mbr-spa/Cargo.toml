@@ -16,8 +16,8 @@ default = []
 clap = ["mbr-config/clap"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0", features = ["axum"] }
+mbr-config = { workspace = true }
+mbr-errors = { workspace = true, features = ["axum"] }
 
 axum = { workspace = true }
 http = { workspace = true }
@@ -33,7 +33,7 @@ tracing = { workspace = true }
 [dev-dependencies]
 bytes = { workspace = true }
 clap = { workspace = true }
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-testkit-http = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

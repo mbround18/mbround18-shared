@@ -71,4 +71,7 @@ When you add a container to a test, add `.with_label("org.mbround18.shared", "te
 
 - Every commit is signed. Small, atomic commits; one feature per PR.
 - Conventional-ish subjects: `feat(006): …`, `fix(mbr-config): …`, `docs: …`, `spec(NNN): …`.
-- Releases are git tags `vX.Y.Z` cut from `main` after moving `Unreleased` in `CHANGELOG.md` to the version heading. All crates share the workspace version.
+- Releases are git tags `vX.Y.Z` cut from `main`. All crates share the workspace version.
+  1. `make release-version V=X.Y.Z` bumps everything: the workspace version and the internal entries in `[workspace.dependencies]` (via `cargo set-version`, from `cargo-edit`), the lockfile, every `package.json`, tag references in docs and READMEs, the `mbr-gen` snapshots and `llms`, and moves `Unreleased` in `CHANGELOG.md` under `[X.Y.Z] - today`. It lists anything else still naming the old version (for example a `#[deprecated(since = ...)]`) for you to check, and commits nothing.
+  2. Review the diff, land it through a PR, then tag the merge commit with a signed `vX.Y.Z` tag.
+- Crates depend on each other through `[workspace.dependencies]` in the root `Cargo.toml` (`mbr-x = { workspace = true }`), never with an inline `path`, so a release changes one manifest. Crates with default features are declared there without them; a member that wants the defaults says `default-features = true`.

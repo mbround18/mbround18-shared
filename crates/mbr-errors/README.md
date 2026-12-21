@@ -6,7 +6,7 @@ rejections and async-graphql.
 
 ```toml
 [dependencies]
-mbr-errors = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["axum"] }
+mbr-errors = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["axum"] }
 ```
 
 ```rust

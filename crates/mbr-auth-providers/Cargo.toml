@@ -22,20 +22,20 @@ discord = ["dep:mbr-auth-oauth", "mbr-auth-oauth/discord"]
 passkeys = []
 
 [dependencies]
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
-mbr-auth-macros = { path = "../mbr-auth-macros", version = "0.3.0" }
-mbr-auth-oauth = { path = "../mbr-auth-oauth", version = "0.3.0", default-features = false, optional = true }
-mbr-auth-oidc = { path = "../mbr-auth-oidc", version = "0.3.0", optional = true }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-auth-core = { workspace = true }
+mbr-auth-macros = { workspace = true }
+mbr-auth-oauth = { workspace = true, optional = true }
+mbr-auth-oidc = { workspace = true, default-features = true, optional = true }
+mbr-config = { workspace = true }
+mbr-testkit = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0", features = ["wiremock", "http"] }
+mbr-auth-testkit = { workspace = true, features = ["wiremock", "http"] }
 # Path-only (stripped on publish): mbr-auth-axum optionally depends on this crate.
-mbr-auth-axum = { path = "../mbr-auth-axum", features = ["providers"] }
+mbr-auth-axum = { workspace = true, default-features = true, features = ["providers"] }
 axum = { workspace = true }
 http = { workspace = true }
 bytes = { workspace = true }

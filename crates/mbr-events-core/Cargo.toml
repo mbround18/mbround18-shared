@@ -20,9 +20,9 @@ bytes = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
 humantime = { workspace = true }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-config = { workspace = true }
+mbr-health = { workspace = true }
+mbr-testkit = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

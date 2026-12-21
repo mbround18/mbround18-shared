@@ -16,9 +16,9 @@ default = []
 integration = ["dep:testcontainers", "dep:testcontainers-modules"]
 
 [dependencies]
-mbr-auth-core = { path = "../mbr-auth-core", version = "0.3.0", default-features = false }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-auth-core = { workspace = true }
+mbr-config = { workspace = true }
+mbr-health = { workspace = true }
 secrecy = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "migrate", "macros", "time", "json", "uuid"] }
@@ -32,7 +32,7 @@ testcontainers = { workspace = true, optional = true }
 testcontainers-modules = { workspace = true, optional = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0", features = ["postgres"] }
+mbr-auth-testkit = { workspace = true, features = ["postgres"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]

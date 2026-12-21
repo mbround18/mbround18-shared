@@ -14,9 +14,9 @@ categories = ["authentication", "web-programming"]
 default = []
 
 [dependencies]
-mbr-auth-jwt = { path = "../mbr-auth-jwt", version = "0.3.0", default-features = false }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-auth-jwt = { workspace = true }
+mbr-config = { workspace = true }
+mbr-testkit = { workspace = true }
 reqwest = { workspace = true, features = ["json"] }
 secrecy = { workspace = true }
 serde = { workspace = true }
@@ -30,7 +30,7 @@ url = { workspace = true }
 [dev-dependencies]
 futures = { workspace = true }
 jsonwebtoken = { workspace = true }
-mbr-auth-testkit = { path = "../mbr-auth-testkit", version = "0.3.0" }
+mbr-auth-testkit = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "test-util"] }
 wiremock = { workspace = true }
 

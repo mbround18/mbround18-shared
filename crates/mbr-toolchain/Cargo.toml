@@ -24,7 +24,7 @@ testing = []
 [dependencies]
 etcetera = { workspace = true }
 futures = { workspace = true }
-mbr-mcp-runner = { path = "../mbr-mcp-runner", version = "0.3.0" }
+mbr-mcp-runner = { workspace = true }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -34,7 +34,7 @@ tokio = { workspace = true, features = ["process", "fs"] }
 tracing = { workspace = true }
 
 [dev-dependencies]
-mbr-mcp-runner = { path = "../mbr-mcp-runner", features = ["testing"] }
+mbr-mcp-runner = { workspace = true, features = ["testing"] }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }

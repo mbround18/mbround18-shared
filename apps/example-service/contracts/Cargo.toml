@@ -32,7 +32,7 @@ wasm-bindgen = { workspace = true, optional = true }
 [dev-dependencies]
 serde_json = { workspace = true }
 # The tests write the TypeScript bindings and hash the GraphQL schema with it.
-mbr-contract-kit = { path = "../../../crates/mbr-contract-kit", features = ["ts", "graphql"] }
+mbr-contract-kit = { workspace = true, features = ["ts", "graphql"] }
 
 [[test]]
 name = "export_bindings"

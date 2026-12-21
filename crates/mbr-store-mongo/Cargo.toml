@@ -24,11 +24,11 @@ bson = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true, optional = true }
 futures = { workspace = true }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
-mbr-store-core = { path = "../mbr-store-core", version = "0.3.0" }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-config = { workspace = true }
+mbr-errors = { workspace = true }
+mbr-health = { workspace = true }
+mbr-store-core = { workspace = true }
+mbr-testkit = { workspace = true }
 mongodb = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
@@ -42,7 +42,7 @@ url = { workspace = true }
 
 [dev-dependencies]
 http = { workspace = true }
-mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }
+mbr-store-testkit = { workspace = true, features = ["integration"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }
 
 [package.metadata.docs.rs]

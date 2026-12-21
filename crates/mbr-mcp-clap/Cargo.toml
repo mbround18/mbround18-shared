@@ -18,13 +18,13 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt", "process"] }
 tracing = { workspace = true }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-mcp-core = { path = "../mbr-mcp-core", version = "0.3.0" }
-mbr-mcp-install = { path = "../mbr-mcp-install", version = "0.3.0" }
-mbr-mcp-runner = { path = "../mbr-mcp-runner", version = "0.3.0" }
+mbr-config = { workspace = true }
+mbr-mcp-core = { workspace = true, default-features = true }
+mbr-mcp-install = { workspace = true }
+mbr-mcp-runner = { workspace = true }
 
 [dev-dependencies]
-mbr-mcp-testkit = { path = "../mbr-mcp-testkit" }
+mbr-mcp-testkit = { workspace = true }
 tempfile = { workspace = true }
 rmcp = { workspace = true, features = ["client", "server"] }
 serde_json = { workspace = true }

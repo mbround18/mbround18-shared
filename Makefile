@@ -52,7 +52,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -241,6 +241,9 @@ check-features: ## Compile the mbr-telemetry, mbr-imagegen and mbr-videogen (CPU
 	cargo check --locked -p mbr-telemetry --features otlp-http,otlp-grpc,axum,json,metrics-text,config-clap,testing
 	cargo check --locked -p mbr-metrics-text --no-default-features
 	cargo check --locked -p mbr-metrics-text --features axum
+
+release-version: ## Bump every version for a release: make release-version V=x.y.z (then review, land, tag)
+	@scripts/release-version.sh $(V)
 
 clean-house: ## Remove this repo's test containers, then gc (safe while other projects run)
 	@$(CLEAN_HOUSE)

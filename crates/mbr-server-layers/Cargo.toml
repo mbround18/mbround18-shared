@@ -16,11 +16,11 @@ default = ["rate-limit"]
 rate-limit = ["dep:lru"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0", features = ["axum"] }
-mbr-metrics-text = { path = "../mbr-metrics-text", version = "0.3.0" }
-mbr-telemetry = { path = "../mbr-telemetry", version = "0.3.0", default-features = false, features = ["axum"] }
-mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }
+mbr-config = { workspace = true }
+mbr-errors = { workspace = true, features = ["axum"] }
+mbr-metrics-text = { workspace = true }
+mbr-telemetry = { workspace = true, features = ["axum"] }
+mbr-testkit = { workspace = true }
 
 axum = { workspace = true }
 bytes = { workspace = true }
@@ -38,7 +38,7 @@ lru = { workspace = true, optional = true }
 [dev-dependencies]
 futures-util = { version = "0.3.34", default-features = false }
 insta = { workspace = true }
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-testkit-http = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }
 

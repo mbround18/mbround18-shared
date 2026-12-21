@@ -4,7 +4,7 @@ Sandboxed, deterministic Typst rendering: your templates, a brand and a JSON val
 
 ```toml
 [dependencies]
-mbr-typst = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
+mbr-typst = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0" }
 ```
 
 Guide: [`docs/guides/typst.md`](../../docs/guides/typst.md).

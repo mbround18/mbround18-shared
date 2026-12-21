@@ -24,7 +24,7 @@ wasm = ["dep:tsify", "dep:wasm-bindgen", "dep:serde-wasm-bindgen", "dep:uuid", "
 
 [dependencies]
 thiserror = { workspace = true }
-mbr-graphql-axum = { path = "../mbr-graphql-axum", version = "0.3.0", default-features = false, features = ["contract"], optional = true }
+mbr-graphql-axum = { workspace = true, features = ["contract"], optional = true }
 serde_json = { workspace = true, optional = true }
 ts-rs = { workspace = true, optional = true }
 tsify = { workspace = true, optional = true }

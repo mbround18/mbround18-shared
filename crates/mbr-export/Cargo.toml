@@ -30,7 +30,7 @@ serde_json = { workspace = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }
 # `tests/export_bindings.rs` writes the TypeScript bindings with it.
-mbr-contract-kit = { path = "../mbr-contract-kit", features = ["ts"] }
+mbr-contract-kit = { workspace = true, features = ["ts"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test = { workspace = true }

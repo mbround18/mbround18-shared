@@ -21,8 +21,8 @@ mem = []
 
 [dependencies]
 lettre = { workspace = true, optional = true }
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
-mbr-health = { path = "../mbr-health", version = "0.3.0" }
+mbr-config = { workspace = true }
+mbr-health = { workspace = true }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 rustls = { workspace = true, optional = true }
 secrecy = { workspace = true }

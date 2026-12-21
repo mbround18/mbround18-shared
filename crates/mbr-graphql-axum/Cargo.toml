@@ -35,7 +35,7 @@ contract = ["dep:async-graphql-parser", "dep:async-graphql-value", "dep:sha2", "
 flags = ["axum", "dep:mbr-flags"]
 
 [dependencies]
-mbr-config = { path = "../mbr-config", version = "0.3.0" }
+mbr-config = { workspace = true }
 clap = { workspace = true }
 thiserror = { workspace = true }
 
@@ -47,8 +47,8 @@ async-trait = { workspace = true, optional = true }
 axum = { workspace = true, optional = true, features = ["ws"] }
 futures = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
-mbr-errors = { path = "../mbr-errors", version = "0.3.0", optional = true, features = ["graphql"] }
-mbr-flags = { path = "../mbr-flags", version = "0.3.0", optional = true, features = ["axum"] }
+mbr-errors = { workspace = true, features = ["graphql"], optional = true }
+mbr-flags = { workspace = true, features = ["axum"], optional = true }
 serde_json = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 similar = { workspace = true, optional = true }
@@ -57,7 +57,7 @@ tower = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
-mbr-testkit-http = { path = "../mbr-testkit-http" }
+mbr-testkit-http = { workspace = true }
 anyhow = { workspace = true }
 async-graphql = { workspace = true }
 axum = { workspace = true }

@@ -14,7 +14,7 @@ Every subcommand is also an MCP tool, so an assistant can drive it.
 ## Install
 
 ```sh
-cargo install --locked --git https://github.com/mbround18/mbround18-shared --tag v0.3.0 mbr
+cargo install --locked --git https://github.com/mbround18/mbround18-shared --tag v0.4.0 mbr
 # or, from a checkout of this repo:
 cargo run -p mbr -- --help
 ```
