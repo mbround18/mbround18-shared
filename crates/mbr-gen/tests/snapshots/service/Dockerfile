@@ -22,7 +22,7 @@ RUN cargo build --release --locked -p roanoke \
 FROM chef AS probe
 RUN rustup target add "$(uname -m)-unknown-linux-musl"
 RUN cargo install --locked --target "$(uname -m)-unknown-linux-musl" --root /probe \
-        --git https://github.com/mbround18/mbround18-shared --tag v0.4.0 mbr-probe
+        --git https://github.com/mbround18/mbround18-shared --tag v0.5.0 mbr-probe
 
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 COPY --from=builder /app/roanoke /usr/local/bin/roanoke
