@@ -107,7 +107,7 @@ The image, video, text and SVG local generators implement the AI adapter, so a s
 - Something outside the scheduler uses the GPU (the desktop, another program): free memory is read before loading, not assumed from the total.
 - A GPU disappears or its driver resets mid-run: its workloads report the loss, the device is marked unavailable, and placements move to devices that remain.
 - A release doesn't finish (a stuck worker): the wait is bounded, the device is marked unhealthy, and the caller gets an error rather than a hang.
-- Two processes on one machine both schedule onto the same GPU: out of scope for this spec (one scheduler per machine is assumed; the service is that one); free-memory checks keep it from crashing.
+- A second scheduler (another process, for example a second account's worker) tries to use a GPU a scheduler already owns: it is refused at start-up with a clear `device_claimed` error naming the device and the owning process, never an out-of-memory failure later. One process serving several tenants, with one scheduler, is the supported design (ThunderForge's preference, 2026-12-21).
 - Many small CPU jobs: CPU devices run as many jobs at once as their threads and memory allow, not one at a time.
 
 ## Requirements *(mandatory)*
@@ -128,6 +128,7 @@ The image, video, text and SVG local generators implement the AI adapter, so a s
 - **FR-012**: `mbr-compute` MUST report each device's residents, budget, use and queue, for health pages and the demo's report, and emit spans for placement, load, release and job runs.
 - **FR-013**: `mbr-imagegen`, `mbr-videogen` and (when it lands) `mbr-textgen` local generators MUST implement the AI adapter; `GpuLock` MUST keep working for existing callers, and SHOULD become a thin layer over the new crate.
 - **FR-014**: Both crates MUST meet the constitution: no `unsafe` in the crates (a dependency's FFI behind a feature is acceptable, as candle's CUDA is), errors with stable codes, pedantic lints, no default features.
+- **FR-014a**: A scheduler MUST claim the devices it schedules with a machine-wide claim that ends when its process ends (including a crash); a second scheduler claiming a claimed device MUST be refused at once with `device_claimed`, naming the device and the owner. The documentation MUST say that one process serving several tenants is the supported way to share a machine.
 - **FR-015**: Scheduling behaviour MUST be testable without a GPU, through simulated devices and test workloads.
 
 ### Key Entities
@@ -152,7 +153,7 @@ The image, video, text and SVG local generators implement the AI adapter, so a s
 
 ## Assumptions
 
-- One scheduler per machine: the service (ThunderForge's, or the demo) owns the GPUs it schedules. Coordinating several schedulers is a later concern.
+- One scheduler per device: the service (ThunderForge's local AI suite worker, which serves all of a machine's paired keys, or the demo) owns the GPUs it schedules. A second scheduler is refused cleanly (FR-014a); sharing a device between schedulers is not supported.
 - NVIDIA is the only GPU vendor detected in the first version; the adapter design leaves room for others.
 - GPU detection reads the vendor's management library when present; when absent, GPUs that the compute runtime can open may still be listed with less detail. Research picks the method.
 - Memory needs are declared from measurements made in earlier specs (for example the 2B and 13B clip models' peaks), then corrected from measured use.
