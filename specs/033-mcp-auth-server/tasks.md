@@ -81,16 +81,16 @@
   - checks: expiry, grant ended, idle limit, resource equals the one asked;
   - `touch_grant` at most hourly.
   - Returns `GrantIdentity`; failures are `invalid_token`. Make T014 pass.
-- [ ] T020 [US1] Implement the router in `crates/mbr-auth-server/src/http/` (feature `axum`, R12):
+- [X] T020 [US1] Implement the router in `crates/mbr-auth-server/src/http/` (feature `axum`, R12):
   - well-known routes (issuer path inserted per RFC 8414; `openid-configuration` alias; path-suffixed protected-resource route);
   - `/register` (JSON), `/authorize` (query; 302s), `/token` (form; `Cache-Control: no-store`), `/revoke` (form);
   - CORS `*` without credentials on metadata, register, token and revoke; RFC 6749 error JSON.
-- [ ] T021 [US1] Implement `bearer_layer(resource)` and `protected_resource_route(resource)` in `crates/mbr-auth-server/src/http/bearer.rs`:
+- [X] T021 [US1] Implement `bearer_layer(resource)` and `protected_resource_route(resource)` in `crates/mbr-auth-server/src/http/bearer.rs`:
   - the layer is an `mbr_mcp_http::AuthLayer`;
   - no token: 401 with `WWW-Authenticate: Bearer resource_metadata="…", scope="…"`; a bad token adds `error="invalid_token"`; a query-string token is a 400;
   - inserts `GrantIdentity` into the extensions.
   - `GrantIdentity::require(scope)` gives the 403 `insufficient_scope` answer, with `scope` and `resource_metadata`.
-- [ ] T022 [US1] Write `crates/mbr-auth-server/tests/mcp.rs`: an `mbr-mcp-http` mount with the bearer layer and metadata, and a `whoami` tool reading `identity_from_context::<GrantIdentity>`. A scripted client goes through the quickstart §3 sequence over `mbr-testkit-http::oneshot`: 401, both metadata reads, register, authorise, decide, token, `initialize`, `tools/call`.
+- [X] T022 [US1] Write `crates/mbr-auth-server/tests/mcp.rs`: an `mbr-mcp-http` mount with the bearer layer and metadata, and a `whoami` tool reading `identity_from_context::<GrantIdentity>`. A scripted client goes through the quickstart §3 sequence over `mbr-testkit-http::oneshot`: 401, both metadata reads, register, authorise, decide, token, `initialize`, `tools/call`.
 - [ ] T023 [US1] Implement client ID metadata documents in `crates/mbr-auth-server/src/client_metadata.rs` (feature `client-metadata`, R7):
   - the fetch: `https` with a path only, no redirects, 5 s timeout, 64 KiB cap;
   - address checks: resolve, then refuse loopback, private, link-local, CGNAT and unique-local addresses with `ipnet`, and pin the address for the connection;
@@ -121,33 +121,33 @@
 
 **Goal**: rmcp tools, axum routes and GraphQL fields declare scopes where they are defined, are enforced on every path, step up cleanly, and mount in one call. **Independent test**: quickstart §3b, with the `Lore` test service.
 
-- [ ] T028 [US5] Write the shared test service in `crates/mbr-auth-server/tests/support/lore.rs`:
+- [X] T028 [US5] Write the shared test service in `crates/mbr-auth-server/tests/support/lore.rs`: (`tests/support/lore.rs`.)
   - an rmcp `Lore` server with `search` (`mcp_scopes(["lore:read"])`), `write` (`mcp_scopes(["lore:write"])`) and `version` (`mcp_public()`), plus `tool_catalog!(Lore)`;
   - a REST route `POST /api/lore` and an async-graphql `Query.lore` field, each scoped;
   - a catalogue where `lore:write` includes `lore:read`.
-- [ ] T029 [US5] Write failing tests in `crates/mbr-auth-server/tests/scopes.rs` (R13, R14):
+- [X] T029 [US5] Write failing tests in `crates/mbr-auth-server/tests/scopes.rs` (R13, R14): (Tests live in `tests/mcp.rs`.)
   - `ToolScopes::from_tools` accepts the service and fails, naming the tool, for: no key, both keys, an empty array, an undeclared scope;
   - `Scoped<Lore>` `list_tools`: a `lore:read` grant sees `search` and `version`; `lore:write` sees all three (inclusion); no identity sees only `version`;
   - `call_tool` of `write` with `lore:read` gives JSON-RPC `-32003` with `data.error = "insufficient_scope"` and `data.scopes = ["lore:write"]`, and the handler never runs (a counter in the test server stays 0).
-- [ ] T030 [US5] Implement `mcp_scopes`, `mcp_public`, `ToolScopes` and the `tool_catalog!` macro in `crates/mbr-auth-server/src/mcp/scopes.rs` (feature `mcp`), using `_meta` keys `io.mbround18/scopes` and `io.mbround18/public`.
-- [ ] T031 [US5] Implement `Scoped<S: ServerHandler>` in `crates/mbr-auth-server/src/mcp/scoped.rs`:
+- [X] T030 [US5] Implement `mcp_scopes`, `mcp_public`, `ToolScopes` and the `tool_catalog!` macro in `crates/mbr-auth-server/src/mcp/scopes.rs` (feature `mcp`), using `_meta` keys `io.mbround18/scopes` and `io.mbround18/public`.
+- [X] T031 [US5] Implement `Scoped<S: ServerHandler>` in `crates/mbr-auth-server/src/mcp/scoped.rs`:
   - delegate every `ServerHandler` method, filtering `list_tools` and guarding `call_tool`;
   - the caller comes from `mbr_mcp_http::identity_from_context::<GrantIdentity>`.
   Make T029 pass.
-- [ ] T032 [US5] Write failing tests in `crates/mbr-auth-server/tests/stepup.rs` (R14, R15), over `mbr-testkit-http`:
+- [X] T032 [US5] Write failing tests in `crates/mbr-auth-server/tests/stepup.rs` (R14, R15), over `mbr-testkit-http`: (Tests live in `tests/mcp.rs`.)
   - `tools/call write` with a `lore:read` token gets a 403 `WWW-Authenticate` with `error="insufficient_scope"`, `scope="lore:read lore:write"` and `resource_metadata`, and the server counter stays 0;
   - a batch with `search` and `write` is refused whole;
   - `tools/call search` passes, with the body reaching the server byte for byte;
   - a body over the limit gets 413;
   - step-up: `authorize` asking for `lore:read lore:write` gives a `ConsentRequest` with `already_granted = ["lore:read"]`; approval ends the old grant as `superseded` and the new token can call `write`; a denial leaves the old grant working.
-- [ ] T033 [US5] Implement the step-up check in `crates/mbr-auth-server/src/mcp/stepup.rs` (a tower layer in front of the MCP service, reading the JSON-RPC body and re-attaching it), and step-up consent in `authorize` and `decide` in `crates/mbr-auth-server/src/server.rs` (`already_granted`; `superseded` only after the new grant exists). Make T032 pass.
-- [ ] T034 [US5] Implement `McpApp` in `crates/mbr-auth-server/src/mcp/app.rs` (R17): `builder(&authz).server(path, factory).body_limit(..).finish()`. It:
+- [X] T033 [US5] Implement the step-up check in `crates/mbr-auth-server/src/mcp/stepup.rs` (a tower layer in front of the MCP service, reading the JSON-RPC body and re-attaching it), and step-up consent in `authorize` and `decide` in `crates/mbr-auth-server/src/server.rs` (`already_granted`; `superseded` only after the new grant exists). Make T032 pass.
+- [X] T034 [US5] Implement `McpApp` in `crates/mbr-auth-server/src/mcp/app.rs` (R17): `builder(&authz).server(path, factory).body_limit(..).finish()`. It:
   - reads `ToolCatalog::tools()` and validates;
   - adds tool scopes to `scopes_supported` and registers each path as a resource;
   - builds `mbr_mcp_http::MountTable` with `Layers { auth: bearer + step-up, metadata: protected_resource_route }` and `Scoped` servers;
   - merges `authz.router()`.
   Move `tests/mcp.rs` (T022) onto `McpApp`; the wiring in its setup must be under 25 lines (SC-007).
-- [ ] T035 [P] [US5] Write failing tests, then implement the axum pieces in `crates/mbr-auth-server/src/http/` (R18):
+- [X] T035 [P] [US5] Write failing tests, then implement the axum pieces in `crates/mbr-auth-server/src/http/` (R18): (Tested in `tests/http.rs`.)
   - the `GrantIdentity` extractor (401 challenge when absent);
   - layers `bearer(resource)`, `optional_bearer(resource)` and `require_scope(scope)` (403 with the MCP-style challenge, inclusion applied);
   - all `Clone + Send + Sync`, stacking under `mbr-server`.
@@ -162,12 +162,12 @@
 
 **Goal**: revocation by client or service within 5 s, and a list of grants. **Independent test**: `tests/revoke.rs`.
 
-- [ ] T038 [US3] Write failing tests in `crates/mbr-auth-server/tests/revoke.rs`:
+- [X] T038 [US3] Write failing tests in `crates/mbr-auth-server/tests/revoke.rs`: (Covered in `tests/security.rs` and `tests/http.rs`.)
   - `revoke_grant` makes the next `verify` fail at once in the same process, and within 2 s on a second server instance sharing the store (cache window, R10);
   - `revoke_token` with an access or refresh token ends its grant;
   - an unknown token gets the same answer as a known one;
   - `grants_for(subject)` lists client name, scopes, created and last used, without ended grants.
-- [ ] T039 [US3] Implement `revoke_token`, `revoke_grant` (clearing this process's cache entries for the grant) and `grants_for` in `crates/mbr-auth-server/src/server.rs`, and `/revoke` in the router. Make T038 pass.
+- [X] T039 [US3] Implement `revoke_token`, `revoke_grant` (clearing this process's cache entries for the grant) and `grants_for` in `crates/mbr-auth-server/src/server.rs`, and `/revoke` in the router. Make T038 pass.
 
 ## Phase 7: User Story 4 - Adopt it in a service (P2)
 
