@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - `mbr-auth-server` (033): an OAuth 2.1 authorisation server for MCP services, following MCP authorization revision 2025-11-25.
