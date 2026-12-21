@@ -94,3 +94,7 @@ required-features = ["graphql", "mem"]
 [[test]]
 name = "every_path"
 required-features = ["mcp", "graphql", "mem"]
+
+[[test]]
+name = "client_metadata"
+required-features = ["client-metadata", "mem"]

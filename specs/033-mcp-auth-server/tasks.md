@@ -91,12 +91,12 @@
   - inserts `GrantIdentity` into the extensions.
   - `GrantIdentity::require(scope)` gives the 403 `insufficient_scope` answer, with `scope` and `resource_metadata`.
 - [X] T022 [US1] Write `crates/mbr-auth-server/tests/mcp.rs`: an `mbr-mcp-http` mount with the bearer layer and metadata, and a `whoami` tool reading `identity_from_context::<GrantIdentity>`. A scripted client goes through the quickstart §3 sequence over `mbr-testkit-http::oneshot`: 401, both metadata reads, register, authorise, decide, token, `initialize`, `tools/call`.
-- [ ] T023 [US1] Implement client ID metadata documents in `crates/mbr-auth-server/src/client_metadata.rs` (feature `client-metadata`, R7):
+- [X] T023 [US1] Implement client ID metadata documents in `crates/mbr-auth-server/src/client_metadata.rs` (feature `client-metadata`, R7):
   - the fetch: `https` with a path only, no redirects, 5 s timeout, 64 KiB cap;
   - address checks: resolve, then refuse loopback, private, link-local, CGNAT and unique-local addresses with `ipnet`, and pin the address for the connection;
   - the document's `client_id` must equal the URL; its `redirect_uris` follow R6;
   - cache by `max-age`, clamped to 5 min–24 h; on a failed refetch, reuse the last copy for up to an hour.
-  - Tests in `tests/client_metadata.rs` with `wiremock`, run against a loopback server through a test-only resolver override: good document; mismatched `client_id`; oversize; redirect; private address; cache hit; stale reuse.
+  - Tests in `tests/client_metadata.rs` with `wiremock`, run against a loopback server through a test-only resolver override: good document; mismatched `client_id`; oversize; redirect; private address; cache hit; stale reuse.  (The override is the hidden `allow_private_client_metadata()` builder hook; the private-address test uses the default server and asserts the mock is never hit.)
 
 **Checkpoint**: a scripted MCP client connects end to end (MVP).
 
