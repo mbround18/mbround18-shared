@@ -5543,6 +5543,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-auth-server"
+version = "0.4.0"
+dependencies = [
+ "async-graphql",
+ "axum",
+ "base64 0.23.1",
+ "futures",
+ "http",
+ "ipnet",
+ "mbr-auth-core",
+ "mbr-auth-testkit",
+ "mbr-graphql-axum",
+ "mbr-mcp-http",
+ "mbr-testkit",
+ "mbr-testkit-http",
+ "opentelemetry",
+ "reqwest",
+ "rmcp",
+ "schemars 1.2.3",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower",
+ "tracing",
+ "url",
+ "wiremock",
+]
+
+[[package]]
 name = "mbr-auth-store-mongo"
 version = "0.4.0"
 dependencies = [
@@ -5612,6 +5644,7 @@ dependencies = [
  "jsonwebtoken",
  "mbr-auth-core",
  "mbr-auth-jwt",
+ "mbr-auth-server",
  "mbr-auth-store-mongo",
  "mbr-auth-store-postgres",
  "mbr-auth-store-sqlite",

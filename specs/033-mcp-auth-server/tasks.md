@@ -14,38 +14,38 @@
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 [P] Implement `AuthzError` in `crates/mbr-auth-server/src/error.rs`: `#[non_exhaustive]`, `code()` exactly as contracts/api.md (`invalid_request` … `fetch`), a `Result` alias, and the mapping to RFC 6749 error JSON. No variant holds a secret or an input value. Unit tests for every code.
-- [ ] T004 [P] Write failing tests in `crates/mbr-auth-server/tests/model.rs` for validation, quoting data-model.md:
+- [X] T003 [P] Implement `AuthzError` in `crates/mbr-auth-server/src/error.rs`: `#[non_exhaustive]`, `code()` exactly as contracts/api.md (`invalid_request` … `fetch`), a `Result` alias, and the mapping to RFC 6749 error JSON. No variant holds a secret or an input value. Unit tests for every code.
+- [X] T004 [P] Write failing tests in `crates/mbr-auth-server/tests/model.rs` for validation, quoting data-model.md:
   - client `name` "1–100 characters"; `redirect_uris` "1–10";
   - `state` "At most 1,024 characters"; `subject` "1–255 characters"; `extra` "at most 16 KiB serialised";
   - scope ID "1–64 characters of `[a-z0-9:._-]`"; `code_challenge` "S256 only; 43 characters, base64url";
   - metadata-document client ID "the `https` URL itself, at most 2,048 characters".
-- [ ] T005 Implement `Client`, `AuthorizationRequest`, `Grant`, `Code`, `TokenRecord`, `EndReason`, `Scope`, `ScopeSet`, `GrantIdentity`, `GrantSummary` in `crates/mbr-auth-server/src/model.rs` per data-model.md. Secret values are `SecretString` with redacting `Debug`; hashes are `mbr_auth_core::TokenHash`. Make T004 pass.
-- [ ] T006 [P] Write failing tests, then implement `ScopeCatalog` and `ScopeSet` in `crates/mbr-auth-server/src/scopes.rs` (R16):
+- [X] T005 Implement `Client`, `AuthorizationRequest`, `Grant`, `Code`, `TokenRecord`, `EndReason`, `Scope`, `ScopeSet`, `GrantIdentity`, `GrantSummary` in `crates/mbr-auth-server/src/model.rs` per data-model.md. Secret values are `SecretString` with redacting `Debug`; hashes are `mbr_auth_core::TokenHash`. Make T004 pass.
+- [X] T006 [P] Write failing tests, then implement `ScopeCatalog` and `ScopeSet` in `crates/mbr-auth-server/src/scopes.rs` (R16):
   - `.scope(id, text).includes([...])`, with the closure computed at build;
   - `allows(&catalog, needed)` tests against the closure of the held set;
   - a loop is a `config` error naming the cycle;
   - scope text "1–200 characters"; `scopes_supported` lists the declared IDs only, sorted.
-- [ ] T007 [P] Write failing tests, then implement `crates/mbr-auth-server/src/redirect.rs` (R6):
+- [X] T007 [P] Write failing tests, then implement `crates/mbr-auth-server/src/redirect.rs` (R6):
   - allowed: `https` any host; `http` only to `localhost`, `127.0.0.1` or `[::1]`;
   - refused: fragments, userinfo and custom schemes;
   - matching: exact, except the port of a loopback address; scheme, host, path and query must match.
   Cases: `http://localhost:1234/cb` matches `http://localhost/cb` and `http://localhost:9/cb`; `http://example.com/cb` is refused; `https://a.test/cb?x=1` ≠ `https://a.test/cb`; `https://a.test/cb/` ≠ `https://a.test/cb`.
-- [ ] T008 Define the `GrantStore` port and `DynGrantStore` in `crates/mbr-auth-server/src/store.rs`, exactly as contracts/api.md: `CodeTake::{Fresh, Consumed { grant_id }, Unknown}`, `Rotation::{Rotated, Reused { grant_id }, Unknown}`, `SweepPolicy`, `SweepReport`. Native `async fn` with `Send` futures.
-- [ ] T009 Write `grant_store_conformance!` in `crates/mbr-auth-testkit/src/conformance/grant_store.rs` (feature `server`), following `session_store_conformance!`. It covers:
+- [X] T008 Define the `GrantStore` port and `DynGrantStore` in `crates/mbr-auth-server/src/store.rs`, exactly as contracts/api.md: `CodeTake::{Fresh, Consumed { grant_id }, Unknown}`, `Rotation::{Rotated, Reused { grant_id }, Unknown}`, `SweepPolicy`, `SweepReport`. Native `async fn` with `Send` futures.
+- [X] T009 Write `grant_store_conformance!` in `crates/mbr-auth-testkit/src/conformance/grant_store.rs` (feature `server`), following `session_store_conformance!`. It covers:
   - put/get a client; `take_request` returns once, then `None`;
   - `take_code`: `Fresh` once, then `Consumed { grant_id }`;
   - `rotate_refresh`: `Rotated`, then `Reused` for the old hash; two concurrent rotations of one hash give exactly one `Rotated` (R4);
   - `end_grant` ends access lookups; `touch_grant` updates `last_used_at`; `grants_for` lists only active grants;
   - `sweep` removes expired requests, codes and access tokens, idle grants, and clients with no grant after 24 h (R11).
-- [ ] T010 Implement `MemGrantStore` in `crates/mbr-auth-server/src/mem.rs` (feature `mem`), with one mutex so every take and rotate is atomic, and run `grant_store_conformance!` against it in `crates/mbr-auth-server/tests/mem_store.rs`.
-- [ ] T011 Implement the builder and config in `crates/mbr-auth-server/src/config.rs`:
+- [X] T010 Implement `MemGrantStore` in `crates/mbr-auth-server/src/mem.rs` (feature `mem`), with one mutex so every take and rotate is atomic, and run `grant_store_conformance!` against it in `crates/mbr-auth-server/tests/mem_store.rs`. (Suite runs in `tests/conformance.rs`.)
+- [X] T011 Implement the builder and config in `crates/mbr-auth-server/src/config.rs`: (Implemented as `AuthorizationServerBuilder` in `src/server.rs`.)
   - `AuthorizationServer::builder(issuer, resource)` with `resource`, `scope`, `default_scope`, `registration`, `consent`, `store`, `clock`, `random`, `access_ttl`, `code_ttl`, `request_ttl`, `idle_limit`, `max_lifetime`, `base_path`, then `finish()`.
   - Lifetime defaults from R11.
   - Errors with `config`: an issuer that is `http` off loopback; a resource with a fragment; no scopes; a duplicate scope; no store or consent. Resources are canonicalised (lowercase scheme and host).
   - Tests for each.
-- [ ] T012 [P] Implement the `Consent` port (`start`, and `error_page` defaulting to `None`), `ConsentRequest` (id, client name, client host, scopes with text, resource) and `Decision` in `crates/mbr-auth-server/src/consent.rs` (R8).
-- [ ] T013 [P] Implement the RFC 8414 and RFC 9728 documents in `crates/mbr-auth-server/src/metadata.rs`. Fields are exactly those listed in contracts/api.md, and `code_challenge_methods_supported: ["S256"]` is always present (R1). Snapshot tests for: dynamic registration on and off; metadata documents on and off; an issuer with a path.
+- [X] T012 [P] Implement the `Consent` port (`start`, and `error_page` defaulting to `None`), `ConsentRequest` (id, client name, client host, scopes with text, resource) and `Decision` in `crates/mbr-auth-server/src/consent.rs` (R8).
+- [X] T013 [P] Implement the RFC 8414 and RFC 9728 documents in `crates/mbr-auth-server/src/metadata.rs`. Fields are exactly those listed in contracts/api.md, and `code_challenge_methods_supported: ["S256"]` is always present (R1). Snapshot tests for: dynamic registration on and off; metadata documents on and off; an issuer with a path. (Implemented as `metadata()` / `protected_resource_metadata()` in `src/server.rs`.)
 
 **Checkpoint**: types, rules, store, config and metadata exist and pass; no flow yet.
 
@@ -53,30 +53,30 @@
 
 **Goal**: register → authorise → consent → code → tokens → verified call. **Independent test**: `tests/flow.rs` reaches a verified `GrantIdentity` with a consent that approves at once.
 
-- [ ] T014 [US1] Write failing tests in `crates/mbr-auth-server/tests/flow.rs` driving the core with `MemGrantStore`, a manual clock and seeded randomness:
+- [X] T014 [US1] Write failing tests in `crates/mbr-auth-server/tests/flow.rs` driving the core with `MemGrantStore`, a manual clock and seeded randomness:
   - the full happy path, ending in `verify` returning subject, client, scopes, grant and `extra`;
   - `state` returned unchanged;
   - the code arrives at the exact redirect sent;
   - the token response has `token_type: "Bearer"`, `expires_in: 3600`, prefixes `mat_` and `mrt_`;
   - `Debug` of the response shows no token.
-- [ ] T015 [US1] Implement `AuthorizationServer::register` in `crates/mbr-auth-server/src/server.rs` (R7):
+- [X] T015 [US1] Implement `AuthorizationServer::register` in `crates/mbr-auth-server/src/server.rs` (R7):
   - public clients only: `token_endpoint_auth_method: "none"`, grant types `authorization_code` and `refresh_token`, response type `code`;
   - `redirect_uris` required and checked by `redirect.rs`;
   - `client_name` "1–100 characters", else the host; a random 32-character ID;
   - refused with `invalid_request` when `Registration` excludes dynamic.
   - Failing cases come first in `tests/register.rs`.
-- [ ] T016 [US1] Implement `authorize` in `crates/mbr-auth-server/src/server.rs`:
+- [X] T016 [US1] Implement `authorize` in `crates/mbr-auth-server/src/server.rs`:
   - checks: a known client, a matching redirect, `response_type=code`, `code_challenge_method=S256` with a 43-character challenge, scopes, resource (R9, `invalid_target`);
   - stores the `AuthorizationRequest`, which expires after 10 min;
   - returns `Consent(url)` from `Consent::start`, `RedirectError` (trusted redirect), or `ShowError` (untrusted redirect, R6).
-- [ ] T017 [US1] Implement `decide` in `crates/mbr-auth-server/src/server.rs`:
+- [X] T017 [US1] Implement `decide` in `crates/mbr-auth-server/src/server.rs`:
   - `take_request` once; expired requests are refused;
   - `Approve` narrows scopes (never widens), creates the grant and a 60 s `mac_` code, and returns the redirect with `code` and `state`;
   - `Deny` returns `error=access_denied` with `state` and stores nothing.
-- [ ] T018 [US1] Implement `exchange_code` in `crates/mbr-auth-server/src/server.rs` (R5):
+- [X] T018 [US1] Implement `exchange_code` in `crates/mbr-auth-server/src/server.rs` (R5):
   - `take_code`; client, redirect and resource must equal the code's; the S256 of the verifier must equal the challenge (constant-time compare);
   - on success, issue a 1 h access token and the grant's refresh token through `store.issue`.
-- [ ] T019 [US1] Implement `verify` and the cache in `crates/mbr-auth-server/src/server.rs` and `src/cache.rs` (R10):
+- [X] T019 [US1] Implement `verify` and the cache in `crates/mbr-auth-server/src/server.rs` and `src/cache.rs` (R10): (The cache lives in `src/server.rs`.)
   - hash, cache lookup (2 s, at most 10,000 entries), then `store.access`;
   - checks: expiry, grant ended, idle limit, resource equals the one asked;
   - `touch_grant` at most hourly.
@@ -104,17 +104,17 @@
 
 **Goal**: rotation, reuse detection, narrowing, idle expiry. **Independent test**: `tests/security.rs` with a manual clock and replayed values.
 
-- [ ] T024 [US2] Write failing tests in `crates/mbr-auth-server/tests/security.rs`, one per SC-002 case:
+- [X] T024 [US2] Write failing tests in `crates/mbr-auth-server/tests/security.rs`, one per SC-002 case:
   - PKCE: a missing challenge, `plain`, and a wrong verifier, each refused;
   - codes: reuse refused and the grant ended (its tokens then fail `verify`); an expired code (clock +61 s) refused;
   - refresh: reuse refused and the grant ended; two concurrent refreshes with one token give exactly one success;
   - scopes: a wider `scope` on refresh is `invalid_scope`; a narrower one narrows the new tokens and the grant;
   - expiry: unused for 91 days fails, while a grant used every 30 days still works after 400 days; `max_lifetime`, when set, ends a grant;
   - a token for another resource is refused.
-- [ ] T025 [US2] Implement `refresh` in `crates/mbr-auth-server/src/server.rs` (R4, R9):
+- [X] T025 [US2] Implement `refresh` in `crates/mbr-auth-server/src/server.rs` (R4, R9):
   - `rotate_refresh`; on `Reused`, `end_grant(refresh_reuse)` and `invalid_grant`;
   - an optional narrower `scope`; a resource, if given, must equal the grant's.
-- [ ] T026 [US2] Make code reuse end the grant (`end_grant(code_reuse)`) in `exchange_code`, and apply idle and maximum-lifetime checks in `verify` and `refresh`. Make T024 pass.
+- [X] T026 [US2] Make code reuse end the grant (`end_grant(code_reuse)`) in `exchange_code`, and apply idle and maximum-lifetime checks in `verify` and `refresh`. Make T024 pass.
 - [ ] T027 [US2] Implement `sweep()` in `crates/mbr-auth-server/src/server.rs` (R11), and document running it on a `tokio::time::interval` in the guide.
 
 ## Phase 5: User Story 5 - Scopes that follow the code, wired automatically (P1)
