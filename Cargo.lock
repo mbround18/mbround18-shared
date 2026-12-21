@@ -5565,7 +5565,6 @@ dependencies = [
  "secrecy",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "tower",
@@ -5598,6 +5597,7 @@ name = "mbr-auth-store-postgres"
 version = "0.4.0"
 dependencies = [
  "mbr-auth-core",
+ "mbr-auth-server",
  "mbr-auth-testkit",
  "mbr-config",
  "mbr-health",
@@ -5610,6 +5610,7 @@ dependencies = [
  "time",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 

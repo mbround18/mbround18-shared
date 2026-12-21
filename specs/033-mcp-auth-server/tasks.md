@@ -10,7 +10,7 @@
   - `Cargo.toml`: `default = []`; features `axum` (axum, tower, http, serde_urlencoded), `client-metadata` (reqwest with rustls, ipnet), `mcp` (rmcp, mbr-mcp-http; implies `axum`), `graphql` (async-graphql, mbr-graphql-axum; implies `axum`), `mem`, `otel` (opentelemetry).
   - `src/lib.rs` with `#![forbid(unsafe_code)]` and the crate doc header; `README.md`; `llms.md`.
   - Root `[workspace.dependencies]`: add `mbr-auth-server` only once a member uses it (the workspace warns on an unused entry). Every dependency is already in the workspace (plan, Technical Context).
-- [ ] T002 [P] Add feature `server` to `crates/mbr-auth-store-postgres/Cargo.toml` (depends on `mbr-auth-server`) and to `crates/mbr-auth-testkit/Cargo.toml` (depends on `mbr-auth-server` with `mem`). Check `make deps-check` and `make deny` pass.
+- [X] T002 [P] Add feature `server` to `crates/mbr-auth-store-postgres/Cargo.toml` (depends on `mbr-auth-server`) and to `crates/mbr-auth-testkit/Cargo.toml` (depends on `mbr-auth-server` with `mem`). Check `make deps-check` and `make deny` pass.
 
 ## Phase 2: Foundational (blocks every story)
 
@@ -173,12 +173,12 @@
 
 **Goal**: short wiring, a durable store, documentation. **Independent test**: the doctest compiles; the conformance suite passes on Postgres.
 
-- [ ] T040 [P] [US4] Write migration `crates/mbr-auth-store-postgres/migrations/server/0001_authz.sql`: tables `authz_clients`, `authz_requests`, `authz_grants`, `authz_codes`, `authz_tokens`, with hashes as primary keys and indexes for `grants_for` and `sweep`. Run it through its own migrator, like the `compat` set.
-- [ ] T041 [US4] Implement `PgGrantStore` in `crates/mbr-auth-store-postgres/src/server.rs` (feature `server`):
+- [X] T040 [P] [US4] Write migration `crates/mbr-auth-store-postgres/migrations/server/0001_authz.sql`: tables `authz_clients`, `authz_requests`, `authz_grants`, `authz_codes`, `authz_tokens`, with hashes as primary keys and indexes for `grants_for` and `sweep`. Run it through its own migrator, like the `compat` set.
+- [X] T041 [US4] Implement `PgGrantStore` in `crates/mbr-auth-store-postgres/src/server.rs` (feature `server`):
   - atomic takes with `UPDATE … RETURNING`;
   - `rotate_refresh` as one statement plus a rotated lookup (R4);
   - a `HealthCheck`.
-  - Run `grant_store_conformance!` in `crates/mbr-auth-store-postgres/tests/server_conformance.rs` behind `integration`, with labelled test containers.
+  - Run `grant_store_conformance!` in `crates/mbr-auth-store-postgres/tests/server_conformance.rs` behind `integration`, with labelled test containers. (Lives in `tests/conformance.rs` as `mod grants`, beside the session and passkey suites; migrations tracked in `_sqlx_migrations_authz`.)
 - [ ] T042 [P] [US4] Write the wiring doctests in `crates/mbr-auth-server/src/lib.rs` and `README.md`. Add a `ReadmeDoctests` include.
   - the short path, under 25 lines: builder with scopes, `MemGrantStore`, a consent hook, `McpApp`;
   - the manual path, under 40 lines (SC-004): `router()`, `bearer_layer`, `protected_resource_route` and an `mbr-mcp-http` mount.

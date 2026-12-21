@@ -14,6 +14,8 @@ categories = ["authentication", "database"]
 default = []
 ## Integration tests against a Dockerised Postgres via testcontainers.
 integration = ["dep:testcontainers", "dep:testcontainers-modules"]
+## `PgGrantStore`: the `mbr-auth-server` `GrantStore`, with its own migrations (`migrations/server`).
+server = ["dep:mbr-auth-server", "dep:url"]
 
 [dependencies]
 mbr-auth-core = { workspace = true }
@@ -28,11 +30,15 @@ tokio = { workspace = true, features = ["sync", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
 
+mbr-auth-server = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 testcontainers = { workspace = true, optional = true }
 testcontainers-modules = { workspace = true, optional = true }
 
 [dev-dependencies]
-mbr-auth-testkit = { workspace = true, features = ["postgres"] }
+mbr-auth-testkit = { workspace = true, features = ["postgres", "server"] }
+mbr-health = { workspace = true }
+sqlx = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [package.metadata.docs.rs]
