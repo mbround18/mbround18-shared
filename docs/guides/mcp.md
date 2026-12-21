@@ -9,6 +9,8 @@ server adopts the crates by deleting code. Crate APIs are in
 [`crates/mbr-mcp-testkit/llms.md`](../../crates/mbr-mcp-testkit/llms.md), and alongside them for
 `mbr-mcp-runner`, `mbr-mcp-http` and `mbr-mcp-install`.
 `crates/mbr-mcp-core/examples/minimal-stdio` is the reference server.
+A service with a GraphQL API can skip writing tools: [mcp-graphql.md](mcp-graphql.md) turns
+marked fields into tools.
 
 ## New stdio server in one file
 

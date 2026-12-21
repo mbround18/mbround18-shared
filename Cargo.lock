@@ -6323,6 +6323,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-mcp-graphql"
+version = "0.4.0"
+dependencies = [
+ "async-graphql",
+ "async-graphql-parser",
+ "async-graphql-value",
+ "axum",
+ "http",
+ "mbr-auth-testkit",
+ "mbr-graphql-axum",
+ "mbr-mcp-core",
+ "mbr-mcp-http",
+ "mbr-mcp-testkit",
+ "opentelemetry",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "mbr-mcp-http"
 version = "0.4.0"
 dependencies = [

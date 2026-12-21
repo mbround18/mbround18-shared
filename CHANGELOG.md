@@ -19,6 +19,11 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `download`: `Store::ensure` downloads what is missing, resuming partial files, sharing the cache's lock files with other tools, checking free space, reporting progress and cancelling cleanly; the token goes only to the Hub's host. `Manifest::pin` makes a manifest from a repository.
   - `mbr-imagegen` and `mbr-videogen` feature `models`: `from_store` builders and pinned manifests for Z-Image-Turbo and LTX-Video 2B and 13B.
   - Guide: `docs/guides/models.md`.
+- `mbr-mcp-graphql` (034): MCP tools generated from a GraphQL schema.
+  - The `@mcp(scope, writes)` mark (`mcp` type directive, feature `async-graphql`; `MCP_DIRECTIVE_SDL` for SDL by hand). `McpSurface::from_schema` / `from_sdl` builds one tool per marked query or mutation field: snake-case name, the field's description, an input schema from its arguments, a default selection set, read-only annotations on queries and the scope in `_meta` `io.mbround18/scopes`. Every bad mark is reported at once.
+  - `GraphQlToolServer`, an rmcp server: calls run as GraphQL operations with variables through the `ToolExecutor` port (`SchemaExecutor` for an in-process schema, with `request_context`; `FnExecutor`), output cut to a byte budget, GraphQL errors as error results. `ToolFilter` (`AllowAll`, `ScopeFilter`) hides tools per caller; hidden tools answer like unknown ones.
+  - `Classification` for a test that every root field is a tool or listed as not exposed; feature `testkit`: `assert_tool_matches_request`; feature `otel`: call and denial counters.
+  - Guide: `docs/guides/mcp-graphql.md`.
 
 ## [0.4.0] - 2026-12-21
 

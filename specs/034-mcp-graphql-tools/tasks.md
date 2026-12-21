@@ -16,13 +16,13 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/mbr-mcp-graphql/` with `Cargo.toml`, `src/lib.rs` (`#![forbid(unsafe_code)]`, the crate doc header), `README.md` and `llms.md` stubs.
+- [X] T001 Create `crates/mbr-mcp-graphql/` with `Cargo.toml`, `src/lib.rs` (`#![forbid(unsafe_code)]`, the crate doc header), `README.md` and `llms.md` stubs.
   - Features: `default = []`; `async-graphql` (dep:async-graphql, dep:mbr-graphql-axum with `axum`); `auth-server` (`async-graphql`, dep:mbr-auth-server with `mcp`, `graphql`); `otel` (dep:opentelemetry with `metrics`); `testkit`.
   - Always: `rmcp` (`server`), `async-graphql-parser`, `mbr-mcp-core`, `serde`, `serde_json`, `thiserror`, `tracing`, `http`, `futures`.
   - Dev-dependencies: `async-graphql`, `mbr-mcp-testkit`, `mbr-auth-testkit`, `mbr-mcp-http`, `mbr-testkit-http`, `tokio` (`rt-multi-thread`, `macros`).
   - Add `mbr-mcp-graphql` to the root `[workspace.dependencies]` only once a member uses it.
   - No new crates.io dependency (plan: Technical Context). Check `make deps-check deny`.
-- [ ] T002 [P] Write the shared fixture schema in `crates/mbr-mcp-graphql/tests/fixtures/lore.rs`, used by every test file:
+- [X] T002 [P] Write the shared fixture schema in `crates/mbr-mcp-graphql/tests/fixtures/lore.rs`, used by every test file:
   - Query: `searchLore(text: String!, limit: Int = 10, kind: LoreKind)` marked `lore:read`; `entry(id: ID!)` marked `lore:read`, returning `Entry` (with a nested `author: Person` and a `related(first: Int!)` field that must be skipped); `node(id: ID!)` marked, returning an interface `Node`; `feed` marked, returning a union `FeedItem`; `opaque` marked, returning `Locked`, whose fields all need arguments; `health` unmarked.
   - Mutation: `writeLore(input: NewEntry!)` marked `lore:write`, with writes "a lore entry". `NewEntry` has a `tags: [String!]`, an enum, a custom scalar `DateTime`, and a recursive `parent: NewEntry`.
   - Resolvers count their calls (an `Arc<AtomicUsize>` in the schema data), so tests can assert "nothing ran".
@@ -30,12 +30,12 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 ## Phase 2: Foundational
 
-- [ ] T003 Write `crates/mbr-mcp-graphql/src/error.rs`, all `thiserror` and `#[non_exhaustive]`:
+- [X] T003 Write `crates/mbr-mcp-graphql/src/error.rs`, all `thiserror` and `#[non_exhaustive]`:
   - `SurfaceError { Parse(String), Invalid(Vec<Problem>) }`.
   - `Problem`: `MissingScope { field }`, `Subscription { field }`, `NotRoot { field }`, `Upload { field, argument }`, `DuplicateName { name, first, second }`, `WritesOnQuery { field }`, `UnknownType { field, type_name }`. Each `Display` names the field as `Type.field`; `Invalid` lists every problem, sorted.
   - `CallError { UnknownTool(String), InvalidArgument { name, reason } }`, mapped to rmcp `invalid_params`.
-- [ ] T004 [P] Write `crates/mbr-mcp-graphql/src/directive.rs`: `MCP_DIRECTIVE_SDL = "directive @mcp(scope: String!, writes: String) on FIELD_DEFINITION"`. Under feature `async-graphql`, add `#[TypeDirective(location = "FieldDefinition")] pub fn mcp(scope: String, writes: Option<String>) {}` (R1). Include a unit test showing `Schema::sdl()` contains `@mcp(scope: "lore:read")` on a marked field.
-- [ ] T005 [P] Write `snake_case(&str)` in `crates/mbr-mcp-graphql/src/surface.rs` (R3). It splits on lower→upper and letter→digit boundaries: `searchLore` gives `search_lore`, `getHTTPStatus2` gives `get_http_status2`. Add unit tests.
+- [X] T004 [P] Write `crates/mbr-mcp-graphql/src/directive.rs`: `MCP_DIRECTIVE_SDL = "directive @mcp(scope: String!, writes: String) on FIELD_DEFINITION"`. Under feature `async-graphql`, add `#[TypeDirective(location = "FieldDefinition")] pub fn mcp(scope: String, writes: Option<String>) {}` (R1). Include a unit test showing `Schema::sdl()` contains `@mcp(scope: "lore:read")` on a marked field.
+- [X] T005 [P] Write `snake_case(&str)` in `crates/mbr-mcp-graphql/src/surface.rs` (R3). It splits on lower→upper and letter→digit boundaries: `searchLore` gives `search_lore`, `getHTTPStatus2` gives `get_http_status2`. Add unit tests.
 
 **Checkpoint**: the crate builds with no features and with `async-graphql`.
 
@@ -45,7 +45,7 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 **Independent test**: the fixture's tool list matches `tests/snapshots/lore-tools.json`.
 
-- [ ] T006 [P] [US1] Write the failing tests in `crates/mbr-mcp-graphql/tests/surface.rs` (required-features `async-graphql`):
+- [X] T006 [P] [US1] Write the failing tests in `crates/mbr-mcp-graphql/tests/surface.rs` (required-features `async-graphql`):
   - a snapshot via `mbr_mcp_testkit::assert_tool_list_matches_snapshot(&surface.rmcp_tools(), "tests/snapshots/lore-tools.json")`;
   - exactly the marked fields, queries first, in SDL order;
   - `health` absent;
@@ -53,18 +53,18 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
   - `_meta` `{"io.mbround18/scopes": ["lore:read"]}`;
   - SC-002: append an argument to `searchLore` in the SDL text and rebuild; the input schema gains it;
   - an empty schema gives no tools, not an error.
-- [ ] T007 [P] [US1] Write the failing build-error tests in `crates/mbr-mcp-graphql/tests/surface.rs`, one per `Problem` from hand-written SDL using `MCP_DIRECTIVE_SDL`. Cover all seven: a mark without a scope or an empty one, a subscription, a non-root field, an `Upload` argument (including inside an input object), a query and mutation of one name, `writes` on a query, and an unknown type. Also check two problems at once are both reported.
-- [ ] T008 [US1] Write `crates/mbr-mcp-graphql/src/input.rs` (R4).
+- [X] T007 [P] [US1] Write the failing build-error tests in `crates/mbr-mcp-graphql/tests/surface.rs`, one per `Problem` from hand-written SDL using `MCP_DIRECTIVE_SDL`. Cover all seven: a mark without a scope or an empty one, a subscription, a non-root field, an `Upload` argument (including inside an input object), a query and mutation of one name, `writes` on a query, and an unknown type. Also check two problems at once are both reported.
+- [X] T008 [US1] Write `crates/mbr-mcp-graphql/src/input.rs` (R4).
   - Map argument types to JSON Schema: scalars, enums with their values, input objects (`additionalProperties: false`, `required` for non-null), lists, `@oneOf` as `oneOf`, and defaults and descriptions.
   - Custom scalars become `string` with the scalar's description, unless mapped with `SurfaceBuilder::scalar`.
   - Input objects nest to `max_input_depth` (default 5). A cycle or extra depth becomes `{"type":"object","description":"<Type> (nested too deep to describe)"}`.
   - Finish with `mbr_mcp_core::schema::compact_value`.
-- [ ] T009 [US1] Write `crates/mbr-mcp-graphql/src/selection.rs` (R5).
+- [X] T009 [US1] Write `crates/mbr-mcp-graphql/src/selection.rs` (R5).
   - Objects: scalar and enum fields, plus one level of object fields. Skip fields with any required argument.
   - Interfaces: `__typename` plus their fields. Unions: `__typename` only.
   - When the selection would be empty, use `__typename` and append " (returns only the type name)" to the description.
   - Keep SDL order.
-- [ ] T010 [US1] Write `McpSurface`, `SurfaceBuilder` and `GraphQlTool` in `crates/mbr-mcp-graphql/src/surface.rs`, following data-model.md:
+- [X] T010 [US1] Write `McpSurface`, `SurfaceBuilder` and `GraphQlTool` in `crates/mbr-mcp-graphql/src/surface.rs`, following data-model.md:
   - `from_sdl`, plus `from_schema` under feature `async-graphql`.
   - Find the root types from the `schema {}` block, or by the names `Query` and `Mutation`.
   - Validate the marks:
@@ -74,7 +74,7 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
   - Collect every `Problem` before failing.
   - Build each tool: name, description (or `"<Operation> <field>"`), input schema, annotations, scope, writes, selection, `arguments: Vec<ArgSpec>` and `returns_list`.
   - Add `tools()`, `tool(name)`, and `rmcp_tools()` (`_meta` `io.mbround18/scopes`, title = field name).
-- [ ] T011 [US1] Bless the snapshot with `MBR_UPDATE_SNAPSHOTS=1`, review `tests/snapshots/lore-tools.json` by hand against R4 and R5, then make T006 and T007 pass. Run clippy with `--all-targets`.
+- [X] T011 [US1] Bless the snapshot with `MBR_UPDATE_SNAPSHOTS=1`, review `tests/snapshots/lore-tools.json` by hand against R4 and R5, then make T006 and T007 pass. Run clippy with `--all-targets`.
 
 **Checkpoint**: US1 is complete. Commit.
 
@@ -84,7 +84,7 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 **Independent test**: for every fixture tool, the tool result's data equals the GraphQL request's data.
 
-- [ ] T012 [P] [US2] Write the failing tests in `crates/mbr-mcp-graphql/tests/call.rs` (required-features `async-graphql,testkit`):
+- [X] T012 [P] [US2] Write the failing tests in `crates/mbr-mcp-graphql/tests/call.rs` (required-features `async-graphql,testkit`):
   - SC-003: `testkit::assert_tool_matches_request` for every tool, with representative arguments;
   - the `entry` result includes `author { … }` but not `related`;
   - `opaque` returns `{"__typename":"Locked"}`;
@@ -93,25 +93,25 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
   - partial data gives the data, then the errors;
   - an unknown argument, a missing required argument, and a string for `limit: Int` each give `invalid_params` naming the argument, with the resolver counter still at 0;
   - an unknown tool gives `invalid_params` "unknown tool".
-- [ ] T013 [US2] Write `crates/mbr-mcp-graphql/src/document.rs` (R6).
+- [X] T013 [US2] Write `crates/mbr-mcp-graphql/src/document.rs` (R6).
   - `build(tool, args: &Map) -> Result<(String, Map), CallError>`: the operation text `query|mutation <PascalName>($a: T, …) { field(a: $a, …) { selection } }`, declaring only the supplied arguments; values travel as variables.
   - Pre-checks: no unknown names, required arguments present, and top-level JSON types matching scalars and enums.
   - Add unit tests for the text and each refusal.
-- [ ] T014 [P] [US2] Write `crates/mbr-mcp-graphql/src/executor.rs`:
+- [X] T014 [P] [US2] Write `crates/mbr-mcp-graphql/src/executor.rs`:
   - `ToolCall<'a> { tool, document, variables, parts: Option<&'a Parts> }`;
   - `ExecResult { data, errors: Vec<GraphQlError { message, path }> }`;
   - the `ToolExecutor` trait (RPITIT, `Send`), and `FnExecutor`;
   - feature `async-graphql`: `SchemaExecutor<Q, M, S>` with `.request_context(impl mbr_graphql_axum::RequestContext)`, applied with `parts` when present (R7).
-- [ ] T015 [P] [US2] Write `crates/mbr-mcp-graphql/src/output.rs` (R9).
+- [X] T015 [P] [US2] Write `crates/mbr-mcp-graphql/src/output.rs` (R9).
   - Compact JSON of `data[field]`. Lists keep leading items while `Budget::try_spend` allows, then the `footer()` line. A non-list result over budget becomes a notice with the footer.
   - Fill `structured_content` when the result fits.
   - Map errors as in the data-model ExecResult table.
-- [ ] T016 [US2] Write `GraphQlToolServer` in `crates/mbr-mcp-graphql/src/server.rs`:
+- [X] T016 [US2] Write `GraphQlToolServer` in `crates/mbr-mcp-graphql/src/server.rs`:
   - an rmcp `ServerHandler` and `Clone` (`Arc` inside); `new(surface, executor)`, `.max_bytes(n)` (default 20,000, clamped by `MAX_MAX_BYTES`);
   - `get_info` enables tools;
   - `list_tools` returns `rmcp_tools()`;
   - `call_tool` reads the request `Parts` from the context extensions, then: lookup → `document::build` → `execute` → `output`.
-- [ ] T017 [US2] Write `testkit::assert_tool_matches_request(server, schema, tool, args)` in `crates/mbr-mcp-graphql/src/testkit.rs` (feature `testkit`). It runs the tool, then the same document and variables directly against `schema`, and compares `data[field]`. Make T012 pass.
+- [X] T017 [US2] Write `testkit::assert_tool_matches_request(server, schema, tool, args)` in `crates/mbr-mcp-graphql/src/testkit.rs` (feature `testkit`). It runs the tool, then the same document and variables directly against `schema`, and compares `data[field]`. Make T012 pass.
 
 **Checkpoint**: US1 and US2 make a working MVP over stdio or `mbr-mcp-http`. Commit.
 
@@ -121,12 +121,12 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 **Independent test**: two callers with different scopes list and call tools.
 
-- [ ] T018 [P] [US3] Write the failing tests in `crates/mbr-mcp-graphql/tests/filter.rs` (required-features `async-graphql`):
+- [X] T018 [P] [US3] Write the failing tests in `crates/mbr-mcp-graphql/tests/filter.rs` (required-features `async-graphql`):
   - through `mbr-mcp-http` with `ScopeFilter` reading a test header into scopes, a `lore:read` caller lists the four read tools and not `write_lore`;
   - calling `write_lore` gives "unknown tool", with the resolver counter at 0;
   - a caller with both scopes sees everything;
   - no `Parts` (stdio) with `ScopeFilter` shows nothing.
-- [ ] T019 [US3] Write `crates/mbr-mcp-graphql/src/filter.rs`:
+- [X] T019 [US3] Write `crates/mbr-mcp-graphql/src/filter.rs`:
   - the `ToolFilter` trait (`allows(parts, tool) -> bool`);
   - `AllowAll` (the default);
   - `ScopeFilter::new(Fn(&Parts) -> Option<HashSet<String>>)`, where an exact scope match allows.
@@ -153,14 +153,14 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 **Independent test**: the helper fails on an unclassified field, a marked subscription and a marked upload.
 
-- [ ] T023 [P] [US4] Write the failing tests in `crates/mbr-mcp-graphql/tests/classify.rs` (required-features `async-graphql`):
+- [X] T023 [P] [US4] Write the failing tests in `crates/mbr-mcp-graphql/tests/classify.rs` (required-features `async-graphql`):
   - the fixture with `not_exposed = ["Query.health"]` passes;
   - without it, the check fails naming `Query.health`;
   - a stale `"Query.gone"` gives `UnknownNotExposed`;
   - `"Query.searchLore"` both listed and marked gives `NotExposedButMarked`;
   - from hand-written SDL: a marked subscription, and an `Upload` nested in an input object (reported by its dotted path);
   - `assert_classified` panics with one line per finding.
-- [ ] T024 [US4] Write `crates/mbr-mcp-graphql/src/classify.rs` (R11):
+- [X] T024 [US4] Write `crates/mbr-mcp-graphql/src/classify.rs` (R11):
   - `Classification::from_sdl` and `from_schema`;
   - `check(not_exposed) -> Vec<Finding>`, sorted;
   - `assert_classified(not_exposed)`;
@@ -172,12 +172,12 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T025 [P] Add telemetry in `crates/mbr-mcp-graphql/src/metrics.rs` and `server.rs` (R12):
+- [X] T025 [P] Add telemetry in `crates/mbr-mcp-graphql/src/metrics.rs` and `server.rs` (R12):
   - the `mcp.graphql.call` span, with `mcp.tool.name`, `graphql.operation.type`, `outcome` (`ok`, `graphql_error`, `invalid_arguments`, `denied`) and `result.bytes`;
   - feature `otel`: `mbr_mcp_graphql.calls{tool,outcome}` and `mbr_mcp_graphql.denials{tool}`.
-- [ ] T026 Write `crates/mbr-mcp-graphql/tests/no_values.rs`: calls with distinctive argument values (`"5ecret-dragon-91"`), a resolver error and a refused call, under `mbr_auth_testkit::capture_spans`. Assert `assert_absent` for each value and result string, and that the spans are present (FR-012).
-- [ ] T027 [P] Write the README wiring doctest, under 20 lines (SC-006): mark one field, `McpSurface::from_schema`, `GraphQlToolServer::new(.., SchemaExecutor::new(schema))`, and mount with `mbr-mcp-http`. Write `llms.md` (Purpose, When not to use, Features, Environment, Wiring example, Test adapter) and the `ReadmeDoctests` include in `lib.rs`.
-- [ ] T028 [P] Write `docs/guides/mcp-graphql.md`:
+- [X] T026 Write `crates/mbr-mcp-graphql/tests/no_values.rs`: calls with distinctive argument values (`"5ecret-dragon-91"`), a resolver error and a refused call, under `mbr_auth_testkit::capture_spans`. Assert `assert_absent` for each value and result string, and that the spans are present (FR-012).
+- [X] T027 [P] Write the README wiring doctest, under 20 lines (SC-006): mark one field, `McpSurface::from_schema`, `GraphQlToolServer::new(.., SchemaExecutor::new(schema))`, and mount with `mbr-mcp-http`. Write `llms.md` (Purpose, When not to use, Features, Environment, Wiring example, Test adapter) and the `ReadmeDoctests` include in `lib.rs`.
+- [X] T028 [P] Write `docs/guides/mcp-graphql.md`:
   - marking fields, and choosing what to expose;
   - input schemas and custom scalars;
   - default selections and their limits;

@@ -1,0 +1,186 @@
+[
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "lore:read"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "title": "entry"
+    },
+    "description": "One entry by ID.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "entry"
+  },
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "lore:read"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "title": "feed"
+    },
+    "description": "The latest entries and authors.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "feed"
+  },
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "lore:read"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "title": "node"
+    },
+    "description": "Anything by ID.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "node"
+  },
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "vault:read"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "title": "opaque"
+    },
+    "description": "A vault. (returns only the type name)",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "opaque"
+  },
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "lore:read"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "title": "searchLore"
+    },
+    "description": "Search lore entries by title.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "Where a lore entry comes from. (MYTH: Told, not recorded; HISTORY: Recorded)",
+          "enum": [
+            "MYTH",
+            "HISTORY"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "type": "integer"
+        },
+        "text": {
+          "description": "Words to find in the title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "name": "search_lore"
+  },
+  {
+    "_meta": {
+      "io.mbround18/scopes": [
+        "lore:write"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "title": "writeLore"
+    },
+    "description": "Add a lore entry.\n\nWrites: a new lore entry",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "additionalProperties": false,
+          "description": "A new entry.",
+          "properties": {
+            "at": {
+              "description": "When it happened. A point in time, as RFC 3339 text.",
+              "type": "string"
+            },
+            "kind": {
+              "default": "MYTH",
+              "description": "Where a lore entry comes from. (MYTH: Told, not recorded; HISTORY: Recorded)",
+              "enum": [
+                "MYTH",
+                "HISTORY"
+              ],
+              "type": "string"
+            },
+            "parent": {
+              "description": "The entry this one follows. NewEntry (nested too deep to describe)",
+              "type": "object"
+            },
+            "tags": {
+              "description": "Free-form labels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": {
+              "description": "The entry's title.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "entry"
+      ],
+      "type": "object"
+    },
+    "name": "write_lore"
+  }
+]
