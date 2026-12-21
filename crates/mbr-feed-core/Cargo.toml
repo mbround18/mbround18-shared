@@ -1,0 +1,56 @@
+[package]
+name = "mbr-feed-core"
+description = "Change-feed core: tail an append-only table by cursor without losing out-of-order commits, woken for latency, polled for correctness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["change-feed", "cursor", "listen-notify", "events"]
+categories = ["asynchronous", "database"]
+
+[features]
+default = []
+## `MemSource`: a scripted in-memory source for tests and local development.
+mem = []
+## `source_conformance`: the checks every `EventSource` adapter runs.
+testkit = ["mem"]
+## OpenTelemetry instruments `mbr_feed.*` on the global meter.
+otel = ["dep:opentelemetry"]
+
+[dependencies]
+mbr-health = { workspace = true }
+opentelemetry = { workspace = true, features = ["metrics"], optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-auth-testkit = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+
+[[test]]
+name = "relay"
+
+[[test]]
+name = "feed"
+required-features = ["mem"]
+
+[[test]]
+name = "router"
+
+[[test]]
+name = "conformance"
+required-features = ["testkit"]
+
+[[test]]
+name = "no_values"
+required-features = ["mem"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

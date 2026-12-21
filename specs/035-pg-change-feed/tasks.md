@@ -19,7 +19,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/mbr-feed-core/` with:
+- [X] T001 Create `crates/mbr-feed-core/` with:
   - `Cargo.toml`, `src/lib.rs` (`#![forbid(unsafe_code)]` and the crate doc header), and stubs for `README.md` and `llms.md`.
   - Features: `default = []`, `mem`, `testkit` (implies `mem`), `otel` (dep:opentelemetry with `metrics`).
   - Dependencies: `tokio` (`sync`, `time`, `rt`, `macros`), `thiserror`, `tracing`.
@@ -33,15 +33,15 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 ## Phase 2: Foundational
 
-- [ ] T003 [P] Write `crates/mbr-feed-core/src/error.rs`, all `thiserror` and `#[non_exhaustive]`:
+- [X] T003 [P] Write `crates/mbr-feed-core/src/error.rs`, all `thiserror` and `#[non_exhaustive]`:
   - `FeedError { Source(String), Timeout }`;
   - `ConfigError`, one variant per `FeedConfig` field (data-model);
   - messages never carry row contents.
-- [ ] T004 [P] Write `crates/mbr-feed-core/src/stamp.rs`: `RowStamp { id: i64, at: SystemTime }`, the `Stamped` trait, and `Batch<R> { rows, now }`.
-- [ ] T005 [P] Write `crates/mbr-feed-core/src/ports.rs`:
+- [X] T004 [P] Write `crates/mbr-feed-core/src/stamp.rs`: `RowStamp { id: i64, at: SystemTime }`, the `Stamped` trait, and `Batch<R> { rows, now }`.
+- [X] T005 [P] Write `crates/mbr-feed-core/src/ports.rs`:
   - `EventSource`, with RPITIT `poll(after) -> Batch` and `high_water() -> i64`, `Send`;
   - `EventSink`: `publish(row) -> usize`, and `reap() -> usize` defaulting to 0 (contracts/api.md).
-- [ ] T006 [P] Write `crates/mbr-feed-core/src/config.rs`: `FeedConfig` with the data-model defaults and these rules, checked by a `validate()` that returns `ConfigError`:
+- [X] T006 [P] Write `crates/mbr-feed-core/src/config.rs`: `FeedConfig` with the data-model defaults and these rules, checked by a `validate()` that returns `ConfigError`:
   - name `[a-z0-9_.-]{1,64}`;
   - `poll_interval` > 0;
   - `poll_timeout` ≥ `poll_interval`;
@@ -49,7 +49,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - `commit_grace` > 0.
 
   Add unit tests for each rule.
-- [ ] T007 Write `crates/mbr-feed-core/src/mem.rs` (feature `mem`): `MemSource<R>`, a scripted source.
+- [X] T007 Write `crates/mbr-feed-core/src/mem.rs` (feature `mem`): `MemSource<R>`, a scripted source.
   - `push(row)`.
   - `hold(id)` and `release(id)`: a held id is invisible to `poll`, which stages an out-of-order commit.
   - `now(t)`, to set the batch clock.
@@ -66,20 +66,20 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 **Independent test**: `cargo test -p mbr-feed-core --features mem --test relay --test feed` passes, including the out-of-order scenarios.
 
-- [ ] T008 [P] [US1] Write failing tests in `crates/mbr-feed-core/tests/relay.rs` (data-model invariants):
+- [X] T008 [P] [US1] Write failing tests in `crates/mbr-feed-core/tests/relay.rs` (data-model invariants):
   - ids 1, 3 seen; 2 commits later inside the grace: 2 is delivered once, and the cursor stops below 2 until 2 is settled;
   - a rolled-back id (never appears) doesn't block the cursor once higher rows are older than the grace;
   - repeated batches deliver nothing twice;
   - the cursor never decreases;
   - `sent` holds only ids above the cursor;
   - an exhaustive check over every commit order of 5 ids with a 2-step grace: each delivered exactly once.
-- [ ] T009 [US1] Implement `crates/mbr-feed-core/src/relay.rs`: `Relay::new(after)`, `absorb(batch, grace) -> Vec<R>`, `cursor()`, `tracked()`, following research R3 and the data-model's three absorb steps. Make T008 pass.
-- [ ] T010 [P] [US1] Write failing tests in `crates/mbr-feed-core/tests/feed.rs` (US1 part):
+- [X] T009 [US1] Implement `crates/mbr-feed-core/src/relay.rs`: `Relay::new(after)`, `absorb(batch, grace) -> Vec<R>`, `cursor()`, `tracked()`, following research R3 and the data-model's three absorb steps. Make T008 pass.
+- [X] T010 [P] [US1] Write failing tests in `crates/mbr-feed-core/tests/feed.rs` (US1 part):
   - `Start::AfterNewest` waits while `high_water` fails, retrying every `max(poll_interval, 500 ms)`, and `started` stays false;
   - once it succeeds, only rows above it are delivered;
   - `Start::After(0)` delivers everything;
   - rows reach the sink in id order.
-- [ ] T011 [US1] Implement `crates/mbr-feed-core/src/feed.rs`:
+- [X] T011 [US1] Implement `crates/mbr-feed-core/src/feed.rs`:
   - `Feed::builder(name, source, sink)` with the config setters, `.start()` and `.spawn() -> Result<FeedHandle, ConfigError>`.
   - The loop: start (R6), poll, `relay.absorb`, publish each row, `sink.reap()`.
   - `FeedHandle::stop().await` and `metrics()`.
@@ -94,13 +94,13 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 **Independent test**: `cargo test -p mbr-feed-core --features mem --test feed wake` and `cargo test -p mbr-feed-postgres --features integration --test wake` pass.
 
-- [ ] T012 [P] [US2] Add failing tests to `crates/mbr-feed-core/tests/feed.rs`:
+- [X] T012 [P] [US2] Add failing tests to `crates/mbr-feed-core/tests/feed.rs`:
   - with a 1 s interval, `wake()` makes the next poll happen within `wake_gap`;
   - 1,000 wakes inside one gap cause at most 2 polls;
   - a wake during a poll causes one more poll right after it (the `Notify` permit);
   - with no wakes, polls happen every interval;
   - `wake_on(receiver)` turns every notice, including a gap, into a wake.
-- [ ] T013 [US2] Add the waking to `crates/mbr-feed-core/src/feed.rs` (R7):
+- [X] T013 [US2] Add the waking to `crates/mbr-feed-core/src/feed.rs` (R7):
   - `select!` over the interval, the `Notify` and stop;
   - the `wake_gap` sleep;
   - `FeedHandle::wake()`;
@@ -157,13 +157,13 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 **Independent test**: `cargo test -p mbr-feed-core --features mem --test feed stall` passes, along with the health tests.
 
-- [ ] T022 [P] [US3] Add failing tests to `crates/mbr-feed-core/tests/feed.rs`:
+- [X] T022 [P] [US3] Add failing tests to `crates/mbr-feed-core/tests/feed.rs`:
   - `hang_next` gives `timeouts` +1 after `poll_timeout`, then the next poll runs;
   - `fail_next` gives `errors` +1;
   - `panic_next` gives `panics` +1, and the loop keeps running;
   - an idle source keeps `polls` rising with `sent` flat;
   - a hung source keeps `polls` flat until the timeout.
-- [ ] T023 [US3] Implement `crates/mbr-feed-core/src/metrics.rs` and wire it into the loop.
+- [X] T023 [US3] Implement `crates/mbr-feed-core/src/metrics.rs` and wire it into the loop.
   - `FeedMetrics` has atomics for `polls`, `sent`, `dropped`, `errors`, `panics`, `timeouts`, `wakes`, `cursor` and `started`.
   - Each poll runs as a spawned task under `tokio::time::timeout`. On timeout, abort the task. A `JoinError::is_panic()` counts as a panic (R2).
   - Add a `feed.poll` span with `feed`, `outcome` and `rows`.
@@ -182,13 +182,13 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 **Independent test**: `cargo test -p mbr-feed-core --test router` passes.
 
-- [ ] T026 [P] [US4] Write failing tests in `crates/mbr-feed-core/tests/router.rs`:
+- [X] T026 [P] [US4] Write failing tests in `crates/mbr-feed-core/tests/router.rs`:
   - two topics, each subscriber gets only its own topic;
   - `publish` returns the receiver count, and 0 for a topic with no subscribers, which the feed counts as `dropped`;
   - a slow subscriber gets `Lagged(n)`;
   - `reap` removes topics with no receivers and returns how many;
   - `RouterSink` drives all of this from a feed.
-- [ ] T027 [US4] Implement `crates/mbr-feed-core/src/router.rs` (R8): `TopicRouter<K, T>::new(capacity)`, `subscribe`, `publish`, `reap`, `active_topics`, `subscriber_count`, and `RouterSink::new(router, topic_fn)` implementing `EventSink`.
+- [X] T027 [US4] Implement `crates/mbr-feed-core/src/router.rs` (R8): `TopicRouter<K, T>::new(capacity)`, `subscribe`, `publish`, `reap`, `active_topics`, `subscriber_count`, and `RouterSink::new(router, topic_fn)` implementing `EventSink`.
 
 **Checkpoint**: commit "feat(feed): topic router (035 US4)".
 
@@ -208,7 +208,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - ThunderForge's `world_events` as the worked example.
 
   Add README table rows and a CHANGELOG entry under Unreleased.
-- [ ] T031 A test showing no row contents in logs or spans (FR-014): use `mbr_auth_testkit::capture_spans` with a payload marker on a poll and an error, in `crates/mbr-feed-core/tests/no_values.rs`.
+- [X] T031 A test showing no row contents in logs or spans (FR-014): use `mbr_auth_testkit::capture_spans` with a payload marker on a poll and an error, in `crates/mbr-feed-core/tests/no_values.rs`.
 - [ ] T032 Clippy `-D warnings` per feature and with `--all-features --all-targets`; `cargo doc -D warnings`; then the full gate:
 
   ```sh

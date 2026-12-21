@@ -6052,6 +6052,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-feed-core"
+version = "0.4.0"
+dependencies = [
+ "mbr-auth-testkit",
+ "mbr-health",
+ "opentelemetry",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "mbr-ffmpeg"
 version = "0.4.0"
 dependencies = [
