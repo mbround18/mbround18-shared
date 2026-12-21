@@ -132,13 +132,13 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
   - `ScopeFilter::new(Fn(&Parts) -> Option<HashSet<String>>)`, where an exact scope match allows.
 
   Apply the filter in `GraphQlToolServer::list_tools` and `call_tool`; a hidden tool answers like an unknown one. Add `.filter(f)`. Make T018 pass.
-- [ ] T020 [US3] **Blocked on #52 being on `main`.** Add `McpAppBuilder::server_with_tools(path, tools: Vec<Tool>, factory)` in `crates/mbr-auth-server/src/mcp/app.rs`.
+- [X] T020 [US3] Add `McpAppBuilder::server_with_tools(path, tools: Vec<Tool>, factory)` in `crates/mbr-auth-server/src/mcp/app.rs`.
   - `server(path, factory)` delegates to it with `S::tools()`; the bounds are `S: ServerHandler + Send + 'static`.
   - Add a test in `crates/mbr-auth-server/tests/mcp.rs`: a server whose tools are passed in is filtered and stepped up like `Lore`. Add a CHANGELOG line.
-- [ ] T021 [US3] Write `crates/mbr-mcp-graphql/src/auth.rs` (feature `auth-server`):
+- [X] T021 [US3] Write `crates/mbr-mcp-graphql/src/auth.rs` (feature `auth-server`):
   - `GrantFilter`, which reads `GrantIdentity` from `parts.extensions` and uses `who.has(&tool.scope)`, so inclusion applies;
   - the `McpAppGraphQl` extension trait on `McpAppBuilder`, whose `graphql_tools(path, server)` calls `server_with_tools(path, server.surface().rmcp_tools(), move || server.clone())`.
-- [ ] T022 [US3] Write `crates/mbr-mcp-graphql/tests/auth.rs` (required-features `auth-server`), reusing 033's test pattern (an `AuthorizationServer` with `MemGrantStore`, `FakeClock` and a consent that approves):
+- [X] T022 [US3] Write `crates/mbr-mcp-graphql/tests/auth.rs` (required-features `auth-server`), reusing 033's test pattern (an `AuthorizationServer` with `MemGrantStore`, `FakeClock` and a consent that approves):
   - a `lore:read` token lists `search_lore`, `entry`, `node`, `feed` and `opaque`;
   - calling `write_lore` over HTTP gives `403` with `scope="lore:read lore:write"`;
   - after a step-up to `lore:write`, `write_lore` succeeds and matches the GraphQL request;
@@ -187,7 +187,7 @@ description: "Tasks for 034: mbr-mcp-graphql, MCP tools generated from a GraphQL
   - ThunderForge's migration from `crates/thunderforge-mcp`.
 
   Link it from `docs/guides/mcp.md` and the root README's MCP line. Add a CHANGELOG Unreleased entry, then run `make llms`.
-- [ ] T029 Run the full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`, then `make clean-house`.
+- [X] T029 Run the full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`, then `make clean-house`.
 - [ ] T030 After release, tell ThunderForge the crate is ready. Name the `TODO(shared): mcp-tools-from-graphql` markers it replaces (SC-005), and the directive signature, which matches their proposal.
 
 ## Dependencies

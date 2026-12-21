@@ -108,8 +108,18 @@ To run the API's guards on tool calls, pass the request context the `/graphql` r
 
 With spec 033's `mbr-auth-server`, each tool's scope is in `_meta` `io.mbround18/scopes`, the key
 `McpApp` reads, so sign-in, per-tool scopes and step-up apply to generated tools as they do to
-hand-written ones. The `auth-server` feature, with `GrantFilter` and `McpApp::graphql_tools`, is
-on its way; until then, add the server with `GraphQlToolServer::rmcp_tools()`.
+hand-written ones. With feature `auth-server`, mount the tools in one call:
+
+```rust
+use mbr_mcp_graphql::auth::McpAppGraphQl as _;
+
+let tools = GraphQlToolServer::new(surface, SchemaExecutor::new(schema).request_context(GrantContext));
+let app = McpApp::builder(&authz).graphql_tools("/mcp", tools).finish()?;
+```
+
+`finish()` fails, naming the tool, if a mark names a scope the authorisation server doesn't
+declare. `GrantContext` gives resolvers and `ScopeGuard`s the same caller as the tool call.
+Outside `McpApp`, `auth::GrantFilter` filters by the caller's grant, with scope inclusion.
 
 ## The classification test
 
@@ -140,7 +150,7 @@ so marks stay as they are.
 3. In `apps/thunderforge/src/mcp_mount.rs`, build
    `GraphQlToolServer::new(McpSurface::from_schema(&schema)?, SchemaExecutor::new(schema).request_context(..))`
    and mount it with `mbr-mcp-http`.
-4. Replace the local filter with `ScopeFilter`, or with 033's `McpApp` once the `auth-server`
-   feature lands.
+4. Replace the local filter with 033's `McpApp` (`graphql_tools`, feature `auth-server`), or
+   with `ScopeFilter`.
 5. Keep the classification test, now `Classification::assert_classified`.
 6. Delete the stopgap crate.

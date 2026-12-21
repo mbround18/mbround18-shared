@@ -10,10 +10,13 @@
 //! |---|---|
 //! | `async-graphql` | the `mcp` type directive, `McpSurface::from_schema`, `SchemaExecutor` |
 //! | `otel` | counters `mbr_mcp_graphql.calls` and `mbr_mcp_graphql.denials` |
+//! | `auth-server` | `auth::GrantFilter`, `auth::McpAppGraphQl` for spec 033's `McpApp` |
 //! | `testkit` | `testkit::assert_tool_matches_request` |
 #![forbid(unsafe_code)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+#[cfg(feature = "auth-server")]
+pub mod auth;
 mod classify;
 mod directive;
 mod document;

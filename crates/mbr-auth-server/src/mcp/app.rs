@@ -58,16 +58,33 @@ impl McpApp {
 impl McpAppBuilder {
     /// Serve `S` at `path`: its tools' `_meta` scopes are validated, the path becomes a
     /// resource, and every call goes through the bearer (with step-up) and [`Scoped`].
-    pub fn server<S, F>(mut self, path: &str, factory: F) -> Self
+    pub fn server<S, F>(self, path: &str, factory: F) -> Self
     where
         S: ServerHandler + ToolCatalog + Send + 'static,
+        F: Fn() -> S + Send + Sync + 'static,
+    {
+        self.server_with_tools(path, S::tools(), factory)
+    }
+
+    /// Serve `S` at `path` with its tool list given at run time, for servers whose tools are
+    /// built from data (such as `mbr-mcp-graphql`'s) rather than a `#[tool_router]`. Otherwise
+    /// the same as [`server`](Self::server): `tools`' `_meta` scopes are validated by
+    /// [`finish`](Self::finish), and calls go through the bearer, step-up and [`Scoped`].
+    pub fn server_with_tools<S, F>(
+        mut self,
+        path: &str,
+        tools: Vec<rmcp::model::Tool>,
+        factory: F,
+    ) -> Self
+    where
+        S: ServerHandler + Send + 'static,
         F: Fn() -> S + Send + Sync + 'static,
     {
         let owned = path.trim_end_matches('/').to_owned();
         let mount: Mount = Box::new(
             move |authz: &AuthorizationServer, http: &HttpConfig, limit: usize| {
                 let scopes = Arc::new(
-                    ToolScopes::from_tools(&S::tools(), authz.catalog())
+                    ToolScopes::from_tools(&tools, authz.catalog())
                         .map_err(|e| AuthzError::Config(format!("{owned}: {e}")))?,
                 );
                 let resource = Url::parse(&format!("{}{owned}", authz.origin()))

@@ -17,6 +17,8 @@ workspace = true
 default = []
 ## The `mcp` type directive, `McpSurface::from_schema` and `SchemaExecutor` for an in-process async-graphql schema.
 async-graphql = ["dep:async-graphql", "dep:mbr-graphql-axum"]
+## Spec 033: `auth::GrantFilter` and `McpAppGraphQl::graphql_tools` for `mbr-auth-server`'s `McpApp`.
+auth-server = ["dep:mbr-auth-server"]
 ## OpenTelemetry counters `mbr_mcp_graphql.calls` and `mbr_mcp_graphql.denials`.
 otel = ["dep:opentelemetry"]
 ## `testkit::assert_tool_matches_request`, for a service's own tests.
@@ -33,11 +35,18 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 async-graphql = { workspace = true, optional = true }
+mbr-auth-server = { workspace = true, features = ["mcp"], optional = true }
 mbr-graphql-axum = { workspace = true, features = ["axum"], optional = true }
 opentelemetry = { workspace = true, features = ["metrics"], optional = true }
 
 [dev-dependencies]
 async-graphql = { workspace = true }
+mbr-auth-core = { workspace = true }
+mbr-auth-server = { workspace = true, features = ["mcp", "graphql", "mem"] }
+mbr-testkit = { workspace = true }
+mbr-testkit-http = { workspace = true }
+secrecy = { workspace = true }
+url = { workspace = true }
 mbr-auth-testkit = { workspace = true }
 axum = { workspace = true }
 mbr-mcp-http = { workspace = true }
@@ -61,6 +70,10 @@ required-features = ["testkit"]
 [[test]]
 name = "filter"
 required-features = ["async-graphql"]
+
+[[test]]
+name = "auth"
+required-features = ["auth-server", "testkit"]
 
 [[test]]
 name = "classify"
