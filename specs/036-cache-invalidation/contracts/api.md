@@ -24,7 +24,7 @@ cache.clear();                            // local only
 
 // Replicas.
 let transport = PgInvalidations::new(pool.clone(), &hub);   // mbr-feed-postgres, feature invalidations
-let _task = attach(&cache, transport).await?;               // Err(ConfigError::NoSalt) without a salt
+let _handle = attach(&cache, transport).await?;             // AttachHandle; Err(AttachError::NoSalt) without a salt
 
 cache.metrics();                          // Arc<CacheMetrics>
 ```
@@ -36,24 +36,27 @@ pub trait CacheKey { fn key_bytes(&self) -> Cow<'_, [u8]>; }
 // Implemented for str, String, [u8], Vec<u8>, [u8; N], u64, i64, Uuid (feature uuid), and (A, B) tuples.
 
 pub trait Invalidations: Send + Sync + 'static {
-    fn announce(&self, payload: String) -> impl Future<Output = Result<(), AnnounceError>> + Send;
+    fn announce(&self, namespace: &str, payload: String) -> impl Future<Output = Result<(), AnnounceError>> + Send;
     fn subscribe(&self, namespace: &str) -> impl Future<Output = Result<Receiver<Received>, AnnounceError>> + Send;
 }
+
+pub enum Received { Payload(String), Gap }   // #[non_exhaustive]; the cache parses and checks payloads
 ```
 
 ## Features
 
 | Feature | Adds |
 |---|---|
-| `mem` | `MemInvalidations::pair()` and `::bus()`, plus `.drop_next()` and `.gap()` for tests |
-| `testkit` | `invalidations_conformance!` |
+| `mem` | `MemInvalidations::pair()` and `::bus()`, plus `.drop_next()`, `.fail_next()`, `.gap()` and `.inject()` for tests |
+| `testkit` | `testkit::invalidations_conformance(&a, &b, gap).await` |
 | `otel` | Instruments `mbr_cache.hits`, `.misses`, `.forgets_local`, `.forgets_remote`, `.refused_fills`, `.clears`, `.evictions`, `.bad_payloads`, each labelled `cache=<name>` |
 | `uuid` | `CacheKey` for `uuid::Uuid` |
 
 ## Errors
 
 - **`AnnounceError`** (`#[non_exhaustive]`): `Transport(String)` and `TooLarge`.
-- **`ConfigError`** (`#[non_exhaustive]`): `Name`, `Ttl`, `MaxEntries`, `NoSalt` and `Salt`.
+- **`ConfigError`** (`#[non_exhaustive]`): `Name`, `Ttl`, `MaxEntries`, `MaxLoadTime`, `Missing` and `Salt`.
+- **`AttachError`** (`#[non_exhaustive]`): `NoSalt`, `AlreadyAttached` and `Subscribe(AnnounceError)`.
 
 None of the messages contains a key or a digest.
 

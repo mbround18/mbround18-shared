@@ -82,11 +82,13 @@ The baseline is ThunderForge's `crates/thunderforge-server/src/mcp/grant.rs` (`T
 
 ## R7: Transport conformance
 
-**Decision**: `testkit::invalidations_conformance!(make_pair)` takes two connected transports and checks four things:
-- a forget on one is received by the other;
-- a node's own forgets can come back to it harmlessly;
-- `simulate_gap` (or the adapter's own way of causing one) produces `Gap`;
-- oversized batches are split.
+**Decision**: `testkit::invalidations_conformance(&a, &b, gap).await` takes two connected transports and a closure that causes a gap on `a`, and checks:
+- a payload announced on one is received by the other;
+- the announcer receives its own payload too;
+- namespaces are separate;
+- the gap closure produces `Gap`.
+
+Splitting oversized batches is the cache's job (the wire module), so it is tested there, not per transport. (Implementation note: a function rather than the planned macro; it needs no code generation.)
 
 It runs against `MemInvalidations` and `PgInvalidations`.
 

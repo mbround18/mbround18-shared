@@ -61,8 +61,8 @@ Anything else is counted in `bad_payloads` and dropped.
 
 | Variant | Effect |
 |---|---|
-| `Forget { namespace, digests }` | The cache with that name forgets each digest and counts `forgets_remote` |
-| `Gap` | Every attached cache clears and counts `clears` |
+| `Payload(String)` | The cache parses it; for its own namespace it forgets each digest and counts `forgets_remote`, otherwise it counts `bad_payloads` |
+| `Gap` (also a lagging receiver) | Every attached cache clears and counts `clears` |
 
 ## Lifecycle of a key
 

@@ -81,7 +81,7 @@ All are already workspace dependencies.
 | I. In-memory adapter | PASS | `MemInvalidations` (feature `mem`). |
 | II. One line, one file | PASS | README doctest, `llms.md`, `docs/guides/cache-local.md` (with ThunderForge's grant cache as the worked example), CHANGELOG entry. |
 | III. Strict Rust | PASS | `#![forbid(unsafe_code)]`; `#[non_exhaustive]` `thiserror` errors; `default = []`; the salt is a `SecretBox<[u8; 32]>` and `Debug` redacts it. |
-| IV. Deterministic tests | PASS | A fake clock, an in-process bus and no sleeps. `testkit::invalidations_conformance!` runs against the mem and Postgres transports (R7). |
+| IV. Deterministic tests | PASS | A fake clock, an in-process bus and no sleeps. `testkit::invalidations_conformance` runs against the mem and Postgres transports (R7). |
 | V. Observability | PASS | Counters and OpenTelemetry instruments labelled by cache name only. Spans for announce and receive carry `namespace` and `outcome`, never a key or digest. |
 
 **Post-design re-check**: PASS. The one cross-spec dependency is `mbr-feed-postgres` → `mbr-cache-local`, behind the `invalidations` feature, so a feed-only service doesn't pull in the cache.
@@ -110,14 +110,13 @@ crates/mbr-cache-local/
 │   ├── lib.rs
 │   ├── error.rs         # AnnounceError, ConfigError
 │   ├── key.rs           # CacheKey (stable bytes), Digest, Salt
-│   ├── store.rs         # the bounded map: entries, generations, eviction
-│   ├── cache.rs         # LocalCache: get, ticket, fill, get_or_load, forget, clear
+│   ├── cache.rs         # LocalCache: the bounded map, generations, eviction; get, ticket, fill, get_or_load, forget, clear
 │   ├── wire.rs          # Invalidation encode/decode, batching under the payload limit
-│   ├── port.rs          # Invalidations trait, Received::{Forget, Gap}
+│   ├── port.rs          # Invalidations trait, Received::{Payload, Gap}
 │   ├── attach.rs        # attach(cache, transport): the receive task
 │   ├── metrics.rs
 │   ├── mem.rs           # feature mem: MemInvalidations
-│   └── testkit.rs       # feature testkit: invalidations_conformance!
+│   └── testkit.rs       # feature testkit: invalidations_conformance
 └── tests/
     ├── guard.rs         # every ordering of ticket/forget/clear/fill (US2, SC-002)
     ├── bounds.rs        # expiry, size bound, eviction order (US3)

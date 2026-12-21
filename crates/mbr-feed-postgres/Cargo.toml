@@ -14,11 +14,14 @@ categories = ["asynchronous", "database"]
 default = []
 ## `mbr_feed.*` OpenTelemetry instruments (forwards to `mbr-feed-core`).
 otel = ["mbr-feed-core/otel"]
+## `PgInvalidations`: `mbr-cache-local` forgets over the hub's one listener (spec 036).
+invalidations = ["dep:mbr-cache-local"]
 ## Testcontainers-backed Postgres tests (run with `make test-integration`).
 integration = []
 
 [dependencies]
 chrono = { workspace = true }
+mbr-cache-local = { workspace = true, optional = true }
 mbr-feed-core = { workspace = true }
 mbr-health = { workspace = true }
 sqlx = { workspace = true, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "chrono"] }
@@ -27,11 +30,16 @@ tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 tracing = { workspace = true }
 
 [dev-dependencies]
+mbr-cache-local = { workspace = true, features = ["testkit"] }
 mbr-feed-core = { workspace = true, features = ["testkit"] }
 mbr-store-testkit = { workspace = true, features = ["integration"] }
 secrecy = { workspace = true }
 sqlx = { workspace = true, features = ["macros"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[[test]]
+name = "invalidations"
+required-features = ["integration", "invalidations"]
 
 [[test]]
 name = "trigger"

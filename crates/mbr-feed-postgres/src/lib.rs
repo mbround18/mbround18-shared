@@ -39,10 +39,14 @@
 
 mod error;
 mod hub;
+#[cfg(feature = "invalidations")]
+mod invalidations;
 mod source;
 mod trigger;
 
 pub use error::{Error, Result};
 pub use hub::{HubHealth, LISTENER_APPLICATION_NAME, Notice, PgListenerHub};
+#[cfg(feature = "invalidations")]
+pub use invalidations::PgInvalidations;
 pub use source::{PgSource, PgSourceBuilder};
 pub use trigger::{MAX_TRIGGER_CHANNEL, install_notify_trigger, notify_trigger_sql};

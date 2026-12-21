@@ -14,27 +14,27 @@ description: "Tasks for 036: mbr-cache-local, cache entries forgotten across eve
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/mbr-cache-local/` with:
+- [X] T001 Create `crates/mbr-cache-local/` with:
   - `Cargo.toml`, `src/lib.rs` (`#![forbid(unsafe_code)]` and the crate doc header), and stubs for `README.md` and `llms.md`.
   - Features: `default = []`, `mem`, `testkit` (implies `mem`), `otel`, `uuid`.
   - Dependencies: `blake3`, `mbr-testkit`, `secrecy`, `tokio` (`sync`, `rt`, `macros`), `thiserror`, `tracing`, and optionally `uuid`.
   - Add it to the root `[workspace.dependencies]`.
   - No new crates.io dependency: check with `make deps-check deny`.
-- [ ] T002 In `crates/mbr-feed-postgres/Cargo.toml`, add feature `invalidations = ["dep:mbr-cache-local"]`.
+- [X] T002 In `crates/mbr-feed-postgres/Cargo.toml`, add feature `invalidations = ["dep:mbr-cache-local"]`.
 
 ## Phase 2: Foundational
 
-- [ ] T003 [P] Write `crates/mbr-cache-local/src/error.rs`:
+- [X] T003 [P] Write `crates/mbr-cache-local/src/error.rs`:
   - `AnnounceError { Transport(String), TooLarge }`;
   - `ConfigError { Name, Ttl, MaxEntries, NoSalt, Salt }`;
   - both `#[non_exhaustive]`, with no key or digest in any message.
-- [ ] T004 [P] Write `crates/mbr-cache-local/src/key.rs`:
+- [X] T004 [P] Write `crates/mbr-cache-local/src/key.rs`:
   - the `CacheKey` trait, with impls for `str`, `String`, `[u8]`, `Vec<u8>`, `[u8; N]`, `u64`, `i64` and `(A, B)`, plus `Uuid` under feature `uuid`. Tuples are length-prefixed so `("ab","c") != ("a","bc")`.
   - `Salt` (`SecretBox<[u8; 32]>`): `from_bytes`, `from_env` (base64), `from_file`. `Debug` is redacted.
   - `Digest([u8; 16])`: the keyed BLAKE3 hash, truncated (R3).
 
   Add unit tests: stable digests, salt-dependent digests, tuple separation, redacted `Debug`.
-- [ ] T005 [P] Write `crates/mbr-cache-local/src/wire.rs`:
+- [X] T005 [P] Write `crates/mbr-cache-local/src/wire.rs`:
   - `encode(namespace, &[Digest]) -> Vec<String>`, split under 8,000 bytes;
   - `decode(&str) -> Result<(namespace, Vec<Digest>), Bad>`, strict per data-model: `v1`, a known namespace, 32 lowercase hex characters per digest, at most 190 digests.
 
@@ -50,7 +50,7 @@ The guard is built first because every other story stores through it.
 
 **Independent test**: `cargo test -p mbr-cache-local --test guard` passes.
 
-- [ ] T006 [P] [US2] Write failing tests in `crates/mbr-cache-local/tests/guard.rs`:
+- [X] T006 [P] [US2] Write failing tests in `crates/mbr-cache-local/tests/guard.rs`:
   - ticket, forget, fill: refused;
   - forget, ticket, fill: stored;
   - ticket, clear, fill: refused;
@@ -59,8 +59,8 @@ The guard is built first because every other story stores through it.
   - a ticket older than `max_load_time` is refused;
   - the forget record is pruned after `max_load_time`;
   - `get_or_load` stores the value when nothing intervened and refuses it when a forget lands during the load, and the loader's error is passed through.
-- [ ] T007 [US2] Implement `crates/mbr-cache-local/src/store.rs`: entries keyed by digest, `generation`, `forgotten` and `cleared_at`, behind one `std::sync::Mutex` (data-model; R2).
-- [ ] T008 [US2] Implement `crates/mbr-cache-local/src/cache.rs`:
+- [X] T007 [US2] Implement (folded into `cache.rs`) `crates/mbr-cache-local/src/store.rs`: entries keyed by digest, `generation`, `forgotten` and `cleared_at`, behind one `std::sync::Mutex` (data-model; R2).
+- [X] T008 [US2] Implement `crates/mbr-cache-local/src/cache.rs`:
   - `LocalCache::builder(name)`, with `ttl`, `max_entries`, `max_load_time`, `salt` and `clock`, and `build() -> Result<Arc<Self>, ConfigError>`.
   - `get`, `ticket` (not `Clone`), `fill -> Filled`, `get_or_load`, `clear`.
   - `forget` and `forget_many`: local only for now.
@@ -75,13 +75,13 @@ The guard is built first because every other story stores through it.
 
 **Independent test**: `cargo test -p mbr-cache-local --test bounds` passes.
 
-- [ ] T009 [P] [US3] Write failing tests in `crates/mbr-cache-local/tests/bounds.rs`:
+- [X] T009 [P] [US3] Write failing tests in `crates/mbr-cache-local/tests/bounds.rs`:
   - an entry stored at T misses at T + ttl and hits just before;
   - the cache never exceeds `max_entries` over 10,000 random fills;
   - at the bound, expired entries are swept before any live one is evicted, and then the oldest goes first;
   - the counters (`hits`, `misses`, `evictions`, `refused_fills`, `clears`) match a scripted run.
-- [ ] T010 [US3] Add eviction to `store.rs` (R5): a `BTreeMap<(Instant, seq), Digest>`, swept on insert.
-- [ ] T011 [US3] Implement `crates/mbr-cache-local/src/metrics.rs`: `CacheMetrics` atomics for `hits`, `misses`, `forgets_local`, `forgets_remote`, `refused_fills`, `clears`, `evictions` and `bad_payloads`.
+- [X] T010 [US3] Add eviction to `store.rs` (R5): a `BTreeMap<(Instant, seq), Digest>`, swept on insert.
+- [X] T011 [US3] Implement `crates/mbr-cache-local/src/metrics.rs`: `CacheMetrics` atomics for `hits`, `misses`, `forgets_local`, `forgets_remote`, `refused_fills`, `clears`, `evictions` and `bad_payloads`.
   - Under `otel`, the `mbr_cache.*` instruments labelled `cache=<name>`.
   - Test them with the in-memory exporter.
 
@@ -93,12 +93,12 @@ The guard is built first because every other story stores through it.
 
 **Independent test**: `cargo test -p mbr-cache-local --features mem --test replicas` passes.
 
-- [ ] T012 [P] [US1] Write `crates/mbr-cache-local/src/port.rs`: the `Invalidations` trait (`announce`, `subscribe`) and `Received::{Forget { namespace, digests }, Gap}`.
-- [ ] T013 [P] [US1] Write `crates/mbr-cache-local/src/mem.rs` (feature `mem`):
+- [X] T012 [P] [US1] Write `crates/mbr-cache-local/src/port.rs`: the `Invalidations` trait (`announce`, `subscribe`) and `Received::{Forget { namespace, digests }, Gap}`.
+- [X] T013 [P] [US1] Write `crates/mbr-cache-local/src/mem.rs` (feature `mem`):
   - `MemInvalidations::bus()`, which gives connected handles, and `::pair()`;
   - `drop_next()` and `gap()` for tests;
   - a node receives its own announcements, as Postgres delivers them.
-- [ ] T014 [P] [US1] Write failing tests in `crates/mbr-cache-local/tests/replicas.rs`:
+- [X] T014 [P] [US1] Write failing tests in `crates/mbr-cache-local/tests/replicas.rs`:
   - two caches on one bus both cache K, one forgets, and the other misses after the receive task runs;
   - a remote forget refuses an outstanding ticket (spec US2-3);
   - `gap()` clears both caches and refuses outstanding tickets;
@@ -109,7 +109,7 @@ The guard is built first because every other story stores through it.
   - a cache with no transport still forgets locally;
   - `attach` without a salt returns `ConfigError::NoSalt`;
   - `forget_many` of 500 keys produces 3 payloads.
-- [ ] T015 [US1] Implement `crates/mbr-cache-local/src/attach.rs`:
+- [X] T015 [US1] Implement `crates/mbr-cache-local/src/attach.rs`:
   - `attach(&cache, transport) -> Result<AttachHandle, ConfigError>`, which spawns the receive task (R4).
   - A `Lagged` error counts as a gap.
   - `forget` and `forget_many` now announce after the local forget.
@@ -125,14 +125,14 @@ The guard is built first because every other story stores through it.
 
 **Independent test**: `cargo test -p mbr-feed-postgres --features invalidations,integration --test invalidations` passes.
 
-- [ ] T016 [P] [US4] Write `crates/mbr-cache-local/src/testkit.rs`: `invalidations_conformance!(make_pair)` (R7). Run it against `MemInvalidations` in `crates/mbr-cache-local/tests/conformance.rs`.
-- [ ] T017 [P] [US4] Write failing integration tests in `crates/mbr-feed-postgres/tests/invalidations.rs`:
+- [X] T016 [P] [US4] Write `crates/mbr-cache-local/src/testkit.rs`: `invalidations_conformance!(make_pair)` (R7). Run it against `MemInvalidations` in `crates/mbr-cache-local/tests/conformance.rs`.
+- [X] T017 [P] [US4] Write failing integration tests in `crates/mbr-feed-postgres/tests/invalidations.rs`:
   - the conformance suite on two hubs and one database;
   - a forget on one is applied by the other within 100 ms (SC-001);
   - `pg_terminate_backend` on a hub clears its caches;
   - with the pool closed, `forget` errors and still forgets locally;
   - two caches in one process share one listener connection (`pg_stat_activity`).
-- [ ] T018 [US4] Implement `crates/mbr-feed-postgres/src/invalidations.rs` (R8):
+- [X] T018 [US4] Implement `crates/mbr-feed-postgres/src/invalidations.rs` (R8):
   - `PgInvalidations::new(pool, &hub)`;
   - announce with `SELECT pg_notify($1, $2)`;
   - subscribe through `hub.subscribe("mbr_cache_<namespace>")`, mapping `Notice::Payload` to decoded `Received::Forget` and `Notice::Gap` to `Received::Gap`.
@@ -143,7 +143,7 @@ The guard is built first because every other story stores through it.
 
 ## Phase 7: Polish
 
-- [ ] T019 Write `crates/mbr-cache-local/tests/no_keys.rs` (SC-005): with `capture_spans` and the otel in-memory exporter, a run through every operation with a marker key shows neither the key nor its digest anywhere.
+- [X] T019 Write `crates/mbr-cache-local/tests/no_keys.rs` (SC-005): with `capture_spans` and the otel in-memory exporter, a run through every operation with a marker key shows neither the key nor its digest anywhere.
 - [ ] T020 [P] Write the README with a wiring doctest (`get_or_load` plus a forget on the mem bus) and `llms.md`, then run `make llms`.
 - [ ] T021 [P] Write `docs/guides/cache-local.md` covering:
   - when to use it rather than `mbr-cache-redis`;
