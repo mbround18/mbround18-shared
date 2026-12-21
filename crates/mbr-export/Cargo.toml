@@ -13,14 +13,13 @@ categories = ["encoding"]
 [features]
 default = []
 ## `ts_rs::TS` on the wire types and `Bindings`.
-ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs"]
+ts = ["dep:ts-rs"]
 ## wasm-bindgen export `csvCell` (bundled by `mbr-capture-wasm`).
 wasm = ["dep:wasm-bindgen"]
 
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
-mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
 ts-rs = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 
@@ -30,6 +29,8 @@ serde_json = { workspace = true }
 # The workspace tokio enables `net`, which does not build for wasm32; `tests/wasm.rs` needs none.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }
+# `tests/export_bindings.rs` writes the TypeScript bindings with it.
+mbr-contract-kit = { path = "../mbr-contract-kit", features = ["ts"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test = { workspace = true }

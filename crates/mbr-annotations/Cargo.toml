@@ -13,7 +13,7 @@ categories = ["data-structures"]
 [features]
 default = []
 ## `ts_rs::TS` on the wire types and `Bindings`.
-ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs", "mbr-tenancy/ts"]
+ts = ["dep:ts-rs", "mbr-tenancy/ts"]
 ## wasm-bindgen export `normaliseTags` (bundled by `mbr-capture-wasm`).
 wasm = ["dep:wasm-bindgen", "mbr-tenancy/wasm"]
 ## `PgAnnotationStore` and `MIGRATOR` over `mbr-store-postgres` (sqlx).
@@ -30,7 +30,6 @@ thiserror = { workspace = true }
 uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 mbr-tenancy = { path = "../mbr-tenancy", version = "0.3.0" }
 
-mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
 ts-rs = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", optional = true }
@@ -40,6 +39,8 @@ sqlx = { workspace = true, features = ["postgres", "chrono", "uuid"], optional =
 # builds for wasm32, where `tests/wasm.rs` and `tests/rules.rs` need none of them.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }
+# `tests/export_bindings.rs` writes the TypeScript bindings with it.
+mbr-contract-kit = { path = "../mbr-contract-kit", features = ["ts"] }
 mbr-config = { path = "../mbr-config", version = "0.3.0" }
 mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", features = ["testkit"] }
 mbr-store-testkit = { path = "../mbr-store-testkit", version = "0.3.0", features = ["integration"] }

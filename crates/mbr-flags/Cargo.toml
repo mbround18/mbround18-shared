@@ -28,7 +28,7 @@ toml = { workspace = true }
 tracing = { workspace = true }
 # Not the workspace entry: that one enables rt-multi-thread/signal, which do not build for
 # wasm32-unknown-unknown, and the featureless core must (`make wasm-check`).
-tokio = { version = "1.54.2", default-features = false, features = ["sync"] }
+tokio = { version = "1.55.0", default-features = false, features = ["sync"] }
 
 axum = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
