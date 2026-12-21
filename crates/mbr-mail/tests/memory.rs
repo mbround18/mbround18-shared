@@ -142,6 +142,7 @@ async fn the_send_span_has_provider_count_and_outcome_but_no_content() {
 
     let capture = Capture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
+    keep_callsites_interested();
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let outbox = MemoryOutbox::new();
@@ -172,4 +173,16 @@ async fn the_send_span_has_provider_count_and_outcome_but_no_content() {
             "{secret} leaked into tracing:\n{joined}"
         );
     }
+}
+
+/// Keeps one always-interested subscriber registered for the whole process.
+///
+/// `tracing` caches, per callsite, whether any registered subscriber is interested. A callsite
+/// first reached on a thread with no subscriber can cache "never" at the moment another thread
+/// installs its own, and that thread's capture then misses the event. With this one held, the
+/// cache can only say "always", so each thread's own default decides. It is nobody's default,
+/// so it records nothing and leaves the global default free.
+fn keep_callsites_interested() {
+    static KEEP: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    KEEP.get_or_init(|| tracing::Dispatch::new(tracing_subscriber::registry()));
 }
