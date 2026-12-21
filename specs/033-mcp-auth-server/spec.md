@@ -121,7 +121,7 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - **FR-017**: Consent MUST sit behind a port; the crate MUST NOT render pages or depend on any particular session system.
 - **FR-018**: The issuer MUST be `https`, except on loopback for development.
 - **FR-019**: The server MUST let the service list and revoke a subject's grants, with client name, scopes, approval time and last use.
-- **FR-020**: Every endpoint MUST emit OpenTelemetry spans and counters (outcome, client, grant type) and MUST NOT record secrets.
+- **FR-020**: Every endpoint MUST emit OpenTelemetry spans (with the client) and counters (outcome, grant type; never the client, whose ID may be any URL) and MUST NOT record secrets.
 - **FR-021**: Errors MUST use the standard OAuth error codes in responses, and stable codes in the crate's own error type.
 
 ### Key Entities
