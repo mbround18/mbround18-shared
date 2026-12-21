@@ -27,6 +27,10 @@ All notable changes to this repository are recorded here. The format follows
   - `mbr-imagegen` and `mbr-videogen` feature `models`: `from_store` builders and pinned manifests for Z-Image-Turbo and LTX-Video 2B and 13B.
   - Guide: `docs/guides/models.md`.
 
+### Fixed
+
+- `mbr-telemetry`: the log filter (`log_filter`, `RUST_LOG`) now applies to the console. It sat in one layer `Vec` with the console layer, and a `Vec` caches each callsite at its most permissive member's interest, so under the global subscriber every event reached the console whatever the filter said. Reported by kicad-mcp, whose `--log` was ignored.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
