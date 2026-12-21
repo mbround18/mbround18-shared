@@ -26,6 +26,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-blob-fs](crates/mbr-blob-fs/llms.md): Filesystem `BlobStore` for development, single-node services and on-disk caches. Features: `digest`.
 - [mbr-blob-s3](crates/mbr-blob-s3/llms.md): S3-compatible `BlobStore` + `Presign` over `object_store` for AWS S3, MinIO, RustFS, Ceph RGW and R2. Features: `bucket-admin`, `integration`.
 - [mbr-botcheck](crates/mbr-botcheck/llms.md): Sign-up bot check.
+- [mbr-cache-local](crates/mbr-cache-local/llms.md): A bounded in-process cache with a lifetime per entry whose forgets reach every replica. Features: `mem`, `otel`, `testkit`, `uuid`.
 - [mbr-cache-redis](crates/mbr-cache-redis/llms.md): Cache port plus Redis adapter. Features: `errors`, `integration`, `mem`, `redis`.
 - [mbr-capture-wasm](crates/mbr-capture-wasm/llms.md): The one WASM module behind `@mbround18/capture` (spec 015, R9).
 - [mbr-codes](crates/mbr-codes/llms.md): Turn raw scanner text into a `Reading { id, name, organization, email, phone, url, format }` (spec 015, C1). Features: `metrics`, `ts`, `wasm`.
@@ -39,6 +40,8 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-events-outbox](crates/mbr-events-outbox/llms.md): Transactional outbox on `mbr-store-postgres`. Features: `integration`.
 - [mbr-events-testkit](crates/mbr-events-testkit/llms.md): Conformance suites and deterministic helpers for every `mbr-events` adapter. Features: `integration`.
 - [mbr-export](crates/mbr-export/llms.md): Safe CSV and a delivery port (spec 015, C6). Features: `ts`, `wasm`.
+- [mbr-feed-core](crates/mbr-feed-core/llms.md): Deliver each new row of an append-only table once per process, in id order where possible and never skipping a row whose transaction committed late. Features: `mem`, `otel`, `testkit`.
+- [mbr-feed-postgres](crates/mbr-feed-postgres/llms.md): Postgres adapter for `mbr-feed-core`, and the one `LISTEN` connection a process needs. Features: `integration`, `invalidations`, `otel`.
 - [mbr-ffmpeg](crates/mbr-ffmpeg/llms.md): Contained ffprobe and ffmpeg for untrusted uploads. Features: `integration`.
 - [mbr-flags](crates/mbr-flags/llms.md): Runtime feature flags without a redeploy. Features: `axum`, `watch`.
 - [mbr-gatherings](crates/mbr-gatherings/llms.md): Gatherings (shows, conferences) and places for encounter capture (spec 015, C4). Features: `integration`, `postgres`, `ts`, `wasm`.

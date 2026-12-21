@@ -34,6 +34,7 @@ mbr-auth-testkit = { path = "crates/mbr-auth-testkit", version = "0.5.0" }
 mbr-auth-webhooks = { path = "crates/mbr-auth-webhooks", version = "0.5.0" }
 mbr-blob-core = { path = "crates/mbr-blob-core", version = "0.5.0" }
 mbr-blob-fs = { path = "crates/mbr-blob-fs", version = "0.5.0" }
+mbr-cache-local = { path = "crates/mbr-cache-local", version = "0.5.0" }
 mbr-cache-redis = { path = "crates/mbr-cache-redis", version = "0.5.0" }
 mbr-codes = { path = "crates/mbr-codes", version = "0.5.0" }
 mbr-config = { path = "crates/mbr-config", version = "0.5.0" }
@@ -45,6 +46,8 @@ mbr-events-nats = { path = "crates/mbr-events-nats", version = "0.5.0" }
 mbr-events-outbox = { path = "crates/mbr-events-outbox", version = "0.5.0" }
 mbr-events-testkit = { path = "crates/mbr-events-testkit", version = "0.5.0" }
 mbr-export = { path = "crates/mbr-export", version = "0.5.0" }
+mbr-feed-core = { path = "crates/mbr-feed-core", version = "0.5.0" }
+mbr-feed-postgres = { path = "crates/mbr-feed-postgres", version = "0.5.0" }
 mbr-flags = { path = "crates/mbr-flags", version = "0.5.0" }
 mbr-gatherings = { path = "crates/mbr-gatherings", version = "0.5.0" }
 mbr-gen = { path = "crates/mbr-gen", version = "0.5.0" }

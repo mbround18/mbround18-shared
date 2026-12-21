@@ -5780,6 +5780,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-cache-local"
+version = "0.5.0"
+dependencies = [
+ "base64 0.23.1",
+ "blake3",
+ "mbr-auth-testkit",
+ "mbr-testkit",
+ "opentelemetry",
+ "secrecy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "mbr-cache-redis"
 version = "0.5.0"
 dependencies = [
@@ -6049,6 +6065,36 @@ dependencies = [
  "ts-rs",
  "wasm-bindgen",
  "wasm-bindgen-test",
+]
+
+[[package]]
+name = "mbr-feed-core"
+version = "0.5.0"
+dependencies = [
+ "mbr-auth-testkit",
+ "mbr-health",
+ "opentelemetry",
+ "opentelemetry_sdk",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "mbr-feed-postgres"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "mbr-cache-local",
+ "mbr-feed-core",
+ "mbr-health",
+ "mbr-store-testkit",
+ "secrecy",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

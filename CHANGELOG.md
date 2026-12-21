@@ -5,6 +5,19 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-feed-core` and `mbr-feed-postgres` (035): follow an append-only table and deliver each new row once per process, including rows whose transactions commit out of id order.
+  - `Feed::builder(name, source, sink)`: rows go out as soon as they are seen; the cursor passes only rows older than the commit grace (2 s), measured on the database's clock. Wakes shorten the wait, the poll guarantees delivery. Each read runs under a timeout in its own task; failures, timeouts and panics are counted (`FeedMetrics`, `mbr_feed.*` with `otel`) and `FeedHealth` reports a stalled feed.
+  - `TopicRouter` and `RouterSink` fan rows out by key. `MemSource` (feature `mem`) and `testkit::source_conformance`.
+  - `PgListenerHub`: one `LISTEN` connection per process, channels added at run time, `Notice::Gap` after a reconnect. `PgSource` reads rows with `clock_timestamp()`. `install_notify_trigger` adds a statement-level wake trigger.
+  - Guide: `docs/guides/feed.md`.
+- `mbr-cache-local` (036): a bounded in-process cache whose forgets reach every replica.
+  - `get_or_load` takes a ticket before the load, so a value read before a forget of its key, here or on another replica, is never stored after it.
+  - `forget` forgets locally at once, then announces a salted BLAKE3 digest of the key; a delivery gap clears the cache. `MemInvalidations` (feature `mem`), `testkit::invalidations_conformance`, `mbr_cache.*` counters with `otel`.
+  - `mbr-feed-postgres` feature `invalidations`: `PgInvalidations`, on the process's one listener.
+  - Guide: `docs/guides/cache-local.md`.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
