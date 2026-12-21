@@ -13,7 +13,7 @@ categories = ["data-structures"]
 [features]
 default = []
 ## `ts_rs::TS` on the reference types (ids are strings in TypeScript).
-ts = ["dep:mbr-contract-kit", "mbr-contract-kit/ts", "dep:ts-rs"]
+ts = ["dep:ts-rs"]
 ## Builds for wasm32. No exports of its own: the other cores' `wasm` features use its types.
 wasm = []
 ## `PgTenantStore` and `MIGRATOR` over `mbr-store-postgres` (sqlx).
@@ -29,7 +29,6 @@ thiserror = { workspace = true }
 # No `v4`/`v7`: ids come from the caller, so the core needs no RNG or clock and builds for wasm32.
 uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 
-mbr-contract-kit = { path = "../mbr-contract-kit", version = "0.3.0", optional = true }
 ts-rs = { workspace = true, optional = true }
 mbr-store-postgres = { path = "../mbr-store-postgres", version = "0.3.0", optional = true }
 sqlx = { workspace = true, features = ["postgres", "chrono", "uuid"], optional = true }

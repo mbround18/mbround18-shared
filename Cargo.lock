@@ -6436,7 +6436,6 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "chrono",
- "futures",
  "http",
  "mbr-errors",
  "mbr-store-testkit",
@@ -6560,7 +6559,6 @@ version = "0.3.0"
 dependencies = [
  "chrono",
  "mbr-config",
- "mbr-contract-kit",
  "mbr-store-postgres",
  "mbr-store-testkit",
  "serde",

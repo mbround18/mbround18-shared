@@ -19,7 +19,6 @@ mem = []
 base64 = { workspace = true }
 chrono = { workspace = true }
 bytes = { workspace = true }
-futures = { workspace = true }
 http = { workspace = true }
 mbr-errors = { path = "../mbr-errors", version = "0.3.0" }
 mbr-testkit = { path = "../mbr-testkit", version = "0.3.0" }

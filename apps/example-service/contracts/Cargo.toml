@@ -16,14 +16,13 @@ crate-type = ["rlib"]
 [features]
 default = []
 ## `async_graphql::SimpleObject` on the GraphQL types (`Note`).
-graphql = ["mbr-contract-kit/graphql", "dep:async-graphql"]
+graphql = ["dep:async-graphql"]
 ## `ts_rs::TS` on every type; `tests/export_bindings.rs` writes `packages/contracts/src/generated-ts`.
-ts = ["mbr-contract-kit/ts", "dep:ts-rs"]
+ts = ["dep:ts-rs"]
 ## `Tsify` on every type for wasm-bindgen consumers.
-wasm = ["mbr-contract-kit/wasm", "dep:tsify", "dep:wasm-bindgen"]
+wasm = ["dep:tsify", "dep:wasm-bindgen"]
 
 [dependencies]
-mbr-contract-kit = { path = "../../../crates/mbr-contract-kit" }
 serde = { workspace = true }
 async-graphql = { workspace = true, optional = true }
 ts-rs = { workspace = true, optional = true }
@@ -32,6 +31,8 @@ wasm-bindgen = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+# The tests write the TypeScript bindings and hash the GraphQL schema with it.
+mbr-contract-kit = { path = "../../../crates/mbr-contract-kit", features = ["ts", "graphql"] }
 
 [[test]]
 name = "export_bindings"
