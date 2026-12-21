@@ -26,6 +26,7 @@ mbr-auth-oauth = { path = "crates/mbr-auth-oauth", version = "0.4.0", default-fe
 mbr-auth-oidc = { path = "crates/mbr-auth-oidc", version = "0.4.0", default-features = false }
 mbr-auth-passkeys = { path = "crates/mbr-auth-passkeys", version = "0.4.0" }
 mbr-auth-providers = { path = "crates/mbr-auth-providers", version = "0.4.0", default-features = false }
+mbr-auth-server = { path = "crates/mbr-auth-server", version = "0.4.0" }
 mbr-auth-store-mongo = { path = "crates/mbr-auth-store-mongo", version = "0.4.0" }
 mbr-auth-store-postgres = { path = "crates/mbr-auth-store-postgres", version = "0.4.0" }
 mbr-auth-store-sqlite = { path = "crates/mbr-auth-store-sqlite", version = "0.4.0" }

@@ -1,0 +1,108 @@
+[package]
+name = "mbr-auth-server"
+description = "An OAuth authorisation server for MCP services, with scopes enforced in rmcp tools, axum routes and GraphQL fields"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["oauth", "mcp", "authorization", "axum", "rmcp"]
+categories = ["authentication", "web-programming"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+## Router (metadata, /authorize, /token, /register, /revoke), `GrantIdentity` extractor,
+## `bearer` / `optional_bearer` / `require_scope` layers.
+axum = ["dep:axum", "dep:tower", "dep:http"]
+## Client ID metadata documents: fetch `https` client IDs with a guarded HTTP client.
+client-metadata = ["dep:reqwest", "dep:ipnet", "tokio/net"]
+## rmcp: `mcp_scopes`, `Scoped<S>`, the step-up check and `McpApp`.
+mcp = ["axum", "dep:rmcp", "dep:mbr-mcp-http"]
+## async-graphql: `GrantContext` and `ScopeGuard`.
+graphql = ["axum", "dep:async-graphql", "dep:mbr-graphql-axum"]
+## `MemGrantStore`: every store operation in one in-process map.
+mem = []
+## OpenTelemetry counters on the global meter.
+otel = ["dep:opentelemetry"]
+
+[dependencies]
+base64 = { workspace = true }
+futures = { workspace = true }
+mbr-auth-core = { workspace = true }
+mbr-testkit = { workspace = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true, features = ["serde"] }
+async-graphql = { workspace = true, optional = true }
+axum = { workspace = true, optional = true, features = ["form"] }
+http = { workspace = true, optional = true }
+ipnet = { workspace = true, optional = true }
+mbr-graphql-axum = { workspace = true, optional = true, features = ["axum"] }
+mbr-mcp-http = { workspace = true, optional = true }
+opentelemetry = { workspace = true, optional = true, features = ["metrics"] }
+reqwest = { workspace = true, optional = true }
+rmcp = { workspace = true, optional = true, features = ["server", "transport-streamable-http-server"] }
+tower = { workspace = true, optional = true }
+
+[dev-dependencies]
+async-graphql = { workspace = true }
+mbr-auth-testkit = { workspace = true, features = ["server"] }
+mbr-graphql-axum = { workspace = true, features = ["axum"] }
+mbr-mcp-http = { workspace = true }
+mbr-testkit-http = { workspace = true }
+rmcp = { workspace = true, features = ["server", "macros", "transport-streamable-http-server"] }
+schemars = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+wiremock = { workspace = true }
+
+[[test]]
+name = "conformance"
+required-features = ["mem"]
+
+[[test]]
+name = "flow"
+required-features = ["mem"]
+
+[[test]]
+name = "security"
+required-features = ["mem"]
+
+[[test]]
+name = "model"
+required-features = ["mem"]
+
+[[test]]
+name = "http"
+required-features = ["axum", "mem"]
+
+[[test]]
+name = "mcp"
+required-features = ["mcp", "mem"]
+
+[[test]]
+name = "graphql"
+required-features = ["graphql", "mem"]
+
+[[test]]
+name = "every_path"
+required-features = ["mcp", "graphql", "mem"]
+
+[[test]]
+name = "client_metadata"
+required-features = ["client-metadata", "mem"]
+
+[[test]]
+name = "no_secrets"
+required-features = ["mem"]
+
+[[example]]
+name = "mcp-demo"
+required-features = ["mcp", "graphql", "mem", "client-metadata"]

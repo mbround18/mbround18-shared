@@ -11,6 +11,7 @@ Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` 
 - `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`.
 - `http`: `SessionJar` (`get`, `post_json`, `send` returning `http::Response<Bytes>`, cookies carried automatically, `csrf()` for the header; with `wiremock` also `login(app, &issuer, claims, "/auth/login")`).
 - `sqlite`, `postgres`, `mongo`: `DebugDump` impls so those stores can run `session_store_conformance!`.
+- `server`: `grant_store_conformance!(name, factory)`, the `mbr-auth-server` `GrantStore` contract (codes and refresh tokens taken once under races, rotation narrowing, ended grants, sweep).
 
 ## Environment
 None.

@@ -12,6 +12,8 @@ mod error;
 mod health;
 mod passkeys;
 mod recovery;
+#[cfg(feature = "server")]
+mod server;
 mod session;
 #[cfg(feature = "integration")]
 pub mod testing;
@@ -27,6 +29,8 @@ use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
 
 pub use error::ConnectError;
+#[cfg(feature = "server")]
+pub use server::{PgGrantStore, SERVER_MIGRATIONS_TABLE};
 
 /// The embedded migrations.
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");

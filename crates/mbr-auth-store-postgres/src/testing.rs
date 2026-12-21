@@ -107,3 +107,19 @@ pub async fn fresh_store() -> Result<PgAuthStore, TestingError> {
     let cfg = fresh_config().await?;
     Ok(PgAuthStore::connect(&cfg).await?)
 }
+
+/// A migrated `PgGrantStore` on a brand-new database.
+///
+/// # Errors
+/// See [`fresh_config`]; a connection or migration failure.
+#[cfg(feature = "server")]
+pub async fn fresh_grant_store() -> Result<crate::PgGrantStore, TestingError> {
+    let cfg = fresh_config().await?;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(cfg.max_connections)
+        .connect(secrecy::ExposeSecret::expose_secret(&cfg.url))
+        .await?;
+    let store = crate::PgGrantStore::new(pool);
+    store.migrate().await.map_err(ConnectError::from)?;
+    Ok(store)
+}

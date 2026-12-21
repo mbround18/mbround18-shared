@@ -7,6 +7,7 @@ PostgreSQL implementation of every `mbr-auth-core` store port (`SessionStore`, `
 - Do not run `migrate_from_fathom_keel` from a service that is not fathom; it expects keel's `users` and `sessions` tables.
 
 ## Features
+- `server`: `PgGrantStore`, the `mbr-auth-server` `GrantStore` (`PgGrantStore::new(pool)`, then `.migrate()`: the `authz_*` tables from `migrations/server`, tracked in `_sqlx_migrations_authz` apart from the main set), with a `HealthCheck` named `auth-store-postgres-grants`; with `integration`, `testing::fresh_grant_store()`.
 - `integration`: `testing::{container, fresh_config, fresh_store}` over testcontainers (Postgres 17) and the Dockerised conformance tests (`cargo test -p mbr-auth-store-postgres --features integration`).
 
 ## Environment

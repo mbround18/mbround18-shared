@@ -7,6 +7,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `mbr-auth-server` (033): an OAuth 2.1 authorisation server for MCP services, following MCP authorization revision 2025-11-25.
+  - `AuthorizationServer`, an HTTP-free core over the `GrantStore` and `Consent` ports. Tokens are opaque and stored only as hashes. It covers PKCE `S256`, RFC 8707 resources and RFC 9207 `iss`; dynamic registration; strict refresh rotation, where reusing a code or refresh token ends the grant; revocation seen within 2 s; and `sweep()`.
+  - One scope model for every surface. `ScopeCatalog` declares scopes with inclusion. Tools take `mcp_scopes` / `mcp_public` tags, routes `require_scope`, and GraphQL fields `ScopeGuard`. Scopes the builder doesn't declare fail at start-up.
+  - Feature `mcp`: `McpApp::builder(&authz).server(path, factory).finish()` mounts rmcp servers with the bearer layer, protected-resource metadata, filtered `tools/list` (`Scoped<S>`, JSON-RPC `-32003`), and the HTTP step-up answer (`403 insufficient_scope` naming held ∪ needed). A step-up approval supersedes the old grant.
+  - Features `axum` (the OAuth router, bearer layers, the `GrantIdentity` extractor), `graphql` (`GrantContext`, `ScopeGuard`), `client-metadata` (client ID metadata documents behind SSRF guards), `mem` (`MemGrantStore`) and `otel` (`mbr_authz.*` counters).
+  - `mbr-auth-store-postgres` feature `server`: `PgGrantStore` with its own migration history; `mbr-auth-testkit` feature `server`: `grant_store_conformance!`.
+  - Example `mcp-demo` for Claude Code and MCP Inspector. Guide: `docs/guides/mcp-auth-server.md`.
 - `mbr-svggen` (028): pictures as real vector documents, never a raster in an SVG wrapper.
   - `SvgGenerator`, `DynSvgGenerator` (an `mbr-health` check named `svggen`), `SvgRequest`, `SvgRevision` and `VectorImage` with a PNG preview and provenance.
   - `VectorPolicy::check`: parses and rebuilds a document from an allow-list. Rasters, `foreignObject`, scripts, handlers, animation and external references are removed and recorded (repair) or refused (strict); DTDs are always refused; size, element, depth and path limits are errors.

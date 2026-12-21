@@ -13,7 +13,7 @@ mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.
 ```
 
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
-Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md).
+Building an MCP server? Start with [docs/guides/mcp.md](docs/guides/mcp.md); to let Claude Code and other clients sign people in, with scopes per tool, see [docs/guides/mcp-auth-server.md](docs/guides/mcp-auth-server.md).
 Starting a new project? Generate it with `mbr`: [docs/guides/generator.md](docs/guides/generator.md).
 Need writes and uploads that survive a bad connection? See [docs/guides/offline.md](docs/guides/offline.md).
 Have a GraphQL API? Turn marked fields into MCP tools with [docs/guides/mcp-graphql.md](docs/guides/mcp-graphql.md).

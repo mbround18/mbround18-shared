@@ -262,8 +262,13 @@ let app = axum::Router::new().merge(mcp);                          // then mbr_s
   caller's bearer).
 - **Hooks.** `Layers.health` (a `Router`) is nested at `<path>/healthz` for MCP-only
   deployments. `Layers.metadata` (a `MethodRouter`) is served at
-  `<path>/.well-known/oauth-protected-resource`, where 006's protected-resource metadata goes.
+  `<path>/.well-known/oauth-protected-resource`, where the protected-resource metadata goes.
   Both sit outside auth, so probes and metadata need no token.
+- **OAuth sign-in.** For clients that sign a person in (Claude Code, MCP Inspector), use
+  `mbr-auth-server`: `authz.bearer_layer(&resource)` and `authz.protected_resource_route(&resource)`
+  fill `auth` and `metadata`, and `authz.router()` serves discovery and the OAuth endpoints. Its
+  `McpApp` does all of that and adds scopes per tool with step-up; see
+  [mcp-auth-server.md](mcp-auth-server.md).
 - **Testing.** Drive the router with `mbr_testkit_http::send_raw`. Send `Host: localhost`,
   `content-type: application/json` and `accept: application/json, text/event-stream`, and read
   the SSE `data:` line. A tool call needs `initialize` → `mcp-session-id` →

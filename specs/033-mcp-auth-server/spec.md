@@ -18,6 +18,12 @@ Nothing covers the third side: **issuing** tokens when the service is itself the
 
 This feature adds a shared authorisation server that any service mounts next to its MCP endpoint. The service keeps its own sign-in, its own consent page and its own storage; the crate supplies the protocol and its security rules.
 
+It also covers what a token is worth once issued (owner direction, 2026-12-21: "go hard on the rmcp integration making it very smooth, and integrate well with axum / tower and graphql with autowiring capabilities and proper authentication mechanics with permission scope mechanics"):
+- **Scopes in rmcp tool servers.** Each tool declares its scope where it is defined. A caller sees and runs only the tools their grant allows.
+- **Asking for more access.** A client missing a scope is told which ones it needs, in the standard way, and can ask the person for them.
+- **The same grant on axum routes and GraphQL fields**, checked the same way.
+- **Wiring from declarations.** Mounting a server reads its tools, checks every scope exists, publishes the scope list, and mounts MCP, the OAuth routes, the metadata and the bearer check in one call.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Connect an AI assistant with no manual setup (Priority: P1)
@@ -86,6 +92,24 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 2. **Given** a service with its own sessions, **When** it implements the consent hook, **Then** it decides how the person signs in and what the page shows; the crate never renders HTML.
 3. **Given** a service with its own database, **When** it implements the store or uses the Postgres adapter, **Then** the conformance suite passes against it.
 
+### User Story 5 - Scopes that follow the code, wired automatically (Priority: P1)
+
+A service developer writes rmcp tools, axum routes and GraphQL fields, and marks each with the scope it needs, next to its definition. One call mounts everything. An assistant sees only the tools its grant allows. When it tries something that needs more, it learns which scopes to ask for, the person approves just those, and the assistant carries on.
+
+**Why this priority**: Without it, every service hand-wires scope checks in three places and keeps three lists in step. Those lists drift, and drift is where access-control bugs come from.
+
+**Independent Test**: A test server with read and write tools, a REST route and a GraphQL field, each scoped. Callers with different grants list, call, are refused, step up and retry.
+
+**Acceptance Scenarios**:
+
+1. **Given** tools marked with scopes, **When** the server is mounted, **Then** the published scopes are exactly the declared ones, and a tool naming an undeclared scope, or carrying no scope without being marked public, stops the build with a message naming the tool.
+2. **Given** a grant with `lore:read`, **When** the caller lists tools, **Then** it sees the read tools and not the write tools.
+3. **Given** the same grant, **When** it calls a write tool, **Then** the HTTP answer is 403 `insufficient_scope`, naming the scopes it would need (those it has plus the missing one), and nothing runs.
+4. **Given** that answer, **When** the client asks again with the wider scope set, **Then** the consent page is told which scopes are new, the person approves, the old grant is replaced, and the call succeeds.
+5. **Given** `lore:write` declared as including `lore:read`, **When** a caller holds only `lore:write`, **Then** read tools, routes and fields accept it too.
+6. **Given** an axum route or a GraphQL field guarded by a scope, **When** a caller lacks it, **Then** the route answers 403 with the same challenge, and the field answers a GraphQL error with code `INSUFFICIENT_SCOPE`, while other fields in the same request still resolve.
+7. **Given** a tool generated from a GraphQL field (spec 034), **When** it runs, **Then** both the tool's scope and the field's own guards apply.
+
 ### Edge Cases
 
 - A redirect address that differs from the registered one in any way, except the port of a loopback address, is refused, and the person is not redirected to it.
@@ -97,6 +121,10 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - The store is unavailable: requests fail closed with a server error; no token is accepted unchecked.
 - Two refreshes with the same token race: exactly one succeeds; the other counts as reuse.
 - Logs, spans and errors never contain a token, code, verifier, or client secret.
+- A JSON-RPC batch where any call needs a missing scope is refused as a whole, naming every scope needed.
+- A step-up for a client and person who already have a grant replaces it only after approval; if the person declines, the existing grant keeps working.
+- Scope inclusion that loops (`a` includes `b`, `b` includes `a`) stops the build.
+- A tool's scope check runs inside the server too, so a request that bypasses the HTTP check (stdio, a test harness) is still refused.
 
 ## Requirements *(mandatory)*
 
@@ -121,8 +149,17 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - **FR-017**: Consent MUST sit behind a port; the crate MUST NOT render pages or depend on any particular session system.
 - **FR-018**: The issuer MUST be `https`, except on loopback for development.
 - **FR-019**: The server MUST let the service list and revoke a subject's grants, with client name, scopes, approval time and last use.
-- **FR-020**: Every endpoint MUST emit OpenTelemetry spans and counters (outcome, client, grant type) and MUST NOT record secrets.
+- **FR-020**: Every endpoint MUST emit OpenTelemetry spans (with the client) and counters (outcome, grant type; never the client, whose ID may be any URL) and MUST NOT record secrets.
 - **FR-021**: Errors MUST use the standard OAuth error codes in responses, and stable codes in the crate's own error type.
+- **FR-022**: An rmcp tool MUST be able to declare its required scopes, or that it is public, in its definition; mounting MUST fail with a message naming the tool when a tool declares neither, or names a scope that isn't declared.
+- **FR-023**: Any rmcp server MUST be wrappable so that listing tools shows only those the caller's grant allows, and calling one the grant doesn't allow is refused inside the server, whatever transport delivered the call.
+- **FR-024**: Over HTTP, a call needing a scope the grant lacks MUST get 403 with `error="insufficient_scope"`, a `scope` value of the grant's scopes plus the missing ones, and `resource_metadata`, before the server runs; batches are judged as a whole.
+- **FR-025**: An authorisation request from a client and person who already hold a grant for the resource MUST tell the consent page which scopes are new; approval MUST end the old grant (reason `superseded`) only after the new one exists.
+- **FR-026**: A scope MAY declare other scopes it includes; inclusion MUST be applied everywhere scopes are checked and MUST NOT loop.
+- **FR-027**: One call MUST mount the OAuth routes, the metadata documents, the bearer check with step-up, and one or more MCP servers, publishing the scope list from the declarations.
+- **FR-028**: axum handlers MUST be able to take the verified caller as an extractor, and any route MUST be guardable by a scope through a tower layer, answering with the same challenges as MCP.
+- **FR-029**: GraphQL resolvers MUST be able to read the verified caller, and fields MUST be guardable by a scope; a refusal is a field error with code `INSUFFICIENT_SCOPE` and does not fail the other fields.
+- **FR-030**: Scope checks for tools generated from GraphQL (spec 034) MUST use the same scope list and the same rules.
 
 ### Key Entities
 
@@ -132,6 +169,8 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - **Code**: a one-time exchange for a grant's first tokens, bound to the PKCE challenge and redirect.
 - **Token**: an access or refresh token, stored hashed, tied to its grant, with an expiry; refresh tokens form a chain for reuse detection.
 - **Grant identity**: what a verified call carries to the handler.
+- **Scope catalogue**: every scope a service declares, with its plain-words text and the scopes it includes.
+- **Tool scope map**: for each MCP tool, the scopes it needs, or public.
 
 ## Success Criteria *(mandatory)*
 
@@ -143,6 +182,9 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - **SC-004**: A service adds the server in under 40 lines of wiring, as the documented example shows.
 - **SC-005**: No token, code, verifier or secret appears in any log, span or error in the test suite's captured output.
 - **SC-006**: ThunderForge replaces its stopgap with this crate without changing its consent page or its session system.
+- **SC-007**: A service with five scoped tools, one scoped route and one scoped GraphQL field is fully wired in under 25 lines beyond the tool definitions themselves.
+- **SC-008**: In the test suite, every tool, route and field is refused to every caller lacking its scope, by each path that can reach it (HTTP, the server directly, GraphQL), with no exception.
+- **SC-009**: A stock MCP client that hits a missing scope steps up and completes the call after one consent, with no manual setup.
 
 ## Assumptions
 
@@ -153,6 +195,8 @@ A service developer mounts the server next to an `mbr-mcp-http` endpoint by supp
 - The Postgres adapter uses `sqlx`, as the workspace's other Postgres stores do; a service on another stack implements the store port.
 - The MCP authorisation specification revision current at planning time (2025-11) is the target; client ID metadata documents are its preferred registration form.
 - `mbr-mcp-http` gets documentation for wiring the bearer check and metadata, and only the code changes that requires.
+- Tool scopes travel in the tool's `_meta` under a namespaced key, so they also show up for clients that care to read them; rmcp's `#[tool(meta = …)]` carries them today.
+- The rmcp, axum and GraphQL integrations are optional features, so a service that only issues tokens pulls none of them.
 
 ## Out of Scope
 
