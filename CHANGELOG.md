@@ -34,6 +34,10 @@ All notable changes to this repository are recorded here. The format follows
   - `Classification` for a test that every root field is a tool or listed as not exposed; feature `testkit`: `assert_tool_matches_request`; feature `otel`: call and denial counters.
   - Guide: `docs/guides/mcp-graphql.md`.
 
+### Fixed
+
+- `mbr-telemetry`: the log filter (`log_filter`, `RUST_LOG`) now applies to the console. It sat in one layer `Vec` with the console layer, and a `Vec` caches each callsite at its most permissive member's interest, so under the global subscriber every event reached the console whatever the filter said. Reported by kicad-mcp, whose `--log` was ignored.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
