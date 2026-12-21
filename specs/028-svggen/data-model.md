@@ -10,7 +10,9 @@ All public structs are `#[non_exhaustive]` with builders, so fields can be added
 | `width`, `height` | `u32` | 16–4,096; become the view box and the preview size |
 | `style` | `Vec<String>` | style hints ("flat", "line art", "isometric"); up to 8 |
 | `seed` | `Option<u64>` | passed to the image generator (trace) and to the model where the provider supports it |
-| `route` | `RouteOptions` | `Author { rounds: 1..=8 (default 3) }` or `Trace { palette: 2..=64 (default 16), detail: Low \| Medium \| High (default Medium) }` |
+| `rounds` | `Option<u8>` | 1..=8 (default 3); used by the author route |
+| `palette` | `Option<u16>` | 2..=64 (default 16); the trace route's colour cap, and the author's colour limit |
+| `detail` | `Detail` | Low \| Medium \| High (default Medium); used by the trace route |
 | `policy` | `PolicyMode` | `Repair` (default) or `Strict` |
 | `outline_text` | `bool` | convert text to paths (needs `render`) |
 | `run_label` | `String` | for spans and logs, as in the image port |
@@ -54,3 +56,9 @@ start → write (round 1) → check → render → critique → [revise → chec
                        ↘ parse error → retry once → failed round
 any step ← cancel: stop, return Cancelled
 ```
+
+## Implementation notes (2026-12-21)
+
+- The request has flat optional fields (`rounds`, `palette`, `detail`) instead of a `RouteOptions` enum: a request can go to either route unchanged, and each route reads what it needs.
+- `VectorPolicy::check` returns `Checked { svg, removed, elements, paths }`.
+- `trace_picture` takes `TraceOptions { palette, detail, policy, preview }`.

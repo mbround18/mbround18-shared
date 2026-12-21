@@ -8,7 +8,7 @@
 
 A new crate, `mbr-svggen`, makes images that are vector only.
 - **Core:** the `SvgGenerator` port and the `VectorPolicy` checker. The checker parses the raw SVG and rebuilds it from an allow-list, so nothing outside the list (embedded rasters, `<foreignObject>`, scripts, handlers, external references) can reach a result. An `SvgDocument` can only come out of the checker.
-- **Author route:** a language model writes the SVG, `resvg` renders it, a vision model critiques the render, and the model revises it; the best round wins. The models sit behind a small port, with an OpenAI-compatible adapter (which covers local servers too) and an Anthropic adapter.
+- **Author route:** a language model writes the SVG, `resvg` renders it, a vision model critiques the render, and the model revises it; the best round wins. The models sit behind a small port, with an OpenAI-compatible adapter for a local model server on the GPU (llama.cpp, Ollama, vLLM). The Anthropic adapter was dropped (owner, 2026-12-21).
 - **Trace route:** a picture (an existing one, or one made by any `mbr-imagegen` generator in a flat style) is quantised to the requested palette and traced by `vtracer` into layered paths.
 - **Tests:** an in-memory generator and a shared testkit, as in the image and video crates.
 
@@ -69,18 +69,17 @@ specs/028-svggen/
 
 ```text
 crates/mbr-svggen/
-├── Cargo.toml          features: render, mem, testkit, author, author-openai, author-anthropic, trace
+├── Cargo.toml          features: render, mem, testkit, author, author-chat, trace
 ├── README.md, llms.md
 ├── src/lib.rs          port, Dyn form, re-exports
-├── src/types.rs        SvgRequest, SvgRevision, VectorImage, Provenance, RouteOptions
+├── src/types.rs        SvgRequest, SvgRevision, VectorImage, Provenance (flat route fields)
 ├── src/error.rs        SvgError and codes
 ├── src/policy/         allow-lists, checker, rebuild, limits
 ├── src/render.rs       resvg to PNG, text outlining          (render)
 ├── src/mem.rs                                                 (mem)
 ├── src/testkit.rs      run_suite, ssim                        (testkit)
 ├── src/author/         loop, prompts, critique parsing, model port   (author)
-│   ├── openai.rs                                              (author-openai)
-│   └── anthropic.rs                                           (author-anthropic)
+│   ├── chat.rs                                              (author-chat)
 ├── src/trace/          quantiser, vtracer presets, generator  (trace)
 └── tests/
     ├── policy_corpus.rs + fixtures/hostile/*.svg, fixtures/clean/*.svg
@@ -88,7 +87,7 @@ crates/mbr-svggen/
     ├── trace.rs         MemImageGenerator, palettes and caps
     └── live.rs          ignored: a real provider, Z-Image
 docs/guides/svggen.md
-Cargo.toml              [workspace.dependencies] mbr-svggen, roxmltree, resvg, usvg, vtracer
+Cargo.toml              [workspace.dependencies] roxmltree, resvg, usvg, vtracer
 README.md crate table, llms.txt, CHANGELOG.md
 ```
 

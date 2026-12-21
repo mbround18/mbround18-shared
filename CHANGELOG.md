@@ -5,6 +5,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-svggen` (028): pictures as real vector documents, never a raster in an SVG wrapper.
+  - `SvgGenerator`, `DynSvgGenerator` (an `mbr-health` check named `svggen`), `SvgRequest`, `SvgRevision` and `VectorImage` with a PNG preview and provenance.
+  - `VectorPolicy::check`: parses and rebuilds a document from an allow-list. Rasters, `foreignObject`, scripts, handlers, animation and external references are removed and recorded (repair) or refused (strict); DTDs are always refused; size, element, depth and path limits are errors.
+  - Feature `author`: `AuthorGenerator` writes, renders, critiques and revises over several rounds and returns the best one; `revise` changes a picture and keeps the layers the request doesn't name. Models plug in through the vendor-neutral `LanguageModel` port; `author-chat` connects to a local chat-completions server (llama.cpp, Ollama, vLLM).
+  - Feature `trace`: `TraceGenerator` traces a flat picture from any `mbr-imagegen` generator into colour layers with `vtracer`, and `trace_picture` traces a picture you have.
+  - Features `render` (`render_png`, `outline_text` with `resvg`), `mem` and `testkit` (the suite, `ssim`, `groups`).
+  - Guide: `docs/guides/svggen.md`.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
