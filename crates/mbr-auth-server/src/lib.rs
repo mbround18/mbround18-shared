@@ -12,6 +12,9 @@
 //! | `graphql` | `GrantContext` and `ScopeGuard` |
 //! | `mem` | [`MemGrantStore`] |
 //! | `otel` | counters on the global meter |
+//!
+//! The README shows both wiring paths: `McpApp` in under 25 lines, and the bearer layer,
+//! protected-resource metadata and an `mbr-mcp-http` mount by hand. Both compile as doctests.
 #![forbid(unsafe_code)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -34,6 +37,11 @@ pub mod http;
 pub mod mcp;
 #[cfg(feature = "mem")]
 mod mem;
+
+#[cfg(all(doctest, feature = "mcp", feature = "mem"))]
+#[doc = include_str!("../README.md")]
+#[doc = include_str!("../llms.md")]
+struct ReadmeDoctests;
 
 pub use consent::{Consent, ConsentRequest, Decision, ScopeLine};
 pub use error::{AuthzError, Result};

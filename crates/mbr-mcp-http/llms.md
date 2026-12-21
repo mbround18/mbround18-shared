@@ -5,7 +5,7 @@ Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` ap
 - Do not use for stdio servers; that is `mbr-mcp-core::bootstrap::serve_stdio` and needs no axum.
 - Do not call `HttpConfig::allow_unauthenticated()` outside tests or a loopback-only dev server: anyone who reaches the port can call every tool.
 - Do not set `allowed_hosts([])`: an empty list disables `Host` validation (rmcp behaviour) and only logs a warning. Behind a reverse proxy, list the external `Host` instead.
-- Do not implement the OAuth authorisation flow here; 006 owns it. This crate only exposes the `metadata` route hook.
+- Do not implement the OAuth authorisation flow here. For OAuth clients such as Claude Code, use `mbr-auth-server`: `Layers { auth: Some(authz.bearer_layer(&resource)), metadata: Some(authz.protected_resource_route(&resource)), .. }`, merged with `authz.router()`, or `mbr_auth_server::mcp::McpApp`, which wires both plus scopes and step-up.
 - Do not bind address or port here; that is 002 `ListenArgs` (`--host 127.0.0.1`).
 
 ## Features

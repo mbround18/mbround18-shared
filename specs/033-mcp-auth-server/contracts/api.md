@@ -59,7 +59,7 @@ pub trait GrantStore: Send + Sync {          // native async fn, Send futures
 }
 ```
 
-A `DynGrantStore` wrapper gives the `Arc<dyn …>` form. `MemGrantStore` (feature `mem`) and `PgGrantStore` (`mbr-auth-store-postgres`, feature `server`) implement it; both run `mbr_auth_testkit::grant_store_conformance!`.
+The builder takes any `GrantStore` and boxes it internally (an object-safe wrapper that is not public). `MemGrantStore` (feature `mem`) and `PgGrantStore` (`mbr-auth-store-postgres`, feature `server`) implement it; both run `mbr_auth_testkit::grant_store_conformance!`.
 
 ### Errors
 
@@ -79,9 +79,8 @@ A `DynGrantStore` wrapper gives the `Arc<dyn …>` form. `MemGrantStore` (featur
 - `config`
 - `store`
 - `fetch`
-- `superseded`
 
-The HTTP layer maps them to the standard responses. No variant carries a secret or an input value.
+The HTTP layer maps them to the standard responses: `config` and `store` become `server_error`, and `fetch` becomes `invalid_client`. No variant carries a secret or an input value. A grant ended by step-up records `EndReason::Superseded`; its tokens then get `invalid_token`, so there is no `superseded` error code.
 
 ## Feature `axum`
 

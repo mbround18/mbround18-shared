@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/mbr-auth-server/` with:
+- [X] T001 Create `crates/mbr-auth-server/` with:
   - `Cargo.toml`: `default = []`; features `axum` (axum, tower, http, serde_urlencoded), `client-metadata` (reqwest with rustls, ipnet), `mcp` (rmcp, mbr-mcp-http; implies `axum`), `graphql` (async-graphql, mbr-graphql-axum; implies `axum`), `mem`, `otel` (opentelemetry).
   - `src/lib.rs` with `#![forbid(unsafe_code)]` and the crate doc header; `README.md`; `llms.md`.
   - Root `[workspace.dependencies]`: add `mbr-auth-server` only once a member uses it (the workspace warns on an unused entry). Every dependency is already in the workspace (plan, Technical Context).
@@ -115,7 +115,7 @@
   - `rotate_refresh`; on `Reused`, `end_grant(refresh_reuse)` and `invalid_grant`;
   - an optional narrower `scope`; a resource, if given, must equal the grant's.
 - [X] T026 [US2] Make code reuse end the grant (`end_grant(code_reuse)`) in `exchange_code`, and apply idle and maximum-lifetime checks in `verify` and `refresh`. Make T024 pass.
-- [ ] T027 [US2] Implement `sweep()` in `crates/mbr-auth-server/src/server.rs` (R11), and document running it on a `tokio::time::interval` in the guide.
+- [X] T027 [US2] Implement `sweep()` in `crates/mbr-auth-server/src/server.rs` (R11), and document running it on a `tokio::time::interval` in the guide.
 
 ## Phase 5: User Story 5 - Scopes that follow the code, wired automatically (P1)
 
@@ -179,22 +179,22 @@
   - `rotate_refresh` as one statement plus a rotated lookup (R4);
   - a `HealthCheck`.
   - Run `grant_store_conformance!` in `crates/mbr-auth-store-postgres/tests/server_conformance.rs` behind `integration`, with labelled test containers. (Lives in `tests/conformance.rs` as `mod grants`, beside the session and passkey suites; migrations tracked in `_sqlx_migrations_authz`.)
-- [ ] T042 [P] [US4] Write the wiring doctests in `crates/mbr-auth-server/src/lib.rs` and `README.md`. Add a `ReadmeDoctests` include.
+- [X] T042 [P] [US4] Write the wiring doctests in `crates/mbr-auth-server/src/lib.rs` and `README.md`. Add a `ReadmeDoctests` include.
   - the short path, under 25 lines: builder with scopes, `MemGrantStore`, a consent hook, `McpApp`;
   - the manual path, under 40 lines (SC-004): `router()`, `bearer_layer`, `protected_resource_route` and an `mbr-mcp-http` mount.
-- [ ] T043 [P] [US4] Add the `examples/mcp-demo.rs` example (features `axum`, `mem`, `client-metadata`):
+- [X] T043 [P] [US4] Add the `examples/mcp-demo.rs` example (features `axum`, `mem`, `client-metadata`):
   - `http://localhost:8787/mcp` through `McpApp`, with `whoami` (public), `search_lore` (`lore:read`) and `write_lore` (`lore:write`);
   - a GraphQL endpoint with a guarded field;
   - a plain consent page listing the scopes, with the new ones marked on step-up, which approves as `demo` and lets you untick scopes;
   - a `/grants` page that lists and revokes grants.
   It exists for quickstart §4.
-- [ ] T044 [P] [US4] Document wiring the bearer layer and metadata in `crates/mbr-mcp-http/llms.md` and `README.md`. Replace "Do not implement the OAuth authorisation flow here; 006 owns it" with a pointer to `mbr-auth-server`.
+- [X] T044 [P] [US4] Document wiring the bearer layer and metadata in `crates/mbr-mcp-http/llms.md` and `README.md`. Replace "Do not implement the OAuth authorisation flow here; 006 owns it" with a pointer to `mbr-auth-server`.
 
 ## Phase 8: Polish & cross-cutting
 
 - [X] T045 [P] Add spans (`authz.register`, `authz.authorize`, `authz.decide`, `authz.token`, `authz.revoke`, `authz.verify`, `authz.scope_check` with the attributes in contracts/api.md, and the `mbr_authz.scope_denials` counter) and the `otel` counters in `crates/mbr-auth-server/src/metrics.rs`, following `crates/mbr-auth-axum/src/metrics.rs`, with labels from fixed sets only.
 - [X] T046 Write `crates/mbr-auth-server/tests/no_secrets.rs`: run the full flow and every failure path under `mbr_auth_testkit::capture_spans`. Assert that no token, code, verifier, `state` or challenge value appears in any captured span, event or error `Display` (SC-005).
-- [ ] T047 [P] Write `crates/mbr-auth-server/llms.md` and `docs/guides/mcp-auth-server.md`. The guide covers:
+- [X] T047 [P] Write `crates/mbr-auth-server/llms.md` and `docs/guides/mcp-auth-server.md`. The guide covers:
   - consent-page duties from R8 (check the signed-in person, forbid framing) and showing the new scopes on step-up;
   - declaring scopes on tools, routes and fields, and inclusion;
   - `McpApp` versus manual wiring; sweeping; lifetimes; real clients.
