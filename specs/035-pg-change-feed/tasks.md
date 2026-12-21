@@ -195,12 +195,12 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 ## Phase 8: Polish
 
 - [X] T028 [P] Write `crates/mbr-feed-core/src/testkit.rs`: `source_conformance!(make, insert)` (R11). Run it against `MemSource` in `crates/mbr-feed-core/tests/conformance.rs`, and against `PgSource` in `crates/mbr-feed-postgres/tests/source.rs`.
-- [ ] T029 [P] Write the READMEs with wiring doctests (constitution II):
+- [X] T029 [P] Write the READMEs with wiring doctests (constitution II):
   - core: a `MemSource` with a `TopicRouter`;
   - Postgres: hub, source and feed, as `no_run`.
 
   Write `llms.md` for each crate, then run `make llms`.
-- [ ] T030 [P] Write `docs/guides/feed.md` covering:
+- [X] T030 [P] Write `docs/guides/feed.md` covering:
   - when to use a feed rather than `mbr-events-*`;
   - the table shape, with `clock_timestamp()` and an index on the id;
   - the trigger and the hub;

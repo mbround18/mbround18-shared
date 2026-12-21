@@ -934,6 +934,47 @@ fn main() -> Result<(), mbr_botcheck::BotCheckError> {
 `ChallengeLedger::with_clock(check, FakeClock::epoch())` (from `mbr-testkit`) drives expiry without sleeping: `clock.advance(Duration::from_secs(301))` and the next `verify` is `Expired`. Use `Pow::new(8)` in tests so a brute-force solve takes a few hundred hashes, and `Off` when the check is not under test.
 
 
+## mbr-cache-local (0.4.0)
+
+### Purpose
+A bounded in-process cache with a lifetime per entry whose forgets reach every replica: `LocalCache::<K, V>::builder(name).ttl(..).max_entries(..).salt(Salt::from_env("MBR_CACHE_GRANTS_SALT")?).build()` gives an `Arc<LocalCache>`; `get_or_load(&key, load)` takes a `Ticket` before the load, and `fill` refuses the value if the key was forgotten or the cache cleared after the ticket (or the load took longer than `max_load_time`, 30 s), so a value read before a revoke is never stored after it; `forget(&key)` forgets locally at once and then announces keyed-BLAKE3 digests (16 bytes, salted) through the attached `Invalidations` transport; `attach(&cache, transport)` applies other replicas' forgets and clears the cache on a delivery gap.
+
+### When not to use
+- Do not use it as shared state between replicas; each process has its own entries. For one cache shared by all, use `mbr-cache-redis`.
+- Do not fill it with `ticket`/`fill` by hand unless you take the ticket before the read; `get_or_load` does this for you.
+- Do not attach a transport without the same salt on every replica; forgets would not match. A cache without a salt is local only (`AttachError::NoSalt`).
+- Do not rely on forgets alone for security; the lifetime still bounds a forget that was lost, so keep the TTL short (seconds) for authorisation data.
+
+### Features
+| Feature | Default | Adds |
+|---|---|---|
+| `mem` | no | `MemInvalidations` (`bus()`, `pair()`, `drop_next`, `fail_next`, `gap`, `inject`) |
+| `testkit` | no | `testkit::invalidations_conformance(&a, &b, gap)`, the checks every transport runs; implies `mem` |
+| `otel` | no | observable counters `mbr_cache.hits`, `.misses`, `.forgets_local`, `.forgets_remote`, `.refused_fills`, `.clears`, `.evictions`, `.bad_payloads`, labelled `cache=<name>` |
+| `uuid` | no | `CacheKey` for `uuid::Uuid` |
+
+### Environment
+None read by the crate. By convention the salt is 32 bytes of standard base64 in `MBR_CACHE_<NAME>_SALT` (`Salt::from_env`) or a mounted secret file (`Salt::from_file`), the same on every replica.
+
+### Wiring example
+```rust,ignore
+let grants = LocalCache::<str, Grant>::builder("grants")
+    .ttl(Duration::from_secs(5))
+    .max_entries(10_000)
+    .salt(Salt::from_env("MBR_CACHE_GRANTS_SALT")?)
+    .build()?;
+let _receiving = attach(&grants, PgInvalidations::new(pool.clone(), &hub)).await?;   // keep the handle
+
+let grant = grants.get_or_load(&token_hash, || store.grant(&token_hash)).await?;
+// On revoke, in the same request:
+store.revoke(&token_hash).await?;
+grants.forget(&token_hash).await?;   // gone here now, on every replica within ~100 ms
+```
+
+### Test adapter
+`MemInvalidations::pair()` connects caches in one process; `mbr_testkit::FakeClock` drives lifetimes and `max_load_time` (`.clock(clock.clone())`). `tests/guard.rs` checks every order of ticket, forget, clear and fill; `testkit::invalidations_conformance` checks a transport (`mbr-feed-postgres` runs it on Postgres).
+
+
 ## mbr-cache-redis (0.4.0)
 
 ### Purpose
@@ -1577,6 +1618,82 @@ for d in sinks.dispatch(&encounter).await {
 
 ### Test adapter
 `MemSink::new(name)` records deliveries (clones share them; `delivered()`); `FailingSink::new(name, message)` always fails and counts `calls()`. `fixtures/csv.json` holds the contracts/csv.md table shared by `tests/csv.rs` and `tests/wasm.rs`.
+
+
+## mbr-feed-core (0.4.0)
+
+### Purpose
+Deliver each new row of an append-only table once per process, in id order where possible and never skipping a row whose transaction committed late: `Feed::builder(name, source, sink)` polls an `EventSource` (rows after a cursor, with the source's own "now"), hands rows to an `EventSink`, and advances the cursor only through rows older than `commit_grace` (2 s), so rows that commit out of id order are still delivered, once each. Wakes (`FeedHandle::wake`, `wake_on(broadcast::Receiver)`) shorten the wait; the poll (`poll_interval`, 100 ms) is what guarantees delivery. Each read runs in a spawned task under `poll_timeout` (15 s); failures, timeouts and panics are counted in `FeedMetrics` and logged once per transition. `TopicRouter<K, T>` and `RouterSink` fan rows out by key over tokio broadcast channels.
+
+### When not to use
+- Do not use it as a durable queue: delivery is once per process while it runs. A restart starts after the newest row (`Start::AfterNewest`) unless you pass `Start::After(cursor)` you stored yourself.
+- Do not use it for tables whose ids are reused or rows that are updated in place; it follows inserts by a monotonically assigned id.
+- Do not set the commit grace below your longest insert transaction; a row committed later than the grace after its stamp can be passed by the cursor. Stamp rows with `clock_timestamp()`, not `now()`.
+- Do not use it for cross-service messaging; use `mbr-events-nats` (JetStream).
+
+### Features
+| Feature | Default | Adds |
+|---|---|---|
+| `mem` | no | `MemSource` (push, hold, roll back, fail, hang or panic the next read) and `MemRow` |
+| `testkit` | no | `testkit::source_conformance(&source, insert, batch)`, the checks every source adapter runs; implies `mem` |
+| `otel` | no | observable counters `mbr_feed.polls`, `.sent`, `.dropped`, `.errors`, `.panics`, `.timeouts`, `.wakes` and gauge `mbr_feed.cursor`, labelled `feed=<name>` |
+
+### Environment
+None. Intervals, timeouts and the grace are builder settings; `spawn` rejects inconsistent ones with `ConfigError`.
+
+### Wiring example
+```rust,ignore
+let source = PgSource::<WorldEvent>::builder(pool.clone(), "world_events").build()?;
+let router = Arc::new(TopicRouter::<i64, WorldEvent>::new(256));
+let sink = RouterSink::new(Arc::clone(&router), |e: &WorldEvent| e.world_id);
+
+let feed = Feed::builder("world_events", source, sink)
+    .commit_grace(Duration::from_secs(2))
+    .spawn()?;
+feed.wake_on(hub.subscribe("world_events").await?);   // mbr-feed-postgres
+health.register(feed.health());                        // down while stalled or waiting for the source
+
+let mut world_7 = router.subscribe(7);                 // one receiver per socket
+```
+
+### Test adapter
+`MemSource` (feature `mem`) scripts every case without a database: `push`, `push_held` and `release` for late commits, `roll_back`, `advance` for the clock, and `fail_next`, `hang_next` and `panic_next` for a misbehaving source. `testkit::source_conformance` checks an adapter against the contract (`tests/conformance.rs` for `MemSource`; `mbr-feed-postgres` runs it on Postgres).
+
+
+## mbr-feed-postgres (0.4.0)
+
+### Purpose
+Postgres for `mbr-feed-core`: `PgListenerHub::start(&pool)` holds the process's single `LISTEN` connection (its own one-connection pool, `application_name` `mbr-feed-listener`) and hands out `broadcast::Receiver<Notice>` per channel, with `Notice::Gap` after every reconnect (backoff 250 ms to 30 s); `PgSource::<T>::builder(pool, table)` reads `id > cursor ORDER BY id LIMIT batch` with `clock_timestamp()` in the same statement; `notify_trigger_sql` / `install_notify_trigger` add a statement-level `AFTER INSERT` trigger that calls `pg_notify(channel, '')`. Feature `invalidations` adds `PgInvalidations`, the `mbr-cache-local` transport on the same hub.
+
+### When not to use
+- Do not start more than one `PgListenerHub` per process; clone it. Each hub holds a connection.
+- Do not put row data in notification payloads; the trigger sends an empty payload and the source reads the table. Payloads are capped at 8,000 bytes and lost on reconnect.
+- Do not stamp rows with `now()`; use `DEFAULT clock_timestamp()`, or a long transaction's rows look older than they are and the cursor can pass them.
+- Do not use it behind PgBouncer in transaction mode for the listener; `LISTEN` needs a session.
+
+### Features
+| Feature | Default | Adds |
+|---|---|---|
+| `invalidations` | no | `PgInvalidations::new(pool, &hub)`: `mbr-cache-local` forgets on channel `mbr_cache_<name>` |
+| `otel` | no | forwards to `mbr-feed-core/otel` |
+| `integration` | no | the testcontainers tests (`make test-integration`) |
+
+### Environment
+None. It uses the `PgPool` you pass; the listener copies its connect options.
+
+### Wiring example
+```rust,ignore
+install_notify_trigger(&pool, "world_events", "world_events").await?;   // once, in a migration step
+let hub = PgListenerHub::start(&pool).await?;                            // one per process
+health.register(hub.health());                                           // degraded while reconnecting
+
+let source = PgSource::<WorldEvent>::builder(pool.clone(), "world_events").batch(500).build()?;
+let feed = Feed::builder("world_events", source, sink).spawn()?;
+feed.wake_on(hub.subscribe("world_events").await?);
+```
+
+### Test adapter
+Use `mbr-feed-core`'s `MemSource` for unit tests. The integration tests (`tests/race.rs`, `wake.rs`, `source.rs`, `trigger.rs`, `invalidations.rs`) run each case in its own database on a shared testcontainers Postgres, and kill the listener with `pg_terminate_backend` to test gaps.
 
 
 ## mbr-ffmpeg (0.4.0)

@@ -144,8 +144,8 @@ The guard is built first because every other story stores through it.
 ## Phase 7: Polish
 
 - [X] T019 Write `crates/mbr-cache-local/tests/no_keys.rs` (SC-005): with `capture_spans` and the otel in-memory exporter, a run through every operation with a marker key shows neither the key nor its digest anywhere.
-- [ ] T020 [P] Write the README with a wiring doctest (`get_or_load` plus a forget on the mem bus) and `llms.md`, then run `make llms`.
-- [ ] T021 [P] Write `docs/guides/cache-local.md` covering:
+- [X] T020 [P] Write the README with a wiring doctest (`get_or_load` plus a forget on the mem bus) and `llms.md`, then run `make llms`.
+- [X] T021 [P] Write `docs/guides/cache-local.md` covering:
   - when to use it rather than `mbr-cache-redis`;
   - the ticket guard, and why `get_or_load` is the default;
   - salt setup across replicas;
