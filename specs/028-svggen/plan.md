@@ -72,7 +72,7 @@ crates/mbr-svggen/
 ├── Cargo.toml          features: render, mem, testkit, author, author-chat, trace
 ├── README.md, llms.md
 ├── src/lib.rs          port, Dyn form, re-exports
-├── src/types.rs        SvgRequest, SvgRevision, VectorImage, Provenance, RouteOptions
+├── src/types.rs        SvgRequest, SvgRevision, VectorImage, Provenance (flat route fields)
 ├── src/error.rs        SvgError and codes
 ├── src/policy/         allow-lists, checker, rebuild, limits
 ├── src/render.rs       resvg to PNG, text outlining          (render)
@@ -87,7 +87,7 @@ crates/mbr-svggen/
     ├── trace.rs         MemImageGenerator, palettes and caps
     └── live.rs          ignored: a real provider, Z-Image
 docs/guides/svggen.md
-Cargo.toml              [workspace.dependencies] mbr-svggen, roxmltree, resvg, usvg, vtracer
+Cargo.toml              [workspace.dependencies] roxmltree, resvg, usvg, vtracer
 README.md crate table, llms.txt, CHANGELOG.md
 ```
 

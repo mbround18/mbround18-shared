@@ -20,6 +20,8 @@ Generating pictures? See [docs/guides/imagegen.md](docs/guides/imagegen.md) for 
 
 Generating short clips? `mbr-videogen` has a video port with the same error codes, an in-memory generator for tests and an in-process LTX-Video generator; see [crates/mbr-videogen/README.md](crates/mbr-videogen/README.md), and [docs/guides/videogen-local.md](docs/guides/videogen-local.md) to run it on your own GPU.
 
+Making vector pictures? `mbr-svggen` makes real SVG documents, never a raster in an SVG wrapper: a language model on your own GPU writes and refines them, or a picture is traced into colour shapes, and a checker guarantees the result is vector-only; see [docs/guides/svggen.md](docs/guides/svggen.md).
+
 The TypeScript packages ship source (no build step) and install from the same git tag:
 
 | Package | What it gives a frontend |

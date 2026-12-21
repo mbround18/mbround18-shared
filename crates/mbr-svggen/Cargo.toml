@@ -57,3 +57,7 @@ all-features = true
 
 [lints]
 workspace = true
+
+[[example]]
+name = "swap"
+required-features = ["mem", "render"]

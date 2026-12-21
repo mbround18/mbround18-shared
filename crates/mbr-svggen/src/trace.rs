@@ -135,6 +135,13 @@ fn trace_with(
     if !PALETTE_RANGE.contains(&options.palette) {
         return Err(SvgError::Invalid("palette"));
     }
+    let span = tracing::info_span!(
+        "svggen.trace",
+        svggen.palette = options.palette,
+        svggen.detail = tracing::field::Empty,
+        svggen.paths = tracing::field::Empty,
+    );
+    let _entered = span.enter();
     let rgba = image::load_from_memory(picture)
         .map_err(|_| SvgError::Invalid("picture"))?
         .to_rgba8();
@@ -157,6 +164,8 @@ fn trace_with(
         }
     };
 
+    span.record("svggen.detail", detail.as_str());
+    span.record("svggen.paths", checked.paths);
     let (pw, ph) = options.preview.unwrap_or((width, height));
     let preview = render_png(&checked.svg, pw, ph)?;
     let mut provenance = Provenance::new(Route::Trace);

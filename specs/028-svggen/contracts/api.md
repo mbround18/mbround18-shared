@@ -43,7 +43,7 @@ impl SvgError { pub fn code(&self) -> &'static str; }
 | `testkit` | `run_suite(gen)`, `ssim(a, b)` | — |
 | `author` | `AuthorGenerator::builder(author: Arc<dyn LanguageModel>).critic(..).rounds(3).finish()`; `LanguageModel` port and `Message`/`Part` | `render` |
 | `author-chat` | `ChatCompletions::builder(base_url, model).api_key(SecretString)` | `author`, `reqwest` |
-| `trace` | `TraceGenerator::builder().images(DynImageGenerator).finish()`; `trace_picture(png_or_jpeg, TraceOptions)` for an existing picture | `render`, `vtracer`, `image`, `mbr-imagegen` (port only) |
+| `trace` | `TraceGenerator::builder(DynImageGenerator).finish()`; `trace_picture(png_or_jpeg, &TraceOptions)` for an existing picture | `render`, `vtracer`, `image`, `mbr-imagegen` (port only) |
 
 `default = []`.
 

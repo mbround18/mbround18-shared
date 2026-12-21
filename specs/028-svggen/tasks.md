@@ -6,13 +6,13 @@
 
 ## Phase 1: Setup
 
-- [x] T001 Create `crates/mbr-svggen/` (`Cargo.toml`, `src/lib.rs` with `#![forbid(unsafe_code)]` and the crate doc header, `README.md`, `llms.md`). Features exactly as contracts/api.md: `default = []`, `render`, `mem`, `testkit`, `author` (needs `render`), `author-chat` (needs `author`; `author-anthropic` was dropped), `trace` (needs `render`). Add `roxmltree = "0.21"`, `resvg = "0.51"`, `usvg = "0.51"`, `vtracer = "1.0"` and `mbr-svggen = { path = "crates/mbr-svggen", version = "0.4.0" }` to the root `[workspace.dependencies]`; members use `{ workspace = true }`.
-- [ ] T002 [P] Check the new dependencies pass `make deny` (licences MIT/Apache-2.0/BSD-3-Clause) and `make deps-check`; record any `deny.toml` change in the commit.
+- [x] T001 Create `crates/mbr-svggen/` (`Cargo.toml`, `src/lib.rs` with `#![forbid(unsafe_code)]` and the crate doc header, `README.md`, `llms.md`). Features exactly as contracts/api.md: `default = []`, `render`, `mem`, `testkit`, `author` (needs `render`), `author-chat` (needs `author`; `author-anthropic` was dropped), `trace` (needs `render`). Add `roxmltree = "0.21"`, `resvg = "0.51"`, `usvg = "0.51"`, `vtracer = "1.0"` to the root `[workspace.dependencies]` (`mbr-svggen` itself is not listed there until a member uses it: the workspace warns on an unused entry); members use `{ workspace = true }`.
+- [x] T002 [P] Check the new dependencies pass `make deny` (licences MIT/Apache-2.0/BSD-3-Clause) and `make deps-check`; record any `deny.toml` change in the commit.
 
 ## Phase 2: Foundational (blocks every story)
 
 - [x] T003 [P] Write failing tests in `crates/mbr-svggen/tests/types.rs` for request validation, quoting data-model.md: `prompt` "1–4,000 characters after trimming"; `width`, `height` "16–4,096"; `style` "up to 8"; `Author { rounds: 1..=8 (default 3) }`; `Trace { palette: 2..=64 (default 16), detail: Low | Medium | High (default Medium) }`; `SvgRevision.instruction` "1–2,000 characters". Each failure is `SvgError::Invalid(field)` with code `invalid_request`.
-- [x] T004 Implement `SvgRequest`, `SvgRevision`, `RouteOptions`, `Detail`, `PolicyMode`, `VectorImage`, `Provenance`, `RoundRecord`, `Removed` in `crates/mbr-svggen/src/types.rs`, all `#[non_exhaustive]` with builders; `Debug` omits the prompt text (prints its length).
+- [x] T004 Implement `SvgRequest`, `SvgRevision`, flat `rounds`/`palette`/`detail` fields (not a `RouteOptions` enum; see data-model notes), `Detail`, `PolicyMode`, `VectorImage`, `Provenance`, `RoundRecord`, `Removed` in `crates/mbr-svggen/src/types.rs`, all `#[non_exhaustive]` with builders; `Debug` omits the prompt text (prints its length).
 - [x] T005 [P] Implement `SvgError` in `crates/mbr-svggen/src/error.rs` (R9): variants and `code()` per contracts/api.md, reusing the image port's code strings (`invalid_request`, `generator_unreachable`, `cancelled`, `timeout`, `bad_output`) plus `policy_violation`, `too_complex`, `no_valid_round`, `unsupported`; unit tests for every code.
 - [x] T006 Write the hostile corpus `crates/mbr-svggen/tests/fixtures/hostile/*.svg`, one file per case: `<image>` with a data URL and with an http URL; `<foreignObject>` with HTML; `<script>`; `onload`/`onclick`; external `href` on `<use>` and `<a>`; CSS `url(http…)` in `style` and in `<style>`; `@import`; `@font-face`; `<animate attributeName="href">`; `<set>`; a DTD with an entity; nesting 200 deep; 50,000 elements. And `fixtures/clean/*.svg`: shapes, paths, gradients, `use` of a local `#id`, `clipPath`, `mask`, a filter with `feGaussianBlur`, text.
 - [x] T007 Write failing tests in `crates/mbr-svggen/tests/policy_corpus.rs`: in `Repair` mode every hostile file comes back without the hostile part, with a matching `Removed` entry, and the output re-checks clean (idempotent); in `Strict` mode each is `PolicyViolation`; the DTD case is refused in both modes; the depth and element cases are `TooComplex`; every clean file passes with `Removed` empty and the same elements and attributes.
@@ -34,7 +34,7 @@
 - [x] T016 [US1] Implement `AuthorGenerator` in `crates/mbr-svggen/src/author/mod.rs`: builder (`author`, optional `critic` defaulting to the author model, `rounds`), the loop (write, check, render, critique, revise), fenced-block extraction, best-round selection, `svggen.round` spans, provenance. Make T013 pass and run `run_suite` against it.
 - [x] T017 [P] [US1] Implement `ChatCompletions` in `crates/mbr-svggen/src/author/chat.rs` (`author-chat`): `/v1/chat/completions` with text and `image_url` data parts, `SecretString` key, timeout, errors mapped to `Unreachable`/`Timeout`/`BadOutput`; tests against `wiremock` (already a workspace dependency) as a dev-dependency.
 - [x] T018 [P] [US1] ~~Implement `Anthropic`~~ Dropped by the owner (2026-12-21): authoring runs on a local model on the GPU, through T017's OpenAI-compatible adapter.
-- [ ] T019 [US1] Add the ignored live test `crates/mbr-svggen/tests/live.rs::author_ten_prompts`: the ten-prompt set (poster, icon, logo, landscape, character, diagram, isometric room, pattern, badge, illustration) through a provider chosen by env vars (`SVGGEN_PROVIDER`, `SVGGEN_MODEL`, key from `.env`), 3 rounds; asserts vector-only, under 200 KB, under 60 s each; writes results to a directory given by `SVGGEN_OUT`.
+- [x] T019 [US1] Add the ignored live test `crates/mbr-svggen/tests/live.rs::author_ten_prompts`: the ten-prompt set (poster, icon, logo, landscape, character, diagram, isometric room, pattern, badge, illustration) through a provider chosen by env vars (`SVGGEN_PROVIDER`, `SVGGEN_MODEL`, key from `.env`), 3 rounds; asserts vector-only, under 200 KB, under 60 s each; writes results to a directory given by `SVGGEN_OUT`.
 
 **Checkpoint**: US1 works with any provider.
 
@@ -46,7 +46,7 @@
 - [x] T021 [US2] ~~Implement the seeded k-means quantiser~~ Not needed: `vtracer` 1.0's `max_colors` caps the palette ("at most this many"), which T020's palette tests check. See research R4's update.
 - [x] T022 [US2] Implement the detail presets and the `vtracer` call (stacked, spline) in `crates/mbr-svggen/src/trace/vtrace.rs`, then pass the output through `VectorPolicy` with the trace limits from R8 ("Low 300 KB / 500 paths, Medium 1 MB / 2,000, High 3 MB / 8,000", depth 4).
 - [x] T023 [US2] Implement `TraceGenerator` and `trace_picture` in `crates/mbr-svggen/src/trace/mod.rs`: builder with `images(DynImageGenerator)`; `generate` makes the picture with the style suffix (R7) then traces; `trace_picture` takes PNG or JPEG bytes; `svggen.trace` span; provenance with palette, detail used and path count. Make T020 pass and run `run_suite` against it.
-- [ ] T024 [US2] Add ignored live tests in `crates/mbr-svggen/tests/live.rs`: `trace_spike_stills` (stills from a directory in `SVGGEN_STILLS`, Low and Medium; SSIM ≥ 0.8 at Medium, under 5 s, under 1 MB) and `trace_ten_prompts` over the local Z-Image generator (GPU window with ThunderForge).
+- [x] T024 [US2] Add ignored live tests in `crates/mbr-svggen/tests/live.rs`: `trace_spike_stills` (stills from a directory in `SVGGEN_STILLS`, Low and Medium; SSIM ≥ 0.8 at Medium, under 5 s, under 1 MB) and `trace_ten_prompts` over Z-Image pictures of the ten prompts (made beforehand with `mbr-imagegen`'s local generator in a GPU window with ThunderForge, read from `SVGGEN_PICTURES`, so the test build doesn't pull candle in).
 
 **Checkpoint**: both P1 stories work.
 
@@ -56,21 +56,21 @@
 
 - [x] T025 [P] [US3] Write failing tests in `crates/mbr-svggen/tests/revise.rs` with `ScriptedModel`: the revise prompt holds the current SVG and the instruction; the result is checked; a helper compares `<g id>` subtrees, and the scripted revision that changes only `sky` passes while one that also changes `bird-1` is reported in the test; `TraceGenerator::revise` returns `Unsupported`.
 - [x] T026 [US3] Implement `AuthorGenerator::revise` in `crates/mbr-svggen/src/author/mod.rs` (one author call by default, then critique rounds if `rounds` > 1); export the group-comparison helper from `testkit`.
-- [ ] T027 [US3] Extend `tests/live.rs::author_ten_prompts` with three revisions on the poster ("make the sky warmer", "remove the second bird", "thicker outlines").
+- [x] T027 [US3] Extend `tests/live.rs::author_ten_prompts` with three revisions on the poster ("make the sky warmer", "remove the second bird", "thicker outlines").
 
 ## Phase 6: User Story 4 - Swap or fake the generator in tests (P2)
 
 Mostly delivered in Phase 2 (T011, T012).
 
-- [ ] T028 [US4] Add an example `crates/mbr-svggen/examples/swap.rs` that takes a `DynSvgGenerator` and works with `MemSvgGenerator`, and a doc test in `src/lib.rs` showing the one-line wiring.
+- [x] T028 [US4] Add an example `crates/mbr-svggen/examples/swap.rs` that takes a `DynSvgGenerator` and works with `MemSvgGenerator`, and a doc test in `src/lib.rs` showing the one-line wiring.
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T029 [P] Write `docs/guides/svggen.md`: both routes with when to use which, the vector-only guarantee and what it removes, the policy modes, limits, providers (cloud and local servers; prompts leave the machine only with a remote provider), tracing presets, and costs from the quickstart runs.
-- [ ] T030 [P] Add `mbr-svggen` to the README crate table, `crates/mbr-svggen/README.md` and `llms.md` wiring examples, then `make llms`; add an `Added` entry to `CHANGELOG.md`.
+- [x] T029 [P] Write `docs/guides/svggen.md`: both routes with when to use which, the vector-only guarantee and what it removes, the policy modes, limits, providers (cloud and local servers; prompts leave the machine only with a remote provider), tracing presets, and costs from the quickstart runs.
+- [x] T030 [P] Add `mbr-svggen` to the README crate table, `crates/mbr-svggen/README.md` and `llms.md` wiring examples, then `make llms`; add an `Added` entry to `CHANGELOG.md`.
 - [ ] T031 Run the quickstart steps 2–5: trace the spike stills, Z-Image traces (GPU window), the author ten-prompt set with one provider, the Playwright browser-agreement check (SSIM ≥ 0.95) and opening five results in Inkscape. Record results in `specs/028-svggen/quickstart.md`.
 - [ ] T032 Owner rating (quickstart step 6): serve both routes' results in a gallery on the LAN, as for spike 025; record the ratings and the recommended models in the guide.
-- [ ] T033 Run the full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`.
+- [x] T033 Run the full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`.
 
 ## Dependencies
 
