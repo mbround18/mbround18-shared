@@ -7,6 +7,8 @@ mod encode;
 mod input;
 #[doc(hidden)]
 pub mod ltx;
+#[cfg(feature = "models")]
+pub mod models;
 mod pipeline;
 mod settings;
 mod variant;

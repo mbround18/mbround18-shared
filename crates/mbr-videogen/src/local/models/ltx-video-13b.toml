@@ -1,0 +1,16 @@
+# Pinned with `cargo run -p mbr-models --features download --example pin` from Lightricks/LTX-Video.
+name = "ltx-video-13b"
+kind = "model"
+revision = "8984fa25007f376c1a299016d0957a37a2f797bb"
+branch = "main"
+license = "LTX-Video Open Weights License 0.X"
+
+[source]
+type = "huggingface"
+repo = "Lightricks/LTX-Video"
+
+[[file]]
+path = "ltxv-13b-0.9.8-distilled-fp8.safetensors"
+size = 15694280140
+sha256 = "111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3"
+etag = "111a3d07baa17f520e98b571e7916139ae0865c9a24b7534529d6b9e74264db3"

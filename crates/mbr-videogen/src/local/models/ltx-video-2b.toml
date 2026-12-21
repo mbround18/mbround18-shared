@@ -1,0 +1,34 @@
+# Pinned with `cargo run -p mbr-models --features download --example pin` from oxide-lab/LTX-Video-0.9.8-2B-distilled.
+name = "ltx-video-2b"
+kind = "model"
+revision = "97a56ae43148edc6a4d26efc9e35811458ad9a24"
+branch = "main"
+license = "LTX-Video Open Weights License 0.X"
+
+[source]
+type = "huggingface"
+repo = "oxide-lab/LTX-Video-0.9.8-2B-distilled"
+
+[[file]]
+path = "LTX-Video-Open-Weights-License-0.X.txt"
+size = 14536
+sha256 = "30eabbcc090dd3bd70cffaa14338142df82f348f7bd91b2f63f0c6099ccf50e0"
+etag = "f4957bf5f24d46019a68ec26eb1299bb80738c32"
+
+[[file]]
+path = "ltxv-2b-0.9.8-distilled.safetensors"
+size = 6340744492
+sha256 = "76aa8c4786af752fa6f951947129d5290c3c6c0b2fadcadea6b5e114ae2cad8f"
+etag = "76aa8c4786af752fa6f951947129d5290c3c6c0b2fadcadea6b5e114ae2cad8f"
+
+[[file]]
+path = "text_encoder_gguf/t5-v1_1-xxl-encoder-Q5_K_M.gguf"
+size = 3386856640
+sha256 = "b51cbb10b1a7aac6dd1c3b62f0ed908bfd06e0b42d2f3577d43e061361f51dae"
+etag = "b51cbb10b1a7aac6dd1c3b62f0ed908bfd06e0b42d2f3577d43e061361f51dae"
+
+[[file]]
+path = "text_encoder_gguf/tokenizer.json"
+size = 1389353
+sha256 = "d2acde0d8d71dd30a711834b07781b9c89feaac33fd332f60507699282740066"
+etag = "41911369be79611d82d152725113e66206bd7b79"

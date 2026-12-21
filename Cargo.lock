@@ -3166,6 +3166,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs4"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77ef21c1191fc66f6f0b6d38ce4b22d589e42980abb4e27bb6c94e4ff4076d5a"
+dependencies = [
+ "rustix",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6192,6 +6202,7 @@ dependencies = [
  "image",
  "lru",
  "mbr-health",
+ "mbr-models",
  "rand_chacha 0.10.1",
  "rand_core 0.10.1",
  "reqwest",
@@ -6379,6 +6390,27 @@ dependencies = [
  "mbr-testkit-http",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "mbr-models"
+version = "0.4.0"
+dependencies = [
+ "fs4",
+ "hex",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "url",
+ "wiremock",
 ]
 
 [[package]]
@@ -6807,6 +6839,7 @@ dependencies = [
  "lru",
  "mbr-health",
  "mbr-imagegen",
+ "mbr-models",
  "muxide",
  "rand_chacha 0.10.1",
  "rand_core 0.10.1",

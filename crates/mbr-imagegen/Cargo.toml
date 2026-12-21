@@ -35,6 +35,8 @@ local-cuda = ["local", "candle-core/cuda", "candle-nn/cuda", "candle-transformer
 ## Fused (flash) attention for `local-cuda` (~45 min first build; set
 ## CANDLE_FLASH_ATTN_BUILD_DIR to cache the kernels).
 local-flash-attn = ["local-cuda", "candle-transformers/flash-attn"]
+## `LocalGenerator::from_store`: the model from an `mbr-models` store, downloaded on first use.
+models = ["local", "dep:mbr-models", "mbr-models/download"]
 ## `Upscaler`: tiled upscale-and-refine using a `LocalGenerator`'s models.
 upscale = ["local"]
 
@@ -52,6 +54,7 @@ rand_chacha = { workspace = true, optional = true }
 rand_core = { workspace = true, optional = true }
 tokenizers = { workspace = true, optional = true }
 mbr-health = { workspace = true }
+mbr-models = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 rustls = { workspace = true, optional = true }
 serde_json = { workspace = true }

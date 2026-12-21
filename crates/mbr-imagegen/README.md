@@ -34,6 +34,7 @@ Guides: [`docs/guides/imagegen.md`](../../docs/guides/imagegen.md) (the port and
 | `local-cuda` | `local` on an NVIDIA GPU (needs the CUDA toolkit to build) |
 | `local-flash-attn` | fused attention for `local-cuda`: about 40 % faster; the first build takes about 45 minutes |
 | `upscale` | `Upscaler`: tiled upscale-and-refine to 4K or 8K on a `LocalGenerator`'s models |
+| `models` | `LocalGenerator::from_store` and `from_installed`: the model from an `mbr-models` store, downloaded on first use, with its pinned manifest |
 
 None is on by default. The port and `workflow::Workflow` need no feature.
 

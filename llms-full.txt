@@ -1917,6 +1917,7 @@ Spans: `imagegen.generate` (`imagegen.adapter`, `imagegen.width`, `imagegen.heig
   - `convert_to_bf16(src, dst)` writes a copy with a bf16 transformer (loads in about 8 s instead of 20 s), one tensor at a time.
   - With `local` alone it runs on the CPU (tests only). `local-cuda` runs on GPU `device`; `local-flash-attn` adds fused attention.
 - `upscale`: `local.upscaler()` (shares the worker; `.max_size(8192)`), `.upscale(UpscaleRequest::new(png, w, h, prompt).refine_prompt(..).strength(RefineStrength::Light | Medium | Strong | EntryStep(n)).seed(..).max_bytes(..), cancel)`. Each stage at most doubles; targets must be larger on both sides, multiples of 16, within 1 % of the input's aspect, else `Invalid("upscale target")`; undecodable input is `BadOutput`.
+- `models`: `local::models::z_image_turbo()` (pinned manifest, `Z_IMAGE_TURBO` TOML); `LocalGenerator::from_store(&mbr_models::Store, &Fetch).await -> Result<LocalGeneratorBuilder, ModelsError>` ensures the files and builds over the snapshot; `from_installed(Installed)` builds over any installed entry in the diffusers layout (a derived bf16 copy, say). The builder and generator hold the entry in use; `model_dir()` names the folder.
 
 `workflow::Workflow::load(bytes, output_node)` needs no feature. It refuses non-JSON, the UI format, a workflow with no `"$prompt"` value, and an output node that is missing or ambiguous (several `SaveImage` nodes and none named). `fill()` replaces the whole-string values `"$prompt"`, `"$negative_prompt"`, `"$seed"`, `"$width"` and `"$height"` with typed values in the parsed tree. `fingerprint()` is `sha256:<hex>` of the file. Top-level `_` keys are metadata (`metadata()`) and are never sent to ComfyUI.
 
@@ -2629,6 +2630,54 @@ let app: axum::Router = axum::Router::new().merge(metrics_router(registry.clone(
 
 ### Test adapter
 No fake is needed: `Registry::new()` is in-memory. Assert on `registry.render()` (exact text, stable ordering; use `insta` snapshots) or on `registry.snapshot()` (`Vec<Family>` with `Sample { suffix, labels, value }`). Handles are `Clone` and `Send + Sync`, so a test can hold one and read `handle.get()` after exercising the code under test. For the axum route, `mbr_testkit_http::get_bytes(&app, "/metrics")`.
+
+
+## mbr-models (0.4.0)
+
+### Purpose
+Model files in the Hugging Face hub cache layout, with pinned manifests and verified use. The hub folder is `HF_HUB_CACHE`, else `HUGGINGFACE_HUB_CACHE`, else `$HF_HOME/hub` (`HF_HOME` defaults to `$XDG_CACHE_HOME/huggingface` or `~/.cache/huggingface`). Our records live in `$HF_HOME/mbr`: `manifests/<name>.toml`, `verified/<sha256>` stamps, `usage/<name>`, `inuse/<name>.lock` and `views/<name>/`.
+
+- `Manifest { name, kind, revision, branch, license, source, derived, adapter, files }`, TOML with `[[file]]` tables; `from_toml` (validates; fills a local revision), `to_toml`, `validate`, `repo_folder`, `file(path)`, `total_size`, `local_revision(files)`, `fill_revision`. `Kind::{Model, Derived, Adapter, Asset}`. `Source::{Huggingface { repo }, Url, Local}`. `ModelFile { path, size, sha256, etag, url }` (`blob_name()` is the etag, else the SHA-256). `Derived { from: [sha256], converter: Converter { name, version } }`. `Adapter { base, base_revision, strength (0.0–2.0), triggers }`.
+- Rules: name `[a-z0-9][a-z0-9._-]{0,63}`; revision 40 hex (for non-Hugging Face entries, the first 40 hex of the SHA-256 of the sorted file list); relative `/` paths, unique, no `..`; SHA-256 64 lowercase hex; etag 40 or 64 hex; `url` only and always on `Url` sources, `https` or `http` to this machine.
+- Layout: `models--org--name` (or `models--local--<name>`) with `blobs/<etag>`, `snapshots/<revision>/<path>` (relative links), `refs/<branch>` (written only if absent), and locks at `.locks/<repo-folder>/<etag>.lock`.
+- `Store::builder().env(..).hub(..).records(..).offline(..).finish()`; `hub()`, `records()`, `is_offline()` (also `HF_HUB_OFFLINE` = `1`/`ON`/`YES`/`TRUE`), `repo_dir`, `snapshot_dir`, `snapshot_file`, `blob_path`.
+- `open(&m) -> Installed`: each file's size, then a matching stamp (device, inode, size, mtime) or a full hash; links a verified blob that has no snapshot link; adopts files another tool downloaded; records the manifest and last use; holds a shared in-use lock. `Installed::dir()`, `file(path)`, `manifest()`; clones share the hold.
+- `list() -> Vec<Listing { name, kind, repo, revision, size, last_used, state, converter }>`, cheap (no hashing). `State::{Ok, Incomplete { missing }, Damaged { files }, Orphaned { missing_sources }}`; `Listing::stale_against(&Converter)`.
+- `verify(&m) -> VerifyReport { entry, checked, damaged, missing }` hashes every file.
+- `remove(&m) -> freed bytes`: snapshot links, blobs no other snapshot uses, refs it wrote, records; an emptied repository folder goes. `in_use` while any handle in any process holds the entry.
+- `import(&m, dir, Import::{Link, Copy, Move}) -> ImportReport { entry, adopted, rejected }`: verifies each file, then places it; mismatched or missing files stay where they are. Records the entry only when complete. A symlinked source is resolved first.
+- `view(name, &[&Installed]) -> PathBuf`: links over several entries, rebuilt on each call; a path in two entries is refused.
+- `Manifest::from_dir(name, kind, dir)`, `Manifest::derived_from_dir(name, converter, &[&ModelFile], dir)`, `Manifest::adapter_from_safetensors(name, path)`, `Adapter::from_metadata`, `safetensors_metadata(path)` (header capped at 100 MB).
+
+`ModelsError::code()` is one of `not_installed`, `offline`, `size_mismatch`, `checksum_mismatch`, `insufficient_space`, `in_use`, `unreachable`, `not_found`, `forbidden`, `bad_manifest`, `cancelled` or `io`. Errors name the entry and file, never a URL or token.
+
+Spans: `models.ensure` (`entry`, `repo`, `revision`, `missing_bytes`), `models.download` (`entry`, `file`, `bytes`, `resumed_from`), `models.verify` (`entry`, `files`, `damaged`), `models.import` (`entry`, `adopted`, `rejected`) and `models.remove` (`entry`, `freed_bytes`). The crate initialises no subscriber.
+
+### When not to use
+- Do not use it for general files; use `mbr-blob-core` and its adapters.
+- Do not expect it to choose devices or free GPU memory; that is `mbr-compute`.
+- Do not expect it to accept a gated model's terms.
+
+### Features
+- `download`: `Store::ensure(&m, &Fetch) -> Installed`: checks present files (damaged ones are replaced), refuses `insufficient_space` when missing bytes plus `SPACE_MARGIN` (1 GiB) exceed free space, then per file takes the in-process mutex and the `.locks` file, re-checks, downloads to `blobs/<etag>.incomplete` (resuming with `Range`; a 200 restarts), checks size and SHA-256, and renames into place. `Fetch::default().progress(Fn(&Progress)).cancel(token)`; `Progress { entry, file, file_done, file_total, done, total, phase: Phase::{Checking, Downloading, Verifying, Done} }`. Offline: like `open`, with `offline` for a missing entry. Local sources can't download (`not_installed`). Builder: `endpoint(url)` (else `HF_ENDPOINT`, else `https://huggingface.co`; `http` only to this machine), `token(SecretString)`, `no_token()`; the token is otherwise `HF_TOKEN`, the file at `HF_TOKEN_PATH`, `$HF_HOME/token`, then `HUGGING_FACE_HUB_TOKEN`. Redirects are followed by hand (5 hops, `https` only, the token dropped off the endpoint's origin). `Manifest::pin(&store, repo, branch, name, &[patterns])` reads `/api/models/{repo}/revision/{branch}` and the recursive tree at that commit; LFS files take the listed SHA-256, other files are downloaded and hashed; `*` in a pattern matches anything. Examples: `pin` prints a manifest, `adopt` verifies or imports one offline.
+
+### Environment
+`HF_HOME`, `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `XDG_CACHE_HOME`, `HF_HUB_OFFLINE`, `HF_ENDPOINT`, `HF_TOKEN`, `HF_TOKEN_PATH`, `HUGGING_FACE_HUB_TOKEN`; all optional, all overridable in the builder.
+
+### Wiring example
+```rust,no_run
+use mbr_models::{Fetch, Manifest, Store};
+
+async fn model_dir(manifest_toml: &str) -> Result<std::path::PathBuf, mbr_models::ModelsError> {
+    let store = Store::builder().finish()?;
+    let manifest = Manifest::from_toml(manifest_toml)?;
+    let installed = store.ensure(&manifest, &Fetch::default()).await?;
+    Ok(installed.dir().to_path_buf())
+}
+```
+
+### Test adapter
+No network is needed in tests: point `Store::builder().hub(..).records(..).env(HashMap::new())` at a temporary folder and install entries with `Manifest::from_dir` and `import`, or serve a fake Hub (resolve URLs redirecting to a second server that honours `Range`) and set `.endpoint(uri)`. `.free_space(fn)` replaces the disk-space probe.
 
 
 ## mbr-offline (0.4.0)
@@ -3628,6 +3677,7 @@ Spans: `videogen.generate` (`videogen.adapter`, `videogen.width`, `videogen.heig
 - `testkit`: `conformance(make)`, `run_happy_path` (includes `loops_to_length`: 1 s with a 0.25 s loop returns at least 1 s; a zero loop is `Invalid("loop")`; and `reports_its_tier`: with a default tier, clips report it, and an override reports the override or is `Refused`), `cancels_promptly` (within 100 ms), `fails_with(code)`, `health_is_up`, `health_is_down` and the individual checks.
 - `local`: `local::encode_mp4(&[RgbFrame], fps, bitrate, max_bytes)` encodes RGB8 frames as a fast-start H.264 MP4 (High profile, 4:2:0) in pure Rust; `bitrate` 0 means `default_bitrate(w, h)` (0.3 × w × h × 24 b/s). The same frames give the same bytes.
 - `local`: `LocalVideoGenerator::builder(model_dir)` with `steps` (7), `max_pixels` (768 × 512), `max_frames` (97), `encoding_cache` (32), `bitrate`, `device`, `gpu_lock(GpuLock)`, `long_clips()` (`max_frames(265)`), `tier(VideoTier)` (default `Draft`), then `build(cancel)`, which returns `LoadError` naming the missing or broken part. Tiers: `Draft` runs the 2B, `Preview` the 13B with `PREVIEW_STEPS` steps, `Final` the 13B with `steps`; the 13B is capped at `MAX_PIXELS_13B` (768 × 512) and `MAX_FRAMES_13B` (121). A request for the other model swaps them on the GPU inside that request (10–17 s); T5 stays. `describe().model` is `MODEL_2B` or `MODEL_13B` for the default tier. Only the default tier's file must exist; a request for a tier whose file is missing is `Refused`. The model directory holds `ltxv-2b-0.9.8-distilled.safetensors` and/or `ltxv-13b-0.9.8-distilled-fp8.safetensors` (Lightricks' official fp8 file; block weights stay fp8 bytes on the GPU and are converted to bf16 per layer, exactly) and, at the top or under `text_encoder_gguf/`, `t5-v1_1-xxl-encoder-Q5_K_M.gguf` and `tokenizer.json`. Sides are multiples of 32 (at least 256) within `max_pixels`, else `Invalid("size")`; frames are `8k + 1` within `max_frames`, else `InvalidFrames`; with a duration or loop the count is rounded up to `8k + 1` and the loop is cross-faded after decode, before the one encode (raw frames are the looped ones); over `max_frames` is `TooLong`. A picture is centre-cropped and resized; under 256 px on its short side is `Invalid("input picture")`. One job at a time (`Busy`); a cancel stops the GPU at the next step or decode tile. The same request and seed give the same bytes. `fps` only re-times the file; the model moves at 24 fps. `release()` frees the GPU models and keeps T5 (CPU) and its encoding cache. Events: `videogen.step` (debug, `step`, `steps`, `ms`), `videogen.local.phase` (debug, `phase`, `ms`), span `videogen.local.load`.
+- `models`: `local::models::{ltx_video_2b, ltx_video_13b, manifests_for(&[VideoTier])}` (pinned manifests: `oxide-lab/LTX-Video-0.9.8-2B-distilled` with the T5 GGUF and tokenizer, and Lightricks' single 13B fp8 file). `LocalVideoGenerator::from_store(&Store, &Fetch, &[VideoTier]).await -> Result<LocalVideoGeneratorBuilder, ModelsError>` ensures the 2B (always) and the 13B (for `Preview` or `Final`), joins them in the store's `ltx-video` view and builds over it, holding both entries in use.
 - `local-cuda`, `local-flash-attn`: `local` on an NVIDIA GPU, with fused attention. About 13 s and 17 GB for 97 frames at 768 × 512 on an RTX 3090 Ti; a new description adds about 9 s of T5 on the CPU (about 12 s near the 128-token limit). With `mbr-imagegen` on one 24 GB GPU, share a `GpuLock::new(Residency::Exclusive).with_wait(..)`. Guide: `docs/guides/videogen-local.md` (licence: LTXV Open Weights License 0.X, $10M revenue threshold, use restrictions passed on to users).
 
 - `compose`: `Scene::new(motion)` with `picture_prompt`, `picture(Bytes)` (skip making one), `negative_prompt` (both generators), `size` (768 × 512), `picture_size` (default clip × 1.5 in multiples of 16, longest side ≤ 1280: 1152 × 768), `duration` (4 s), `looping()` (1 s) or `crossfade(d)`, `fps` (24), `candidates(1..=8)`, `choose(Fn(&[GeneratedImage]) -> usize)` (default first; out of range is `Invalid("chosen candidate")`), `seed` (candidate i uses seed + i, the clip seed), `raw_frames()`, `tier(VideoTier)` (the clip's tier), `on_progress(Fn(SceneProgress))` (`Picture { index, of }`, `Chosen { index }`, `Animating`, `Done`). `render(&images, &videos, cancel)` or `render_video(&videos, cancel)` (`Invalid("picture generator")` if a picture must be made) returns `SceneClip { clip, picture, candidates, chosen, seed }`. Request errors are refused before any picture; image errors keep their codes (`From<GenerateError> for VideoError`); a cancel stops either phase. On an RTX 3090 Ti with a shared Exclusive `GpuLock`, see the guide for timings.

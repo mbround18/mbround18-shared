@@ -171,6 +171,8 @@ impl LocalGenerator {
         LocalGeneratorBuilder {
             settings: LocalSettings::new(model_dir.into()),
             gpu_lock: None,
+            #[cfg(feature = "models")]
+            held: None,
         }
     }
 
@@ -202,9 +204,24 @@ impl LocalGenerator {
 pub struct LocalGeneratorBuilder {
     settings: LocalSettings,
     gpu_lock: Option<GpuLock>,
+    /// The store entry the files come from, held in use for the generator's life.
+    #[cfg(feature = "models")]
+    held: Option<mbr_models::Installed>,
 }
 
 impl LocalGeneratorBuilder {
+    /// The folder the models are loaded from.
+    #[must_use]
+    pub fn model_dir(&self) -> &std::path::Path {
+        &self.settings.model_dir
+    }
+
+    #[cfg(feature = "models")]
+    pub(crate) fn hold(mut self, installed: mbr_models::Installed) -> Self {
+        self.held = Some(installed);
+        self
+    }
+
     /// Denoising steps per picture (default 9; 6 is a faster, slightly softer preset).
     pub const fn steps(mut self, steps: u32) -> Self {
         self.settings.steps = if steps == 0 { 1 } else { steps };
@@ -259,6 +276,8 @@ impl LocalGeneratorBuilder {
             return Err(LoadError::Cancelled);
         }
         let settings = self.settings;
+        #[cfg(feature = "models")]
+        let held = self.held;
         let files = ModelFiles::locate(&settings.model_dir)?;
         let max_size = settings.max_size;
         let steps = settings.steps;
@@ -286,6 +305,8 @@ impl LocalGeneratorBuilder {
             .name("imagegen-local".to_owned())
             .spawn(move || {
                 let _exit = exit;
+                #[cfg(feature = "models")]
+                let _held = held;
                 let reload = Reload { settings, files };
                 match reload.load(&cancel) {
                     Ok(models) => {

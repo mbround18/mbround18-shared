@@ -29,6 +29,7 @@ mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v
 | `local` | `LocalVideoGenerator`: LTX-Video 0.9.8 2B distilled in-process (CPU build; tests only), and the MP4 encoder |
 | `local-cuda` | `local` on an NVIDIA GPU (needs the CUDA toolkit to build) |
 | `local-flash-attn` | fused attention for `local-cuda`; the first build takes about 45 minutes |
+| `models` | `LocalVideoGenerator::from_store`: the LTX models the tiers need from an `mbr-models` store, downloaded on first use |
 | `compose` | `Scene`: a first picture from any `mbr-imagegen` generator, animated by any video generator |
 
 None is on by default. The port needs no feature.
