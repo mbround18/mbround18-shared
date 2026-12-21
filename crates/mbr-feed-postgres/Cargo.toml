@@ -1,0 +1,56 @@
+[package]
+name = "mbr-feed-postgres"
+description = "Postgres adapter for mbr-feed-core: one LISTEN connection per process, a table source on the database's clock, the notify trigger"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["postgres", "listen-notify", "change-feed", "sqlx"]
+categories = ["asynchronous", "database"]
+
+[features]
+default = []
+## `mbr_feed.*` OpenTelemetry instruments (forwards to `mbr-feed-core`).
+otel = ["mbr-feed-core/otel"]
+## Testcontainers-backed Postgres tests (run with `make test-integration`).
+integration = []
+
+[dependencies]
+chrono = { workspace = true }
+mbr-feed-core = { workspace = true }
+mbr-health = { workspace = true }
+sqlx = { workspace = true, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "chrono"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+mbr-feed-core = { workspace = true, features = ["testkit"] }
+mbr-store-testkit = { workspace = true, features = ["integration"] }
+secrecy = { workspace = true }
+sqlx = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[[test]]
+name = "trigger"
+required-features = ["integration"]
+
+[[test]]
+name = "wake"
+required-features = ["integration"]
+
+[[test]]
+name = "race"
+required-features = ["integration"]
+
+[[test]]
+name = "source"
+required-features = ["integration"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

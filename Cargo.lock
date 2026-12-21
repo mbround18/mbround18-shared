@@ -6058,9 +6058,25 @@ dependencies = [
  "mbr-auth-testkit",
  "mbr-health",
  "opentelemetry",
+ "opentelemetry_sdk",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "mbr-feed-postgres"
+version = "0.4.0"
+dependencies = [
+ "chrono",
+ "mbr-feed-core",
+ "mbr-health",
+ "mbr-store-testkit",
+ "secrecy",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
  "tracing",
 ]
 

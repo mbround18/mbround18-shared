@@ -24,7 +24,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - Features: `default = []`, `mem`, `testkit` (implies `mem`), `otel` (dep:opentelemetry with `metrics`).
   - Dependencies: `tokio` (`sync`, `time`, `rt`, `macros`), `thiserror`, `tracing`.
   - Dev-dependencies: `tokio` (`rt-multi-thread`, `macros`, `test-util`), `mbr-testkit`.
-- [ ] T002 Create `crates/mbr-feed-postgres/` the same way:
+- [X] T002 Create `crates/mbr-feed-postgres/` the same way:
   - Features: `default = []`, `otel` (`mbr-feed-core/otel`), `integration`.
   - Dependencies: `mbr-feed-core`, `sqlx` (`postgres`, `runtime-tokio`, `tls-rustls-aws-lc-rs`, `chrono`), `chrono`, `mbr-health`, `tokio`, `thiserror`, `tracing`.
   - Dev-dependencies: `mbr-store-testkit`, `mbr-feed-core` (`testkit`).
@@ -106,25 +106,25 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - `FeedHandle::wake()`;
   - `wake_on<N: Send + 'static>(broadcast::Receiver<N>)`, which spawns a forwarder that ends when the feed stops; a `Lagged` error counts as a wake.
   - Count `wakes`.
-- [ ] T014 [P] [US2] Write `crates/mbr-feed-postgres/src/error.rs` (`Identifier`, `Connect`, `Listen`, `Query`; `#[non_exhaustive]`), with an identifier validator.
+- [X] T014 [P] [US2] Write `crates/mbr-feed-postgres/src/error.rs` (`Identifier`, `Connect`, `Listen`, `Query`; `#[non_exhaustive]`), with an identifier validator.
   - Rule: `[a-z_][a-z0-9_]{0,62}`, optionally `schema.` qualified.
   - It returns the quoted form.
   - Add unit tests, including injection attempts.
-- [ ] T015 [P] [US2] Write `crates/mbr-feed-postgres/src/trigger.rs`.
+- [X] T015 [P] [US2] Write `crates/mbr-feed-postgres/src/trigger.rs`.
   - `notify_trigger_sql(table, channel)` returns a statement-level `AFTER INSERT ... FOR EACH STATEMENT` trigger with a function that calls `pg_notify(channel, '')` (R9).
   - `install_notify_trigger(&pool, table, channel)`.
   - Add a unit test on the generated SQL.
-- [ ] T016 [P] [US2] Write failing integration tests in `crates/mbr-feed-postgres/tests/trigger.rs`:
+- [X] T016 [P] [US2] Write failing integration tests in `crates/mbr-feed-postgres/tests/trigger.rs`:
   - the trigger notifies a plain `PgListener` on insert;
   - a 500-row insert statement notifies once;
   - bad identifiers are refused before any SQL runs.
-- [ ] T017 [P] [US2] Write failing integration tests in `crates/mbr-feed-postgres/tests/wake.rs`:
+- [X] T017 [P] [US2] Write failing integration tests in `crates/mbr-feed-postgres/tests/wake.rs`:
   - with a 1 s interval and the hub wired, 95 of 100 rows arrive within 100 ms of commit (SC-002);
   - two subscribers on two channels each get only their own payloads;
   - `pg_terminate_backend` on the hub's backend (found by `application_name = 'mbr-feed-listener'`) gives every subscriber `Notice::Gap`, and the hub reconnects;
   - rows inserted while the listener is down still arrive, by the timer;
   - `pg_stat_activity` shows exactly one listener connection with two channels subscribed.
-- [ ] T018 [US2] Implement `crates/mbr-feed-postgres/src/hub.rs` (R5):
+- [X] T018 [US2] Implement `crates/mbr-feed-postgres/src/hub.rs` (R5):
   - `PgListenerHub::start(&pool)`: a dedicated one-connection pool from the app pool's connect options, with `application_name` `mbr-feed-listener`.
   - `subscribe(channel) -> broadcast::Receiver<Notice>`, which `LISTEN`s on first use.
   - `Notice::{Payload(String), Gap}`. Send `Gap` on first connect and whenever `try_recv` returns `Ok(None)`.
@@ -132,18 +132,18 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - The hub is `Clone`. Dropping the last clone stops the task.
 
   Make T017 pass.
-- [ ] T019 [US2] Implement `crates/mbr-feed-postgres/src/source.rs`:
+- [X] T019 [US2] Implement `crates/mbr-feed-postgres/src/source.rs`:
   - `PgSource<T: FromRow + Stamped>::builder(pool, table)`, with `.id_column`, `.stamp_column` and `.batch` (default 500), and validated identifiers.
   - `poll` runs `SELECT t.*, clock_timestamp() AS mbr_feed_now FROM … WHERE id > $1 ORDER BY id LIMIT $2`.
   - `high_water` runs `SELECT coalesce(max(id), 0)`.
   - The docs say that stamp columns must default to `clock_timestamp()` (R4).
-- [ ] T020 [US2] Re-export the public API from `crates/mbr-feed-postgres/src/lib.rs`, with docs: `PgListenerHub`, `Notice`, `PgSource`, `notify_trigger_sql`, `install_notify_trigger`. This surface is what 036 depends on.
+- [X] T020 [US2] Re-export the public API from `crates/mbr-feed-postgres/src/lib.rs`, with docs: `PgListenerHub`, `Notice`, `PgSource`, `notify_trigger_sql`, `install_notify_trigger`. This surface is what 036 depends on.
 
 **Checkpoint**: commit "feat(feed-postgres): listener hub, source and trigger (035 US2)".
 
 ## Phase 5: User Story 1, against Postgres
 
-- [ ] T021 [US1] Write `crates/mbr-feed-postgres/tests/race.rs` (SC-001):
+- [X] T021 [US1] Write `crates/mbr-feed-postgres/tests/race.rs` (SC-001):
   - Transaction A takes id N and holds. Transaction B takes N+1 and commits. A poll runs. Then A commits.
   - Repeat 100 times with the feed running.
   - Every row is delivered exactly once.
@@ -167,8 +167,8 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
   - `FeedMetrics` has atomics for `polls`, `sent`, `dropped`, `errors`, `panics`, `timeouts`, `wakes`, `cursor` and `started`.
   - Each poll runs as a spawned task under `tokio::time::timeout`. On timeout, abort the task. A `JoinError::is_panic()` counts as a panic (R2).
   - Add a `feed.poll` span with `feed`, `outcome` and `rows`.
-- [ ] T024 [P] [US3] Add the OpenTelemetry instruments under feature `otel`: observable counters `mbr_feed.*` and a gauge `mbr_feed.cursor`, labelled `feed=<name>` (contracts/api.md, Telemetry). Test with the `opentelemetry_sdk` in-memory exporter.
-- [ ] T025 [US3] Implement `crates/mbr-feed-postgres/src/health.rs`:
+- [X] T024 [P] [US3] Add the OpenTelemetry instruments under feature `otel`: observable counters `mbr_feed.*` and a gauge `mbr_feed.cursor`, labelled `feed=<name>` (contracts/api.md, Telemetry). Test with the `opentelemetry_sdk` in-memory exporter.
+- [X] T025 [US3] Implement `crates/mbr-feed-postgres/src/health.rs`:
   - `hub.health()`: degraded while the listener is down.
   - `feed_health(&FeedHandle)`: not ready if `polls` hasn't moved in `3 × max(poll_interval, poll_timeout)`.
 
@@ -194,7 +194,7 @@ description: "Tasks for 035: mbr-feed, a Postgres change feed tailed by cursor a
 
 ## Phase 8: Polish
 
-- [ ] T028 [P] Write `crates/mbr-feed-core/src/testkit.rs`: `source_conformance!(make, insert)` (R11). Run it against `MemSource` in `crates/mbr-feed-core/tests/conformance.rs`, and against `PgSource` in `crates/mbr-feed-postgres/tests/source.rs`.
+- [X] T028 [P] Write `crates/mbr-feed-core/src/testkit.rs`: `source_conformance!(make, insert)` (R11). Run it against `MemSource` in `crates/mbr-feed-core/tests/conformance.rs`, and against `PgSource` in `crates/mbr-feed-postgres/tests/source.rs`.
 - [ ] T029 [P] Write the READMEs with wiring doctests (constitution II):
   - core: a `MemSource` with a `TopicRouter`;
   - Postgres: hub, source and feed, as `no_run`.
