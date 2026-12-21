@@ -193,6 +193,7 @@ chacha20poly1305 = "0.11"
 zeroize = { version = "1.9.2", features = ["derive"] }
 blake3 = "1.8.9"
 hex = "0.4.3"
+fs4 = "1.1.1"
 aws-sigv4 = "1.7.1"
 aws-credential-types = "1.4.0"
 quick-xml = "0.43"
