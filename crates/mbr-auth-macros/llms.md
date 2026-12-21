@@ -1,5 +1,5 @@
 ## Purpose
-Proc-macro crate behind `#[auth_providers]` (re-exported by `mbr-auth-providers`) and the `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` route macros (re-exported by `mbr-auth-axum`, feature `macros`).
+Proc-macro crate behind `#[auth_providers]` and the `#[require_*]` route macros. `#[auth_providers]` is re-exported by `mbr-auth-providers`; `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` are re-exported by `mbr-auth-axum` (feature `macros`).
 
 ## When not to use
 - Do not depend on this crate directly; expansions name `::mbr_auth_providers` and `::mbr_auth_axum`, so use the macros through those crates.

@@ -1,5 +1,5 @@
 ## Purpose
-PostgreSQL implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations (`auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys`, `auth_recovery_codes`), `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
+PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with migrations for `auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys` and `auth_recovery_codes`, an `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
 
 ## When not to use
 - Do not use for a single-binary desktop or edge deployment; `mbr-auth-store-sqlite` needs no server.

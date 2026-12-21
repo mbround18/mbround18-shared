@@ -1,5 +1,5 @@
 ## Purpose
-SQLite implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check. Same schema shape and conformance suite as the Postgres store.
+SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
 
 ## When not to use
 - Do not use behind more than one replica or on a network filesystem; SQLite is single-writer and file-local. Use `mbr-auth-store-postgres`.
