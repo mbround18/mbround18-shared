@@ -199,7 +199,7 @@
   - declaring scopes on tools, routes and fields, and inclusion;
   - `McpApp` versus manual wiring; sweeping; lifetimes; real clients.
   Also update the root README crate table and CHANGELOG Unreleased, then run `make llms`.
-- [ ] T048 Full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`; then `make clean-house`.
+- [X] T048 Full gate: `make fmt-check llms-check templates-check lint doc check-features deps-check deny test`; then `make clean-house`.
 - [ ] T049 Quickstart §4 on the owner's machine:
   - Claude Code and the MCP Inspector connect to `mcp-demo` with no manual setup (SC-001);
   - each steps up from `lore:read` to `lore:write` after one consent (SC-009);
