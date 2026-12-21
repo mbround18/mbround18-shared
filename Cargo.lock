@@ -5780,6 +5780,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-cache-local"
+version = "0.4.0"
+dependencies = [
+ "base64 0.23.1",
+ "blake3",
+ "mbr-auth-testkit",
+ "mbr-testkit",
+ "opentelemetry",
+ "secrecy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "mbr-cache-redis"
 version = "0.4.0"
 dependencies = [
@@ -6070,6 +6086,7 @@ name = "mbr-feed-postgres"
 version = "0.4.0"
 dependencies = [
  "chrono",
+ "mbr-cache-local",
  "mbr-feed-core",
  "mbr-health",
  "mbr-store-testkit",

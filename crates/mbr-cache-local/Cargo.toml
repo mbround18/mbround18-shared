@@ -1,0 +1,61 @@
+[package]
+name = "mbr-cache-local"
+description = "A bounded in-process cache whose forgets reach every replica, with a guard so a value read before a forget is never stored after it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["cache", "invalidation", "ttl", "replicas"]
+categories = ["caching", "asynchronous"]
+
+[features]
+default = []
+## `MemInvalidations`: an in-process invalidation bus for tests and local development.
+mem = []
+## `invalidations_conformance`: the checks every transport runs.
+testkit = ["mem"]
+## OpenTelemetry instruments `mbr_cache.*` on the global meter.
+otel = ["dep:opentelemetry"]
+## `CacheKey` for `uuid::Uuid`.
+uuid = ["dep:uuid"]
+
+[dependencies]
+base64 = { workspace = true }
+blake3 = { workspace = true }
+mbr-testkit = { workspace = true }
+opentelemetry = { workspace = true, features = ["metrics"], optional = true }
+secrecy = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "rt", "macros"] }
+tracing = { workspace = true }
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+mbr-auth-testkit = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+
+[[test]]
+name = "guard"
+
+[[test]]
+name = "bounds"
+
+[[test]]
+name = "replicas"
+required-features = ["mem"]
+
+[[test]]
+name = "conformance"
+required-features = ["testkit"]
+
+[[test]]
+name = "no_keys"
+required-features = ["mem"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
