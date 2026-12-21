@@ -1,0 +1,61 @@
+[package]
+name = "mbr-svggen"
+description = "Vector-image generation port with a vector-only checker, an authoring route and a tracing route"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["svg", "vector", "image-generation", "tracing", "port"]
+categories = ["multimedia::images", "graphics"]
+
+[features]
+default = []
+## Render documents to PNG with `resvg` (previews, `outline_text`).
+render = ["dep:resvg", "dep:usvg"]
+## `MemSvgGenerator`: a fixed document for tests and local development.
+mem = []
+## `testkit`: the conformance suite any adapter can run, and `ssim`.
+testkit = ["dep:image"]
+## `AuthorGenerator`: a language model writes the SVG, a vision model critiques the render.
+author = ["render", "dep:serde_json", "dep:serde", "dep:image"]
+## The OpenAI-compatible chat API (also llama.cpp, vLLM, Ollama).
+author-openai = ["author", "dep:reqwest", "dep:secrecy", "dep:base64", "dep:url"]
+## The Anthropic Messages API.
+author-anthropic = ["author", "dep:reqwest", "dep:secrecy", "dep:base64", "dep:url"]
+## `TraceGenerator`: a picture, made by any `mbr-imagegen` generator or given, traced into paths.
+trace = ["render", "dep:vtracer", "dep:image", "dep:mbr-imagegen"]
+
+[dependencies]
+base64 = { workspace = true, optional = true }
+bytes = { workspace = true }
+image = { workspace = true, optional = true }
+mbr-health = { workspace = true }
+mbr-imagegen = { workspace = true, optional = true }
+quick-xml = { workspace = true }
+reqwest = { workspace = true, optional = true, features = ["json"] }
+resvg = { workspace = true, optional = true }
+roxmltree = { workspace = true }
+secrecy = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true, optional = true }
+usvg = { workspace = true, optional = true }
+vtracer = { workspace = true, optional = true }
+
+[dev-dependencies]
+image = { workspace = true }
+mbr-imagegen = { workspace = true, features = ["mem"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+wiremock = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

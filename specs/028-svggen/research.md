@@ -31,6 +31,7 @@ Decisions R1–R10 for [plan.md](plan.md). Crate versions and licences were chec
   - Detail levels (`Low`, `Medium`, `High`) map to `filter_speckle`, `corner_threshold`, `length_threshold`, `splice_threshold` and `path_precision` presets.
   - If a trace exceeds the level's path cap, it is retried once at the next lower level, then fails with `TooComplex`.
 - **Rationale:** Pure Rust, fast (well under a second at 1024 px), and its stacked output layers well in editors.
+- **Update (implementation, 2026-12-21):** `vtracer` 1.0 is a pipeline framework with its own `max_colors` ("auto-quantize to at most this many colours"), so the crate uses it instead of its own k-means. The palette tests check the cap. Its `CancelToken` is wired to the request's cancellation.
 - **Alternatives:** `potrace` (GPL, one colour); a spline fitter of our own (large).
 
 ## R5. The authoring loop

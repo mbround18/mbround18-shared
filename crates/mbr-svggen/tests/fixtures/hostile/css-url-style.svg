@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><style>rect { fill: url(https://example.com/p.svg#g) } circle { fill: blue }</style><rect width="10" height="10"/><circle r="2"/></svg>
