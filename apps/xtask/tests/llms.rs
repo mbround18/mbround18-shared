@@ -48,7 +48,22 @@ fn renders_index_in_sorted_groups_and_excludes_unpublished() {
         String::from_utf8_lossy(&out.stderr)
     );
     let index = fs::read_to_string(dir.path().join("llms.txt")).unwrap();
-    assert!(index.starts_with("# mbround18-shared\n"));
+    assert!(index.starts_with("# mbround18-shared\n\n> "));
+    assert!(
+        index.contains(
+            "\nBase URL: https://raw.githubusercontent.com/mbround18/mbround18-shared/main/\n"
+        ),
+        "links resolve to raw markdown wherever the file is fetched from"
+    );
+    let head = index.split("\n## ").next().unwrap();
+    assert!(
+        head.contains("tag = "),
+        "the summary says how to depend on a crate"
+    );
+    assert!(
+        head.contains("When not to use"),
+        "the summary names the fragment sections"
+    );
     assert!(index.contains("## Crates\n- [mbr-alpha](crates/mbr-alpha/llms.md): Alpha stores things. Features: `postgres`, `redis`.\n"));
     assert!(
         !index.contains("mbr-beta"),
