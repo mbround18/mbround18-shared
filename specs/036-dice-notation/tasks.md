@@ -8,4 +8,4 @@
 - [X] T006 [US4] Replay on the new die value; `breakdown`, `rewrite`; `tests/stored.rs`
 - [X] T007 [US5] `wasm.rs`, `fixtures/rolls.json`, `tests/{fixtures,wasm}.rs`, Makefile entries
 - [X] T008 README, `llms.md`, `docs/guides/dice.md`, CHANGELOG, CONTRIBUTING, `make llms`
-- [ ] T009 Batch gate: `make check`, wasm tests, housekeeping
+- [X] T009 Batch gate: `make check`, wasm tests, housekeeping

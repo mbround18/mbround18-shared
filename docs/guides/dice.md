@@ -140,4 +140,5 @@ Change the dependency and the imports; the names and signatures are the same, an
 - Rerolls and explosions run in the fixed order above, not as written.
 - `sf` takes from the successes, not from the sum. `cf` takes one from the successes, where it was a separate tally.
 - A bonus is added to a success count or margin, where it used to be ignored.
+- `4dc` is a total. Write `4dcc1` for heads as a success count; the number is the same.
 - There is one result, a total or a success count, instead of `sum`, `successes`, `failures` and `margin` side by side. Work the others out from the dice.
