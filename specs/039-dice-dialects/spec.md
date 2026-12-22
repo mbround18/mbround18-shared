@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: ThunderForge asked `mbr-dice` to read the formulas and rolls it has already stored, so that it can replace its own `thunderforge-dice` crate without rewriting its users' data. The owner approved it on 2026-12-22, with `mbr-dice`'s newer notation allowed in the dialect.
 
