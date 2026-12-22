@@ -1,6 +1,6 @@
 # mbround18-shared — full reference
 
-## mbr-annotations (0.6.0)
+## mbr-annotations (0.6.1)
 
 ### Purpose
 Tags, a note and a follow-up on any subject (spec 015, C5). Annotations point at a `mbr_tenancy::SubjectRef { kind, id }`, so this crate never depends on the subject's crate (FR-501). `TagSet::new(tenant, subject_kind, tags)` is a tenant's ordered tag list for one subject kind (tags unique, `^[a-z0-9][a-z0-9_-]{0,31}$`); `LEAD_PRESET` is `hot, samples, collab, shoot, quote`. `TagSet::normalise(&input)` returns the tags in set order without duplicates (`[hot, samples, hot]` gives `[hot, samples]`) and rejects an unknown tag with `AnnotationsError::UnknownTag` (FR-502); `normalise_tags(&set, &input)` is the same over a bare list. `Annotations::new(subject)` then `set_tags(&set, &input)` (a tag dropped from the set stays on subjects that already carry it; new values must come from the set), `set_note(Option<String>)` (trimmed, blank is `None`, over `NOTE_MAX` = 4000 characters rejected, never truncated; FR-503), `mark_done(now)` (keeps the first `done_at`) and `reopen()` (FR-504). `AnnotationStore` (RPITIT: `tag_set`, `put_tag_set`, `get`, `put(tenant, annotations, now)`) is tenant-scoped; `MemAnnotationStore` and `PgAnnotationStore` also implement `mbr_tenancy::PersonalData` (kind `annotation`): export and delete cover subjects of kind `person`, and `purge_before` removes any annotation last updated before the cutoff.
@@ -41,7 +41,7 @@ let privacy = Privacy::new().source(Arc::new(store.clone()));
 `MemAnnotationStore::default()`. `fixtures/tags.json` holds the tag cases shared by `tests/rules.rs` and `tests/wasm.rs`.
 
 
-## mbr-auth-axum (0.6.0)
+## mbr-auth-axum (0.6.1)
 
 ### Purpose
 Everything an axum service needs to log users in and tell who is calling: `AuthState` (provider + store + cookie/CSRF config + session sweeper), `routes(auth)` for `/login`, `/callback`, `/logout`, `/me` and the passkey/recovery routes, `__Host-` cookies with `SameSite=Lax` plus a `Strict` CSRF cookie, `CsrfLayer` (origin / `Sec-Fetch-Site` / `x-csrf-token` rules from `mbr-auth-core`), `PrincipalLayer` + `CurrentPrincipal` (session, API key or bearer, never rejecting), the extractors `SessionUser` / `ManagementUser` / `OptionalUser` / `Credential` / `BearerClaims` with `AuthRejection` problem bodies in the `mbr-errors` shape, `BearerLayer` for OAuth resource servers (RFC 6750 / 9728 challenges) and, behind features, `WebhookVerifyLayer` and a `tower-sessions` shim.
@@ -118,7 +118,7 @@ Operator procedures (`auth.sessions.end_all`, `auth.bump_authz_epoch`) are in th
 `AuthState::builder(origin).provider(FakeProvider::new(issuer, clock)).in_memory().finish()` with `mbr_auth_testkit::SessionJar` (feature `http`) drives the full login → `/auth/me` → logout flow against a `Router` without a socket (`tests/login_flow.rs`, `tests/keel_parity.rs`). `FakeClock` advances idle and absolute expiry; `capture_spans` asserts the `auth.login` / `auth.session_ended` events. `SoftAuthenticator` (feature `passkeys`) answers the WebAuthn ceremonies in-process.
 
 
-## mbr-auth-core (0.6.0)
+## mbr-auth-core (0.6.1)
 
 ### Purpose
 Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` ports, `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
@@ -174,7 +174,7 @@ async fn demo(identity: Identity) -> mbr_auth_core::Result<()> {
 `MemoryAuthStore::new()` is the adapter for unit tests; `mbr_auth_testkit::session_store_conformance!(name, async { MemoryAuthStore::new() })` and `passkey_store_conformance!` run the port contracts against any store. `FakeClock` drives expiry, `FakeProvider` (mbr-auth-testkit) stands in for an `IdentityProvider`. `tests/csrf_table.rs` and `tests/claims_mapping.rs` are the reference tables for the CSRF and role rules.
 
 
-## mbr-auth-jwt (0.6.0)
+## mbr-auth-jwt (0.6.1)
 
 ### Purpose
 JWT verification for ID tokens and OAuth access tokens against a JWKS with cached rotation: `JwksCache` (one fetch per unknown `kid`, refresh when a key is older than `soft_age` 15 min, at most one fruitless fetch per minute, 64 KiB cap, `JwksHealth` for `/readyz`), `IdTokenVerifier` (iss, aud/azp, exp/iat/nbf with bounded leeway, nonce), `AccessTokenVerifier` + `AccessClaims` (RFC 9068 `aud` = resource, `scope`, RFC 6750 `WWW-Authenticate` challenges with `resource_metadata`), and `ALLOWED_ALGS` = RS256 and ES256 only. `alg=none`, HS*, unknown kid, wrong key, wrong audience and expired tokens map to `JwtError` codes.
@@ -221,7 +221,7 @@ fn verifier(issuer: Url, jwks: Url, resource: Url) -> mbr_auth_jwt::Result<Acces
 `FakeProvider` (mbr-auth-testkit) implements `JwksFetch` with zero latency and counts fetches (`fetch_count()`), mints ID tokens for staged claims and `forge(claims, Forgery::{AlgNone, WrongKey, UnknownKid, WrongAudience, Expired, ..})`. `rsa_test_key()` / `ec_test_key()` are the fixed signing keys; `rotate_keys()` adds `rsa-2`. `tests/jwks_cache.rs` asserts SC-004: zero fetches on a cached kid.
 
 
-## mbr-auth-macros (0.6.0)
+## mbr-auth-macros (0.6.1)
 
 ### Purpose
 Proc-macro crate behind `#[auth_providers]` and the `#[require_*]` route macros. `#[auth_providers]` is re-exported by `mbr-auth-providers`; `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` are re-exported by `mbr-auth-axum` (feature `macros`).
@@ -247,7 +247,7 @@ pub struct Auth;
 Compile-fail cases live in `tests/ui` and run with `cargo test -p mbr-auth-macros --test trybuild`.
 
 
-## mbr-auth-oauth (0.6.0)
+## mbr-auth-oauth (0.6.1)
 
 ### Purpose
 OAuth 2.0 social-login `IdentityProvider`s for `mbr-auth-core`: `GitHub` (`/user`, `/user/emails`, primary verified email, optional `ALLOWED_ORGS` membership gate) and `Discord` (`/users/@me`, optional `REQUIRED_GUILD`, optional guild roles exposed as the `guild_roles` claim for role mapping). Both use PKCE + state, an origin-locked `OAuthClient`, and map profiles onto `Identity` with issuer `GITHUB_ISSUER` / `DISCORD_ISSUER`.
@@ -301,7 +301,7 @@ fn providers(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<(GitHub, 
 `mbr_auth_testkit::start_oauth(&fake, Flavor::GitHub | Flavor::Discord)` (feature `wiremock`) serves token, profile, emails and guild endpoints shaped like the real APIs over a `FakeProvider`; `provider_conformance!` runs twice (`tests/conformance.rs`). Stage a login with `fake.stage_code(code, ClaimsBuilder::new("12345").email(..).build())`.
 
 
-## mbr-auth-oidc (0.6.0)
+## mbr-auth-oidc (0.6.1)
 
 ### Purpose
 OpenID Connect `IdentityProvider` for `mbr-auth-core`: discovery (or manual endpoints), authorization-code + PKCE S256 + state + nonce, ID-token verification through `mbr-auth-jwt`, refresh (ID token or UserInfo), RP-initiated logout, over an `OriginLockedClient` that refuses any URL outside the issuer's origin (1 MiB bodies, 10 s timeout). `OidcConfig::from_env` reads the `OIDC_*` table below; `ClaimsConfig` presets map Keycloak realm or client roles to owner/admin/user.
@@ -353,7 +353,7 @@ Builder form: `OidcConfig::builder(issuer, "client").client_secret(secret).redir
 `mbr_auth_testkit::wiremock_issuer::start(&fake)` (feature `wiremock`) serves discovery, JWKS, authorize, token, userinfo and logout for a `FakeProvider`; `provider_conformance!(oidc, factory)` runs the provider contract against it, `tests/forgery.rs` runs every `Forgery` through `OidcProvider::verifier()`. For route tests skip HTTP entirely and pass the `FakeProvider` itself as the provider.
 
 
-## mbr-auth-passkeys (0.6.0)
+## mbr-auth-passkeys (0.6.1)
 
 ### Purpose
 WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports: `Ceremonies::{register_start, register_finish, login_start, login_finish, list, rename, delete, regenerate_recovery_codes, consume_recovery_code}` with user verification **required**, resident keys required, sign-counter regression → `credential_cloned` flag, challenges with a 5 min TTL in a `ChallengeStore`, the last credential undeletable, and ten single-use recovery codes stored hashed. `PasskeyConfig::from_env` reads the `PASSKEY_*` table; `mbr-auth-axum` (feature `passkeys`) exposes the ceremonies as routes.
@@ -398,7 +398,7 @@ fn ceremonies(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<Ceremoni
 `mbr_auth_testkit::SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(7))` (feature `passkeys`) is a software P-256 authenticator: `register(&rp_origin, &creation_challenge)` / `authenticate(&rp_origin, &request_challenge)` answer the ceremonies, `clone_authenticator()` replays a cloned counter, and the options `user_verification: false` / `counter: false` produce an unverified assertion or a counter-less key. `passkey_store_conformance!(name, factory)` checks any `PasskeyStore` + `RecoveryCodeStore`; `tests/ceremonies.rs` is the reference for the clone and last-credential rules.
 
 
-## mbr-auth-providers (0.6.0)
+## mbr-auth-providers (0.6.1)
 
 ### Purpose
 Framework-agnostic provider registry (`ProviderSpec`, `Declaration`, `LoadedProviders`) and async env loader behind `#[auth_providers(..)]`. One declaration yields every enabled OIDC (Keycloak, generic, Google), GitHub, Discord and passkey provider, and configuration errors for all of them come back in one `ProviderLoadError`.
@@ -433,7 +433,7 @@ let loaded = Auth::from_env(&origin).await?;
 `Auth::from_lookup(&map, &origin)` takes any `mbr_config::Lookup`, so tests pass a `HashMap` and a wiremock issuer from `mbr-auth-testkit`.
 
 
-## mbr-auth-server (0.6.0)
+## mbr-auth-server (0.6.1)
 
 ### Purpose
 An OAuth 2.1 authorisation server for MCP services, with one scope model for tools, routes and GraphQL fields. It follows MCP authorization revision 2025-11-25: `AuthorizationServer` (an HTTP-free core over the `GrantStore` and `Consent` ports) issues opaque `mat_`/`mrt_` tokens stored only as hashes, with PKCE `S256`, RFC 8707 resources, strict refresh rotation with reuse detection, RFC 9207 `iss`, dynamic registration and client ID metadata documents; `McpApp` mounts rmcp servers with the bearer layer, step-up (`403 insufficient_scope`), protected-resource metadata and filtered `tools/list` in one call; `ScopeGuard` and `require_scope` give GraphQL fields and REST routes the same answer.
@@ -487,7 +487,7 @@ The base path defaults to `/oauth`. Lifetimes: access 1 h, codes 60 s, requests 
 `MemGrantStore` with `mbr_testkit::{FakeClock, FakeRandom}` drives the whole flow without sockets (`tests/flow.rs`, `tests/security.rs`); `mbr_auth_testkit::grant_store_conformance!(name, factory)` (feature `server`) runs the store contract against any adapter. `cargo run --example mcp-demo --features mcp,graphql,mem,client-metadata` serves `http://localhost:8787/mcp` for Claude Code and MCP Inspector.
 
 
-## mbr-auth-store-mongo (0.6.0)
+## mbr-auth-store-mongo (0.6.1)
 
 ### Purpose
 MongoDB store for `mbr-auth-core` sessions, users and challenges. It implements the `SessionStore`, `UserDirectory` and `ChallengeStore` ports (the bound of `AuthStateBuilder::store`) on the client an `mbr-store-mongo` `MongoStores` already owns. `MongoAuthStore::new(&stores)` reconciles its indexes idempotently and uses four collections: `auth_sessions` (`_id` = token hash, never the plaintext token), `auth_users`, `auth_user_epochs` and `auth_challenges`. Every write is one atomic document operation (challenge `take` is `findOneAndDelete`, `touch` recomputes the TTL field in a pipeline update, epoch bumps are an `$inc` upsert), so a standalone server is enough. Implements `mbr-health` (`auth-store-mongo`). Passkeys: not yet (`PasskeyStore` and `RecoveryCodeStore` are not implemented).
@@ -532,7 +532,7 @@ async fn auth(origin: Url, provider: impl mbr_auth_core::IdentityProvider)
 `tests/conformance.rs` (feature `integration`) runs `session_store_conformance!` against one fresh database per test on the shared MongoDB 7 container and disables the container's TTL monitor, since the suite's fake clock sits in 2023. `mbr-auth-testkit`'s `mongo` feature supplies the `DebugDump` impl. Without Docker, use `MemoryAuthStore` from `mbr-auth-core`.
 
 
-## mbr-auth-store-postgres (0.6.0)
+## mbr-auth-store-postgres (0.6.1)
 
 ### Purpose
 PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with migrations for `auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys` and `auth_recovery_codes`, an `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
@@ -580,7 +580,7 @@ async fn auth(cfg: &DatabaseConfig, origin: Url, provider: impl mbr_auth_core::I
 With `--features integration`, `testing::fresh_store()` returns a store on a fresh database in a shared Postgres container; `tests/conformance.rs` invokes `session_store_conformance!` and `passkey_store_conformance!` against it and `tests/keel_compat.rs` exercises the compat migration. Without Docker, test your code against `MemoryAuthStore` or `SqliteAuthStore::connect_memory()`; the port contracts are identical.
 
 
-## mbr-auth-store-sqlite (0.6.0)
+## mbr-auth-store-sqlite (0.6.1)
 
 ### Purpose
 SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
@@ -620,7 +620,7 @@ async fn auth(cfg: &DatabaseConfig, origin: Url, provider: impl mbr_auth_core::I
 `SqliteAuthStore::connect_memory().await` and `connect_temp_file().await` (four connections, file removed on drop) back `tests/conformance.rs`: `session_store_conformance!(sqlite_memory, ..)`, `session_store_conformance!(sqlite_file, ..)`, `passkey_store_conformance!(sqlite_passkeys, ..)`. They run without Docker, so prefer them when a test needs a real SQL store.
 
 
-## mbr-auth-testkit (0.6.0)
+## mbr-auth-testkit (0.6.1)
 
 ### Purpose
 Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` (an `IdentityProvider` + `JwksFetch` that mints real RS256/ES256 ID tokens for staged claims, stages refresh and error outcomes, rotates keys and forges invalid tokens), `ClaimsBuilder`, fixed `TestKey`s, `capture_spans`, and the macros `session_store_conformance!`, `passkey_store_conformance!`, `provider_conformance!` that any store or provider adapter must pass. Behind features: `SessionJar` (cookie-tracking in-process HTTP client), `SoftAuthenticator` (software passkey), `wiremock_issuer::start` and `start_oauth` (HTTP mocks shaped like an OIDC issuer, GitHub and Discord). Re-exports `mbr_testkit::*` (`FakeClock`, `SystemClock`, `Clock`).
@@ -678,7 +678,7 @@ async fn login_then_me() {
 This crate is the adapter. For HTTP-level tests of your own OIDC client use `wiremock_issuer::start(&fake)` and point `OidcConfig::builder(issuer.url(), ..)` at it; for GitHub/Discord use `start_oauth`. `capture_spans(|| …)` returns `Captured` events for asserting `auth.*` tracing without a subscriber of your own.
 
 
-## mbr-auth-webhooks (0.6.0)
+## mbr-auth-webhooks (0.6.1)
 
 ### Purpose
 Constant-time HMAC-SHA256 webhook verification: `Scheme::{GitHubSha256, ForgejoGitea, GenericHeader(name)}` name the signature and delivery-id headers, `Secrets::new(current).with_previous(old, valid_until)` accepts the old secret through a rotation window, `verify(scheme, headers, body, &secrets, now)` returns `WebhookError::{MissingSignature, MalformedSignature, SignatureMismatch}`, and `DeliveryDedupe` + `MemoryDedupe` (10 000 ids, 24 h) drop redeliveries. Nothing here logs a body, a signature or a secret.
@@ -721,7 +721,7 @@ In axum use `mbr_auth_axum::WebhookVerifyLayer::new(scheme, secrets).dedupe(Memo
 Sign fixtures with `hmac::Hmac<sha2::Sha256>` over the body and put `sha256=<hex>` in the scheme's header; `tests/verify.rs` holds the GitHub, Forgejo and generic vectors plus the rotation-window table. `MemoryDedupe::with(capacity, ttl)` and an injected `now` make expiry deterministic.
 
 
-## mbr-blob-core (0.6.0)
+## mbr-blob-core (0.6.1)
 
 ### Purpose
 Object-storage port shared by `mbr-blob-s3` and `mbr-blob-fs`: `BlobKey` (validated, no leading `/`, `//`, `..`, control bytes, 1024 bytes max), `Body` (bytes or a stream with an optional size hint), the `BlobStore` trait (`put` with `PutOptions { content_type, cache_control, if_none_match }`, `get`, `get_range`, `head`, `delete`, `list(prefix, continuation)`, `copy`, `delete_prefix`), the `Presign` trait (`presign_get`, `presign_put`, `upload_ticket` with `UploadConstraints`), `BlobError` with `is_retryable()` and `scrub_url` (signatures never reach logs), `Prefixed<S>` for per-tenant key scoping and `DynBlobStore` for object-safe use.
@@ -766,7 +766,7 @@ async fn demo() -> mbr_blob_core::Result<()> {
 `MemoryBlobStore::new()` (feature `mem`) implements `BlobStore`, `Presign` and `HealthCheck`; `MemoryBlobStore::with_clock(Arc<dyn Clock>)` pins presign expiries and `max_size(n)` forces `TooLarge`. Every adapter runs `mbr_store_testkit::blob_store_conformance!` (15 rows: round-trips, ranges, paged listing, copy, prefix deletion, 20 MiB streaming, key rejection before I/O, health) and `presign_conformance!` (3 rows incl. signature scrubbing).
 
 
-## mbr-blob-fs (0.6.0)
+## mbr-blob-fs (0.6.1)
 
 ### Purpose
 Filesystem `BlobStore` for development, single-node services and on-disk caches: `FsBlobStore::open(root)` (or `builder(root).write_once(true).dir_mode(0o700).file_mode(0o600).open()`) stores each key as a file under a canonicalised root, writes atomically (temp file in the same directory, fsync, rename, directory fsync) so a crash or a failing stream never leaves a partial object visible, keeps `content_type`/`cache_control` in a `<name>.mbrmeta` sidecar, refuses keys that resolve outside the root (symlinks included) and keys shaped like its own sidecar/temp files, and reports a weak etag `W/"<inode>-<size>-<mtime>"` (a strong BLAKE3 etag with the `digest` feature). `write_once` turns overwrites and copies onto existing keys into `AlreadyExists`. `HealthCheck` name `blob_fs` writes and removes a probe file.
@@ -810,7 +810,7 @@ async fn demo() -> mbr_blob_core::Result<()> {
 Open the store on `tempfile::tempdir()`; `tests/fs_conformance.rs` runs `mbr_store_testkit::blob_store_conformance!` plus write-once, partial-write, mode, escape (`..`, absolute, symlink out of root) and sidecar cases offline. For unit tests that only need a `BlobStore`, `mbr_blob_core::MemoryBlobStore` (feature `mem`) avoids the filesystem.
 
 
-## mbr-blob-s3 (0.6.0)
+## mbr-blob-s3 (0.6.1)
 
 ### Purpose
 S3-compatible `BlobStore` + `Presign` over `object_store` for AWS S3, MinIO, RustFS, Ceph RGW and R2: `S3Config::from_env()` reads `S3_*` (secrets via `mbr-config`, so `_FILE`/`_BASE64` work), `S3BlobStore::connect(cfg)` builds the client offline (path-style when an endpoint is set, `http://` only with `S3_ALLOW_HTTP`), `put` sends bodies ≤ 16 MiB in one request and streams larger or unknown-size bodies as 8 MiB multipart parts with 4 in flight (aborted on any failure), `if_none_match` maps to a conditional `PutMode::Create`, `presign_get`/`presign_put`/`upload_ticket` sign for `S3_PUBLIC_ENDPOINT` when set, every error message is scrubbed of query strings and `X-Amz-Signature`, and `HealthCheck` name `s3` lists one key within 2 s. `BucketPrefix` (`bucket/prefix/`) scopes all keys and listings.
@@ -868,7 +868,7 @@ async fn upload_flow(store: &S3BlobStore) -> mbr_blob_core::Result<()> {
 `mbr_blob_core::MemoryBlobStore` (feature `mem`) for unit tests; `mbr_store_testkit::containers::minio()` (feature `integration`) starts RustFS with credentials and `S3_BUCKET` `mbr-test` (call `ensure_bucket(true)` once); `tests/minio_integration.rs` runs `blob_store_conformance!` and `presign_conformance!` plus a 20 MiB multipart upload and a presigned PUT via `reqwest`. `tests/config.rs` and `tests/scrub.rs` run offline.
 
 
-## mbr-botcheck (0.6.0)
+## mbr-botcheck (0.6.1)
 
 ### Purpose
 Sign-up bot check. `BotCheck` is the driver trait (`challenge`, `check`, `name`); `Pow::new(bits)` is proof of work (the browser finds a decimal nonce so that `SHA-256(salt ‖ nonce)` has `bits` leading zero bits, `bits` in 8..=26) and `Off` passes everything. `verify(salt, bits, nonce)` is the bare check. `ChallengeLedger` stores issued challenges in memory: `issue()` gives `(ChallengeId, Challenge)`, `verify(Some(&id), Some(nonce))` takes the entry atomically, answers `Expired` past the TTL (default 5 min, injected `Clock`) and otherwise asks the driver, so each challenge is judged once and a replay is `Failed`. At most 10,000 entries, oldest evicted. `Verdict` is `Passed | Missing | Failed | Expired`. `botcheck_from_env()` picks the driver at runtime. Each ledger verify runs in a `botcheck.verify` span with `provider` and `verdict`, never the nonce or the id.
@@ -934,7 +934,7 @@ fn main() -> Result<(), mbr_botcheck::BotCheckError> {
 `ChallengeLedger::with_clock(check, FakeClock::epoch())` (from `mbr-testkit`) drives expiry without sleeping: `clock.advance(Duration::from_secs(301))` and the next `verify` is `Expired`. Use `Pow::new(8)` in tests so a brute-force solve takes a few hundred hashes, and `Off` when the check is not under test.
 
 
-## mbr-cache-redis (0.6.0)
+## mbr-cache-redis (0.6.1)
 
 ### Purpose
 Cache port plus Redis adapter. `KeyNamespace::new(service)` makes every physical key `<service>:<area>:<id>` (locks `<service>:lock:<id>`, queues `<service>:queue:<name>`) and rejects bad names before I/O. The `Cache` trait gives `get`/`set` with a mandatory TTL, `delete`, single-flight `get_or_compute` (a `compute:<area>:<id>` lock for 10 s, waiters poll every 25 ms and compute themselves if the holder vanishes), `try_lock` returning a compare-and-delete `LockGuard`, and FIFO `queue_push`/`queue_pop` with timeout. `CacheError` maps to 503 `unavailable`, 400 `invalid_key` or 500 `internal`; a poisoned (undeserialisable) value is deleted and reported as `Serde`. Every adapter implements `HealthCheck`.
@@ -988,7 +988,7 @@ async fn demo() -> mbr_cache_redis::Result<()> {
 `MemoryCache::new(service, FakeClock)` (feature `mem`; `MemoryCache::new("billing", SystemClock)` also serves single-replica development) expires values and locks against the fake clock and exposes `raw`/`set_raw`/`lock_held` to plant poisoned values or inspect locks. `mbr_store_testkit::cache_conformance!(|| async { (cache, clock) })` runs 11 rows: round-trip, miss, TTL, delete, single-flight under 10 tasks, error propagation releasing the lock, exclusive locks, compare-and-delete release, FIFO queue with timeout, poisoned value, key validation. Against a real server, `mbr_store_testkit::containers::redis()` (feature `integration`) starts Redis 7 and `RedisCache::builder("t-1").connect(RedisConfig::new(redis.url.clone()))` runs the same rows; give every factory call its own service name so concurrent tests do not share keys.
 
 
-## mbr-capture-wasm (0.6.0)
+## mbr-capture-wasm (0.6.1)
 
 ### Purpose
 The one WASM module behind `@mbround18/capture` (spec 015, R9). A cdylib with no code of its own: it links `mbr-codes`, `mbr-people`, `mbr-encounters`, `mbr-gatherings`, `mbr-annotations` and `mbr-export`, each with its `wasm` feature, so their wasm-bindgen exports land in one module (`read`, `readWith`, `createPerson`, `fillPerson`, `encounterKey`, `validateEncounter`, `onNow`, `formatLocal`, `normaliseTags`, `csvCell`). `make capture-wasm` builds it with wasm-pack into `packages/capture/wasm` (browser) and `packages/capture/wasm-node` (vitest); both are gitignored.
@@ -1020,7 +1020,7 @@ await outbox.enqueue(await encounterMutation({ tenant, context, raw, occurred_at
 None of its own. The exports are tested in their crates (`tests/wasm.rs` in mbr-codes, mbr-annotations and mbr-export) and through this module by `packages/capture/src/mutation.test.ts`, which skips with a warning when `make capture-wasm` has not run.
 
 
-## mbr-codes (0.6.0)
+## mbr-codes (0.6.1)
 
 ### Purpose
 Turn raw scanner text into a `Reading { id, name, organization, email, phone, url, format }` (spec 015, C1). `read(raw)` is pure and never fails: `Format::Sema2026` (`badge$code$first$last$company...`, at least 5 fields, all-digit badge, company rejoined with `$`), `Vcard` (`FN` over `N`, `ORG` `;` to spaces, first `EMAIL`/`TEL`/`URL`, parameters, groups, folding and escapes handled), `Mecard` (`N:last,first`, `ORG`, `EMAIL`, `TEL`, `URL`), `Url` (sets `url` only) and `Unknown` (empty; keep the raw value). Whitespace is collapsed and empty fields are `None`. `read_with(raw, &ReadPolicy { recognisers, decode })` runs a context's recognisers first, then `SNIFF_ORDER`; `decode: false` reads nothing. `reread(raws, &policy)` reads stored raw values again. `recognise::{sema2026, vcard, mecard, url}` are the single recognisers. `CodeResolver` (RPITIT port, `resolve(&CodeId) -> Option<Reading>`) looks a code up at its issuer; `MemResolver` is the map-backed adapter.
@@ -1057,7 +1057,7 @@ if let Some(badge) = &reading.id {
 `MemResolver::default().with(CodeId::new(issuer, id), reading)`. `fixtures/read.json` is the shared case table; `tests/wasm.rs` runs it through the wasm exports.
 
 
-## mbr-config (0.6.0)
+## mbr-config (0.6.1)
 
 ### Purpose
 Configuration for mbround18 services: secrets from `NAME` / `NAME_FILE` / `NAME_BASE64`, a layered TOML + env + CLI `Loader`, standard `clap` argument groups (listen, static files, telemetry, database, TLS), a `check-config` subcommand body and stable startup exit codes (`Exit`, `StartError`: 0 ok, 1 other, 2 config, 3 dependency). The core reads nothing on its own; every entry point is bound to a `Lookup` and a `FileReader`, so tests never touch the process environment.
@@ -1140,7 +1140,7 @@ fn run(cli: &Cli, loader: Loader) -> StartResult {
 `HashMap<String, String>` implements `Lookup` and `MemFs::new().with(path, contents)` implements `FileReader`. Build `Resolver::from_lookup(&map).with_fs(&fs)` to test secret resolution, or `Loader::new("APP").lookup(map).file("tests/fixtures/x.toml").env().cli(&cli).load::<Settings>()` to test the full merge without touching the process environment. `check_config::check::<Settings, _>(loader)` returns the redacted TOML as a `String`.
 
 
-## mbr-contract-kit (0.6.0)
+## mbr-contract-kit (0.6.1)
 
 ### Purpose
 Build-time kit that exports a service's shared Rust types to TypeScript and checks them against the committed GraphQL contract. It runs in the service's schema crate (like `example-contracts`), the crate holding the types shared with the frontend. `export_ts::<Bindings>(out_dir, &ExportConfig::new().required(&[..]).constant(NAME, value))` writes one ts-rs file per type, an `index.ts` barrel and a `constants.ts`, with 64-bit integers as `number`; it removes stale `*.ts` first and fails on a missing required type, two Rust types sharing one file, or any `bigint`. `canonical_sdl` / `sdl_hash_str` are 010's canonical SDL (the value of `CONTRACT_SDL_HASH` and `X-Contract-Hash`), shared byte for byte with `@mbround18/contracts`' `canonicalSdl`. `mk/bindings.mk` adds `make bindings`, `bindings-check` and `wasm-check`.
@@ -1196,7 +1196,7 @@ check: ... bindings-check wasm-check
 `export_ts` takes any directory, so tests write to a `tempfile::tempdir()` and read the files back; it keeps no global state and can run many times per process. `tests/fixtures/contract-hash/*.graphql` with `.canonical.txt` and `.sha256` goldens are shared with the TypeScript `canonicalSdl` tests.
 
 
-## mbr-dice (0.6.0)
+## mbr-dice (0.6.1)
 
 ### Purpose
 Tabletop dice notation (specs 036 to 039). `DiceFormula::parse(text)` checks a formula; `resolve(&formula, &bindings, &mut rng)` rolls it with the caller's `rand_core::Rng` and returns a `RollResolution { formula, dice, kind }`, where `kind` is `Total(f64)` or `SuccessCount(i64)` and each `DieOutcome` has `sides`, `rolls`, `steps` (`Reroll`, `Explode`, `Penetrate` or `Implode`), `kept`, `final_value`, `label`, `counted()` and `natural_value()` (the sum before `min`/`max`). Notation: `NdM`, `d%`, `d{0,0,1,2}` (listed faces), `dF`, `dc`/`dcc0`/`dcc1`, `+ - * /`, parentheses, `floor ceil round abs`, placeholders, pools `{a, b}kh1`, and modifiers `r rr x xN= xo xp xs i min max k kh kl d dh dl cs ds cf df sf even eo odd od ms`; `!`, `!p` and `!!` spell `x`, `xp` and `xs`. A modifier's number can be a dice-free formula in parentheses, `cs>=(TARGET)` or `kh(KEEP)`; bare names there are errors. `2d6[fire] + STR[slashing]` labels a dice term (after its modifiers), a number or a placeholder; labels never change the roll and are typed text, so escape them. Outside a modifier's parentheses a word starting with `d` is dice, so `+ DC` is an error; one coin is `flip` or `1dc`. Modifiers apply in a fixed order: rerolls, explosions, implosion, clamps, keep/drop, counting. An exploded die is worth the sum of its chain and each roll in it can score; `xp` takes 1 off each added roll, `xs` is counted once by its sum, and `i` takes one roll off when the first is lowest. `>` is strict. `breakdown` explains a sum, `rewrite_dice_terms` edits the dice in a formula, `replay` and `lowest_die` roll a stored roll again keeping its dice.
@@ -1232,7 +1232,7 @@ match roll.kind {
 None needed: pass a seeded generator, such as `ChaCha20Rng::seed_from_u64(7)`. `fixtures/rolls.json` is the shared case table; `tests/wasm.rs` runs it through the wasm exports. `fixtures/thunderforge.json` has rolls recorded from `thunderforge-dice`.
 
 
-## mbr-encounters (0.6.0)
+## mbr-encounters (0.6.1)
 
 ### Purpose
 Encounters: who was met, in which context and when (spec 015, C3). An `Encounter` has `context: ContextRef` (for example a gathering), the trimmed `raw` scan (at most 2000 characters), the `reading` from `mbr-codes`, an optional `person`, `occurred_at`, an optional `ended_at`, `recorded_by: Option<MemberId>`, `created_at` and `updated_at`.
@@ -1294,7 +1294,7 @@ metrics.observe(&rec);
 `MemEncounterStore::new()`. `mbr_encounters::conformance::suite(&store)` runs the shared cases; a new adapter should pass it.
 
 
-## mbr-errors (0.6.0)
+## mbr-errors (0.6.1)
 
 ### Purpose
 One `ApiError` for HTTP and GraphQL services: a status, a stable snake_case `code`, a user-safe message, an optional request id and an optional logged-but-hidden cause. It renders to `{"error","code","requestId"}` or RFC 9457 problem details, logs itself exactly once (`ERROR` for 5xx with a cause, `WARN` for other causes, `DEBUG` otherwise) with `error.kind`, and converts from the usual integration errors with `?`. The core has no HTTP framework dependency; features add `IntoResponse` and the `From` impls.
@@ -1339,7 +1339,7 @@ Deep code converts causes with `.map_err(ApiError::internal)?`; the client sees 
 None needed: `ApiError::render()` returns a `Rendered { status, content_type, body, request_id }` you can assert on without HTTP. For end-to-end assertions use `mbr_testkit_http::{oneshot, get_json}` against the router and `mbr_testkit_http::capture_logs()` to prove the cause was logged once (`logs.assert_once(Level::ERROR, "disk on fire")`) and never rendered (`logs.assert_absent` is the inverse).
 
 
-## mbr-event-feeds (0.6.0)
+## mbr-event-feeds (0.6.1)
 
 ### Purpose
 Parse event listings that venues publish into plain Rust types. `ical::read(feed, default_tz)` turns an `.ics` feed into a `Feed { events: Vec<IcalEvent>, skipped: Vec<Skipped> }` with `chrono::DateTime<Utc>` instants; `ical::parse` returns only the events. `schemaorg::extract(html)` pulls every schema.org `Event` (and subtypes such as `MusicEvent`, `Festival`) out of a page's `application/ld+json` blocks, from single objects, arrays, `@graph`s and `ItemList`s, into `Extracted { events: Vec<SchemaEvent>, skipped: Vec<Skip>, broken_blocks }`; `schemaorg::extract_json` reads one JSON-LD document. Zones come from Jiff's bundled tzdb with the `mbr-gatherings` rules: exact-case names, aliases accepted, `Etc/Unknown` rejected, gaps forward, folds earlier for starts and later for ends.
@@ -1384,7 +1384,7 @@ assert!(matches!(found.events[0].start, When::Date(_)));
 None needed: `ical::read` and `schemaorg::extract` are pure functions over a string, with no I/O and no clock. Feed them fixture text directly.
 
 
-## mbr-events-core (0.6.0)
+## mbr-events-core (0.6.1)
 
 ### Purpose
 Transport-agnostic events contract. `Event` (`SUBJECT`, `VERSION`) on your serde type; `Envelope<T>::new(&clock, payload)` fills `id` (UUID v7), `subject`, `occurred_at`, `correlation_id`, `schema_version`; `RawEnvelope` is the undecoded form and `Published { subject, headers, body, envelope }` the wire shape (`headers::{NATS_MSG_ID, CONTENT_TYPE, MBR_SCHEMA_VERSION, MBR_CORRELATION_ID, MBR_ERROR, MBR_ERROR_DETAIL, MBR_ATTEMPTS, MBR_ORIGINAL_SUBJECT, MBR_DEAD_LETTERED_AT, TRACEPARENT, TRACESTATE}`). Ports: `Publisher::{publish_raw, publish(&Envelope)}`, `Subscriber::subscribe_raw(SubscribeSpec)`, erased as `DynPublisher`/`DynBus` via `boxed_publisher`/`boxed_bus`. `ConsumerSpec::builder(stream, durable).filter/max_deliver/ack_wait/backoff/batch_size/expires/concurrency/dead_letter/drain_timeout/from_env/from_env_prefixed(prefix).finish()?` describes one durable consumer; `ConsumerLoop::builder().bus(b).spec(s).handler(h).readiness(r).clock(c).finish().run(shutdown)` runs it: decode → `Handler<T>` (`async fn(Envelope<T>, HandlerContext { attempt, stream_sequence, headers }) -> Result<Outcome, HandlerError>`; closures qualify) → `Outcome::{Ack, Retry(Option<Duration>), Term}` or `HandlerError::{Retry, Permanent}`; retries follow the attempt-indexed `Backoff`, exhausted or permanent failures are dead-lettered to `<subject>.dead` with `Mbr-*` headers, undecodable bodies dead-letter immediately, shutdown drains in-flight work within `drain_timeout`, and the readiness flag `consumer:<durable>` flips once the subscription is live. `EventsError::{Config, Serialize, Deserialize, Unavailable, Timeout, StreamConflict, Other}`.
@@ -1429,7 +1429,7 @@ bus.publish(&Envelope::new(clock.as_ref(), OrderPlaced { order_id: "o-1".into(),
 `Memory::new(FakeClock::epoch())` (feature `mem`): publish, run a `ConsumerLoop`, assert `bus.acks()`; `redeliver_all()` drives the retry path without sleeping; `dead_letters()` lists `<subject>.dead` publishes; `clear()` between cases. Conformance suites live in `mbr-events-testkit`.
 
 
-## mbr-events-nats (0.6.0)
+## mbr-events-nats (0.6.1)
 
 ### Purpose
 NATS JetStream adapter for `mbr-events-core`. `NatsConfig::from_env()` (or `NatsArgs` with `clap`) reads `NATS_*`, requires exactly one credential family (`CredentialSpec::{Creds, NKey, Token, UserPass}`) and TLS unless `NATS_DANGER_PLAINTEXT`; `ConnectionManager::connect(&cfg)` opens one hardened `async_nats` client, tracks `ConnState` and implements `mbr_health::HealthCheck` named `nats` (`Up` only when connected). `NatsBus::{connect, connect_with_clock, from_manager}` implements `Publisher` (headers `Nats-Msg-Id` = envelope id, `Content-Type`, `Mbr-*`, `PubAck` within `request_timeout`) and `Subscriber` (durable pull consumers; a durable deleted on the server is recreated); `ensure_stream(&StreamSpec::new(name, subjects).max_age/retention/storage/replicas/description/without_dead_letter)` creates or widens a stream and returns `EventsError::StreamConflict { name, field }` for anything it will not change. `Bus::from_env(clock)` → `Bus::Nats` with `NATS_URL`, `Bus::Memory` otherwise where `NATS_ALLOW_INLINE_FALLBACK` permits (debug default), with `into_dyn()` for `Arc<dyn DynBus>`. KV: `Kv` trait (`create/get/put/update(rev)/delete(rev)/entries/watch_all`) implemented by `JetStreamKv` (`nats.kv(bucket)`, `nats.ensure_kv(bucket, max_age)`) and `MemoryKv`; `Lease::acquire(kv, key, ttl, clock)` gives one holder per key with `renew`/`release`, expiry judged from the stored `expires_at` by the caller's `Clock`; `Switches::watch(&kv)` keeps a live snapshot of boolean flags (`is_enabled`, `set`). Re-exports `async_nats` and the `ConsumerLoop*` types.
@@ -1484,7 +1484,7 @@ publisher.publish(&Envelope::new(clock.as_ref(), OrderPlaced { order_id: "o-1".i
 `Bus::Memory(Memory::new(FakeClock::epoch()))` and `MemoryKv::new()` (feature `mem`) replace the broker offline; `mbr_events_testkit::containers::nats()` (with `with_auth` and `restartable` variants) starts `nats:2-alpine` for `--features integration` tests, which set `NATS_DANGER_PLAINTEXT` because the container has no certificate.
 
 
-## mbr-events-outbox (0.6.0)
+## mbr-events-outbox (0.6.1)
 
 ### Purpose
 Transactional outbox on `mbr-store-postgres`. `Outbox::enqueue(&mut tx, &envelope)` writes the encoded envelope into `mbr_outbox` inside the caller's `sqlx` transaction so the event commits with the data or not at all. `spawn_relay(pool, publisher: Arc<dyn DynPublisher>, RelayConfig, clock, CancellationToken) -> (JoinHandle<()>, RelayWaker)` claims rows with `FOR UPDATE SKIP LOCKED` (`batch_size`), publishes each within `publish_timeout`, marks it sent, and on failure reschedules it by the attempt-indexed `Backoff`, marking `failed` after `max_attempts`; `RelayWaker::wake()` after `tx.commit()` skips the poll interval. `relay_once(pool, publisher, cfg, clock) -> RelayReport` is the single pass for tests and cron-style callers. `OutboxHealth::new(pool, backlog_threshold)` is a soft `HealthCheck` named `outbox` (`Degraded` above the threshold or when the table is missing: `MISSING_TABLE`). `MIGRATOR` embeds `migrations/0001_mbr_outbox.sql`; `OutboxRow`/`OutboxState` expose the row shape. Delivery is at-least-once: consumers must treat the envelope `id` as their idempotency key.
@@ -1531,7 +1531,7 @@ waker.wake();
 `mbr_events_testkit::outbox_suite(&driver, &Memory::new(clock.clone()), &clock)` (an `OutboxDriver` over your pool) runs the conformance cases against a `mbr_store_testkit::containers::postgres()` database; `relay_once` with a `Memory` bus and `set_failing(true)` exercises the backoff path deterministically.
 
 
-## mbr-events-testkit (0.6.0)
+## mbr-events-testkit (0.6.1)
 
 ### Purpose
 Conformance suites and deterministic helpers for every `mbr-events` adapter. `publisher_suite(&bus, &clock, &inspector)`, `subscriber_suite(&bus, &clock, &redeliver)`, `consumer_loop_suite(&bus, &clock, &inspector, &redeliver)` and `outbox_suite(&driver, &memory_bus, &clock)` assert the behaviour the ports promise (headers, subject validation, redelivery order, dead-letter headers, drain, outbox claim/retry/fail) so `Memory` and `NatsBus` stay interchangeable. `events::{STREAM, SUBJECTS, Ping, OrderPlaced}` are fixture events on `tests.>`; `ScriptedHandler`/`Step` answer a sequence of `Ack`/`Retry`/`Permanent` outcomes; `AckRecorder` captures what the loop decided; `ReplayLog::from_published` reconstructs ordering from a bus; `Redeliver` abstracts "force redelivery now" over `Memory` and NATS; `tracing_capture` collects spans/events for assertions; `util::{unique_token, unique_durable}` keep parallel tests apart. With `integration`, `containers::{nats, with_auth, restartable}` start `nats:2-alpine` (token, user/password, NKey and operator-mode creds variants, and a server that can be stopped and restarted on a pinned port).
@@ -1574,7 +1574,7 @@ async fn nats_conforms() {
 This crate is the test adapter; it has none of its own.
 
 
-## mbr-export (0.6.0)
+## mbr-export (0.6.1)
 
 ### Purpose
 Safe CSV and a delivery port (spec 015, C6). `csv::cell(value)` defuses then quotes one cell: a value starting with `=`, `+`, `-`, `@`, tab or CR (`csv::FORMULA_LEADS`, OWASP) gets a leading `'`, and a value containing `,`, `"`, CR or LF is quoted with quotes doubled (`=1,2` gives `"'=1,2"`; FR-601). `csv::defuse(value)` is the first half alone; both return `Cow::Borrowed` when nothing changes. `csv::write(&columns, &rows)` writes the header and one line per row, every line (the last included) ending in CRLF, UTF-8 without BOM; `Column::new(header, fn(&R) -> String)` is one product-defined column and `ColumnSpec<R>` a list of them. `ExportSink<R>` (RPITIT: `name`, `deliver(&R) -> Result<()>`) is the CRM/webhook port; `Sinks::new(enabled).add(sink).dispatch(&record).await` calls each sink whose name `enabled(name)` allows (checked per call, so wire it to runtime flags) once, in order, and returns a `Delivery { sink, outcome: Delivered | Skipped | Failed(msg) }` per sink; a failing sink never fails the others or the call (FR-602). `Arc<S>` is a sink when `S` is.
@@ -1615,7 +1615,7 @@ for d in sinks.dispatch(&encounter).await {
 `MemSink::new(name)` records deliveries (clones share them; `delivered()`); `FailingSink::new(name, message)` always fails and counts `calls()`. `fixtures/csv.json` holds the contracts/csv.md table shared by `tests/csv.rs` and `tests/wasm.rs`.
 
 
-## mbr-ffmpeg (0.6.0)
+## mbr-ffmpeg (0.6.1)
 
 ### Purpose
 Contained ffprobe and ffmpeg for untrusted uploads. Pure modules turn ffprobe JSON and `Limits` into decisions and argument vectors; `Ffmpeg` runs them.
@@ -1677,7 +1677,7 @@ async fn demo(input: &Path, photo: &Path, out: &Path) -> Result<(), Failure> {
 None needed: `probe::parse`, `probe::classify`, every `plan::*` and `location::*` are pure and take captured ffprobe JSON (see `tests/fixtures/probe/`, from ffprobe 5.1 and 6.1). For runs, point `Ffmpeg::new` at a missing path to exercise `ToolUnavailable`.
 
 
-## mbr-flags (0.6.0)
+## mbr-flags (0.6.1)
 
 ### Purpose
 Runtime feature flags without a redeploy. You define a plain `#[serde(default)]` struct and `impl_flags!(MyFlags)`. `FlagStore<F>` holds one typed snapshot (`Arc<F>` behind `ArcSwap`). Sources load in order, later winning per flag: `MemSource`, `FileSource` (TOML or JSON by extension), `EnvSource` (`FLAG_<NAME>`). `reload()` swaps the snapshot only when every source loads, returns the names of changed flags and notifies subscribers only on a change. A bad reload keeps the old snapshot and logs one `warn`. Optional per-scope overrides (`ScopeOverrides<F, S>`) layer on top for a tenant or user.
@@ -1717,7 +1717,7 @@ let app = Router::new().route("/api/flags", get(handler)).layer(FlagsLayer::new(
 `MemSource::new()` with `set(key, value)`, `clear(key)` and `replace(partial)`, then `store.reload().await` to apply; no files or env needed. `EnvSource::for_flags_with::<F>(HashMap)` takes the `mbr-config` `Lookup` seam. A custom `FlagsSource` should pass `testkit::assert_source_contract(source, key, value, mutate)`.
 
 
-## mbr-gatherings (0.6.0)
+## mbr-gatherings (0.6.1)
 
 ### Purpose
 Gatherings (shows, conferences) and places for encounter capture (spec 015, C4). `Gathering::new(id, tenant, name, tz, hours)` checks the name (1-200 chars, whitespace collapsed) and resolves `tz` as an IANA name (`parse_tz`; unknown names are rejected); `.with_place(PlaceId)`, `.with_issuer(&str)?` and `.with_read_policy(ReadPolicy)` fill the optional fields. `OpeningHours::new(vec![Interval::new(start, end)?])?` holds one or more half-open `[start, end)` intervals of local `NaiveDateTime`. `on_now(&gatherings, now)` is pure (the clock is the caller's) and returns every gathering open at `now`, correct across DST: in a spring-forward gap a bound moves to the first valid instant after it; in a fall-back fold a start takes the earlier instant and an end the later, so an interval never shrinks. `select_now` returns `Some` only when exactly one gathering is open. `format_local(t, tz)` gives `YYYY-MM-DD HH:MM:SS`; `Gathering::local(t)` gives the `NaiveDateTime`. `Place::new(id, tenant, name, address, coords, tz)` checks address (up to 400 chars), latitude (-90..=90) and longitude (-180..=180). `GatheringStore` (RPITIT) has `put_gathering`, `gatherings(tenant)`, `put_place`, `places(tenant)`; puts re-run `validate()` and refuse an id held by another tenant.
@@ -1753,7 +1753,7 @@ if let Some(g) = context {
 `MemGatheringStore::default()`. Build fixtures with fixed `NaiveDateTime`s and pass a fixed `DateTime<Utc>` to `on_now`; `tests/on_now.rs` shows instants across the 2026 Los Angeles and Auckland transitions.
 
 
-## mbr-gen (0.6.0)
+## mbr-gen (0.6.1)
 
 ### Purpose
 The project generator engine behind `mbr`. A `ProjectSpec { name, kind: Kind, with: BTreeSet<Capability>, license, versions: Versions { rust, node, pnpm }, mbr: MbrSource, date, pin_toolchain }` is checked by `spec.validate()` (name rules via `validate_name`; capabilities against `Capability::allowed_for(kind)`, giving `Error::Incompatible` with the allowed list; `outbox` adds `postgres` and `nats`; `Kind::Web` adds `web`). `render(&TemplateSet, &spec) -> Vec<Rendered { dest, bytes, owner }>` runs the minijinja templates (`TemplateSet::embedded()` compiled in, or `TemplateSet::from_dir(dir)` with its `set.toml`). `plan_new(dir, &rendered, force)` gives a `FilePlan` of `create`/`overwrite` rows (a non-empty target without `force` is an error); `apply(dir, &plan, &rendered, take, &mut manifest)` writes atomically and records the SHA-256 of each generator-owned file. `Manifest` is `mbr.toml` (`load`, `save`, `to_toml`, `spec()`, `project.template_set` from `manifest::template_set_id(revision)`). `plan_sync(dir, &manifest, &rendered)` classifies every file as `unchanged`, `update` (generator-owned, unedited), `conflict` (generator-owned, edited), `new` or `user`; `FilePlan::changes()` counts the non-unchanged rows. `adopt` re-records hashes as the files are now. `add(dir, &manifest, cap, &set) -> Addition { spec, plan, rendered, manifest }` turns on one capability, merging into user-owned `Cargo.toml` and `compose.yaml` in place (`edit`: keys and services added, none removed) and keeping any other edited file.
@@ -1795,7 +1795,7 @@ let a = add(&dir, &manifest, Capability::Nats, &set)?;
 None needed: every function takes the target directory, so tests use `tempfile::tempdir()`. `ProjectSpec.date` and `Versions` are plain values, so snapshots (`tests/snapshots`) are stable. `TemplateSet::from_dir` on a copied, edited template tree exercises `sync` against a newer template revision.
 
 
-## mbr-github-app (0.6.0)
+## mbr-github-app (0.6.1)
 
 ### Purpose
 GitHub App credentials for services that act as an app rather than a user: `GitHubAppConfig` (app id, RS256 private key as `SecretBox<Vec<u8>>`, API URL, optional default installation), `AppJwt::mint` (10 min app JWT, 60 s skew), and `InstallationTokens::token(installation_id)` which exchanges the JWT for an installation access token, caches it per installation, refreshes `REFRESH_MARGIN` (5 min) before expiry and single-flights concurrent refreshes. `GitHubAppError` codes: `invalid_config`, `upstream_rejected`, `upstream_unavailable`.
@@ -1839,7 +1839,7 @@ async fn list_repos(lookup: &impl mbr_config::Lookup) -> Result<(), mbr_github_a
 `mbr_auth_testkit::github_app_test_key()` is a fixed RSA key; `InstallationTokens::with_client(cfg, clock, reqwest_client)` plus a `wiremock::MockServer` standing in for `GITHUB_API_URL` (`tests/installation.rs`) covers mint, cache hit, refresh at the margin, 401 → `upstream_rejected`, 503 → `upstream_unavailable`. `AppJwt::mint_once(&cfg, &clock)` produces a JWT to decode in assertions.
 
 
-## mbr-graphql-axum (0.6.0)
+## mbr-graphql-axum (0.6.1)
 
 ### Purpose
 async-graphql on axum with hardened defaults. `GraphqlApp::builder(schema)` mounts `POST`/`GET <path>` (batch requests, executed on a spawned task; `POST` takes only `application/json` or `application/*+json`, else 415), WebSocket subscriptions (`graphql-transport-ws` and `graphql-ws`, with a `connection_init` hook; a rejection closes with `4403`), optional `GraphiQL`, and `<path>/schema-hash`. Depth and complexity limits are always on. Introspection is off in release builds. Every error carries an upper-case `extensions.code`; unclassified errors become `"internal error"` / `INTERNAL` and are logged once. `RequestContext` copies request data (request id, principal, flags) into each operation. Feature `contract` adds the canonical SDL, drift assertions and a build-time hash with no axum dependency, so it compiles to wasm.
@@ -1889,7 +1889,7 @@ pub fn router(flags: Arc<FlagStore<MyFlags>>) -> Result<axum::Router, GraphqlErr
 Build the schema once in a test and call `contract::bless_or_assert(path, &sdl, "MY_SCHEMA_BLESS")`: it fails with a `-`/`+` line diff on drift and rewrites the file when the variable is set (refused under `CI`). `bless_or_assert_with(path, sdl, var, &HashMap)` takes the `mbr-config` `Lookup` seam so tests never touch the process env. Drive the router with `tower::ServiceExt::oneshot`; put request data (request id, principal) into extensions with a small layer before the router, as `tests/support` does with `inject`. `.lookup(HashMap)` feeds `GRAPHQL_*` without the process env.
 
 
-## mbr-health (0.6.0)
+## mbr-health (0.6.1)
 
 ### Purpose
 Health checks for services: a `HealthCheck` trait every adapter implements once, a `HealthChecks` registry that classifies checks as hard (a `Down` fails readiness with 503) or soft (a `Down` only degrades), runs them concurrently with a per-check timeout and panic isolation, and renders a `Report` as text or JSON. `Readiness` is a set of named flags for background syncs, usable as a check. Feature `axum` adds `health_router` serving `/healthz`, `/health/live` (constant `200 ok`, never runs checks) and `/readyz`, `/health/ready`.
@@ -1928,7 +1928,7 @@ Implementing a check: `impl HealthCheck for PgHealth { fn name(&self) -> &str { 
 `StaticCheck::new("db", Status::down("db unreachable"))` is a check with a fixed answer; `Readiness::flags(&["synced"])` flips at runtime via `set`. Every adapter's test suite calls `mbr_health::testkit::assert_check_contract(&check).await`, which asserts a stable non-empty name, resolution within 5 s, idempotence and `Status` round-tripping. Aggregation is tested without HTTP through `HealthChecks::run().await` (`report.overall`, `report.text()`, `report.json()`); use `.now_fn(|| fixed)` to pin the JSON `timestamp` and `#[tokio::test(start_paused = true)]` for timeouts.
 
 
-## mbr-idempotency (0.6.0)
+## mbr-idempotency (0.6.1)
 
 ### Purpose
 `Idempotency-Key` Tower layer for Axum. `IdempotencyLayer::new(store)` claims `(principal, key)` before an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, …) reaches the handler, stores the first response, and replays it to retries with `Idempotent-Replayed: true` (status, `content-type`/`location`/`etag`, body). A retry while the first is still running gets 409 `idempotency-in-progress` with `Retry-After: 1`; the same key on a different request (SHA-256 of `method \n path?query \n body`) gets 422 `idempotency-key-reused`; a key that is not 1–255 bytes of visible ASCII gets 400 `idempotency-key-invalid`; a body over `max_body` gets 413 `idempotency-body-too-large`; a store outage gets 503 `idempotency-store-unavailable` (nothing ran). 2xx and 4xx are stored; 5xx, 401, 403, 408, 409, 425, 429, handler errors and responses over `max_body` are released so the retry runs the handler again. Builder: `.ttl(24 h)`, `.lease(60 s)`, `.max_body(1 MiB)`, `.require(false)`, `.clock(Arc<dyn Clock>)`, `.metrics(IdempotencyMetrics::register(&registry)?)` (`idempotent_replay_total`). Span `idempotency.claim` records `outcome = fresh|replay|in_flight|mismatch|released`. Stores implement the RPITIT port `IdempotencyStore` (`claim`, `complete`, `release`, `sweep`): `MemIdempotencyStore` always, `PgIdempotencyStore` with `postgres`. With `postgres`, `idempotent_insert(table, columns, conflict)` builds `INSERT … ON CONFLICT (…) DO UPDATE SET k = EXCLUDED.k RETURNING *, (xmax <> 0) AS again` for natural-key creates read as `Created<T> { value, again }`. Problem codes are `pub const`s in `codes`.
@@ -1981,7 +1981,7 @@ let status = if again { StatusCode::OK } else { StatusCode::CREATED };
 `MemIdempotencyStore::default()` (clones share state; `len()`, `is_empty()`, `get()` for assertions) with `.clock(Arc::new(FakeClock::epoch()))` drives every rule deterministically through `tower::ServiceExt::oneshot`: advance the clock past `lease` to reclaim an abandoned claim, past `ttl` to expire, then `store.sweep(clock.now())`. `tests/support/cases.rs` is the store-level conformance suite run against both stores.
 
 
-## mbr-imagegen (0.6.0)
+## mbr-imagegen (0.6.1)
 
 ### Purpose
 Image generation behind one port, with ComfyUI, local-GPU and in-memory adapters. It has a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. `ImageGenerator` has `describe()` (adapter, model label, workflow fingerprint), `health()` and `generate(GenerateRequest, CancellationToken) -> GeneratedImage`. A `GenerateRequest` carries the prompt, the negative prompt, the width, the height, an optional seed, a run label (ComfyUI's client id) and `max_bytes`. A `GeneratedImage` carries the bytes, the content type and `seed_used`. `DynImageGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `imagegen`; it is `Down` with the error code.
@@ -2040,7 +2040,7 @@ async fn run_one(job_id: &str, prompt: &str) -> Result<Vec<u8>, Box<dyn std::err
 `MemGenerator` (feature `mem`) needs no GPU and no network: `MemGenerator::new().with_delay(Duration::from_secs(60))` lets you test cancellation on `#[tokio::test(start_paused = true)]`, and `.failing(GenerateError::Refused("x".into()))` tests a failure path. For your own adapter, run `testkit::run_happy_path(&adapter)` and the targeted checks (feature `testkit`).
 
 
-## mbr-k8s-auth (0.6.0)
+## mbr-k8s-auth (0.6.1)
 
 ### Purpose
 Kubernetes-side credentials for services that run in a pod: `TokenCell` / `ServiceAccountToken` re-read the projected service-account token at `/var/run/secrets/kubernetes.io/serviceaccount/token` every 60 s without a restart (`bearer()` for `Authorization`), `ImpersonationLayer` adds `Impersonate-User` / `Impersonate-Group` headers to API-server requests from an `mbr-auth-core` `Identity` (`ImpersonationConfig { user_from, group_prefix, extra_groups }`) or fails closed when no identity is present, and `get_secret_key(lookup, "NAME")` loads a 32-byte key from `NAME` (hex) or `NAME_FILE` (raw or hex, mode must be 0600 or stricter).
@@ -2086,7 +2086,7 @@ fn sa_token() -> Result<ServiceAccountToken, mbr_k8s_auth::K8sAuthError> {
 `TokenCell::new(path, interval, FakeClock)` over a `tempfile` lets `tests/token_cell.rs` rewrite the file and advance the clock to prove the re-read; `secret_key_from_file` tests set modes with `std::os::unix::fs::PermissionsExt`. `ImpersonationLayer` is tested with `tower::service_fn` capturing the outgoing `http::Request` headers; no cluster is needed.
 
 
-## mbr-kube (0.6.0)
+## mbr-kube (0.6.1)
 
 ### Purpose
 Kubernetes glue for mbr services. `client()` infers a `kube::Client` the way `kubectl` does (in-cluster config in a pod, `KUBECONFIG` / `~/.kube/config` elsewhere) after installing `ring` as the rustls provider; `is_in_cluster()` answers "am I in a pod" from `KUBERNETES_SERVICE_HOST` plus the service-account token; `PodEnv::from_env()` reads the Downward API identity (`POD_NAME`, `POD_NAMESPACE`, optional `NODE_NAME`). `testkit::MockApiServer` scripts list/watch/patch responses so controller code is tested offline. Watch-backed readiness, controllers, finalizers, CRD output, Flux status, leader election and an event recorder land behind their features as spec 009 progresses.
@@ -2169,7 +2169,7 @@ if !ks.is_ready() { events.warning(&obj_ref, "ConfigNotReady", "roanoke not reco
 `testkit::MockApiServer::new().list(items).watch(events).expect_patch(path, |body| ...).status(code).client()` returns a `kube::Client` and a `PatchLog`; each request kind has its own queue, PATCH bodies are merge-applied to the last-seen object, and watches stay open once their events are sent. `mock_client(|req| async { response })` answers every request from a closure. `PodEnv::from_lookup(&HashMap)` and `is_in_cluster_with(&lookup, &MemFs)` take the `mbr-config` seams, so no test touches the process environment or the filesystem. `LeaderElection::clock(Arc::new(FakeClock))` and the single-step `try_acquire_or_renew()` drive election without sleeping; `ControllerRun::gate_on(watch::Receiver<bool>)` flips leadership by hand. `Events::from_lookup` and `Events::with_instance` set the reporting instance without the process env.
 
 
-## mbr-mail (0.6.0)
+## mbr-mail (0.6.1)
 
 ### Purpose
 Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. `Mailer::send(Message)` delivers one `Message` (1 to 50 `Mailbox` recipients, a subject without CR/LF, a text body, an optional HTML alternative); the sender is adapter config. `mailer_from_env()` reads `MAIL_PROVIDER` and returns a cloneable `DynMailer` that also implements `mbr_health::HealthCheck` (named `mail`). `MailError` is `Config`, `Address`, `Invalid` or `Send { retryable, reason }`; its `Display` never carries a password, an API key, a body or a server reply. Every send runs in a `mail.send` span with `mail.provider`, `mail.recipients` (a count) and `outcome` (`sent`, `retryable`, `failed`), never addresses, subject or body.
@@ -2222,7 +2222,7 @@ async fn welcome(mailer: &DynMailer, user: &str) -> mbr_mail::Result<()> {
 `MemoryOutbox::new()` (feature `mem`) delivers nothing and keeps each sent `Message` in order; clones share one outbox, so hand `DynMailer::new(outbox.clone())` to the code under test and read `outbox.sent()` afterwards. `outbox.fail_next(MailError::Send { retryable: true, reason: "down".into() })` makes the next send fail (calls queue, one failure per send; failed sends are not recorded). Selecting it through `MAIL_PROVIDER=memory` logs a warning because nothing is delivered. For `ResendMailer`, point `ResendConfig::base_url` at a wiremock server; `http://` is accepted only to loopback.
 
 
-## mbr-mcp-clap (0.6.0)
+## mbr-mcp-clap (0.6.1)
 
 ### Purpose
 Serve a clap CLI's subcommands as MCP tools. `Bridge::<Cli>::new()` walks `Cli::command()` (after `build()`, so globals propagate) and makes one `ToolSpec` per visible leaf subcommand outside the `McpArgs` subtree, named by its path joined with `_` and `-` → `_` (`db migrate` → `db_migrate`; a clash is `Error::Collision`). `ClapServer::new(bridge, handler)` is an `rmcp::ServerHandler`: a call's JSON arguments become an argv (`argv_for`), clap parses it with every `env` fallback removed (`parse_without_env`), and the handler `async fn run(cli: Cli, out: &mut Output) -> HandlerResult` runs in a spawned task. Text written to `Output` is the result (cut at `max_bytes`, plus the `Budget` footer); `out.set_structured(json)` sets `structuredContent`. Add `Mcp(McpArgs)` to the subcommand enum for `mcp serve [--log] [--max-bytes] [--read-only]` (env `MCP_*`), `mcp install [--target claude|gemini|copilot]... [--name N]` and `mcp uninstall`.
@@ -2295,7 +2295,7 @@ mbr_mcp_clap::serve_with(bridge, args, run).await?;
 Build the server in-process and talk to it with `mbr_mcp_testkit::duplex_client(ClapServer::new(bridge, run))`; use `sync_handler(|cli, out| …)` for a stub handler. `Bridge::from_command(clap::Command)` inspects odd shapes without a derive, and `argv_for` / `parse_without_env::<Cli>` test the mapping without a server. For the real binary, `build_example` + `StdioClient::spawn_command` with `["mcp", "serve"]`, and `assert_tools_match_snapshot` (bless with `MBR_UPDATE_SNAPSHOTS=1`). `register(&bridge, &args, exe, &HashMap lookup, &mut Vec<u8>, install)` tests install/uninstall against a temp `HOME`.
 
 
-## mbr-mcp-core (0.6.0)
+## mbr-mcp-core (0.6.1)
 
 ### Purpose
 The shared bootstrap for stdio MCP servers on `rmcp` 3.x, so a server's `main.rs` is a CLI struct and one call.
@@ -2443,7 +2443,7 @@ Other checks:
   - The captured sibling fixtures are in `tests/fixtures/` (see its README).
 
 
-## mbr-mcp-graphql (0.6.0)
+## mbr-mcp-graphql (0.6.1)
 
 ### Purpose
 MCP tools generated from a GraphQL schema (spec 034). Mark query and mutation fields with `#[graphql(directive = mcp::apply("lore:read".into(), None))]` (or `@mcp(scope: "lore:read", writes: "…")` in SDL; `MCP_DIRECTIVE_SDL` is the definition). `McpSurface::from_schema(&schema)?` (or `from_sdl`, or `McpSurface::builder().scalar("DateTime", json!({...})).max_input_depth(5).from_sdl(..)`) builds one `GraphQlTool` per marked field: `name` (snake case), `description` (the field's, plus `Writes: …`), `input_schema` (JSON Schema from the arguments, compacted; recursive inputs stop at the depth), `selection` (scalars and enums, one level of object fields, never a field that needs an argument; interfaces add `__typename`; unions select only `__typename`), `scope`, `operation`. `to_rmcp()` adds `readOnlyHint` on queries and `_meta` `io.mbround18/scopes`. `GraphQlToolServer::new(surface, executor)` is an rmcp `ServerHandler` + `Clone`: `.filter(ToolFilter)`, `.max_bytes(n)` (default 20,000), `.call(name, &args, parts)` for direct use. A call checks arguments (unknown, missing, null, wrong JSON type → `invalid_params` naming the argument, before anything runs), builds `query Name($a: T) { field(a: $a) { … } }` with the arguments as variables, runs it through the `ToolExecutor` port and returns `data[field]` as JSON text, cut to the budget with `Budget`'s footer, plus `structured_content` for an object that fits. GraphQL errors give `is_error: true`. `Classification::from_schema(&schema).assert_classified(&["Query.health"])` keeps every root field either marked or listed as not exposed.
@@ -2480,7 +2480,7 @@ let mcp = mbr_mcp_http::MountTable::new(HttpConfig::default())
 `McpSurface::from_sdl` takes hand-written SDL (prepend `MCP_DIRECTIVE_SDL`). Snapshot the tool list with `mbr_mcp_testkit::assert_tool_list_matches_snapshot(&surface.rmcp_tools(), path)` (`MBR_UPDATE_SNAPSHOTS=1` re-blesses). `FnExecutor(|call: ToolCall<'_>| ExecResult { .. })` fakes the API and records `call.document` / `call.variables`. `server.call(name, &args, Some(&parts))` exercises filters with a hand-made `http::request::Parts`; `mbr_mcp_testkit::duplex_client(server)` drives it over MCP in-process. Feature `testkit`: `assert_tool_matches_request` proves a tool returns what the same GraphQL request returns. Add a `Classification` test to the service so new root fields must be classified.
 
 
-## mbr-mcp-http (0.6.0)
+## mbr-mcp-http (0.6.1)
 
 ### Purpose
 Serve rmcp MCP servers over streamable HTTP inside an axum / 005 `mbr-server` app. `MountTable::new(HttpConfig)` maps paths to server factories (`.add("/mcp/a", || MyServer::new())?`, one `StreamableHttpService` with a `LocalSessionManager` per path); duplicate paths (after dropping a trailing `/`) fail with `Error::DuplicatePath` before anything binds. `.layers(Layers { auth, health, metadata, body_limit })` wraps only the MCP routes, and `.into_router()?` returns a router you `merge` into the app, leaving 005's `/healthz` and `/readyz` alone. Defaults are hardened: loopback `Host` values only, no browser origins, a 1 MiB body cap, and `Error::AuthRequired` unless an auth layer is set or `HttpConfig::allow_unauthenticated()` is called. `layers::bearer_auth(SecretString)` is a constant-time (`subtle`) bearer check that answers `401` with `WWW-Authenticate: Bearer realm="mcp"`. Inside a tool, `identity_from_context::<T>(&ctx)` reads whatever an auth layer put into the request extensions (006's `Identity`, a `BearerToken`), and the `Tokens` port (`FixedToken` for stdio, `BearerFromRequest` for HTTP) gives the caller's token.
@@ -2534,7 +2534,7 @@ let token = self.tokens.token(&ctx); // Arc<dyn Tokens>: FixedToken (stdio) or B
 No sockets: build the router and drive it with `mbr_testkit_http::oneshot` / `send_raw`. Send `Host: localhost` (rmcp rejects a request without one), `content-type: application/json` and `accept: application/json, text/event-stream`; responses are SSE, so read the `data:` line holding `result`. A tool call needs the session handshake: `initialize` → read `mcp-session-id` → `notifications/initialized` (202) → `tools/call` with `mcp-session-id` and `mcp-protocol-version`. Use `HttpConfig::default().allow_unauthenticated()` only in tests, or `bearer_auth` with a constant token. To fake 006, box an `axum::middleware::from_fn` that inserts your identity type as the `auth` layer and assert it with `identity_from_context`. For a real socket, `mbr_server::spawn_with(router, opts)` plus `reqwest`, as `tests/http_mount_example.rs` does.
 
 
-## mbr-mcp-install (0.6.0)
+## mbr-mcp-install (0.6.1)
 
 ### Purpose
 Registers an MCP server with assistant config files. `install(&Entry, Target)` sets `mcpServers[entry.name] = {"command", "args", "env"}` (`args` and `env` always written, possibly empty) in the target's JSON file; `uninstall(name, Target)` removes it. `Target::Claude` is `~/.claude.json`, `Target::Gemini` is `~/.gemini/settings.json`, `Target::Copilot` is `~/.github/copilot/mcp.json`; all three use a top-level `mcpServers` object. Other servers and unrelated keys keep their values and order (`serde_json/preserve_order`, `shift_remove` on uninstall), the indent is detected from the file (first indented line; spaces or tabs; default two spaces), and the trailing newline is kept (default: one), so install then uninstall gives back the original bytes of a `serde_json`-pretty file. A missing file is created with its parent directories; uninstall on a missing file does nothing. Invalid JSON, a non-object root or a non-object `mcpServers` is `Error::Config { path, reason }` and nothing is written. Writes go to `<dir>/.<file>.tmp-<pid>` (created `0600`), get the existing file's mode, are `fsync`ed and renamed over the target; a symlinked config is written through to its target. An equal entry returns `Changed::Unchanged` without touching the file (mtime unchanged); otherwise `Added`, `Updated` or `Removed`. Only the resolved file and its temp sibling are touched: no backups, no other files.
@@ -2590,7 +2590,7 @@ From a server repo, `include mk/mcp.mk` with `MCP_BIN := dockerops-mcp` and run 
 No fake is needed: point the functions at a tempdir. `install_at(&entry, &tmp.path().join("claude.json"))` and `uninstall_at("x", &path)` take explicit paths; `Target::Claude.resolve_path(&HashMap::from([("HOME".into(), tmp_path)]))` tests path resolution without touching the process environment. Compare file bytes against fixtures (`tests/fixtures/*.before.json` / `*.after.json` here show the expected format) and check `fs::metadata(..).modified()` to assert an `Unchanged` run did not write. For the binary, set `HOME` and all three `*_CONFIG_PATH` variables on the child `Command` to tempdir paths so it can never reach a real config.
 
 
-## mbr-mcp-runner (0.6.0)
+## mbr-mcp-runner (0.6.1)
 
 ### Purpose
 Bounded subprocesses for MCP servers. A tool builds a `tokio::process::Command` (program, args, `current_dir`, `env`) and hands it to a `CommandRunner` with a timeout and optional stdin; it gets back `CommandOutput { status: Option<i32>, stdout, stderr, timed_out }`. `SystemRunner` pipes and concurrently drains stdout and stderr (lossy UTF-8; stdout is never inherited because it is the MCP channel), writes stdin then closes it (`None` means `/dev/null`, so `-i` commands see EOF at once), sets `kill_on_drop(true)`, and on deadline calls `start_kill()`, awaits exit and returns `timed_out: true, status: None` with whatever was drained. `Err` is only `Error::Spawn { program, source }` (the program could not start) or `Error::Io` (waiting failed); a non-zero exit or a timeout is `Ok`. `DEFAULT_TIMEOUT` is 30 s. `CommandOutput::ok()` is status 0 and not timed out; `value()` is trimmed stdout when ok and non-empty; `stdout_lines()` skips blank lines; `failure()` is `"timed out"` or the last non-empty stderr line (else first stdout line, else `"no output"`) without `Error response from daemon: `, `Error: ` or `error: `. Tracing: span `mcp.runner.run{program}`, `debug!` with argv on spawn, `warn!("deadline reached, killing")`.
@@ -2639,7 +2639,7 @@ let out = server.runner.run(Command::new("docker"), Duration::from_secs(5), Some
 `ScriptedRunner` (feature `testing`): `ScriptedRunner::new().ok(&["docker", "ps"], "web\n").failing(&["docker", "rm"], 1, "Error: No such container: web\n").timing_out(&["docker", "logs"])`, or `.expect(ArgvMatcher::Exact(argv), CommandOutput { .. })` for anything else. The first registered matcher that fits `[program, args..]` wins. An unmatched argv returns `status: Some(127)` with stderr ``scripted runner has no reply for `docker images -q` ``, so a test that builds the wrong command fails by naming it. `calls()` lists every argv in order (matched or not), `cwds()` each `current_dir`, `stdins()` each stdin. The timeout argument is ignored. Wrap it in `DynRunner::new` when the code under test stores a `DynRunner`. For end-to-end tests of a whole server binary, use `mbr-mcp-testkit::FakeBin` instead.
 
 
-## mbr-mcp-testkit (0.6.0)
+## mbr-mcp-testkit (0.6.1)
 
 ### Purpose
 Test helpers for MCP servers, independent of `mbr-mcp-core`.
@@ -2718,7 +2718,7 @@ This crate is the test adapter. Its own tests are the reference uses:
 - `tests/duplex.rs`, `tests/fakebin.rs` and `tests/protocol_version.rs` cover the rest. `protocol_version.rs` pins `PROTOCOL_VERSION` to a version rmcp still knows.
 
 
-## mbr-metrics-text (0.6.0)
+## mbr-metrics-text (0.6.1)
 
 ### Purpose
 Prometheus text-format metrics registry with declared label values and a single dependency (`thiserror`). `Registry::counter/gauge/gauge_f64/histogram(name, help, bounds, ..)` create families whose label values are listed up front; `with(&[values])` returns a lock-free handle or `MetricsError::UnknownLabel`, so cardinality is bounded by construction. `render()` / `render_into()` emit the exposition format deterministically (registration order, sorted series, escaped help and labels); `snapshot()` returns the same data structurally for bridges. `TypedCounter<L: LabelValue>` and friends give compile-time bounds and eager zero series.
@@ -2761,7 +2761,7 @@ let app: axum::Router = axum::Router::new().merge(metrics_router(registry.clone(
 No fake is needed: `Registry::new()` is in-memory. Assert on `registry.render()` (exact text, stable ordering; use `insta` snapshots) or on `registry.snapshot()` (`Vec<Family>` with `Sample { suffix, labels, value }`). Handles are `Clone` and `Send + Sync`, so a test can hold one and read `handle.get()` after exercising the code under test. For the axum route, `mbr_testkit_http::get_bytes(&app, "/metrics")`.
 
 
-## mbr-models (0.6.0)
+## mbr-models (0.6.1)
 
 ### Purpose
 Model files in the Hugging Face hub cache layout, with pinned manifests and verified use. The hub folder is `HF_HUB_CACHE`, else `HUGGINGFACE_HUB_CACHE`, else `$HF_HOME/hub` (`HF_HOME` defaults to `$XDG_CACHE_HOME/huggingface` or `~/.cache/huggingface`). Our records live in `$HF_HOME/mbr`: `manifests/<name>.toml`, `verified/<sha256>` stamps, `usage/<name>`, `inuse/<name>.lock` and `views/<name>/`.
@@ -2809,7 +2809,7 @@ async fn model_dir(manifest_toml: &str) -> Result<std::path::PathBuf, mbr_models
 No network is needed in tests: point `Store::builder().hub(..).records(..).env(HashMap::new())` at a temporary folder and install entries with `Manifest::from_dir` and `import`, or serve a fake Hub (resolve URLs redirecting to a second server that honours `Range`) and set `.endpoint(uri)`. `.free_space(fn)` replaces the disk-space probe.
 
 
-## mbr-offline (0.6.0)
+## mbr-offline (0.6.1)
 
 ### Purpose
 The pure offline-sync policy core, shared by the server crates and, compiled to WASM, by `@mbround18/offline` in the browser. Nothing here does IO, reads a clock or draws randomness: callers pass `now_ms` and a `jitter` in `[0, 1)`, so the server, the browser and the tests get the same answer from the same inputs (`fixtures/policy.json` pins it for all three). `Policy::classify(&Attempt)` turns one HTTP attempt (`status`, where `None` is a network error; `Retry-After`; problem code; content type; what the caller `Expect`ed; timeout; starvation) into a `SendOutcome`: `Done`, `Retry { after_ms, network, reason }`, `Hold { reason: HoldReason, detail }` (`Unauthenticated`, `Forbidden`, `NotAllowed`, `StaleContract`, `Policy`) or `Rejected { status, code, reason }`. `Policy::builder().override_status(status, OverrideOutcome, reason).backoff(..).build()` changes the verdict for a status. `Policy::retry_delay_ms` honours `Retry-After` (capped at `MAX_RETRY_DELAY_MS`, one hour), else `Backoff` (500 ms base, 15 s cap, full jitter). `Limiter` is AIMD parallelism (`LimiterConfig { start: 4, min: 1, max: 6 }`: `limit` successes in a row add one, a failure halves it). `Meter` measures throughput over a window. `TimeoutRule` sizes a chunk's timeout from the measured rate (floor 3.5 kB/s, slack 4, 30 s–300 s) and reports `starved`. `ChunkPlan`, `Crc32`/`crc32_hex`, `upload_id(key, size, modified_ms, chunk_size)` and `UploadStatus`/`UploadState` (`Receiving`, `Storing`, `Done`, `Failed`) describe the resumable upload protocol `mbr-resumable` serves. Errors are `OfflineError`.
@@ -2857,7 +2857,7 @@ let parallel = limiter.limit();
 None needed: every function is pure. Pass fixed `now_ms` and `jitter` values. `fixtures/policy.json` is the shared conformance table; `tests/fixtures.rs` runs it here and `packages/offline` runs the same file against the WASM build.
 
 
-## mbr-people (0.6.0)
+## mbr-people (0.6.1)
 
 ### Purpose
 People met at encounters (spec 015, C2), with provenance on every field. `Person` has `name`, `organization`, `email` and `phone`, each an `Option<FieldValue { value, source, set_at }>`. `source` is `Source::Typed`, `Source::Read(Format)` or `Source::Resolved(name)`. The caps are name, organization and email 200 characters, and phone 60. Values are whitespace-collapsed and never truncated.
@@ -2908,7 +2908,7 @@ for s in suggestions(&people, tenant).await? { /* show; on confirm: */ people.me
 `MemPersonStore::new()`. `tests/support/cases.rs` holds the shared conformance cases; a new adapter should pass all of them.
 
 
-## mbr-resumable (0.6.0)
+## mbr-resumable (0.6.1)
 
 ### Purpose
 Server half of the resumable upload protocol (spec 014, `contracts/resumable-http.md`): large files arrive as CRC-checked chunks, in any order and in parallel, survive page reloads, server restarts and a change of device, and are handed to a `Store` exactly once. `Uploads::builder(staging_root, store)` stages chunks on local disk (`<root>/<id>/<n>.part`, written to a temp file, synced, then renamed; `manifest.json` written by temp file and rename). `start(StartRequest { scope, name, size, modified })` returns an `UploadStatus` (`mbr_offline`) whose `id` is `mbr_offline::upload_id("{scope}/{name}", size, modified, chunk_size)`, so the same file finds the same upload anywhere. If the store already holds the key at the same size the upload is `done` with `skipped: true`; at a different size `stored_key` becomes `name-2.ext`, `-3`, … `-999`, then 400. `put_chunk(id, n, bytes, crc32)` (no-op once `storing`/`done`), `status(id)` (sorted `received`), `complete(id)` (400 listing up to 20 missing chunks; otherwise joins the parts and stores in the background with `store_attempts` (5) tries and doubling `store_backoff` (2 s, 4 s, 8 s, …); after the last failure the state is `failed` with `error`, the parts are kept, and the next `complete` retries). On `done` only `manifest.json` stays. `sweep(now)` / `sweep_every(period)` delete uploads older than `sweep_after` (14 d), never one that is `storing`. Builder: `.chunk_size(1 MiB)` (clamped to 1–64 MiB; a resumed upload keeps its own whole-MiB chunk size), `.max_size(20 GiB)`, `.store_attempts`, `.store_backoff`, `.sweep_after`, `.clock(Arc<dyn Clock>)`, `.metrics(UploadMetrics::register(&registry)?)` (`upload_bytes_total`, counting accepted chunk bytes). Spans `resumable.start|chunk|complete|store` record `outcome`. With `axum`, `router(uploads)` / `router_with(uploads, RouterOptions::default().authorize(|parts, scope| ..))` serves `POST /`, `GET /{id}`, `PUT /{id}/chunks/{n}` (raw body, `x-crc32: <8 hex>`, 204), `POST /{id}/complete`; every error is `application/problem+json` with a code from `codes` (`upload-invalid` 400, `upload-not-found` 404, `upload-chunk-too-large` 413 for bodies over the upload's chunk size + 64 KiB, `upload-store-unavailable` 502, `upload-internal` 500).
@@ -2958,7 +2958,7 @@ let app = Router::new()
 `MemStore::new()` with `Uploads::builder(tempfile::tempdir()?.path(), store.clone())` covers every rule: `store.fail_puts(n)` / `store.fail_sizes(n)` inject store failures, `#[tokio::test(start_paused = true)]` makes the 2 s / 4 s / 8 s backoff instant and exact, and `.clock(Arc::new(FakeClock::epoch()))` with `uploads.sweep(clock.now())` drives the sweep. Build a new `Uploads` over the same staging root to simulate a restart. HTTP tests drive `router(uploads)` with `tower::ServiceExt::oneshot`. `tests/simulation.rs` runs 1,000 seeded sequences of shuffled, duplicated, dropped and corrupt chunks, restarts and flaky stores.
 
 
-## mbr-seal (0.6.0)
+## mbr-seal (0.6.1)
 
 ### Purpose
 Envelope encryption for column values at rest. `Sealer::seal(&RecordBinding, plaintext)` produces an `MS1` blob: a fresh 32-byte data key wrapped under the primary `MasterKey` with XChaCha20-Poly1305, then the plaintext encrypted under that data key, both layers authenticated with the canonical binding (table, row id, optional tenant, schema version) as AAD, so a blob moved to another row, tenant or table fails to open as `SealError::Tampered`. `KeyRing` holds one primary key plus retired versions; `rewrap` moves a blob to the primary key by re-wrapping the 48-byte data key only, never touching the payload. For credentials users bring themselves, `Sealer::seal_secret(&binding, &SecretString)` writes the same MS1 bytes as `seal` and `Sealer::open_secret(&binding, &blob) -> SecretString` (re-exported from `secrecy`: redacted `Debug`, no `Display` or `Serialize`, zeroised on drop) copies the plaintext once and refuses non-UTF-8 as `Malformed`; bind them with `RecordBinding { table: "user_credentials", id: kind, tenant: Some(user_id), schema_version: 1 }`. `masked_hint(&secret)` is `••••` plus the last `min(4, n/4)` characters. Keys come from `MASTER_KEY` (hex), `MASTER_KEY_FILE` (raw 32 bytes or 64 hex, mode must be 0600 or stricter) or `MASTER_KEY_BASE64`, are zeroised on drop and never appear in `Debug` or error output.
@@ -3011,7 +3011,7 @@ Errors are `Tampered` (any AEAD failure, including wrong binding or wrong key by
 `Sealer::builder(ring).random(Arc::new(mbr_testkit::FakeRandom::from_seed(7)))` makes every nonce and data key deterministic; `tests/vectors/ms1.json` holds the known-answer vectors regenerated by the `#[ignore]` test `generate_vectors` in `tests/kat.rs`. `MasterKey::from_lookup(&HashMap, "MASTER_KEY")` and `KeyRing::from_lookup` take any `mbr_config::Lookup`, so tests never set process environment variables.
 
 
-## mbr-server (0.6.0)
+## mbr-server (0.6.1)
 
 ### Purpose
 Boot an axum `Router` in one call. `serve(listener, router, shutdown)` / `serve_with(.., ServeOptions)` run a hyper-util accept loop (HTTP/1.1 + HTTP/2 auto-detected, `ConnectInfo<SocketAddr>` on every request, 10 s header-read timeout, accept-error backoff) until the shutdown future resolves, then flip the `serving` readiness flag, stop accepting, drain in-flight requests for at most `drain_timeout` (30 s; `SHUTDOWN_DRAIN_TIMEOUT`), run `on_shutdown` hooks and flush the `mbr-telemetry` guard. `shutdown_signal()` resolves on SIGTERM or Ctrl-C. `spawn(router) -> ServerHandle` runs the same loop on `127.0.0.1:0` for tests. `ServeError` maps into `mbr_config::StartError` (bind → exit 3, bad option → exit 2). With feature `tls`, `tls::TlsListener` terminates TLS 1.3 (rustls + ring, ALPN `h2`/`http/1.1`, no early data, bounded concurrent handshakes with a deadline, optional PROXY protocol v2 from trusted CIDRs) and `tls::RedirectListener` answers plain HTTP with `308` to `https://`.
@@ -3061,7 +3061,7 @@ Logs: one `info!(target: "mbr_server", addr, tls, drain_timeout_secs, "listening
 `mbr_server::spawn(router).await? -> ServerHandle`: `addr()`, `url("/path")`, `shutdown().await` (1 s drain, `SPAWN_DRAIN_TIMEOUT`); dropping the handle aborts the task so a forgotten shutdown never hangs. `spawn_with(router, ServeOptions)` for custom options. The `Accept` trait (`TcpListener`, `TlsListener`) lets a test hand in its own listener; `tls::proxy::parse_v2(&bytes)` is a pure function for PROXY header tests.
 
 
-## mbr-server-layers (0.6.0)
+## mbr-server-layers (0.6.1)
 
 ### Purpose
 Hardening middleware for axum in one fixed order. `Hardening::from_env()?.apply(router)` (or `::new()` with builder overrides) wraps the router in: body limit (413) → load shed + concurrency limit (503, `Retry-After: 2`) → optional per-IP rate limit (429) → timeout (408 by default) → request metrics (`mbr-metrics-text`) → `mbr-telemetry` trace spans → security headers (nosniff, `X-Frame-Options: DENY`, strict CSP, COOP, Referrer-Policy, Permissions-Policy, optional HSTS) → br/gzip compression → fresh `x-request-id` (inbound ignored) → CORS allow-list with credentials → same-origin gate for mutations (403 `cross_site_request` / `origin_not_allowed`, 415 `json_required`). Error responses are `mbr-errors` problem documents. Every knob reads from the environment through `mbr_config::Lookup`, so startup fails with exit 2 naming the variable (never the value) on a bad setting.
@@ -3109,7 +3109,7 @@ Builder switches: `body_limit(None)`, `timeout(None)`, `trace(false)`, `security
 Drive `Hardening::new().apply(router)` with `mbr_testkit_http::oneshot` / `get_json`; use `Hardening::from_lookup(&HashMap::from([(BODY_LIMIT_BYTES.to_owned(), "1024".to_owned())]))` instead of the process environment. Determinism hooks: `RequestIdLayer::with_source(FakeRandom::from_seed(7))` for a fixed id, `RateLimitLayer::new(cfg).with_clock(Arc::new(FakeClock::epoch()))` for bucket refills, `#[tokio::test(start_paused = true)]` for timeouts and load shedding. `tests/env_docs.rs` keeps `docs/guides/server.md` in step with the variable names.
 
 
-## mbr-spa (0.6.0)
+## mbr-spa (0.6.1)
 
 ### Purpose
 Serve a built single-page app from the API's port as the router fallback. `StaticSite::new(dir)?` (requires `dir/index.html`) → `router.fallback_service(site.into_service())`. Per `GET`/`HEAD`: hidden or `..` segments → 404; API prefixes (`/api/`, `/graphql`, ... `DEFAULT_API_PREFIXES`) → JSON 404 `route_not_found`, never HTML; existing file → served with `Cache-Control` (`/assets/` immutable one year; HTML and service workers `sw.js`/`service-worker.js` `no-cache`; others 1 h), precompressed `.br`/`.gz` siblings when `Accept-Encoding` allows; missing file with an extension → 404; otherwise `<path>.html`, then `404.html` (status 404), then `index.html` (history fallback). Other methods → 405. Paths are canonicalised, so symlinks cannot escape `dir`.
@@ -3147,7 +3147,7 @@ fn app(args: &StaticDirArgs) -> Result<Router, mbr_config::StartError> {
 Point `StaticSite::new` at a `tempfile::tempdir()` holding `index.html` (and whatever assets the test needs) and drive the router with `mbr_testkit_http::get_bytes` / `oneshot`; `SiteService::site()` exposes the resolved `dir()`. No clock, environment or network is involved, so the service is deterministic as is.
 
 
-## mbr-store-core (0.6.0)
+## mbr-store-core (0.6.1)
 
 ### Purpose
 Driver-free storage core shared by every `mbr-store-*` adapter: `StoreError` (`NotFound`, `Conflict`, `InvalidCursor`, `Unavailable`, `Config`, `Other`) with `code()`/`is_retryable()` and an `ApiError` mapping; opaque keyset paging (`Cursor::encode`/`decode`, `Keyset`, `Limit`, `Page { items, next_cursor }`); the `KvStore<V>` port (`put` with optional TTL, `get`, `delete`, `list_prefix` paged by cursor) and the `JobQueue<P>` port (`enqueue` with `run_at`, `claim(kind, lease)` with `SKIP LOCKED` semantics, `complete`, `fail` with `Backoff`). Adapters in `mbr-store-postgres` and `mbr-store-mongo` re-export these so import paths stay stable.
@@ -3193,7 +3193,7 @@ async fn demo() -> mbr_store_core::Result<()> {
 `MemoryKv` and `MemoryJobQueue` (feature `mem`) take a `FakeClock`, so TTL expiry, lease expiry and backoff are asserted by advancing time. `mbr_store_testkit::kv_conformance!` and `job_queue_conformance!` run the same rows against any adapter; `tests/cursor.rs` covers cursor round-trips and every `InvalidCursor` rejection.
 
 
-## mbr-store-mongo (0.6.0)
+## mbr-store-mongo (0.6.1)
 
 ### Purpose
 MongoDB adapter for the 007 storage ports. `MongoConfig` holds the URI as a secret and applies two rules before the driver sees it: the URI must name a database, and any non-loopback host must use TLS (`mongodb+srv://` counts) unless `danger_plaintext` is set. `MongoStores::connect` builds one `mongodb::Client`, pins the URI's database, caps `server_selection_timeout`/`connectTimeoutMS` (5 s default) and proves the connection with one `ping`; it hands out typed collections, reconciles named `IndexSpec`s idempotently (`ensure_indexes`) and implements `HealthCheck` (`mongodb`, `ping` within 2 s). `MongoKv<V, C: Clock>` implements the `KvStore` port over `{_id, value, expires_at}` documents with a read-side expiry filter and a TTL index. `classify` maps `mongodb::error::Error` onto `StoreError` (`Conflict` with the index name on duplicate keys, `Unavailable` for server selection, I/O, DNS, pool-cleared, retryable labels and codes, `Config` with fixed text for authentication, invalid URIs, TLS and index conflicts) and `ResultExt::classify` applies it to driver results.
@@ -3246,7 +3246,7 @@ async fn demo() -> mbr_store_mongo::Result<()> {
 `MemoryKv::new(FakeClock)` from `mbr-store-core` (feature `mem`) implements `KvStore` without a server. Against MongoDB, `mbr_store_testkit::containers::mongo()` (feature `integration`) starts MongoDB 7 and returns an `Arc<Mongo>` whose `uri` already names the `mbr_test` database; build `MongoStores::connect(MongoConfig::new(mongo.uri.clone()))`, give every `MongoKv::with_clock(&coll, FakeClock::epoch())` its own collection name, and run `mbr_store_testkit::kv_conformance!(factory, ignore)` (6 rows: round-trip, miss, TTL via the fake clock, delete reporting, 250-key paging with concurrent writes, invalid cursors). Keep the `Arc<Mongo>` alive inside the value the factory returns so the shared container is removed when the last test finishes.
 
 
-## mbr-store-postgres (0.6.0)
+## mbr-store-postgres (0.6.1)
 
 ### Purpose
 sqlx 0.9 Postgres adapter built from `mbr_config::types::DatabaseConfig`: `PgStore::builder(cfg).migrator(&MIGRATOR).connect()` validates `app_role`, refuses plaintext to non-loopback hosts (adds `sslmode=require` when the URL has none), runs the embedded migrations on a standalone **owner** connection, probes one session so a bad `SET ROLE` surfaces as `StoreError::Config` instead of a pool timeout, then opens a pool whose every connection runs `set_config('role')` and `set_config('statement_timeout')`. `classify(sqlx::Error) -> StoreError` (`ResultExt::classify`) maps SQLSTATEs to `Conflict { constraint }`, `NotFound`, retryable `Unavailable`, `MigrationDrift { version }` and `Config` with no connection string in any message. `migrate!()` / `migrations_build_script!()` embed `./migrations`; `SqliteStore` (feature `sqlite`) gives offline coverage of the same API; `SchemaHarness` (feature `testkit`) runs tests in a throwaway `mbr_test_<hex>` schema. `PgStore` and `SqliteStore` implement `mbr_health::HealthCheck` (`SELECT 1` inside `ready_timeout`, span `db.ready_check`). On top of the pool: `paging::fetch_page` (keyset paging on both drivers: `SELECT * FROM (<base_sql>) AS page WHERE (cols) > ($binds) ORDER BY cols LIMIT n+1`, tuple keysets of up to four values, span `db.page`), `lock::{advisory_xact_lock, key_for}` (`pg_advisory_xact_lock` on a transaction, SHA-256 namespaced keys, span `db.advisory_lock`), `rls::{set_current_user, CURRENT_USER_SETTING}` and `PgStore::begin_as(user_id)` (a transaction where `app.current_user_id` is set local to it with bound parameters, for row-level security policies on `current_setting('app.current_user_id', true)`; an empty id is `StoreError::Config`; span `db.rls`) and `jobs::PgJobQueue` (the `JobQueue` port over `mbr_jobs` with `FOR UPDATE SKIP LOCKED` claims, backoff computed in SQL, injectable `Clock`, spans `db.job_*`; `jobs::JOBS_MIGRATION` is the table DDL to copy into your migrations).
@@ -3326,7 +3326,7 @@ if let Some(job) = jobs.claim(&["email"], Duration::from_secs(60)).await? {
 `SqliteStore::in_memory()` + `store.migrate(&MIGRATOR)` runs the whole migrate / `migrate_to` / drift / unique-violation / health surface offline (`tests/sqlite_store.rs`). Against a real server, `mbr_store_testkit::containers::postgres()` returns an `Arc` with `url`, `owner_url` and `app_role = "app"` (hold the `Arc` for the test's lifetime: the container stops on the last drop), and `SchemaHarness::new(&store)` gives each test its own schema with `harness.migrate(&MIGRATOR)` and `harness.pool()`, dropped `CASCADE` on `teardown()` or `Drop`. `tests/pg_integration.rs` is the reference (`#[ignore]`, `make test-integration`). For the `classify` table, `tests/classify.rs` shows a fake `sqlx::error::DatabaseError` with a chosen SQLSTATE. `tests/sqlite_paging.rs` pages 250 rows offline; `tests/pg_jobs.rs` runs `mbr_store_testkit::job_queue_conformance!` against `PgJobQueue::with_clock(harness.pool().clone(), FakeClock)` after `sqlx::raw_sql(JOBS_MIGRATION)` on the harness pool, wrapping the queue so the container `Arc` and the harness outlive every test.
 
 
-## mbr-store-testkit (0.6.0)
+## mbr-store-testkit (0.6.1)
 
 ### Purpose
 One conformance suite per storage port, so every adapter is tested against the same contract: `blob_store_conformance!`, `presign_conformance!`, `cache_conformance!`, `kv_conformance!` and `job_queue_conformance!` each expand to a module with one `#[tokio::test]` per contract row (append `, ignore` for container-backed callers). The same rows are available as `pub async fn *_suite(factory)` under `conformance::{blob, presign, cache, kv, jobs}`. Deterministic helpers: `bytes(n, seed)`, `stream_of(bytes, chunk)` and re-exported `FakeClock`, `FakeRandom`, `Clock`, `SystemClock`.
@@ -3372,7 +3372,7 @@ mbr_store_testkit::cache_conformance!(
 This crate is the test adapter. Its own tests run the suites against the memory adapters in `mbr-store-core`, `mbr-blob-core` and `mbr-cache-redis`, and `tests/containers.rs` (`#[ignore]`) proves every helper starts on loopback, is shared while held and redacts credentials.
 
 
-## mbr-svggen (0.6.0)
+## mbr-svggen (0.6.1)
 
 ### Purpose
 Vector-image generation port. `SvgGenerator` has `describe()` (adapter and models), `health()`, `generate(SvgRequest, CancellationToken) -> VectorImage` and `revise(SvgRevision, CancellationToken) -> VectorImage` (default `Unsupported`). `DynSvgGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `svggen`; it is `Down` with the error code.
@@ -3416,7 +3416,7 @@ fn trace(png: &[u8]) -> Result<String, mbr_svggen::SvgError> {
 `MemSvgGenerator` (feature `mem`) needs no model, GPU or network; `set_unreachable(true)` tests the health path. For your own adapter or model, run `testkit::run_suite(&generator)` (feature `testkit`). To test the author loop without a model, implement `LanguageModel` with queued answers.
 
 
-## mbr-telemetry (0.6.0)
+## mbr-telemetry (0.6.1)
 
 ### Purpose
 Tracing, OTLP export and HTTP request instrumentation for mbround18 services with hardened, environment-driven defaults. `init(config) -> Guard` never fails: no `OTEL_EXPORTER_OTLP_ENDPOINT` means console logging only; with one, spans, metrics and logs go over OTLP (HTTP/protobuf or gRPC, rustls). Any exporter problem degrades to console logs with one `warn`. `Guard::shutdown().await` flushes before exit. `axum::trace_layer()` names spans `"{METHOD} {route}"`, records the OTel HTTP semantic conventions, skips health and metrics routes and redacts auth material. `TelemetryConfig::from_env(prefix)` reads only the variables below through `mbr_config::Lookup`, so tests build configs from a `HashMap`.
@@ -3489,7 +3489,7 @@ Prefer `try_init` only in `check-config`-style commands that want the first prob
 `mbr_telemetry::testing::in_memory()` (feature `testing`) returns `TestTelemetry { guard, spans, logs }`: a scoped subscriber (`set_default`, so tests in one binary do not collide) over `InMemorySpanExporter`/`InMemoryLogExporter` with synchronous processors. `spans.named("GET /users/{id}")`, `spans.finished()`, `logs.with_target("mbr_telemetry::init")`, `spans.shutdown_calls()`. `in_memory_with(&config)` applies a custom `TelemetryConfig`. For config tests, `TelemetryConfig::from_lookup("APP", &HashMap::from([...]))` and `validate_with(&FakeResolver)` (implement `mbr_telemetry::Resolver`) keep everything off the process environment and the network.
 
 
-## mbr-tenancy (0.6.0)
+## mbr-tenancy (0.6.1)
 
 ### Purpose
 Tenancy, roles and privacy for the encounter-capture crates (spec 015), plus the shared reference vocabulary. Ids: `TenantId`, `MemberId`, `PersonId`, `EncounterId`, `GatheringId`, `PlaceId` (UUID newtypes, `Display`/`FromStr`, JSON strings). `ContextRef` and `SubjectRef` (`{ kind, id }`, kind `^[a-z][a-z0-9_]{0,31}$`, id 1-200 chars, `Display` `kind:id`) let one capability point at another without depending on its crate. `authorize(role, action)`: viewers `Read`; members also `Capture` and `Edit`; owners also `BulkExport`, `BulkDelete` and `Admin`. `Privacy::new().source(Arc<dyn PersonalData>)` runs `export`, `delete` (per person) and `purge` (by `RetentionPolicy::months(n)`, calendar months) over every store, owners only. `TenantStore` (RPITIT) holds `Tenant` and `Member`; `text::{clean, check_cap, clean_capped}` normalise free text for every crate.
@@ -3524,7 +3524,7 @@ let removed = privacy.purge(Role::Owner, tenant, &RetentionPolicy::months(24), n
 `MemTenantStore::default()`. Implement `PersonalData` on a fake to test `Privacy` wiring; `tests/privacy.rs` shows one.
 
 
-## mbr-testkit (0.6.0)
+## mbr-testkit (0.6.1)
 
 ### Purpose
 Deterministic fakes for the two things production code must never reach for directly: time (`Clock`: `now() -> SystemTime`, `instant() -> Instant`) and randomness (`RandomSource`: `fill_bytes`, plus `RandomSourceExt::{u64, bytes::<N>}`). `SystemClock` and `OsRandom` are the production implementations; `FakeClock` (`epoch()`, `new(t)`, `advance(d)`, `set(t)`; clones share state) and `FakeRandom::from_seed(u64)` (ChaCha12, reproducible) are the test doubles. No async runtime dependency, so it works from any test including `wasm32` contract crates.
@@ -3563,7 +3563,7 @@ At wiring time the service passes `SystemClock` / `OsRandom`; `Arc<dyn Clock>` a
 This crate is the test adapter. `FakeClock::epoch()` starts at the Unix epoch; `advance` moves both `now()` and `instant()`, `set` moves only `now()` (instants stay monotonic). `FakeRandom::from_seed(7)` yields the same byte stream on every platform (`RandomSourceExt::bytes::<8>()` → `[190, 251, 168, 106, 233, 224, 194, 7]`).
 
 
-## mbr-testkit-http (0.6.0)
+## mbr-testkit-http (0.6.1)
 
 ### Purpose
 HTTP test helpers for axum services, re-exporting everything in `mbr-testkit`: `oneshot(&app, req)` drives a `Router` in memory and collects the body (16 MiB cap), `send::<T>` / `send_json(&app, "POST", path, &body)` / `get_json::<T>` / `get_bytes` deserialise it, `request(method, path).json(&b)` / `.empty()` / `.bearer(token)` build requests, `spawn(app)` serves on `127.0.0.1:<random>` for real clients and shuts down gracefully, and `capture_logs()` records `tracing` events for `assert_once(Level, needle)` / `assert_absent(needle)`.
@@ -3607,7 +3607,7 @@ An empty response body deserialises as JSON `null`, so `get_json::<Value>` works
 This crate is the test adapter. `capture_logs()` returns a `LogCapture` whose `events()` are `CapturedEvent { level, target, message, fields }`; `assert_once(Level::ERROR, "disk on fire")` proves a cause was logged exactly once and `assert_absent("disk on fire")` that it was not. Clock and randomness fakes come from the `mbr_testkit` re-export (`FakeClock`, `FakeRandom`).
 
 
-## mbr-textcheck (0.6.0)
+## mbr-textcheck (0.6.1)
 
 ### Purpose
 Checks short member text. `check(text)` runs the email, phone and link detectors; `check_with(text, &words)` also matches the terms of a caller-supplied `WordList`. Both return `Vec<Finding>`, deduplicated and ordered: `Email`, `Phone`, `Link`, `Word { category }`, `TooLong`. A finding never holds the matched text; `kind()` gives `email|phone|link|word|too_long` and `detail()` gives the category label of a word finding. `WordList::parse(src)` reads `category<TAB>term` lines with `#` comments; categories are caller-chosen labels matching `[a-z0-9_-]+`, and a bad line is a `WordListError` carrying only its line number. Input over `MAX_INPUT_BYTES` (4096) is checked on its head and also reported as `TooLong`. Pure, no I/O, compiles for `wasm32-unknown-unknown`.
@@ -3666,7 +3666,7 @@ fn main() {
 None needed: `check` and `check_with` are pure functions. Build a `WordList` from a test-only string with `WordList::parse`, using invented terms.
 
 
-## mbr-toolchain (0.6.0)
+## mbr-toolchain (0.6.1)
 
 ### Purpose
 Toolchain support policy for project generators and doctors. `detect(tool, &impl CommandRunner)` runs the tool's version command (`rustc --version`, `kubectl version --client`, `kustomize version`, `kubeconform -v`, otherwise `--version`) with `NO_COLOR=1` and a 2 s `DETECT_TIMEOUT`, and returns `Detected { tool, present, version: Option<Version>, raw }`: a spawn failure or exit 127 is `present: false`, a timeout is present with `raw: "timed out"`, and the version is the first `v?N[.N[.N]]` token of stdout (stderr when stdout is empty). `detect_all(&[Tool], runner)` probes concurrently and keeps input order. `judge(&Detected, &Releases, Policy, today) -> Status` applies the policy and `resolve(&Detected, &Releases, ResolveOptions { prefer_lts, strict, rust_max_behind }, today) -> Result<Choice { version, source: System|Lts, warnings }>` picks a version: the system one unless `prefer_lts` and the system line is non-LTS or end of life (then the newest LTS, with `system node 25 does not satisfy the chosen LTS 26`), or the tool is missing (then the newest LTS with `node is not installed; targeting 26.13.0`, or `Err(Error::Missing)` without `prefer_lts`). `strict` turns a warning into `Err(Error::Strict)`. `doctor(tools, runner, feed, clock, rust_max_behind) -> Vec<Report>` combines them; `Report { tool, version, status, message, source }` serialises with `status` as the kebab kind (`end-of-life`). Every date decision reads `Clock::today()`.
@@ -3717,7 +3717,7 @@ for w in &choice.warnings { eprintln!("warning: {w}"); }
 Pass `mbr_mcp_runner::ScriptedRunner` (feature `testing`) as the runner: `.ok(&["node", "--version"], "v26.13.0")`; an unscripted tool exits 127 and reads as missing. Use `EmbeddedFeed` or `feed::eol::normalize(product, fixture_bytes, date)` for release data, `FixedClock::on(date!(2026-11-06))` (feature `testing`) or your own `Clock` for today, and `CachedFeed::in_dir(inner, tempdir).clock(..)` for cache behaviour. The network adapters take `with_base_url(mock_server.uri())`.
 
 
-## mbr-typst (0.6.0)
+## mbr-typst (0.6.1)
 
 ### Purpose
 Sandboxed, deterministic Typst rendering: a caller's template set, a brand and a JSON value to a PDF, page text and optional PNG pages.
@@ -3786,7 +3786,7 @@ fn demo(root: &Path, version_id: &str, content: &serde_json::Value) -> Result<Ve
 None needed: renders are pure and in memory. Build a `TemplateSet` from inline strings, use `Brand::default()` (the bundled Inter covers text), and pin `Options::at(ts)` so assertions on `pages` text and `sha256` are stable. `tests/fixtures/sample` is an invented two-page template set.
 
 
-## mbr-videogen (0.6.0)
+## mbr-videogen (0.6.1)
 
 ### Purpose
 Video-generation port with an in-process LTX-Video 0.9.8 generator (2B and 13B distilled, chosen by quality tier) for a local NVIDIA GPU and an in-memory generator. `VideoGenerator` has `describe()` (adapter, model, licence, fingerprint), `health()` and `generate(VideoRequest, CancellationToken) -> GeneratedClip`. A `VideoRequest` carries the description, the negative description, an optional picture (`image_to_video`), the width, the height, the frame count, `fps` (default 24, 1 to 60), an optional seed, a run label, `max_bytes`, `with_raw_frames()`, `with_duration(Duration)` (a length at `fps`; adapters round up to a count they make) and `with_loop(Duration)` (cross-fade that much of the end into the start and drop it, so the clip loops seamlessly; the length is after the cross-fade) and `with_tier(VideoTier)` (override the generator's default tier for this clip; adapters without tiers ignore it). `VideoTier` is `Draft`, `Preview` or `Final` (`as_str`, `Display`, `FromStr`; an unknown name is `Invalid("tier")`). `plan()` returns the `ClipPlan` (`keep`, `crossfade`, `make_at_least`, `strict`, `result_frames(made)`); `crossfade_loop(&frames, n)` is the blend, public for your own frames. `validate()` checks only what every adapter shares: sizes, frames and `max_bytes` above zero, `fps` in range, and the duration and loop (`Invalid("duration")`, `Invalid("loop")`: zero, under half a frame, or over half the frames made). `GeneratedClip::duration()` is `frames / fps`. A `GeneratedClip` carries the MP4 bytes, `content_type` (`video/mp4`), `frames`, `fps`, `width`, `height`, `seed`, `tier` (the tier that made it; `None` from an adapter without tiers), `model` and, when asked, `raw_frames` (RGB8). `VideoGeneratorInfo::tier` is the default tier. `DynVideoGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `videogen`; it is `Down` with the error code.
@@ -3831,7 +3831,7 @@ async fn run_one(generator: &DynVideoGenerator, job_id: &str, prompt: &str) -> R
 `MemVideoGenerator` (feature `mem`) needs no GPU: `MemVideoGenerator::new().delay(Duration::from_secs(60))` lets you test cancellation on `#[tokio::test(start_paused = true)]`, and `.fail_with(|| VideoError::Busy)` tests a failure path. For your own adapter, run `testkit::conformance(|| adapter.clone())` and the targeted checks (feature `testkit`).
 
 
-## @mbround18/a11y (0.6.0)
+## @mbround18/a11y (0.6.1)
 
 ### Purpose
 Accessibility checks for Playwright suites, targeting WCAG 2.2 AA. The pure parts need no browser: `./contrast` (`parseColour(css)` for hex, `rgb()`/`rgba()` and `oklch()`; `contrast(fg, bg)` / `ratio`, the unrounded WCAG 2.x ratio with a translucent `fg` composited over `bg`; `luminance(rgba)`; `meets(value, level = "AA", size = "normal")` against 4.5/3 at AA and 7/4.5 at AAA), `./axe` (`AXE_TAGS`, `tagsFor(level)`, `formatFinding`/`formatViolation`, `formatViolations` and `summaryLine`) and `./exceptions` (an app's `a11y-exceptions.json`: `parseExceptions`, `loadExceptions(path)` (a missing file is `[]`), `routeMatches`, `matchException`, `exceptionKey`, `staleExceptions`, `applyExceptions(findings, exceptions, path)` → `{ failing, excepted, stale }`). `./probes` holds self-contained functions for `page.evaluate` that cover what axe does not: `weakBorders(min = 3)`, `smallTargets(min = 44)`, `semantics()` (one h1, a title, named navs) and `obscuredFocus(stickySelectors)`. `./playwright` is the adapter: `audit(page, { touch?, targetMin?, level? })` returns axe violations plus probe findings as `Finding`s; `checkA11y(page, { exceptions?, path?, ...audit })` audits, records the annotation and fails the test on any unexcepted finding or any entry for the route that matched nothing; `checkPage(testInfo, findings, exceptions, path)` splits and annotates without failing; `watchNetwork` + `settle(page, { quietMs = 300, timeout = 20000, busy? })` wait until no request is in flight, fonts have loaded, no `busy` placeholder is present and the DOM has been still; `tabUntil` and `expectFocusOnHeading(page, id = "screen-heading")`. `./reporter` is a Playwright reporter (`['@mbround18/a11y/reporter', { app, exceptions }]`) that collects the annotations across workers, prints stale entries and `a11y: <routes> routes × <widths> widths, <n> violations, <k> known, <s> stale`, and fails the run on a stale entry.
@@ -3904,7 +3904,7 @@ for (const path of ["/", "/about"]) {
 Vitest covers the pure modules and the reporter (`test/*.test.ts`, with the reporter driven by hand-built `TestCase`/`TestResult` objects). The probes, `settle` and `checkA11y` run in Chromium under Playwright (`e2e/*.spec.ts`, `pnpm --filter @mbround18/a11y e2e`), on pages built with `page.setContent` and `page.route`; no server starts.
 
 
-## @mbround18/api-client (0.6.0)
+## @mbround18/api-client (0.6.1)
 
 ### Purpose
 GraphQL client for mbround18 React apps, built on urql over the 006 cookie session. `createApiClient({ events })` returns a urql `Client` with graphcache, an error exchange and `fetchExchange`. Its transport, `createRequest`, is hardened: it always sends POST with `credentials: "same-origin"`, the `X-Requested-With: @mbround18/api-client` marker, an `X-Request-Id` and an optional `x-csrf-token`. It reports 401, 403 and 503 once to `AccessEvents` and then throws `AccessError`. Any other non-2xx throws `HttpError`, which carries the parsed problem body. If the server's `X-Contract-Hash` differs from `request.contractHash`, it calls `onContractMismatch`. `request(doc, vars)` is a one-shot client with no urql for scripts. `document<R, V>(source)` parses a typed document.
@@ -3953,7 +3953,7 @@ Tests inject a `fetch` and never touch the network:
 Use `vi.fn<FetchLike>()` returning `new Response(...)`. Record `AccessEvents` with `vi.fn()` handlers, or pass `noopEvents`. In Vitest, a consuming repo needs `server.deps.inline: [/@mbround18\//]`.
 
 
-## @mbround18/auth-client (0.6.0)
+## @mbround18/auth-client (0.6.1)
 
 ### Purpose
 React glue for the 006 auth BFF. It does no PKCE and keeps no tokens in the browser, because the session is an HttpOnly cookie.
@@ -4007,7 +4007,7 @@ function App() {
 - **Hint:** `vi.stubGlobal("localStorage", ...)` drives the hint.
 
 
-## @mbround18/capture (0.6.0)
+## @mbround18/capture (0.6.1)
 
 ### Purpose
 Browser side of encounter capture (spec 015). `read(raw)` turns scanner text into a `Reading` (name, organisation, email, phone, badge id) on the device, so the screen can show who was scanned before the server answers. `encounterKey(...)` computes the FR-305 key (`enc:<tenant>:<kind>:<id>:<sha256(raw)>`, or `enc:client:<clientId>` without a code), and `encounterMutation({ tenant, context, raw?, name?, organization?, occurred_at, ended_at? })` builds the `@mbround18/offline` outbox item (`kind: "encounter"`, `key` and `idempotencyKey` both that key, the `NewEncounter` payload). `barcodeDetectorSource(video)` reads QR codes from a playing `<video>` through the browser's `BarcodeDetector` (`null` where there is none), `fakeScanSource()` is its test double, `RepeatWindow(5000)` drops the same code seen again within the window, and `buzz()` vibrates on capture. All of it runs the Rust crates (`mbr-codes`, `mbr-encounters`, `mbr-people`, `mbr-gatherings`, `mbr-annotations`, `mbr-export`) through one lazily loaded WASM module; `loadCapture()` warms it up. Wire types (`Encounter`, `NewEncounter`, `Reading`, `Person`, `Gathering`, `Annotations`, ...) are generated from those crates.
@@ -4052,7 +4052,7 @@ async function capture(raw: string, tenant: string, gatheringId: string): Promis
 `fakeScanSource()` stands in for the camera (`emit(raw)`), and `RepeatWindow` takes a clock (`new RepeatWindow(5000, () => now)`). `loadCapture({ load })` and every function's `opts.load` accept another module, so tests can load `wasm-node/mbr_capture.js` (see `src/mutation.test.ts`) or a fake.
 
 
-## @mbround18/contracts (0.6.0)
+## @mbround18/contracts (0.6.1)
 
 ### Purpose
 The one TypeScript view of a service's contract, generated by `make bindings` and committed. The root entry exports the GraphQL schema types (`src/generated/schema.ts`: `Query`, `Mutation`, `Subscription`, `Note`, `MutationSetNoteArgs`, scalar aliases), one typed `<Op>Document` per operation found in `apps/example-web/src/**/*.graphql` (`src/generated/graphql.ts`), the Rust types exported by `mbr-contract-kit` from `example-contracts` (`Me`, `Note`, `PublicFlags`), the Rust constants (`MAX_PAGE_SIZE`, `SESSION_COOKIE_NAME`), and `CONTRACT_SDL_HASH` (the hash the server sends as `X-Contract-Hash`). When a name exists on both sides (`Note`), the GraphQL type wins.
@@ -4087,7 +4087,7 @@ export default defineCodegen({ schema: "schema.graphql", documents: ["src/**/*.g
 None needed: everything is plain types and constants. `src/canonical.test.ts` checks `canonicalSdl` against the Rust golden fixtures in `crates/mbr-contract-kit/tests/fixtures/contract-hash` and 010's frozen hash; `src/generated.test.ts` asserts no `bigint` and no `any` in generated code.
 
 
-## @mbround18/k8s-sops-check (0.6.0)
+## @mbround18/k8s-sops-check (0.6.1)
 
 ### Purpose
 A plaintext guard for a Kubernetes tree, as a CLI (`k8s-sops-check`) and a library. `checkFiles(root, files, opts?)` runs rules 1–6 over paths relative to `root` (missing paths are skipped): (1) a file under a `secrets/` directory lacks the `.sops` infix; (2) a `.sops` file lacks SOPS metadata (version, MAC, age recipients) or does not parse as dotenv (`.env`), JSON (`.json`) or the SOPS binary envelope (anything else); (3) a non-empty value or dotenv comment in it is not `ENC[AES256_GCM,…]`; (4) its age recipients differ from those in `<root>/.sops.yaml` (or that file is missing); (5) any YAML document is `kind: Secret` with `data:` or `stringData:`; (6) a kustomization lists a remote `resources`/`components`/`bases`/`crds` entry (`http(s)://`, `git@`, `github.com/`). A file ending in `.example` is exempt from rules 1–3 but still checked by rule 5. `checkRender(env, yaml, opts?)` (`./render`) runs rules 7–8 on a `kustomize build` output: (7) every object of a protected kind, and any `Namespace`, carries `<pruneMarker>: disabled` under `metadata.annotations`; (8) with `forbidNamespace`, the render holds no `Namespace`. Findings are `{ rule, file, message }`; `file` is the environment in render mode; messages name keys, kinds and object ids, never values. Nothing is decrypted and no key is needed.
@@ -4129,7 +4129,7 @@ const findings = checkFiles("k8s", ["dev/secrets/app.sops.env"]);
 Vitest (`src/*.test.ts`). Fixture trees are written to a temp dir per test (`src/test-fixtures.ts`: synthetic ciphertext and dummy age recipients that no key matches), and the marker `PLANTED-7f3a` is planted in each; the tests assert it never appears in a finding, stdout or stderr. `cli.test.ts` spawns `node src/cli.js`, and also runs a copy of the package from under a temp `node_modules/`.
 
 
-## @mbround18/offline (0.6.0)
+## @mbround18/offline (0.6.1)
 
 ### Purpose
 Browser offline sync for React apps: writes and uploads made offline are kept on the device and sent when the network returns, safely, exactly once. `createOutbox({ name, store, policy, lock, send })` is a durable, ordered queue of small JSON writes: `enqueue({ key, kind, payload })` stores the item in IndexedDB with a UUIDv7 `Idempotency-Key`, and a single tab (Web Locks) flushes it on `online`, on an interval and on `flush()`. Each attempt is classified by the Rust policy core (`mbr-offline`, loaded as WASM by `wasmPolicy()` on the first send) into done, retry (backoff or `Retry-After`), hold (signed out, forbidden, stale contract; resumed by `release()`) or rejected (kept for the user to see and `dismiss`). `createUploadQueue({ transport, store, policy, scope })` uploads `File`s in out-of-order CRC-checked chunks against `mbr-resumable` (`httpUploadTransport("/api/uploads")`), resumes after a reload from the device copy, adapts chunk parallelism (AIMD, 1–6) and holds new files while the link is starved. Both queues expose `stats()` / `subscribe()` (`QueueStats`: pending, held, rejected, oldest age, sending, rate, parallel, policy state) and `onSend()` (`SendEvent`). `@mbround18/offline/react` adds `useQueue`, `useOnline`, `usePersistentStorage`, `useWakeLock` and `useLeaveWarning`. `@mbround18/offline/telemetry` buffers logs and metrics (`createTelemetryBuffer`, `otlpTransport`, `instrumentQueue`) and sends OTLP/JSON to a same-origin `/otel/` proxy. `registerOfflineShell()` registers the service worker that `@mbround18/vite-config`'s `offlineShell()` plugin emits.
@@ -4181,7 +4181,7 @@ export function Notes() {
 `memoryStore()`, `noLock()`, and from `@mbround18/offline/testing` a `FakeClock` passed as `ports` (`advance(ms)` fires due sleeps) and `scriptedPolicy()` (classifies without WASM). With a fake `send`, every retry, hold and rejection path runs deterministically in Vitest; `outbox.sim.test.ts` is a seeded simulation over `mulberry32`.
 
 
-## @mbround18/playwright-config (0.6.0)
+## @mbround18/playwright-config (0.6.1)
 
 ### Purpose
 Playwright suites split by feature area, from one call. `definePlaywrightConfig(opts)` loads `.e2e-env/${E2E_PROJECT ?? "default"}.env` first and then computes `baseURL`. It returns a `PlaywrightTestConfig` with one project per feature area (`testDir: <testRoot>/<area>`, `@serial` tests excluded) and a `serial` project (`grep: /@serial/`, `workers: 1`, which depends on every feature project). Its `webServer` runs `<command> --strictPort --port <port>` with `reuseExistingServer: false`. `defineProjects` and `loadE2eEnv` are exported on their own.
@@ -4225,7 +4225,7 @@ export default definePlaywrightConfig({
 `loadE2eEnv(project, tmpDir, envObject)` writes into the object you pass, so tests never touch `process.env`. For `definePlaywrightConfig`, pass `envDir: tmpDir`, and stub `CI`, `E2E_PROJECT`, `BASE_URL` and `PORT` with `vi.stubEnv(key, undefined)` before each test so that `vi.unstubAllEnvs()` also removes the keys dotenv wrote. Nothing launches a browser or a server at config time.
 
 
-## @mbround18/vite-config (0.6.0)
+## @mbround18/vite-config (0.6.1)
 
 ### Purpose
 The shared Vite 8 (Rolldown) config for mbround18 React apps. `vitePreset(opts)` returns a `UserConfig` with `@vitejs/plugin-react`. `/graphql` and `/auth` are proxied to `apiOrigin` with `ws: true` (set `proxyPaths` to replace the list). Vendor chunks go through `build.rolldownOptions.output.codeSplitting.groups`: `vendor-react` and `vendor-urql`, plus `vendor-d3` and `vendor-<name>` on request. Output is hardened: `assetsInlineLimit: 0`, `chunkSizeWarningLimit: 250`, sourcemaps, `es2022`, strict ports. `brotliPlugin` writes `.br` siblings at build time. `cspCheckPlugin` fails the build when the emitted HTML would need `unsafe-inline` or `data:`.
@@ -4266,7 +4266,7 @@ const Home = lazy(() => import("./pages/Home"));
 No runtime test helpers; the preset is plain data, so assert on the returned `UserConfig` directly. `findCspViolations(html)` and `brotliDir(tmpDir, { minSize })` test the two plugins' logic without Vite. To drive a plugin hook, call `plugin.configResolved` with a stub `{ root, build: { outDir, assetsInlineLimit }, logger: { info } }`, then `closeBundle` / `generateBundle.handler` with `this = { error }`. Consumers outside the workspace need Vitest `server.deps.inline: [/@mbround18\//]` because the package ships TypeScript source.
 
 
-## @mbround18/wasm-loader (0.6.0)
+## @mbround18/wasm-loader (0.6.1)
 
 ### Purpose
 Lazy loading for wasm-pack (`--target web`) packages, plus a Vite plugin that keeps the app building before the WASM exists. `createLazyWasm(load, wasmUrl?)` returns a getter. Concurrent callers share one `import()` and one `init`. A failed import or init clears the cache, so the next call retries. `viteWasmAlias(name, pkgPath, stubPath)` (subpath `./vite`) checks for `pkgPath/package.json`. If it is missing, the plugin aliases `name` to a typed stub and warns once. If it is present, `vite-plugin-wasm` is registered.
@@ -4307,7 +4307,7 @@ export function validate(_input: string): boolean { return false; }
 No helpers are exported. Pass a fake `load` such as `() => Promise.resolve(Object.assign(mod, { default: vi.fn() }))` to count calls to `load` and `init`. Use `mockRejectedValueOnce` to exercise the retry. For the Vite plugin, give `viteWasmAlias` a temp-dir `root`, call the returned plugin's `config()` hook directly, and spy on `console.warn`.
 
 
-## @mbround18/web-telemetry (0.6.0)
+## @mbround18/web-telemetry (0.6.1)
 
 ### Purpose
 Visitor telemetry for websites without cookies or personal data. `.` is the core, with no DOM: `createTracker<N>(transport, { service, scope, common?, maxBatch? = 20, now?, severity? = "INFO" })` queues named events with string attributes (each value cut to `MAX_ATTR_LENGTH` = 64 characters; `common` attributes on every event, the event's own win) and sends them in batches as one OTLP/JSON logs body (`otlpLogs(service, scope, events, severity?)`) through a `Transport` port (`send(body: string)`). `noopTracker` drops everything. `./browser` is the browser adapter: `beaconTransport(endpoint)` (`sendBeacon`, falling back to a keepalive `fetch`), `optedOut({ dev? })` (Global Privacy Control, Do Not Track, or a dev flag), `visitId(storageKey)` (a random per-tab id in sessionStorage), `autoFlush(tracker, ms = 10000)` (flush on hidden, on pagehide and on an interval; returns a stop function), `observeSections(track, selector = "main section[id]", threshold = 0.5)` (`section_view` with `{ section: id }` once per element; `rescan()` for lazy content) and `referrerAttrs()` (`referrer.host`, `utm.source`). `./faro` is `startFaro({ app, view, url = "/faro/collect", environment = "production" })`: Grafana Faro with console capture and resource timing off, a non-persistent session, 5 s / 50-item batches and extension noise ignored (`FARO_IGNORE_ERRORS`).
@@ -4394,7 +4394,7 @@ The definition fixture is `src/fixtures/definition.ts`. Scrub rules are checked 
 The core needs no DOM: pass a recording `Transport` (`{ send: (b) => sent.push(b) }`) and a fixed `now`, then `JSON.parse` the bodies. For `./browser`, run under jsdom and stub `navigator.sendBeacon`, `fetch` and `IntersectionObserver` (see `src/browser.test.ts`); `referrerAttrs({ referrer, search })` takes its inputs directly. Mock `@grafana/faro-web-sdk` to test `startFaro` (see `src/faro.test.ts`).
 
 
-## @mbround18/example-web (0.6.0)
+## @mbround18/example-web (0.6.1)
 
 ### Purpose
 The reference app for the TypeScript packages. It is not a library. Copy its wiring. It shows `@mbround18/contracts` (`MeDocument`, `CONTRACT_SDL_HASH`), `@mbround18/api-client` (`createApiClient`, lite `request`), `@mbround18/auth-client` (`AuthGate`, `useMe`, `signOut`, `withApproval`; `/passkeys`: `registerPasskey`, `fetchSession`), `@mbround18/wasm-loader` (`createLazyWasm`, `viteWasmAlias`), `@mbround18/vite-config` and `@mbround18/playwright-config`. It runs against `example-service`, which serves `dist/` with `--static-dir`.
@@ -4443,7 +4443,7 @@ const Home = lazy(() => import("./pages/Home"));
 Vitest runs `src/**` only (`tests/e2e` is excluded). Playwright: `make e2e` or `pnpm e2e --project <area>`. The e2e suite uses a real `example-service` with an in-memory session store and the `mbr-auth-testkit` wiremock issuer, so there is no mocked auth in the app. To revoke a session in a test, save `context.cookies()`, POST `/auth/logout` with `x-csrf-token` from `/auth/me`, then restore the cookies.
 
 
-## example-service (0.6.0)
+## example-service (0.6.1)
 
 ### Purpose
 Reference wiring of the mbround18-shared crates into one axum service: `settings.rs` (mbr-config `Loader`, `check-config`, exit codes), `lib.rs` (the `Router`: `/api/hello`, `/api/slow`, `/api/boom` via `mbr-errors`, health checks for `mbr-health`) and `auth.rs` (optional login via `mbr-auth-oidc` and/or `mbr-auth-passkeys` + `mbr-auth-axum`: `/auth/*` routes, `CsrfLayer`, `/api/me` behind `SessionUser`, `RateLimitLayer` keyed only on the anonymous sign-in routes), `/api/admin` behind `mbr-auth-jwt`'s `BearerLayer` requiring the `admin` scope `db.rs` (optional `mbr-store-postgres` `PgStore` with the embedded `./migrations`, hard health check `postgres`), `flags.rs` (`mbr-flags` `FlagStore<ExampleFlags>` from `FLAGS_FILE` and `FLAG_*`, `GET /api/flags`), `schema.rs` (`mbr-graphql-axum` `/graphql` with a flag-driven `greeting` query, a `setNote` mutation and a `ticks` subscription, `/graphql/schema-hash` from `build.rs`, and the `export-schema` subcommand; `tests/schema_contract.rs` guards `packages/contracts/schema.graphql`), `events.rs` (`mbr-events-nats` `Bus::from_env`, the `ORDERS` stream, `POST /orders` publishing `OrderPlaced` directly or through the `mbr-events-outbox` relay when Postgres is configured, the `mailer` `ConsumerLoop` with readiness flag `consumer:mailer`, health checks `nats` and `outbox`) and `main.rs` (`mbr-telemetry` init, `mbr-server-layers` hardening, optional `mbr-spa` fallback, `mbr-server` with `HealthRoutes`, drain, optional TLS + redirect listener). Copy what you need.
@@ -4519,7 +4519,7 @@ async fn run(cli: Cli, loader: Loader) -> StartResult {               // main.rs
 None. `tests/http.rs` drives `app()` in memory with `mbr_testkit_http`; `tests/auth.rs` drives `app_with_auth()` with `mbr_auth_testkit::{FakeProvider, SessionJar, SoftAuthenticator}` (login → `/api/me` → CSRF-gated logout; passkey registration → passkey-only sign-in; passkey-only deployment; spec 016: `GET /api/ops` behind `#[require_role("admin")]` answers 401/403 `insufficient_role`/200, and `POST /api/deploy` behind `#[require_approval]` walks `passkey_required` → `approval_required` → approved 200 → replayed `approval_invalid`); `tests/check_config.rs`, `tests/telemetry_degrades.rs` and `tests/graceful_shutdown.rs` run the built binary (`env_clear()`, `--port 0`, address read from the banner, `kill -TERM`, exit 0 with the in-flight response completed); see `templates/Dockerfile` and CI for the image.
 
 
-## mbr (0.6.0)
+## mbr (0.6.1)
 
 ### Purpose
 The `mbr` binary: a project generator and toolchain doctor whose subcommands are also MCP tools (via `mbr-mcp-clap`). `mbr new NAME --kind KIND [--with CAP,...]` generates a project (`--dry-run`, `--force`, `--git`, `--pin-toolchain`, `--prefer-lts`, `--strict`, `--offline`, `--mbr-source crates-io|git|git=URL@TAG|path=DIR`, `--templates DIR`, `--date YYYY-MM-DD`, `--license mit|apache-2.0|bsd-3-clause`). `mbr add CAP [--dir D] [--dry-run]` turns on a capability. `mbr sync [--dir D] [--apply] [--take PATH]... [--adopt] [--templates DIR]` compares with today's templates. `mbr upgrade [--dir D] [--apply] [--prefer-lts]` moves `rust-version`, the `mbr-*` tags, the Node engine and `packageManager` to the system's versions, showing a unified diff. `mbr doctor [--json] [--strict] [--offline] [--rust-max-behind N]` reports each tool. `mbr mcp serve|install|uninstall` serves or registers it. Exit codes: 0 ok, 1 failure, 2 usage, 3 `--strict` with a toolchain warning.
@@ -4554,7 +4554,7 @@ mbr mcp install            # registers `mbr mcp serve` with Claude
 Tests drive the built binary (`env!("CARGO_BIN_EXE_mbr")`) in a temp dir with `--offline` and `--date`. `mbr-mcp-testkit::FakeBin` puts fake `rustc`/`cargo` on `PATH` for `doctor`; `StdioClient::spawn_command` drives `mbr mcp serve`; `CLAUDE_CONFIG_PATH` points `mcp install` at a temp file.
 
 
-## mbr-probe (0.6.0)
+## mbr-probe (0.6.1)
 
 ### Purpose
 `mbr-probe live|ready` is a static HTTP/1.1 healthcheck for distroless images that have no shell or curl. It requests `/healthz` or `/readyz` on `127.0.0.1:$PORT` (default 8080) and exits 0 on 2xx, 1 on any other status, refused connection or timeout, and 2 on bad arguments. Use it in a Dockerfile `HEALTHCHECK` or a Kubernetes `exec` probe.

@@ -6,7 +6,7 @@ snapshot assertions.
 
 ```toml
 [dev-dependencies]
-mbr-mcp-testkit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-mcp-testkit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 ```rust

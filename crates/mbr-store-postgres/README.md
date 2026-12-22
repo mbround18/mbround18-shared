@@ -4,7 +4,7 @@ sqlx Postgres (and SQLite) adapter: hardened pool, error classification, advisor
 
 ```toml
 [dependencies]
-mbr-store-postgres = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-store-postgres = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 Guide: [`docs/guides/storage.md`](../../docs/guides/storage.md). Spec: [`specs/007-storage`](../../specs/007-storage/spec.md).

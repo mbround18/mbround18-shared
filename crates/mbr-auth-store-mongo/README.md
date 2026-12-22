@@ -4,7 +4,7 @@ MongoDB adapter for the `mbr-auth-core` session, user and challenge stores, buil
 
 ```toml
 [dependencies]
-mbr-auth-store-mongo = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-auth-store-mongo = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 Guide: [`docs/guides/auth.md`](../../docs/guides/auth.md). Spec: [`specs/006-auth`](../../specs/006-auth/spec.md).

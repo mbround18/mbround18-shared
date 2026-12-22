@@ -4,7 +4,7 @@ Read iCalendar feeds and schema.org `Event` JSON-LD into plain event types, with
 
 ```toml
 [dependencies]
-mbr-event-feeds = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-event-feeds = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 Guide: [`docs/guides/event-feeds.md`](../../docs/guides/event-feeds.md).
