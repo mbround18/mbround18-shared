@@ -17,7 +17,7 @@ fn seeded(seed: u64) -> ChaCha20Rng {
     ChaCha20Rng::seed_from_u64(seed)
 }
 
-fn recorded<'a>(
+const fn recorded<'a>(
     formula: &'a str,
     bindings: &'a PlaceholderBindings,
     resolution: &'a RollResolution,
@@ -300,7 +300,13 @@ fn a_breakdown_adds_up() {
             value: -6
         }
     );
-    assert!(matches!(parts[1].kind, AddendKind::Constant { value, .. } if value == 5.0));
+    assert_eq!(
+        parts[1].kind,
+        AddendKind::Constant {
+            value: 5.0,
+            placeholder: None
+        }
+    );
 
     for (formula, faces, marks) in [
         ("2d6xpcs>=6", &[6, 6, 5, 6, 1][..], vec![true, true]),

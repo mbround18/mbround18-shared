@@ -8,4 +8,4 @@
 - [X] T006 [US6] Breakdown, replay and rewrite
 - [X] T007 `tests/extensions.rs`, the second generator in `tests/hostile.rs`, new cases in `fixtures/rolls.json`
 - [X] T008 Guide, `llms.md`, CHANGELOG, `make llms`
-- [ ] T009 Batch gate, wasm tests, housekeeping
+- [X] T009 Batch gate, wasm tests, housekeeping
