@@ -11,15 +11,15 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-auth-axum](crates/mbr-auth-axum/llms.md): Everything an axum service needs to log users in and tell who is calling. Features: `macros`, `mongo`, `oauth-discord`, `oauth-github`, `oidc`, `otel`, `passkeys`, `postgres`, `providers`, `sqlite`, `tower-sessions`, `webhooks`.
 - [mbr-auth-core](crates/mbr-auth-core/llms.md): Transport-agnostic authentication core. Features: `mem`.
 - [mbr-auth-jwt](crates/mbr-auth-jwt/llms.md): JWT verification for ID tokens and OAuth access tokens against a JWKS with cached rotation. Features: `reqwest`.
-- [mbr-auth-macros](crates/mbr-auth-macros/llms.md): Proc-macro crate behind `#[auth_providers]` (re-exported by `mbr-auth-providers`) and the `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` route macros.
+- [mbr-auth-macros](crates/mbr-auth-macros/llms.md): Proc-macro crate behind `#[auth_providers]` and the `#[require_*]` route macros.
 - [mbr-auth-oauth](crates/mbr-auth-oauth/llms.md): OAuth 2.0 social-login `IdentityProvider`s for `mbr-auth-core`. Features: `discord`, `github`.
 - [mbr-auth-oidc](crates/mbr-auth-oidc/llms.md): OpenID Connect `IdentityProvider` for `mbr-auth-core`. Features: `origin-locked`.
 - [mbr-auth-passkeys](crates/mbr-auth-passkeys/llms.md): WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports.
 - [mbr-auth-providers](crates/mbr-auth-providers/llms.md): Framework-agnostic provider registry and async env loader behind `#[auth_providers(..)]`. Features: `discord`, `github`, `oidc`, `passkeys`.
-- [mbr-auth-server](crates/mbr-auth-server/llms.md): An OAuth 2.1 authorisation server for MCP services (MCP authorization, revision 2025-11-25), with one scope model enforced on rmcp tools, axum routes and GraphQL fields. Features: `axum`, `client-metadata`, `graphql`, `mcp`, `mem`, `otel`.
-- [mbr-auth-store-mongo](crates/mbr-auth-store-mongo/llms.md): MongoDB implementation of the `mbr-auth-core` `SessionStore`, `UserDirectory` and `ChallengeStore` ports (the bound of `AuthStateBuilder::store`) on the client an `mbr-store-mongo` `MongoStores` already owns. Features: `integration`.
-- [mbr-auth-store-postgres](crates/mbr-auth-store-postgres/llms.md): PostgreSQL implementation of every `mbr-auth-core` store port over `sqlx` 0.9 with embedded migrations, `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving. Features: `integration`, `server`.
-- [mbr-auth-store-sqlite](crates/mbr-auth-store-sqlite/llms.md): SQLite implementation of every `mbr-auth-core` store port over `sqlx` 0.9 with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
+- [mbr-auth-server](crates/mbr-auth-server/llms.md): An OAuth 2.1 authorisation server for MCP services, with one scope model for tools, routes and GraphQL fields. Features: `axum`, `client-metadata`, `graphql`, `mcp`, `mem`, `otel`.
+- [mbr-auth-store-mongo](crates/mbr-auth-store-mongo/llms.md): MongoDB store for `mbr-auth-core` sessions, users and challenges. Features: `integration`.
+- [mbr-auth-store-postgres](crates/mbr-auth-store-postgres/llms.md): PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. Features: `integration`, `server`.
+- [mbr-auth-store-sqlite](crates/mbr-auth-store-sqlite/llms.md): SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store.
 - [mbr-auth-testkit](crates/mbr-auth-testkit/llms.md): Test doubles and conformance suites for the `mbr-auth-*` crates. Features: `http`, `mongo`, `passkeys`, `postgres`, `server`, `sqlite`, `wiremock`.
 - [mbr-auth-webhooks](crates/mbr-auth-webhooks/llms.md): Constant-time HMAC-SHA256 webhook verification.
 - [mbr-blob-core](crates/mbr-blob-core/llms.md): Object-storage port shared by `mbr-blob-s3` and `mbr-blob-fs`. Features: `errors`, `mem`.
@@ -30,7 +30,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-capture-wasm](crates/mbr-capture-wasm/llms.md): The one WASM module behind `@mbround18/capture` (spec 015, R9).
 - [mbr-codes](crates/mbr-codes/llms.md): Turn raw scanner text into a `Reading { id, name, organization, email, phone, url, format }` (spec 015, C1). Features: `metrics`, `ts`, `wasm`.
 - [mbr-config](crates/mbr-config/llms.md): Configuration for mbround18 services. Features: `clap`, `dotenv`, `figment`, `telemetry`.
-- [mbr-contract-kit](crates/mbr-contract-kit/llms.md): Build-time kit for a service's schema crate, the crate (like `example-contracts`) holding the Rust types shared with the frontend, exported to TypeScript and checked against the committed GraphQL contract. Features: `graphql`, `ts`, `wasm`.
+- [mbr-contract-kit](crates/mbr-contract-kit/llms.md): Build-time kit that exports a service's shared Rust types to TypeScript and checks them against the committed GraphQL contract. Features: `graphql`, `ts`, `wasm`.
 - [mbr-encounters](crates/mbr-encounters/llms.md): Encounters. Features: `events`, `integration`, `metrics`, `outbox`, `people`, `postgres`, `ts`, `wasm`.
 - [mbr-errors](crates/mbr-errors/llms.md): One `ApiError` for HTTP and GraphQL services. Features: `axum`, `graphql`, `reqwest`, `sqlx`.
 - [mbr-event-feeds](crates/mbr-event-feeds/llms.md): Parse event listings that venues publish into plain Rust types.
@@ -47,7 +47,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-graphql-axum](crates/mbr-graphql-axum/llms.md): async-graphql on axum with hardened defaults. Features: `axum`, `contract`, `flags`, `upload`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services. Features: `axum`.
 - [mbr-idempotency](crates/mbr-idempotency/llms.md): `Idempotency-Key` Tower layer for Axum. Features: `auth`, `integration`, `postgres`.
-- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image-generation port with a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`, `upscale`.
+- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image generation behind one port, with ComfyUI, local-GPU and in-memory adapters. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`, `upscale`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod.
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
 - [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.

@@ -224,7 +224,7 @@ fn verifier(issuer: Url, jwks: Url, resource: Url) -> mbr_auth_jwt::Result<Acces
 ## mbr-auth-macros (0.5.0)
 
 ### Purpose
-Proc-macro crate behind `#[auth_providers]` (re-exported by `mbr-auth-providers`) and the `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` route macros (re-exported by `mbr-auth-axum`, feature `macros`).
+Proc-macro crate behind `#[auth_providers]` and the `#[require_*]` route macros. `#[auth_providers]` is re-exported by `mbr-auth-providers`; `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` and `#[require_approval]` are re-exported by `mbr-auth-axum` (feature `macros`).
 
 ### When not to use
 - Do not depend on this crate directly; expansions name `::mbr_auth_providers` and `::mbr_auth_axum`, so use the macros through those crates.
@@ -436,7 +436,7 @@ let loaded = Auth::from_env(&origin).await?;
 ## mbr-auth-server (0.5.0)
 
 ### Purpose
-An OAuth 2.1 authorisation server for MCP services (MCP authorization, revision 2025-11-25), with one scope model enforced on rmcp tools, axum routes and GraphQL fields: `AuthorizationServer` (an HTTP-free core over the `GrantStore` and `Consent` ports) issues opaque `mat_`/`mrt_` tokens stored only as hashes, with PKCE `S256`, RFC 8707 resources, strict refresh rotation with reuse detection, RFC 9207 `iss`, dynamic registration and client ID metadata documents; `McpApp` mounts rmcp servers with the bearer layer, step-up (`403 insufficient_scope`), protected-resource metadata and filtered `tools/list` in one call; `ScopeGuard` and `require_scope` give GraphQL fields and REST routes the same answer.
+An OAuth 2.1 authorisation server for MCP services, with one scope model for tools, routes and GraphQL fields. It follows MCP authorization revision 2025-11-25: `AuthorizationServer` (an HTTP-free core over the `GrantStore` and `Consent` ports) issues opaque `mat_`/`mrt_` tokens stored only as hashes, with PKCE `S256`, RFC 8707 resources, strict refresh rotation with reuse detection, RFC 9207 `iss`, dynamic registration and client ID metadata documents; `McpApp` mounts rmcp servers with the bearer layer, step-up (`403 insufficient_scope`), protected-resource metadata and filtered `tools/list` in one call; `ScopeGuard` and `require_scope` give GraphQL fields and REST routes the same answer.
 
 ### When not to use
 - Do not use it to log people into your own web app; that is `mbr-auth-axum` (sessions and cookies). This crate lets *other* programs act for a signed-in person.
@@ -490,7 +490,7 @@ The base path defaults to `/oauth`. Lifetimes: access 1 h, codes 60 s, requests 
 ## mbr-auth-store-mongo (0.5.0)
 
 ### Purpose
-MongoDB implementation of the `mbr-auth-core` `SessionStore`, `UserDirectory` and `ChallengeStore` ports (the bound of `AuthStateBuilder::store`) on the client an `mbr-store-mongo` `MongoStores` already owns. `MongoAuthStore::new(&stores)` reconciles its indexes idempotently and uses four collections: `auth_sessions` (`_id` = token hash, never the plaintext token), `auth_users`, `auth_user_epochs` and `auth_challenges`. Every write is one atomic document operation (challenge `take` is `findOneAndDelete`, `touch` recomputes the TTL field in a pipeline update, epoch bumps are an `$inc` upsert), so a standalone server is enough. Implements `mbr-health` (`auth-store-mongo`). Passkeys: not yet (`PasskeyStore` and `RecoveryCodeStore` are not implemented).
+MongoDB store for `mbr-auth-core` sessions, users and challenges. It implements the `SessionStore`, `UserDirectory` and `ChallengeStore` ports (the bound of `AuthStateBuilder::store`) on the client an `mbr-store-mongo` `MongoStores` already owns. `MongoAuthStore::new(&stores)` reconciles its indexes idempotently and uses four collections: `auth_sessions` (`_id` = token hash, never the plaintext token), `auth_users`, `auth_user_epochs` and `auth_challenges`. Every write is one atomic document operation (challenge `take` is `findOneAndDelete`, `touch` recomputes the TTL field in a pipeline update, epoch bumps are an `$inc` upsert), so a standalone server is enough. Implements `mbr-health` (`auth-store-mongo`). Passkeys: not yet (`PasskeyStore` and `RecoveryCodeStore` are not implemented).
 
 ### When not to use
 - Do not use it when the service needs passkeys or recovery codes; `store_with_passkeys` needs `mbr-auth-store-postgres` or `mbr-auth-store-sqlite`.
@@ -535,7 +535,7 @@ async fn auth(origin: Url, provider: impl mbr_auth_core::IdentityProvider)
 ## mbr-auth-store-postgres (0.5.0)
 
 ### Purpose
-PostgreSQL implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations (`auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys`, `auth_recovery_codes`), `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
+PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with migrations for `auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys` and `auth_recovery_codes`, an `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
 
 ### When not to use
 - Do not use for a single-binary desktop or edge deployment; `mbr-auth-store-sqlite` needs no server.
@@ -583,7 +583,7 @@ With `--features integration`, `testing::fresh_store()` returns a store on a fre
 ## mbr-auth-store-sqlite (0.5.0)
 
 ### Purpose
-SQLite implementation of every `mbr-auth-core` store port (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`) over `sqlx` 0.9 with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check. Same schema shape and conformance suite as the Postgres store.
+SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
 
 ### When not to use
 - Do not use behind more than one replica or on a network filesystem; SQLite is single-writer and file-local. Use `mbr-auth-store-postgres`.
@@ -1143,7 +1143,7 @@ fn run(cli: &Cli, loader: Loader) -> StartResult {
 ## mbr-contract-kit (0.5.0)
 
 ### Purpose
-Build-time kit for a service's schema crate, the crate (like `example-contracts`) holding the Rust types shared with the frontend, exported to TypeScript and checked against the committed GraphQL contract. `export_ts::<Bindings>(out_dir, &ExportConfig::new().required(&[..]).constant(NAME, value))` writes one ts-rs file per type, an `index.ts` barrel and a `constants.ts`, with 64-bit integers as `number`; it removes stale `*.ts` first and fails on a missing required type, two Rust types sharing one file, or any `bigint`. `canonical_sdl` / `sdl_hash_str` are 010's canonical SDL (the value of `CONTRACT_SDL_HASH` and `X-Contract-Hash`), shared byte for byte with `@mbround18/contracts`' `canonicalSdl`. `mk/bindings.mk` adds `make bindings`, `bindings-check` and `wasm-check`.
+Build-time kit that exports a service's shared Rust types to TypeScript and checks them against the committed GraphQL contract. It runs in the service's schema crate (like `example-contracts`), the crate holding the types shared with the frontend. `export_ts::<Bindings>(out_dir, &ExportConfig::new().required(&[..]).constant(NAME, value))` writes one ts-rs file per type, an `index.ts` barrel and a `constants.ts`, with 64-bit integers as `number`; it removes stale `*.ts` first and fails on a missing required type, two Rust types sharing one file, or any `bigint`. `canonical_sdl` / `sdl_hash_str` are 010's canonical SDL (the value of `CONTRACT_SDL_HASH` and `X-Contract-Hash`), shared byte for byte with `@mbround18/contracts`' `canonicalSdl`. `mk/bindings.mk` adds `make bindings`, `bindings-check` and `wasm-check`.
 
 ### When not to use
 - Do not call it from server code; a server reaches it only through its schema crate's `graphql` feature. The server takes the hash from 010's `mbr_graphql_axum::build::sdl_hash` in `build.rs`.
@@ -1948,7 +1948,7 @@ let status = if again { StatusCode::OK } else { StatusCode::CREATED };
 ## mbr-imagegen (0.5.0)
 
 ### Purpose
-Image-generation port with a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. `ImageGenerator` has `describe()` (adapter, model label, workflow fingerprint), `health()` and `generate(GenerateRequest, CancellationToken) -> GeneratedImage`. A `GenerateRequest` carries the prompt, the negative prompt, the width, the height, an optional seed, a run label (ComfyUI's client id) and `max_bytes`. A `GeneratedImage` carries the bytes, the content type and `seed_used`. `DynImageGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `imagegen`; it is `Down` with the error code.
+Image generation behind one port, with ComfyUI, local-GPU and in-memory adapters. It has a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU (with a tiled 4K/8K upscaler), an API-format workflow loader and an in-memory generator. `ImageGenerator` has `describe()` (adapter, model label, workflow fingerprint), `health()` and `generate(GenerateRequest, CancellationToken) -> GeneratedImage`. A `GenerateRequest` carries the prompt, the negative prompt, the width, the height, an optional seed, a run label (ComfyUI's client id) and `max_bytes`. A `GeneratedImage` carries the bytes, the content type and `seed_used`. `DynImageGenerator` is the cloneable handle and an `mbr_health::HealthCheck` named `imagegen`; it is `Down` with the error code.
 
 `GenerateError::code()` is one of `generator_unreachable`, `workflow_refused`, `out_of_memory`, `bad_output`, `cancelled`, `timeout` or `other`. Its `Display` and `Debug` never carry the prompt, the negative prompt or the backend address.
 
