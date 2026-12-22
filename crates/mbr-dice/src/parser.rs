@@ -3,6 +3,7 @@
 use crate::ast::{Amount, BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
 use crate::keywords::{self, Keyword};
+use crate::{Dialect, ParseOptions};
 
 /// The longest formula, in bytes. It also bounds how deep a chain such as `1+1+1...` can get.
 pub const MAX_FORMULA_LEN: usize = 1_000;
@@ -41,25 +42,62 @@ enum Token {
 }
 
 /// Parses all of `source`; anything left over is an error.
-pub(crate) fn parse(source: &str) -> Result<Expr, FormulaError> {
-    if source.len() > MAX_FORMULA_LEN {
-        return Err(FormulaError::ParseError {
-            message: format!("a formula may be at most {MAX_FORMULA_LEN} bytes long"),
-            position: MAX_FORMULA_LEN,
-        });
-    }
+pub(crate) fn parse(source: &str, options: ParseOptions) -> Result<Expr, FormulaError> {
+    check_length(source, options)?;
     let tokens = tokenize(source)?;
     let mut parser = Parser {
         tokens,
         pos: 0,
         depth: 0,
-        in_amount: false,
+        options,
+        amount_at: None,
     };
     let expr = parser.parse_expr()?;
     match parser.peek() {
+        Token::Eof if depth(&expr) > options.limits.max_depth => Err(parser.too_deep()),
         Token::Eof => Ok(expr),
         _ => Err(parser.err("unexpected trailing input")),
     }
+}
+
+fn check_length(source: &str, options: ParseOptions) -> Result<(), FormulaError> {
+    let max = options.limits.max_len;
+    let (over, unit) = match options.dialect {
+        Dialect::Standard => ((source.len() > max).then_some(max), "bytes"),
+        Dialect::ThunderForge => (
+            source.char_indices().nth(max).map(|(at, _)| at),
+            "characters",
+        ),
+    };
+    over.map_or(Ok(()), |position| {
+        Err(FormulaError::ParseError {
+            message: format!("a formula may be at most {max} {unit} long"),
+            position,
+        })
+    })
+}
+
+/// How deep the tree is; a number or a placeholder is 1. A chain of operators leans left, so
+/// this keeps its own stack.
+fn depth(root: &Expr) -> usize {
+    let mut deepest = 0;
+    let mut stack = vec![(root, 1)];
+    while let Some((expr, at)) = stack.pop() {
+        deepest = deepest.max(at);
+        match expr {
+            Expr::Number(_) | Expr::Placeholder(_) | Expr::Labelled(..) => {}
+            Expr::Neg(inner) | Expr::MathFn(_, inner) => stack.push((inner, at + 1)),
+            Expr::BinOp(lhs, _, rhs) => stack.extend([(&**lhs, at + 1), (&**rhs, at + 1)]),
+            Expr::Dice(term) => {
+                stack.push((&term.count, at + 1));
+                if let Sides::Numeric(sides) = &term.sides {
+                    stack.push((sides, at + 1));
+                }
+            }
+            Expr::Pool(items, _) => stack.extend(items.iter().map(|item| (item, at + 1))),
+        }
+    }
+    deepest
 }
 
 fn tokenize(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
@@ -177,12 +215,20 @@ fn check_label(text: &str, position: usize) -> Result<String, FormulaError> {
     Err(FormulaError::ParseError { message, position })
 }
 
+/// What to do with a number that should be whole.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fraction {
+    Refuse,
+    Cut,
+}
+
 struct Parser {
     tokens: Vec<(Token, usize)>,
     pos: usize,
     depth: usize,
-    /// Inside a modifier's parentheses, where nothing rolls.
-    in_amount: bool,
+    options: ParseOptions,
+    /// Where a modifier's number in parentheses opened, while inside one. Nothing rolls there.
+    amount_at: Option<usize>,
 }
 
 impl Parser {
@@ -209,10 +255,34 @@ impl Parser {
         }
     }
 
+    fn is_thunderforge(&self) -> bool {
+        self.options.dialect == Dialect::ThunderForge
+    }
+
+    fn too_deep(&self) -> FormulaError {
+        self.err(format!(
+            "a formula may be at most {} levels deep, counting each operator in a chain",
+            self.options.limits.max_depth
+        ))
+    }
+
+    /// Refuses a chain's next operator before it makes the tree too deep.
+    fn check_chain(&self, operators: &mut usize) -> Result<(), FormulaError> {
+        *operators += 1;
+        if self.depth + 1 + *operators > self.options.limits.max_depth {
+            return Err(self.too_deep());
+        }
+        Ok(())
+    }
+
     // expr := term (('+' | '-') term)*
     fn parse_expr(&mut self) -> Result<Expr, FormulaError> {
         let mut left = self.parse_term()?;
+        let mut operators = 0;
         loop {
+            if matches!(self.peek(), Token::Plus | Token::Minus) {
+                self.check_chain(&mut operators)?;
+            }
             match self.peek() {
                 Token::Plus => {
                     self.advance();
@@ -233,7 +303,11 @@ impl Parser {
     // term := unary (('*' | '/') unary)*
     fn parse_term(&mut self) -> Result<Expr, FormulaError> {
         let mut left = self.parse_unary()?;
+        let mut operators = 0;
         loop {
+            if matches!(self.peek(), Token::Star | Token::Slash) {
+                self.check_chain(&mut operators)?;
+            }
             match self.peek() {
                 Token::Star => {
                     self.advance();
@@ -258,6 +332,9 @@ impl Parser {
                 "a formula may nest at most {MAX_NESTING} levels deep"
             )));
         }
+        if self.depth + 1 > self.options.limits.max_depth {
+            return Err(self.too_deep());
+        }
         self.depth += 1;
         let expr = self.parse_operand();
         self.depth -= 1;
@@ -276,13 +353,13 @@ impl Parser {
     /// A number or a parenthesized expression is the count of a dice term when a `d` follows.
     fn parse_dice_or_primary(&mut self) -> Result<Expr, FormulaError> {
         // `d20` is `1d20`. In a modifier's number there are no dice, so `DC` is a name there.
-        if !self.in_amount && self.peek_starts_with_d() {
+        if self.amount_at.is_none() && self.peek_starts_with_d() {
             self.check_lone_coin()?;
             self.consume_leading_d();
             return self.parse_dice_term(Expr::Number(1.0));
         }
 
-        if !self.in_amount && self.peek_is_flip() {
+        if self.amount_at.is_none() && self.peek_is_flip() {
             // `flip` is `1dc`: what follows the `d` is a `c`.
             self.tokens[self.pos].0 = Token::Ident("c".to_string());
             return self.parse_dice_term(Expr::Number(1.0));
@@ -334,6 +411,9 @@ impl Parser {
             return Ok(());
         };
         let word = word.to_ascii_lowercase();
+        if self.is_thunderforge() && word == "dc" {
+            return Ok(());
+        }
         if word.starts_with("dc") && word != "dcc" {
             return Err(self.err("write 'flip' or '1dc' for one coin"));
         }
@@ -357,7 +437,18 @@ impl Parser {
         }
     }
 
+    /// Refuses a roll in a modifier's number as soon as it starts, so these never nest.
+    fn check_can_roll(&self) -> Result<(), FormulaError> {
+        self.amount_at.map_or(Ok(()), |position| {
+            Err(FormulaError::ParseError {
+                message: "a modifier's number can't roll dice".to_string(),
+                position,
+            })
+        })
+    }
+
     fn parse_dice_term(&mut self, count: Expr) -> Result<Expr, FormulaError> {
+        self.check_can_roll()?;
         let mut modifiers = Vec::new();
         let sides = match self.peek().clone() {
             Token::Ident(word) if word.starts_with(['f', 'F']) => {
@@ -393,7 +484,11 @@ impl Parser {
 
         modifiers.extend(self.parse_modifiers()?);
         self.check_explosions(&modifiers)?;
-        self.check_counting(&modifiers)?;
+        if self.is_thunderforge() {
+            modifiers = hide_unused(modifiers);
+        } else {
+            self.check_counting(&modifiers)?;
+        }
         if compounds(&modifiers) {
             modifiers.iter_mut().for_each(count_the_sum);
         }
@@ -429,13 +524,13 @@ impl Parser {
     /// `{0,0,1,1,2,3}`: whole numbers, negative ones included.
     fn parse_faces(&mut self) -> Result<Vec<i64>, FormulaError> {
         self.expect(&Token::LBrace)?;
-        let mut faces = vec![self.parse_int()?];
+        let mut faces = vec![self.parse_int(Fraction::Refuse)?];
         while matches!(self.peek(), Token::Comma) {
             self.advance();
             if faces.len() == MAX_LISTED_FACES {
                 return Err(self.err(format!("a die may list at most {MAX_LISTED_FACES} faces")));
             }
-            faces.push(self.parse_int()?);
+            faces.push(self.parse_int(Fraction::Refuse)?);
         }
         self.expect(&Token::RBrace)?;
         Ok(faces)
@@ -459,7 +554,7 @@ impl Parser {
     /// The `c0` or `c1` of `dcc1`: count the coins that show that face.
     fn parse_called_face(&mut self) -> Result<Modifier<Amount>, FormulaError> {
         self.advance();
-        match self.parse_whole()? {
+        match self.parse_whole(Fraction::Refuse)? {
             face @ (0 | 1) => Ok(Modifier::CountSuccesses(Condition::Eq(Amount::Fixed(face)))),
             _ => Err(self.err("a called coin is 0 (tails) or 1 (heads)")),
         }
@@ -497,7 +592,7 @@ impl Parser {
                 }
                 _ => break,
             };
-            let Some(keywords) = keywords::split(&word) else {
+            let Some(keywords) = keywords::split(&word, self.options.dialect) else {
                 return Err(self.err(format!("unknown modifier \"{word}\"")));
             };
             // Only the last keyword of a word can have a number after it. The others see the
@@ -559,7 +654,7 @@ impl Parser {
     /// The number of dice to keep or drop: 1 when it isn't written.
     fn parse_optional_count(&mut self) -> Result<Amount, FormulaError> {
         if matches!(self.peek(), Token::Number(_) | Token::LParen) {
-            self.parse_amount()
+            self.parse_amount_as(Fraction::Refuse)
         } else {
             Ok(Amount::Fixed(1))
         }
@@ -567,52 +662,53 @@ impl Parser {
 
     /// A modifier's number: written out, or worked out from what is in the parentheses.
     fn parse_amount(&mut self) -> Result<Amount, FormulaError> {
+        self.parse_amount_as(if self.is_thunderforge() {
+            Fraction::Cut
+        } else {
+            Fraction::Refuse
+        })
+    }
+
+    fn parse_amount_as(&mut self, fraction: Fraction) -> Result<Amount, FormulaError> {
         match self.peek() {
             Token::LParen => {
-                let position = self.peek_pos();
+                self.amount_at = Some(self.peek_pos());
                 self.advance();
-                let outer = std::mem::replace(&mut self.in_amount, true);
                 let inner = self.parse_expr()?;
-                self.in_amount = outer;
+                self.amount_at = None;
                 self.expect(&Token::RParen)?;
-                if has_dice(&inner) {
-                    return Err(FormulaError::ParseError {
-                        message: "a modifier's number can't roll dice".to_string(),
-                        position,
-                    });
-                }
                 Ok(Amount::Expr(Box::new(inner)))
             }
-            Token::Number(_) | Token::Minus => Ok(Amount::Fixed(self.parse_int()?)),
+            Token::Number(_) | Token::Minus => Ok(Amount::Fixed(self.parse_int(fraction)?)),
             _ => Err(self.err("expected a number, or a placeholder in parentheses")),
         }
     }
 
     /// A whole number no larger than a die can be, which keeps every later sum in range.
-    fn parse_whole(&mut self) -> Result<i64, FormulaError> {
+    fn parse_whole(&mut self, fraction: Fraction) -> Result<i64, FormulaError> {
         let position = self.peek_pos();
         let &Token::Number(n) = self.peek() else {
             return Err(self.err("expected a number"));
         };
         self.advance();
-        if n.fract() != 0.0 {
+        if fraction == Fraction::Refuse && n.fract() != 0.0 {
             return Err(FormulaError::ParseError {
                 message: "expected a whole number".to_string(),
                 position,
             });
         }
-        whole(n)
+        whole(n.trunc())
             .filter(|n| *n <= i64::from(u32::MAX))
             .ok_or_else(|| too_large(position))
     }
 
     /// A whole number that may be negative, as a Fate die's faces can be.
-    fn parse_int(&mut self) -> Result<i64, FormulaError> {
+    fn parse_int(&mut self, fraction: Fraction) -> Result<i64, FormulaError> {
         if matches!(self.peek(), Token::Minus) {
             self.advance();
-            return Ok(-self.parse_whole()?);
+            return Ok(-self.parse_whole(fraction)?);
         }
-        self.parse_whole()
+        self.parse_whole(fraction)
     }
 
     /// A comparison (`=n`, `>n`, `>=n`, `<n`, `<=n`), a bare `n` for `=n`, or nothing for the
@@ -688,6 +784,7 @@ impl Parser {
     }
 
     fn parse_pool(&mut self) -> Result<Expr, FormulaError> {
+        self.check_can_roll()?;
         self.expect(&Token::LBrace)?;
         let mut items = vec![self.parse_expr()?];
         while matches!(self.peek(), Token::Comma) {
@@ -696,7 +793,11 @@ impl Parser {
         }
         self.expect(&Token::RBrace)?;
         let position = self.peek_pos();
-        let modifiers = self.parse_modifiers()?;
+        let mut modifiers = self.parse_modifiers()?;
+        if self.is_thunderforge() {
+            // It read the others and did nothing with them.
+            modifiers.retain(|m| m.is_keep_drop() || !is_older(m));
+        }
         if modifiers.iter().any(|m| !m.is_keep_drop()) {
             return Err(FormulaError::ParseError {
                 message: "a pool can only keep or drop".to_string(),
@@ -714,6 +815,44 @@ impl Parser {
             Err(self.err(format!("expected {expected:?}")))
         }
     }
+}
+
+/// The modifiers the `ThunderForge` dialect acts on. The first of each kind counts, except that
+/// every keep, drop and clamp does. `ms` hides every other count, then `eo`, then `od`.
+fn hide_unused(mut modifiers: Vec<Modifier<Amount>>) -> Vec<Modifier<Amount>> {
+    const fn hides<N>(modifier: &Modifier<N>) -> Option<u8> {
+        match modifier {
+            Modifier::MarginOfSuccess(_) => Some(0),
+            Modifier::Even => Some(1),
+            Modifier::Odd => Some(2),
+            _ => None,
+        }
+    }
+    let alone = modifiers.iter().filter_map(hides).min();
+    let mut seen = Vec::new();
+    modifiers.retain(|m| {
+        if m.is_keep_drop() || matches!(m, Modifier::Min(_) | Modifier::Max(_)) {
+            return true;
+        }
+        let kind = std::mem::discriminant(m);
+        let first = !seen.contains(&kind);
+        seen.push(kind);
+        first && (!m.counts() || alone.is_none() || hides(m) == alone)
+    });
+    modifiers
+}
+
+/// Whether `thunderforge-dice` had this modifier.
+const fn is_older(modifier: &Modifier<Amount>) -> bool {
+    !matches!(
+        modifier,
+        Modifier::Explode {
+            kind: ExplodeKind::Penetrating | ExplodeKind::Compounding,
+            ..
+        } | Modifier::Explode { cap: Some(_), .. }
+            | Modifier::Implode(_)
+            | Modifier::ExtraSuccess(_)
+    )
 }
 
 /// Whether counting tests a die by its sum.
@@ -739,16 +878,6 @@ fn count_the_sum(modifier: &mut Modifier<Amount>) {
         && matches!(c, Condition::MaxFace)
     {
         *c = Condition::MaxFaceOrMore;
-    }
-}
-
-/// Whether rolling `expr` would roll dice, or compare totals as a pool does.
-fn has_dice(expr: &Expr) -> bool {
-    match expr {
-        Expr::Number(_) | Expr::Placeholder(_) => false,
-        Expr::Dice(_) | Expr::Pool(..) => true,
-        Expr::Neg(inner) | Expr::MathFn(_, inner) | Expr::Labelled(inner, _) => has_dice(inner),
-        Expr::BinOp(lhs, _, rhs) => has_dice(lhs) || has_dice(rhs),
     }
 }
 

@@ -6,12 +6,18 @@
 //!
 //! The caller brings the randomness here too: a seed, fresh from `crypto.getRandomValues` for a
 //! real roll and fixed in a test.
+//!
+//! `dialect` can be left out, or be `"thunderforge"` for [`ParseOptions::THUNDERFORGE`]. Any
+//! other name is an error.
 
 use std::collections::HashMap;
 
 use wasm_bindgen::prelude::*;
 
-use crate::{DiceFormula, Recorded, ReplayEdit, RollResolution, lowest_die, replay, resolve};
+use crate::{
+    DiceFormula, ParseOptions, Recorded, ReplayEdit, RollResolution, lowest_die, replay_with,
+    resolve,
+};
 
 /// xoshiro128** (Blackman and Vigna): small, fast, and good enough for dice
 /// whose seed is the browser's own cryptographic randomness.
@@ -65,9 +71,13 @@ impl rand_core::TryRng for Xoshiro128 {
 
 /// `validateFormula`: whether the formula parses. No dice are rolled.
 #[must_use]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "an optional string crosses from JavaScript by value"
+)]
 #[wasm_bindgen(js_name = validateFormula)]
-pub fn validate_formula(formula: &str) -> bool {
-    DiceFormula::parse(formula).is_ok()
+pub fn validate_formula(formula: &str, dialect: Option<String>) -> bool {
+    parse(formula, dialect.as_deref()).is_ok()
 }
 
 /// `roll`: rolls `formula` with draws from `seed`, and gives the [`RollResolution`] as JSON.
@@ -75,9 +85,18 @@ pub fn validate_formula(formula: &str) -> bool {
 ///
 /// # Errors
 /// Throws the [`FormulaError`](crate::FormulaError)'s message.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "an optional string crosses from JavaScript by value"
+)]
 #[wasm_bindgen]
-pub fn roll(formula: &str, bindings: &str, seed: &[u32]) -> Result<String, JsError> {
-    let parsed = DiceFormula::parse(formula).map_err(|e| JsError::new(&e.to_string()))?;
+pub fn roll(
+    formula: &str,
+    bindings: &str,
+    seed: &[u32],
+    dialect: Option<String>,
+) -> Result<String, JsError> {
+    let parsed = parse(formula, dialect.as_deref()).map_err(|e| JsError::new(&e))?;
     let bindings = parse_bindings(bindings).map_err(|e| JsError::new(&e))?;
     let mut rng = Xoshiro128::new(seed);
     let resolution =
@@ -104,6 +123,7 @@ pub fn replay_roll(
     reshaped: Option<String>,
     reroll_die: Option<u32>,
     seed: &[u32],
+    dialect: Option<String>,
 ) -> Result<String, JsError> {
     replay_inner(
         formula,
@@ -112,6 +132,7 @@ pub fn replay_roll(
         reshaped.as_deref(),
         reroll_die,
         seed,
+        dialect.as_deref(),
     )
     .map_err(|e| JsError::new(&e))
 }
@@ -122,6 +143,18 @@ pub fn replay_roll(
 pub fn lowest_die_js(detail: &str, sides: u32) -> Option<u32> {
     let resolution: RollResolution = serde_json::from_str(detail).ok()?;
     lowest_die(&resolution, sides).and_then(|i| u32::try_from(i).ok())
+}
+
+fn options(dialect: Option<&str>) -> Result<ParseOptions, String> {
+    match dialect {
+        None => Ok(ParseOptions::default()),
+        Some("thunderforge") => Ok(ParseOptions::THUNDERFORGE),
+        Some(other) => Err(format!("there is no \"{other}\" dialect")),
+    }
+}
+
+fn parse(formula: &str, dialect: Option<&str>) -> Result<DiceFormula, String> {
+    DiceFormula::parse_with(formula, options(dialect)?).map_err(|e| e.to_string())
 }
 
 fn parse_bindings(bindings: &str) -> Result<HashMap<String, f64>, String> {
@@ -139,7 +172,9 @@ fn replay_inner(
     reshaped: Option<&str>,
     reroll_die: Option<u32>,
     seed: &[u32],
+    dialect: Option<&str>,
 ) -> Result<String, String> {
+    let options = options(dialect)?;
     let bindings = parse_bindings(bindings)?;
     let resolution: RollResolution = serde_json::from_str(detail).map_err(|e| e.to_string())?;
     let edit = match reroll_die.map(usize::try_from) {
@@ -152,8 +187,9 @@ fn replay_inner(
         bindings: &bindings,
         resolution: &resolution,
     };
+    let mut rng = Xoshiro128::new(seed);
     let out =
-        replay(recorded, reshaped, edit, &mut Xoshiro128::new(seed)).map_err(|e| e.to_string())?;
+        replay_with(recorded, reshaped, edit, &mut rng, options).map_err(|e| e.to_string())?;
     serde_json::to_string(&out).map_err(|e| e.to_string())
 }
 
@@ -196,6 +232,7 @@ mod tests {
             None,
             Some(lowest),
             &[5, 6, 7, 8],
+            None,
         )
         .unwrap();
         let out: RollResolution = serde_json::from_str(&out).unwrap();
@@ -210,17 +247,33 @@ mod tests {
             Some("3d20kh1 + MODIFIER"),
             None,
             &[5, 6, 7, 8],
+            None,
         )
         .unwrap();
         let wider: RollResolution = serde_json::from_str(&wider).unwrap();
         assert_eq!(wider.dice.len(), 3);
-        assert!(replay_inner("1d20", "", &detail, None, None, &[1]).is_err());
+        assert!(replay_inner("1d20", "", &detail, None, None, &[1], None).is_err());
         assert_eq!(lowest_die_js("not json", 20), None);
     }
 
     #[test]
     fn validate_accepts_what_parses() {
-        assert!(validate_formula("1d20 + STAT + MODIFIERS"));
-        assert!(!validate_formula("1d20 +"));
+        assert!(validate_formula("1d20 + STAT + MODIFIERS", None));
+        assert!(!validate_formula("1d20 +", None));
+    }
+
+    #[test]
+    fn a_dialect_is_chosen_by_name() {
+        let thunderforge = || Some("thunderforge".to_string());
+        assert!(validate_formula("4d6x5.5", thunderforge()));
+        assert!(!validate_formula("4d6x5.5", None));
+        assert!(!validate_formula("1d6", Some("other".to_string())));
+
+        let f = DiceFormula::parse_with("4d6xmin3", ParseOptions::THUNDERFORGE).unwrap();
+        let first = resolve(&f, &HashMap::new(), &mut Xoshiro128::new(&[3])).unwrap();
+        let detail = serde_json::to_string(&first).unwrap();
+        let again = |dialect| replay_inner("4d6xmin3", "", &detail, None, None, &[4], dialect);
+        assert_eq!(again(Some("thunderforge")).unwrap(), detail);
+        assert!(again(Some("other")).is_err());
     }
 }

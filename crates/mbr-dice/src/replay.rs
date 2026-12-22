@@ -9,7 +9,9 @@ use std::collections::VecDeque;
 use rand_core::Rng;
 
 use crate::eval::{PlaceholderBindings, resolve_with};
-use crate::{ChainStep, DiceFormula, DieOutcome, DieSides, FormulaError, RollResolution, draw};
+use crate::{
+    ChainStep, DiceFormula, DieOutcome, DieSides, FormulaError, ParseOptions, RollResolution, draw,
+};
 
 /// A roll as it was stored.
 #[derive(Debug, Clone, Copy)]
@@ -59,7 +61,21 @@ pub fn replay<R: Rng>(
     edit: ReplayEdit,
     rng: &mut R,
 ) -> Result<RollResolution, FormulaError> {
-    let source = DiceFormula::parse(original.formula)?;
+    replay_with(original, reshaped, edit, rng, ParseOptions::default())
+}
+
+/// [`replay`], reading both formulas with the options the first was rolled with.
+///
+/// # Errors
+/// As for [`replay`].
+pub fn replay_with<R: Rng>(
+    original: Recorded<'_>,
+    reshaped: Option<&str>,
+    edit: ReplayEdit,
+    rng: &mut R,
+    options: ParseOptions,
+) -> Result<RollResolution, FormulaError> {
+    let source = DiceFormula::parse_with(original.formula, options)?;
     let mut dice = original.resolution.dice.clone();
     if dice
         .iter()
@@ -98,7 +114,7 @@ pub fn replay<R: Rng>(
         current: None,
     };
     let target = match reshaped {
-        Some(formula) => DiceFormula::parse(formula)?,
+        Some(formula) => DiceFormula::parse_with(formula, options)?,
         None => source,
     };
     let resolution = resolve_with(&target, original.bindings, rng, Some(&mut grouped))?;

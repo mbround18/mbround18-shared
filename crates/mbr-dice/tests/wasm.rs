@@ -14,18 +14,22 @@ fn every_case_gives_the_recorded_roll() {
     for case in table["cases"].as_array().unwrap() {
         let formula = case["formula"].as_str().unwrap();
         let seed: Vec<u32> = serde_json::from_value(case["seed"].clone()).unwrap();
-        let out = roll(formula, &case["bindings"].to_string(), &seed)
+        let dialect = case["dialect"].as_str().map(str::to_string);
+        let out = roll(formula, &case["bindings"].to_string(), &seed, dialect)
             .map_err(JsValue::from)
             .unwrap();
         let out: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(out, case["roll"], "{formula}");
     }
     for formula in table["invalid"].as_array().unwrap() {
-        assert!(!validate_formula(formula.as_str().unwrap()), "{formula}");
+        assert!(
+            !validate_formula(formula.as_str().unwrap(), None),
+            "{formula}"
+        );
     }
 }
 
 #[wasm_bindgen_test]
 fn a_refused_formula_throws() {
-    assert!(roll("1d20 +", "", &[1]).is_err());
+    assert!(roll("1d20 +", "", &[1], None).is_err());
 }

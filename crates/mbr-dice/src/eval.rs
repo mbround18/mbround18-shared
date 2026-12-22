@@ -14,7 +14,10 @@ use crate::ast::{
 use crate::error::FormulaError;
 use crate::parser::{compounds, whole};
 use crate::replay::DrawSource;
-use crate::{ChainStep, DiceFormula, DieOutcome, DieSides, ResolutionKind, RollResolution, draw};
+use crate::{
+    ChainStep, Dialect, DiceFormula, DieOutcome, DieSides, ParseOptions, ResolutionKind,
+    RollResolution, draw,
+};
 
 /// The most dice one roll may use, rerolls and explosions included.
 pub const MAX_TOTAL_DICE: u32 = 1_000;
@@ -30,6 +33,7 @@ struct EvalCtx<'a, R: Rng> {
     bindings: &'a PlaceholderBindings,
     dice: Vec<DieOutcome>,
     total_dice_rolled: u32,
+    options: ParseOptions,
     /// Recorded dice to use before drawing new ones, during a replay.
     source: Option<&'a mut dyn DrawSource>,
 }
@@ -37,7 +41,7 @@ struct EvalCtx<'a, R: Rng> {
 impl<R: Rng> EvalCtx<'_, R> {
     const fn take_dice_budget(&mut self, count: u32) -> Result<(), FormulaError> {
         self.total_dice_rolled = self.total_dice_rolled.saturating_add(count);
-        if self.total_dice_rolled > MAX_TOTAL_DICE {
+        if self.total_dice_rolled > self.options.limits.max_dice {
             return Err(FormulaError::DiceCountExceeded);
         }
         Ok(())
@@ -93,6 +97,7 @@ pub(crate) fn resolve_with<'a, R: Rng>(
         bindings,
         dice: Vec::new(),
         total_dice_rolled: 0,
+        options: formula.options,
         source,
     };
     let result = eval_expr(&mut ctx, &formula.ast)?;
@@ -278,8 +283,13 @@ fn eval_dice_term<R: Rng>(
         Sides::Faces(faces) => DieSides::Faces(faces.clone()),
         Sides::Numeric(expr) => match eval_whole(ctx, expr)?.map(u32::try_from) {
             Some(Ok(0)) => return Err(unrollable("die size must be at least 1")),
-            Some(Ok(n)) => DieSides::Numeric(n),
-            _ => return Err(unrollable("die size must be between 1 and 4294967295")),
+            Some(Ok(n)) if n <= ctx.options.limits.max_sides => DieSides::Numeric(n),
+            _ => {
+                return Err(unrollable(&format!(
+                    "die size must be between 1 and {}",
+                    ctx.options.limits.max_sides
+                )));
+            }
         },
     };
 
@@ -299,16 +309,23 @@ fn eval_dice_term<R: Rng>(
         });
     }
 
+    let dialect = ctx.options.dialect;
     // What counting tests for each die: its rolls, or their sum.
     let mut values: Vec<Vec<i64>> = Vec::with_capacity(dice.len());
     for die in &mut dice {
-        let tested = tested_values(die, modifiers);
+        let tested = tested_values(die, modifiers, dialect);
         die.final_value = tested.iter().sum();
         values.push(tested);
     }
 
-    let ranks: Vec<i64> = dice.iter().map(|die| die.final_value).collect();
-    let kept = kept_after(&ranks, modifiers, Ord::cmp);
+    let ranks: Vec<i64> = dice
+        .iter()
+        .map(|die| match dialect {
+            Dialect::Standard => die.final_value,
+            Dialect::ThunderForge => die.natural_value(),
+        })
+        .collect();
+    let kept = kept_after(&ranks, modifiers, dialect, Ord::cmp);
     for (die, kept) in dice.iter_mut().zip(&kept) {
         die.kept = *kept;
         // A recorded die may come from a formula with other labels.
@@ -347,9 +364,10 @@ fn roll_die<R: Rng>(
         label: None,
     };
     let mut iterations = 0;
+    let max_chain = ctx.options.limits.max_chain;
     let mut again = |ctx: &mut EvalCtx<'_, R>, step| {
         iterations += 1;
-        if iterations > MAX_ITERATIONS_PER_DIE {
+        if iterations > max_chain {
             return Err(FormulaError::IterationCapExceeded);
         }
         ctx.take_dice_budget(1)?;
@@ -414,8 +432,16 @@ fn roll_die<R: Rng>(
 }
 
 /// What counting tests for one die, clamped: each roll that counts, or their sum when the die
-/// compounds. Either way they add up to what the die is worth.
-pub(crate) fn tested_values(die: &DieOutcome, modifiers: &[Modifier]) -> Vec<i64> {
+/// compounds. Either way they add up to what the die is worth. The `ThunderForge` dialect always
+/// tests the sum, and clamps that.
+pub(crate) fn tested_values(
+    die: &DieOutcome,
+    modifiers: &[Modifier],
+    dialect: Dialect,
+) -> Vec<i64> {
+    if dialect == Dialect::ThunderForge {
+        return vec![clamp(die.natural_value(), modifiers)];
+    }
     let worths = die.worths(|roll| clamp(roll, modifiers));
     if compounds(modifiers) {
         vec![worths.into_iter().fold(0, i64::saturating_add)]
@@ -434,14 +460,15 @@ fn clamp(roll: i64, modifiers: &[Modifier]) -> i64 {
         })
 }
 
-/// Which of `ranks` are left after every keep and drop, each acting on what the ones before it
-/// left. On a tie the earlier one is taken first.
+/// Which of `ranks` are left after every keep and drop. Each acts on what the ones before it
+/// left, or in the `ThunderForge` dialect on all of them. On a tie the earlier one is taken first.
 fn kept_after<T>(
     ranks: &[T],
     modifiers: &[Modifier],
+    dialect: Dialect,
     order: impl Fn(&T, &T) -> Ordering,
 ) -> Vec<bool> {
-    let mut left: Vec<usize> = (0..ranks.len()).collect();
+    let mut kept = vec![true; ranks.len()];
     for modifier in modifiers {
         let (Modifier::KeepHighest(n)
         | Modifier::KeepLowest(n)
@@ -450,29 +477,31 @@ fn kept_after<T>(
         else {
             continue;
         };
-        let n = usize::try_from(*n).unwrap_or(usize::MAX).min(left.len());
+        let mut ranked: Vec<usize> = (0..ranks.len())
+            .filter(|&i| kept[i] || dialect == Dialect::ThunderForge)
+            .collect();
+        let n = usize::try_from(*n).unwrap_or(usize::MAX).min(ranked.len());
         let highest_first = matches!(
             modifier,
             Modifier::KeepHighest(_) | Modifier::DropHighest(_)
         );
-        left.sort_by(|&a, &b| {
+        // Stable, so a tie stays in the order rolled.
+        ranked.sort_by(|&a, &b| {
             let ascending = order(&ranks[a], &ranks[b]);
-            let ranked = if highest_first {
+            if highest_first {
                 ascending.reverse()
             } else {
                 ascending
-            };
-            ranked.then(a.cmp(&b))
+            }
         });
-        if matches!(modifier, Modifier::KeepHighest(_) | Modifier::KeepLowest(_)) {
-            left.truncate(n);
+        let dropped = if matches!(modifier, Modifier::KeepHighest(_) | Modifier::KeepLowest(_)) {
+            &ranked[n..]
         } else {
-            left.drain(..n);
+            &ranked[..n]
+        };
+        for &i in dropped {
+            kept[i] = false;
         }
-    }
-    let mut kept = vec![false; ranks.len()];
-    for i in left {
-        kept[i] = true;
     }
     kept
 }
@@ -532,7 +561,7 @@ fn eval_pool<R: Rng>(
     for item in items {
         totals.push(eval_expr(ctx, item)?.value);
     }
-    let kept = kept_after(&totals, modifiers, f64::total_cmp);
+    let kept = kept_after(&totals, modifiers, ctx.options.dialect, f64::total_cmp);
     let value = totals
         .iter()
         .zip(&kept)
