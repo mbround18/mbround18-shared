@@ -5,7 +5,9 @@
 mod common;
 
 use common::{roll, successes, total};
-use mbr_dice::{Breakdown, DiceFormula, FormulaError, PlaceholderBindings, breakdown};
+use mbr_dice::{Breakdown, DiceFormula, FormulaError, PlaceholderBindings, breakdown, resolve};
+use rand_chacha::ChaCha20Rng;
+use rand_core::SeedableRng;
 
 #[test]
 fn an_explosion_adds_and_the_breakdown_agrees() {
@@ -116,6 +118,24 @@ fn a_success_mark_is_per_die() {
         breakdown("3d6xcs>=5", &out, &PlaceholderBindings::new()),
         Some(Breakdown::Successes(vec![true, false, true]))
     );
+}
+
+#[test]
+fn the_guides_common_shapes_roll() {
+    let guide = include_str!("../../../docs/guides/dice.md");
+    let section = guide.split("### Common shapes").nth(1).unwrap();
+    let section = section.split("\n## ").next().unwrap();
+    let bindings = ["POOL", "BONUS", "SKILL"].map(|name| (name.to_string(), 3.0));
+    let formulas: Vec<_> = section
+        .lines()
+        .filter_map(|line| line.rsplit_once(" | `")?.1.strip_suffix("` |"))
+        .collect();
+    assert_eq!(formulas.len(), 12);
+    for formula in formulas {
+        let parsed = DiceFormula::parse(formula).unwrap();
+        let mut rng = ChaCha20Rng::seed_from_u64(1);
+        resolve(&parsed, &bindings.clone().into(), &mut rng).unwrap();
+    }
 }
 
 #[test]

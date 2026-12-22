@@ -5,6 +5,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-dice` (036): tabletop dice notation, for native and wasm32.
+  - `DiceFormula::parse` and `resolve`: dice, Fate dice, coins, arithmetic, placeholders and pools, with rerolls, explosions, clamps, keep/drop and success counting in one fixed order. The caller supplies the randomness, and every die comes back with its chain.
+  - `breakdown`, `rewrite_dice_terms`, `replay` and `lowest_die` explain, reshape and replay a roll.
+  - Limits on formula length, nesting, dice and rolls per die; going over one is an error.
+  - Feature `wasm`: `validateFormula`, `roll`, `replayRoll` and `lowestDie`.
+  - Guide: `docs/guides/dice.md`, with the differences from `thunderforge-dice` and `bubbles-game-system`.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

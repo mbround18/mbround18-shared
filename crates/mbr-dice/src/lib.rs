@@ -50,6 +50,10 @@ pub type Error = FormulaError;
 /// A result with this crate's [`Error`].
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 /// A formula that has been parsed. [`parse`](Self::parse) is the only way to get one, so
 /// holding one means its text is valid.
 #[derive(Debug, Clone, PartialEq)]
