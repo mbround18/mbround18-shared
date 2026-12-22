@@ -106,7 +106,7 @@ bytes = "1.12.2"
 futures = "0.3.34"
 # Test kit randomness: rand_core 0.10 line (rand_chacha 0.10 depends on it).
 rand_core = "0.10.1"
-rand_chacha = "0.10"
+rand_chacha = "0.10.1"
 getrandom = "0.4.4"
 # Optional integrations for mbr-errors `From` impls; all default-features off.
 async-graphql = { version = "7.2.1", default-features = false }
@@ -143,9 +143,9 @@ rustls-pki-types = { version = "1.16.0", features = ["std"] }
 lru = "0.19.2"
 # 023: pure-Rust H.264 + MP4 for mbr-videogen. Defaults off: the encoder's default
 # `global-alloc` installs a global allocator; muxide's default `cli` pulls in clap.
-rusty_h264-encoder = { version = "=0.17.4", default-features = false, features = ["std", "asm"] }
-rusty_h264-common = { version = "=0.17.4", default-features = false, features = ["std"] }
-rusty_h264-decoder = { version = "=0.17.4", default-features = false, features = ["std", "asm"] }
+rusty_h264-encoder = { version = "=0.19.0", default-features = false, features = ["std", "asm"] }
+rusty_h264-common = { version = "=0.19.0", default-features = false, features = ["std"] }
+rusty_h264-decoder = { version = "=0.19.0", default-features = false, features = ["std", "asm"] }
 muxide = { version = "0.5", default-features = false }
 mime_guess = "2.0.5"
 percent-encoding = "2.3.2"
@@ -235,7 +235,7 @@ crc32fast = "1.5.6"
 wasm-bindgen-test = "0.3.80"
 # 017 slam harvest. lettre on rustls only (deny bans native-tls); icalendar parser only.
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "webpki-roots", "aws-lc-rs"] }
-icalendar = { version = "0.17.17", default-features = false, features = ["parser"] }
+icalendar = { version = "0.17.18", default-features = false, features = ["parser"] }
 scraper = "0.29.0"
 regex = "1.13.2"
 unicode-normalization = "0.1.26"
@@ -246,10 +246,10 @@ candle-nn = { version = "0.11.1", default-features = false }
 candle-transformers = { version = "0.11.1", default-features = false }
 # 023: mbr-videogen calls flash attention directly (its LTX port is not in candle-transformers).
 candle-flash-attn = { version = "0.11.1" }
-tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 # mbr-svggen: SVG checking, rendering and tracing.
-roxmltree = "0.21"
+roxmltree = "0.21.3"
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 usvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "writer"] }
 vtracer = { version = "1.0", default-features = false }
