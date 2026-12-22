@@ -44,6 +44,8 @@ pub(crate) enum Sides {
     Fate,
     /// 0 (tails) or 1 (heads).
     Coin,
+    /// These faces, each as likely as the others.
+    Faces(Vec<i64>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,14 +60,19 @@ pub(crate) enum Modifier {
     RerollRecursive(Condition),
     /// Add another roll for as long as the last one matches, at most `cap` times.
     Explode {
+        kind: ExplodeKind,
         cap: Option<u32>,
         condition: Condition,
     },
     /// Add one more roll at most.
     ExplodeOnce(Condition),
+    /// Take one more roll off the die if its first settled roll matches.
+    Implode(Condition),
     Min(i64),
     Max(i64),
     CountSuccesses(Condition),
+    /// Add one to the successes for each match.
+    ExtraSuccess(Condition),
     /// Take one from the successes for each match.
     CountFailures(Condition),
     /// Take the value of each match from the successes.
@@ -74,6 +81,17 @@ pub(crate) enum Modifier {
     Odd,
     /// The sum of the kept dice, less this.
     MarginOfSuccess(i64),
+}
+
+/// What an explosion does with the rolls it adds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExplodeKind {
+    /// `x`: adds each of them.
+    Plain,
+    /// `xp`: adds each of them less 1.
+    Penetrating,
+    /// `xs`: adds each of them, and counting tests the sum.
+    Compounding,
 }
 
 impl Modifier {
@@ -89,6 +107,7 @@ impl Modifier {
         matches!(
             self,
             Self::CountSuccesses(_)
+                | Self::ExtraSuccess(_)
                 | Self::CountFailures(_)
                 | Self::SubtractFailureValue(_)
                 | Self::Even
@@ -107,17 +126,30 @@ pub(crate) enum Condition {
     Lte(i64),
     /// The die's highest face: what a bare `x` or `cs` means.
     MaxFace,
+    /// The highest face or more: what a bare `cs` means for the sum of a compounding die.
+    MaxFaceOrMore,
+    /// The die's lowest face: what a bare `i` means.
+    MinFace,
+}
+
+/// The lowest and highest face of a die.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FaceRange {
+    pub(crate) lowest: i64,
+    pub(crate) highest: i64,
 }
 
 impl Condition {
-    pub(crate) const fn matches(self, value: i64, max_face: i64) -> bool {
+    pub(crate) const fn matches(self, value: i64, faces: FaceRange) -> bool {
         match self {
             Self::Eq(n) => value == n,
             Self::Gt(n) => value > n,
             Self::Gte(n) => value >= n,
             Self::Lt(n) => value < n,
             Self::Lte(n) => value <= n,
-            Self::MaxFace => value == max_face,
+            Self::MaxFace => value == faces.highest,
+            Self::MaxFaceOrMore => value >= faces.highest,
+            Self::MinFace => value == faces.lowest,
         }
     }
 }

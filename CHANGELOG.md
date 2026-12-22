@@ -12,6 +12,7 @@ All notable changes to this repository are recorded here. The format follows
   - `breakdown`, `rewrite_dice_terms`, `replay` and `lowest_die` explain, reshape and replay a roll.
   - Limits on formula length, nesting, dice and rolls per die; going over one is an error.
   - Feature `wasm`: `validateFormula`, `roll`, `replayRoll` and `lowestDie`.
+  - More notation (037): `d%`; dice with listed faces, `d{0,0,1,1,2,3}`; penetrating (`xp`) and compounding (`xs`) explosions; implosion (`i`); double successes (`ds`); and `!`, `!p`, `!!` as spellings of `x`, `xp`, `xs`.
   - Guide: `docs/guides/dice.md`, with the differences from `thunderforge-dice` and `bubbles-game-system`.
 
 ## [0.5.0] - 2026-12-21

@@ -1,6 +1,6 @@
 //! A hand-written tokenizer and recursive-descent parser. `docs/guides/dice.md` has the grammar.
 
-use crate::ast::{BinOp, Condition, DiceTerm, Expr, MathFn, Modifier, Sides};
+use crate::ast::{BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
 use crate::keywords::{self, Keyword};
 
@@ -9,6 +9,9 @@ pub const MAX_FORMULA_LEN: usize = 1_000;
 
 /// How deep parentheses, functions, pools and minus signs may nest.
 pub const MAX_NESTING: usize = 64;
+
+/// The most faces a die written as `d{...}` may list. Every die in a result carries its list.
+pub const MAX_LISTED_FACES: usize = 100;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
@@ -26,6 +29,9 @@ enum Token {
     Eq,
     Gt,
     Lt,
+    Percent,
+    /// `!`, `!p` or `!!`.
+    Bang(ExplodeKind),
     Eof,
 }
 
@@ -113,6 +119,19 @@ fn tokenize(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
                 '=' => Token::Eq,
                 '>' => Token::Gt,
                 '<' => Token::Lt,
+                '%' => Token::Percent,
+                '!' => {
+                    // The whole spelling is one token, so a space inside it isn't read past.
+                    let kind = match chars.get(i) {
+                        Some((_, '!')) => ExplodeKind::Compounding,
+                        Some((_, 'p' | 'P')) => ExplodeKind::Penetrating,
+                        _ => ExplodeKind::Plain,
+                    };
+                    if kind != ExplodeKind::Plain {
+                        i += 1;
+                    }
+                    Token::Bang(kind)
+                }
                 other => {
                     return Err(FormulaError::ParseError {
                         message: format!("unexpected character '{other}'"),
@@ -295,24 +314,63 @@ impl Parser {
                 self.advance();
                 Sides::Numeric(Box::new(Expr::Number(n)))
             }
+            Token::Percent => {
+                self.advance();
+                Sides::Numeric(Box::new(Expr::Number(100.0)))
+            }
             Token::LParen => {
                 self.advance();
                 let inner = self.parse_expr()?;
                 self.expect(&Token::RParen)?;
                 Sides::Numeric(Box::new(inner))
             }
+            Token::LBrace => Sides::Faces(self.parse_faces()?),
             _ => return Err(self.err(
-                "expected die size after 'd' (a number, 'F', 'c', or a parenthesized expression)",
+                "expected die size after 'd' (a number, '%', 'F', 'c', a list of faces in braces, or a parenthesized expression)",
             )),
         };
 
         modifiers.extend(self.parse_modifiers()?);
+        self.check_explosions(&modifiers)?;
         self.check_counting(&modifiers)?;
+        if compounds(&modifiers) {
+            modifiers.iter_mut().for_each(count_the_sum);
+        }
         Ok(Expr::Dice(DiceTerm {
             count: Box::new(count),
             sides,
             modifiers,
         }))
+    }
+
+    /// `{0,0,1,1,2,3}`: whole numbers, negative ones included.
+    fn parse_faces(&mut self) -> Result<Vec<i64>, FormulaError> {
+        self.expect(&Token::LBrace)?;
+        let mut faces = vec![self.parse_int()?];
+        while matches!(self.peek(), Token::Comma) {
+            self.advance();
+            if faces.len() == MAX_LISTED_FACES {
+                return Err(self.err(format!("a die may list at most {MAX_LISTED_FACES} faces")));
+            }
+            faces.push(self.parse_int()?);
+        }
+        self.expect(&Token::RBrace)?;
+        Ok(faces)
+    }
+
+    /// Penetrating and compounding explosions don't mix with any other kind.
+    fn check_explosions(&self, modifiers: &[Modifier]) -> Result<(), FormulaError> {
+        let mut kinds = modifiers.iter().filter_map(|m| match m {
+            Modifier::Explode { kind, .. } => Some(*kind),
+            Modifier::ExplodeOnce(_) => Some(ExplodeKind::Plain),
+            _ => None,
+        });
+        if let Some(first) = kinds.next()
+            && kinds.any(|kind| kind != first)
+        {
+            return Err(self.err("a die can only explode in one way: 'x', 'xp' or 'xs'"));
+        }
+        Ok(())
     }
 
     /// The `c0` or `c1` of `dcc1`: count the coins that show that face.
@@ -333,12 +391,29 @@ impl Parser {
         if margins > 0 && modifiers.iter().filter(|m| m.counts()).count() > 1 {
             return Err(self.err("'ms' can't be combined with another counting modifier"));
         }
+        let implodes = modifiers.iter().any(|m| matches!(m, Modifier::Implode(_)));
+        let counts_rolls = margins == 0 && modifiers.iter().any(|m| m.counts());
+        if implodes && counts_rolls && !compounds(modifiers) {
+            return Err(self.err("an imploding die can't be counted roll by roll"));
+        }
         Ok(())
     }
 
     fn parse_modifiers(&mut self) -> Result<Vec<Modifier>, FormulaError> {
         let mut modifiers = Vec::new();
-        while let Token::Ident(word) = self.peek().clone() {
+        loop {
+            let word = match self.peek().clone() {
+                Token::Ident(word) => word,
+                Token::Bang(kind) => {
+                    self.advance();
+                    if kind == ExplodeKind::Plain && matches!(self.peek(), Token::Bang(_)) {
+                        return Err(self.err("write '!!' without a space"));
+                    }
+                    modifiers.push(self.parse_explode(kind)?);
+                    continue;
+                }
+                _ => break,
+            };
             let Some(keywords) = keywords::split(&word) else {
                 return Err(self.err(format!("unknown modifier \"{word}\"")));
             };
@@ -360,11 +435,15 @@ impl Parser {
             Keyword::DropLowest => Modifier::DropLowest(self.parse_optional_count()?),
             Keyword::Reroll => Modifier::Reroll(self.parse_condition()?),
             Keyword::RerollRecursive => Modifier::RerollRecursive(self.parse_condition()?),
-            Keyword::Explode => self.parse_explode()?,
+            Keyword::Explode => self.parse_explode(ExplodeKind::Plain)?,
+            Keyword::ExplodePenetrating => self.parse_explode(ExplodeKind::Penetrating)?,
+            Keyword::ExplodeCompounding => self.parse_explode(ExplodeKind::Compounding)?,
             Keyword::ExplodeOnce => Modifier::ExplodeOnce(self.parse_condition()?),
+            Keyword::Implode => Modifier::Implode(self.parse_condition_or(Condition::MinFace)?),
             Keyword::Min => Modifier::Min(self.parse_int()?),
             Keyword::Max => Modifier::Max(self.parse_int()?),
             Keyword::CountSuccesses => Modifier::CountSuccesses(self.parse_condition()?),
+            Keyword::ExtraSuccess => Modifier::ExtraSuccess(self.parse_condition()?),
             Keyword::CountFailures => Modifier::CountFailures(self.parse_condition()?),
             Keyword::SubtractFailures => Modifier::SubtractFailureValue(self.parse_condition()?),
             Keyword::Even => Modifier::Even,
@@ -374,7 +453,7 @@ impl Parser {
     }
 
     /// `x6` explodes on a 6. `x3=6` does too, at most three times.
-    fn parse_explode(&mut self) -> Result<Modifier, FormulaError> {
+    fn parse_explode(&mut self, kind: ExplodeKind) -> Result<Modifier, FormulaError> {
         let next = self.tokens.get(self.pos + 1).map(|(token, _)| token);
         let capped = matches!(self.peek(), Token::Number(_))
             && matches!(next, Some(Token::Eq | Token::Gt | Token::Lt));
@@ -384,6 +463,7 @@ impl Parser {
             None
         };
         Ok(Modifier::Explode {
+            kind,
             cap,
             condition: self.parse_condition()?,
         })
@@ -429,6 +509,10 @@ impl Parser {
     /// A comparison (`=n`, `>n`, `>=n`, `<n`, `<=n`), a bare `n` for `=n`, or nothing for the
     /// die's highest face.
     fn parse_condition(&mut self) -> Result<Condition, FormulaError> {
+        self.parse_condition_or(Condition::MaxFace)
+    }
+
+    fn parse_condition_or(&mut self, bare: Condition) -> Result<Condition, FormulaError> {
         match self.peek() {
             Token::Eq => {
                 self.advance();
@@ -453,7 +537,7 @@ impl Parser {
                 }
             }
             Token::Number(_) => Ok(Condition::Eq(self.parse_whole()?)),
-            _ => Ok(Condition::MaxFace),
+            _ => Ok(bare),
         }
     }
 
@@ -517,6 +601,32 @@ impl Parser {
         } else {
             Err(self.err(format!("expected {expected:?}")))
         }
+    }
+}
+
+/// Whether counting tests a die by its sum.
+pub(crate) fn compounds(modifiers: &[Modifier]) -> bool {
+    modifiers.iter().any(|m| {
+        matches!(
+            m,
+            Modifier::Explode {
+                kind: ExplodeKind::Compounding,
+                ..
+            }
+        )
+    })
+}
+
+/// A compounding die is counted by its sum, which is past the highest face once it explodes. So
+/// a bare condition means "or more".
+const fn count_the_sum(modifier: &mut Modifier) {
+    if let Modifier::CountSuccesses(c)
+    | Modifier::ExtraSuccess(c)
+    | Modifier::CountFailures(c)
+    | Modifier::SubtractFailureValue(c) = modifier
+        && matches!(c, Condition::MaxFace)
+    {
+        *c = Condition::MaxFaceOrMore;
     }
 }
 

@@ -40,9 +40,11 @@ pub mod wasm;
 pub use breakdown::{Addend, AddendKind, Breakdown, breakdown};
 pub use error::FormulaError;
 pub use eval::{MAX_ITERATIONS_PER_DIE, MAX_TOTAL_DICE, PlaceholderBindings, resolve};
-pub use parser::{MAX_FORMULA_LEN, MAX_NESTING};
+pub use parser::{MAX_FORMULA_LEN, MAX_LISTED_FACES, MAX_NESTING};
 pub use replay::{Recorded, ReplayEdit, lowest_die, replay};
 pub use rewrite::{AddModifier, TermEdit, TermView, rewrite_dice_terms};
+
+use ast::FaceRange;
 
 /// This crate's error, under the name the other shared crates use.
 pub type Error = FormulaError;
@@ -83,7 +85,7 @@ impl DiceFormula {
 }
 
 /// The kind of a die.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DieSides {
     /// Faces 1 to this number.
     Numeric(u32),
@@ -91,24 +93,30 @@ pub enum DieSides {
     Fate,
     /// 0 (tails) or 1 (heads).
     Coin,
+    /// The faces listed in the formula, as written. A repeated face is likelier.
+    Faces(Vec<i64>),
 }
 
 impl DieSides {
-    pub(crate) const fn max_face(self) -> i64 {
-        match self {
-            // `i64::from` isn't const.
-            Self::Numeric(n) => n as i64,
-            Self::Fate | Self::Coin => 1,
-        }
+    pub(crate) fn range(&self) -> FaceRange {
+        let (lowest, highest) = match self {
+            Self::Numeric(n) => (1, i64::from(*n)),
+            Self::Fate => (-1, 1),
+            Self::Coin => (0, 1),
+            Self::Faces(faces) => (
+                faces.iter().copied().min().unwrap_or(0),
+                faces.iter().copied().max().unwrap_or(0),
+            ),
+        };
+        FaceRange { lowest, highest }
     }
 
-    pub(crate) const fn has_face(self, face: i64) -> bool {
-        let lowest = match self {
-            Self::Numeric(_) => 1,
-            Self::Fate => -1,
-            Self::Coin => 0,
-        };
-        lowest <= face && face <= self.max_face()
+    pub(crate) fn has_face(&self, face: i64) -> bool {
+        if let Self::Faces(faces) = self {
+            return faces.contains(&face);
+        }
+        let range = self.range();
+        range.lowest <= face && face <= range.highest
     }
 }
 
@@ -119,6 +127,10 @@ pub enum ChainStep {
     Reroll,
     /// The new roll adds to the die.
     Explode,
+    /// The new roll less 1 adds to the die.
+    Penetrate,
+    /// The new roll is taken off the die.
+    Implode,
 }
 
 /// One die, with everything it rolled.
@@ -126,7 +138,7 @@ pub enum ChainStep {
 pub struct DieOutcome {
     /// The kind of die.
     pub sides: DieSides,
-    /// Every roll, in order: the first, then each reroll and explosion.
+    /// The face each roll showed, in order: the first, then each extra roll.
     pub rolls: Vec<i64>,
     /// Why each roll after the first was made: `steps[i]` explains `rolls[i + 1]`. A record
     /// stored without steps reads every extra roll as a reroll.
@@ -134,25 +146,47 @@ pub struct DieOutcome {
     pub steps: Vec<ChainStep>,
     /// `false` when a keep or drop left this die out of the result.
     pub kept: bool,
-    /// What the die is worth: the sum of its [`counted`](Self::counted) rolls, each clamped by
-    /// `min` and `max`.
+    /// What the die is worth: its [`counted`](Self::counted) rolls added up, or taken off, as
+    /// `steps` says, each clamped by `min` and `max`.
     pub final_value: i64,
 }
 
 impl DieOutcome {
-    /// The rolls that count, before any clamp: the last reroll, or the first roll if there was
-    /// none, and every explosion after it.
+    /// The faces of the rolls that count: the last reroll, or the first roll if there was none,
+    /// and every roll added or taken off after it.
     #[must_use]
     pub fn counted(&self) -> &[i64] {
-        let start = if self.steps.len() + 1 == self.rolls.len() {
+        &self.rolls[self.counted_from()..]
+    }
+
+    /// What each roll that counts is worth, with `clamp` applied. Saturating, because a stored
+    /// die can hold any number.
+    pub(crate) fn worths(&self, clamp: impl Fn(i64) -> i64) -> Vec<i64> {
+        let start = self.counted_from();
+        let steps = self.steps.get(start..).unwrap_or_default();
+        self.counted()
+            .iter()
+            .enumerate()
+            .map(|(i, &face)| {
+                // The step before a roll explains it. The first roll that counts stands alone.
+                match i.checked_sub(1).and_then(|i| steps.get(i)) {
+                    Some(ChainStep::Penetrate) => clamp(face.saturating_sub(1)),
+                    Some(ChainStep::Implode) => clamp(face).saturating_neg(),
+                    _ => clamp(face),
+                }
+            })
+            .collect()
+    }
+
+    fn counted_from(&self) -> usize {
+        if self.steps.len() + 1 == self.rolls.len() {
             self.steps
                 .iter()
                 .rposition(|step| *step == ChainStep::Reroll)
                 .map_or(0, |i| i + 1)
         } else {
             self.rolls.len().saturating_sub(1)
-        };
-        &self.rolls[start..]
+        }
     }
 }
 

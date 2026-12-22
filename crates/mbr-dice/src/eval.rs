@@ -1,16 +1,16 @@
 //! Rolls a parsed formula.
 //!
 //! A term's modifiers apply in a fixed order, however they are written: rerolls, explosions,
-//! clamps, keep and drop, counting.
+//! implosion, clamps, keep and drop, counting.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use rand_core::Rng;
 
-use crate::ast::{BinOp, DiceTerm, Expr, MathFn, Modifier, Sides};
+use crate::ast::{BinOp, DiceTerm, ExplodeKind, Expr, FaceRange, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
-use crate::parser::whole;
+use crate::parser::{compounds, whole};
 use crate::replay::DrawSource;
 use crate::{ChainStep, DiceFormula, DieOutcome, DieSides, ResolutionKind, RollResolution, draw};
 
@@ -181,6 +181,7 @@ fn eval_dice_term<R: Rng>(
     let sides = match &term.sides {
         Sides::Fate => DieSides::Fate,
         Sides::Coin => DieSides::Coin,
+        Sides::Faces(faces) => DieSides::Faces(faces.clone()),
         Sides::Numeric(expr) => match eval_whole(ctx, expr)?.map(u32::try_from) {
             Some(Ok(0)) => return Err(unrollable("die size must be at least 1")),
             Some(Ok(n)) => DieSides::Numeric(n),
@@ -190,7 +191,7 @@ fn eval_dice_term<R: Rng>(
 
     ctx.take_dice_budget(count)?;
     if let Some(source) = ctx.source.as_deref_mut() {
-        source.begin_term(count, sides)?;
+        source.begin_term(count, &sides)?;
     }
 
     let mut dice = Vec::new();
@@ -198,20 +199,16 @@ fn eval_dice_term<R: Rng>(
         let recorded = ctx.source.as_deref_mut().and_then(DrawSource::next_die);
         dice.push(match recorded {
             Some(outcome) => outcome,
-            None => roll_die(ctx, sides, &term.modifiers)?,
+            None => roll_die(ctx, &sides, &term.modifiers)?,
         });
     }
 
-    // What each die's counted rolls are worth, clamped.
+    // What counting tests for each die: its rolls, or their sum.
     let mut values: Vec<Vec<i64>> = Vec::with_capacity(dice.len());
     for die in &mut dice {
-        let clamped: Vec<i64> = die
-            .counted()
-            .iter()
-            .map(|roll| clamp(*roll, &term.modifiers))
-            .collect();
-        die.final_value = clamped.iter().sum();
-        values.push(clamped);
+        let tested = tested_values(die, &term.modifiers);
+        die.final_value = tested.iter().sum();
+        values.push(tested);
     }
 
     let ranks: Vec<i64> = dice.iter().map(|die| die.final_value).collect();
@@ -228,7 +225,7 @@ fn eval_dice_term<R: Rng>(
 
     ctx.dice.extend(dice);
 
-    let success_count = count_successes(&kept_values, &term.modifiers, sides.max_face());
+    let success_count = count_successes(&kept_values, &term.modifiers, sides.range());
     Ok(ExprValue {
         value: to_f64(success_count.unwrap_or_else(|| kept_values.iter().sum())),
         success_count,
@@ -238,13 +235,13 @@ fn eval_dice_term<R: Rng>(
 /// Rolls one die with its whole chain of rerolls and explosions.
 fn roll_die<R: Rng>(
     ctx: &mut EvalCtx<'_, R>,
-    sides: DieSides,
+    sides: &DieSides,
     modifiers: &[Modifier],
 ) -> Result<DieOutcome, FormulaError> {
-    let max_face = sides.max_face();
+    let faces = sides.range();
     let mut last = draw::face(sides, ctx.rng);
     let mut die = DieOutcome {
-        sides,
+        sides: sides.clone(),
         rolls: vec![last],
         steps: Vec::new(),
         kept: true,
@@ -269,34 +266,66 @@ fn roll_die<R: Rng>(
 
     if any(
         last,
-        &|m, roll| matches!(m, Modifier::Reroll(c) if c.matches(roll, max_face)),
+        &|m, roll| matches!(m, Modifier::Reroll(c) if c.matches(roll, faces)),
     ) {
         last = again(ctx, ChainStep::Reroll)?;
     }
     while any(
         last,
-        &|m, roll| matches!(m, Modifier::RerollRecursive(c) if c.matches(roll, max_face)),
+        &|m, roll| matches!(m, Modifier::RerollRecursive(c) if c.matches(roll, faces)),
     ) {
         last = again(ctx, ChainStep::Reroll)?;
     }
+    let settled = last;
     if any(
         last,
-        &|m, roll| matches!(m, Modifier::ExplodeOnce(c) if c.matches(roll, max_face)),
+        &|m, roll| matches!(m, Modifier::ExplodeOnce(c) if c.matches(roll, faces)),
     ) {
         last = again(ctx, ChainStep::Explode)?;
     }
+    // The parser lets only one kind of explosion into a term.
+    let step = if modifiers.iter().any(|m| {
+        matches!(
+            m,
+            Modifier::Explode {
+                kind: ExplodeKind::Penetrating,
+                ..
+            }
+        )
+    }) {
+        ChainStep::Penetrate
+    } else {
+        ChainStep::Explode
+    };
     let mut exploded = 0;
     while any(last, &|m, roll| {
-        matches!(m, Modifier::Explode { cap, condition }
-            if cap.is_none_or(|cap| exploded < cap) && condition.matches(roll, max_face))
+        matches!(m, Modifier::Explode { cap, condition, .. }
+            if cap.is_none_or(|cap| exploded < cap) && condition.matches(roll, faces))
     }) {
-        last = again(ctx, ChainStep::Explode)?;
+        last = again(ctx, step)?;
         exploded += 1;
+    }
+    if any(
+        settled,
+        &|m, roll| matches!(m, Modifier::Implode(c) if c.matches(roll, faces)),
+    ) {
+        again(ctx, ChainStep::Implode)?;
     }
     Ok(die)
 }
 
-pub(crate) fn clamp(roll: i64, modifiers: &[Modifier]) -> i64 {
+/// What counting tests for one die, clamped: each roll that counts, or their sum when the die
+/// compounds. Either way they add up to what the die is worth.
+pub(crate) fn tested_values(die: &DieOutcome, modifiers: &[Modifier]) -> Vec<i64> {
+    let worths = die.worths(|roll| clamp(roll, modifiers));
+    if compounds(modifiers) {
+        vec![worths.into_iter().fold(0, i64::saturating_add)]
+    } else {
+        worths
+    }
+}
+
+fn clamp(roll: i64, modifiers: &[Modifier]) -> i64 {
     modifiers
         .iter()
         .fold(roll, |roll, modifier| match modifier {
@@ -350,7 +379,7 @@ fn kept_after<T>(
 }
 
 /// Successes less failures among the rolls that count, or `None` when the term doesn't count.
-fn count_successes(rolls: &[i64], modifiers: &[Modifier], max_face: i64) -> Option<i64> {
+fn count_successes(rolls: &[i64], modifiers: &[Modifier], faces: FaceRange) -> Option<i64> {
     if !modifiers.iter().any(|m| m.counts()) {
         return None;
     }
@@ -363,13 +392,16 @@ fn count_successes(rolls: &[i64], modifiers: &[Modifier], max_face: i64) -> Opti
     let score = |roll: i64| {
         let any = |applies: &dyn Fn(&Modifier) -> bool| modifiers.iter().any(applies);
         let mut score = 0;
-        if any(&|m| is_success(*m, roll, max_face)) {
+        if any(&|m| is_success(*m, roll, faces)) {
             score += 1;
         }
-        if any(&|m| matches!(m, Modifier::CountFailures(c) if c.matches(roll, max_face))) {
+        if any(&|m| is_extra(*m, roll, faces)) {
+            score += 1;
+        }
+        if any(&|m| matches!(m, Modifier::CountFailures(c) if c.matches(roll, faces))) {
             score -= 1;
         }
-        if any(&|m| matches!(m, Modifier::SubtractFailureValue(c) if c.matches(roll, max_face))) {
+        if any(&|m| matches!(m, Modifier::SubtractFailureValue(c) if c.matches(roll, faces))) {
             score -= roll;
         }
         score
@@ -377,13 +409,17 @@ fn count_successes(rolls: &[i64], modifiers: &[Modifier], max_face: i64) -> Opti
     Some(rolls.iter().map(|roll| score(*roll)).sum())
 }
 
-pub(crate) const fn is_success(modifier: Modifier, roll: i64, max_face: i64) -> bool {
+pub(crate) const fn is_success(modifier: Modifier, roll: i64, faces: FaceRange) -> bool {
     match modifier {
-        Modifier::CountSuccesses(c) => c.matches(roll, max_face),
+        Modifier::CountSuccesses(c) => c.matches(roll, faces),
         Modifier::Even => roll % 2 == 0,
         Modifier::Odd => roll % 2 != 0,
         _ => false,
     }
+}
+
+pub(crate) const fn is_extra(modifier: Modifier, roll: i64, faces: FaceRange) -> bool {
+    matches!(modifier, Modifier::ExtraSuccess(c) if c.matches(roll, faces))
 }
 
 /// Keeps or drops whole items of a pool by their totals.

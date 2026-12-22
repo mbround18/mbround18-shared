@@ -177,7 +177,8 @@ fn a_recording_that_cannot_be_real_is_refused() {
 }
 
 /// Strings pieces of notation together at random, so most formulas are nearly right.
-fn generated(rng: &mut ChaCha20Rng) -> String {
+/// `extra` joins the pieces after the first.
+fn generated(rng: &mut ChaCha20Rng, extra: &[&str]) -> String {
     const PIECES: [&str; 64] = [
         "1d6",
         "2d20",
@@ -251,23 +252,62 @@ fn generated(rng: &mut ChaCha20Rng) -> String {
         out.push_str(PIECES[pick(rng, 10)]);
     }
     for _ in 0..pick(rng, 7) {
-        out.push_str(PIECES[pick(rng, PIECES.len())]);
+        let i = pick(rng, PIECES.len() + extra.len());
+        out.push_str(PIECES.get(i).unwrap_or_else(|| &extra[i - PIECES.len()]));
     }
     out
 }
 
 #[test]
 fn no_generated_formula_panics_or_breaks_a_limit() {
+    let rolled = check_generated(36, 40_000, &[]);
+    assert!(rolled > 10_000, "only {rolled} formulas rolled");
+}
+
+#[test]
+fn nor_does_one_with_the_notation_of_037() {
+    // Several times each, so that most formulas have some.
+    let added = [
+        "d%",
+        "2d%",
+        "!",
+        "!!",
+        "!p",
+        "!>=5",
+        "!2=6",
+        "xp",
+        "xp>=5",
+        "xs",
+        "xs3=6",
+        "ds",
+        "ds>=5",
+        "i",
+        "i1",
+        "i<3",
+        "d{0,0,1,1,2,3}",
+        "3d{-1,0,1}",
+        "2d{5}",
+        "d{",
+        "%",
+    ]
+    .repeat(8);
+    let rolled = check_generated(37, 100_000, &added);
+    assert!(rolled > 10_000, "only {rolled} formulas rolled");
+}
+
+/// Answers how many formulas rolled, not counting those without a piece of `added` when there
+/// are any.
+fn check_generated(seed: u64, formulas: u32, added: &[&str]) -> u32 {
     let bindings = PlaceholderBindings::from([
         ("STAT".to_string(), 3.0),
         ("NEG".to_string(), -2.5),
         ("HUGE".to_string(), f64::MAX),
         ("NAN".to_string(), f64::NAN),
     ]);
-    let mut rng = seeded(36);
+    let mut rng = seeded(seed);
     let mut rolled = 0;
-    for _ in 0..40_000 {
-        let formula = generated(&mut rng);
+    for _ in 0..formulas {
+        let formula = generated(&mut rng, added);
         let Ok(parsed) = DiceFormula::parse(&formula) else {
             continue;
         };
@@ -289,7 +329,9 @@ fn no_generated_formula_panics_or_breaks_a_limit() {
         );
 
         let Ok(roll) = first else { continue };
-        rolled += 1;
+        if added.is_empty() || added.iter().any(|piece| formula.contains(piece)) {
+            rolled += 1;
+        }
         let drawn: usize = roll.dice.iter().map(|die| die.rolls.len()).sum();
         assert!(drawn <= MAX_TOTAL_DICE as usize, "{formula}");
         if let ResolutionKind::Total(total) = roll.kind {
@@ -307,7 +349,7 @@ fn no_generated_formula_panics_or_breaks_a_limit() {
         let _ = breakdown(&formula, &roll, &bindings);
         let _ = replay(recorded, None, ReplayEdit::RerollDie(0), &mut seeded(seed));
     }
-    assert!(rolled > 10_000, "only {rolled} formulas rolled");
+    rolled
 }
 
 #[test]
