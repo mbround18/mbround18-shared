@@ -3,9 +3,37 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
   "rangeStrategy": "bump",
   "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] },
+  "github-actions": { "managerFilePatterns": ["/^templates/ci\\.yml$/"] },
   "packageRules": [
     { "matchManagers": ["cargo"], "matchUpdateTypes": ["minor", "patch"], "groupName": "rust dependencies" },
     { "matchManagers": ["npm"], "matchUpdateTypes": ["minor", "patch"], "groupName": "node dependencies" },
-    { "matchManagers": ["github-actions"], "groupName": "github actions" }
+    { "matchManagers": ["github-actions"], "groupName": "github actions" },
+    {
+      "description": "pnpm refuses npm releases younger than 24 hours, so wait them out",
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "engines and peer ranges are minimums for consumers; raise them by hand",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["engines", "peerDependencies"],
+      "enabled": false
+    },
+    {
+      "description": "Held below 1.10 on purpose; see pnpm-workspace.yaml",
+      "matchDepNames": ["@grafana/faro-core>@opentelemetry/api"],
+      "enabled": false
+    },
+    {
+      "description": "typescript-eslint peers on typescript <6.1.0; lift when it supports 7",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Must match candle-core's tokenizers, and 1.0 has no fancy-regex feature; lift when candle moves",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["tokenizers"],
+      "allowedVersions": "<1.0.0"
+    }
   ]
 }
