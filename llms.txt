@@ -31,7 +31,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-codes](crates/mbr-codes/llms.md): Turn raw scanner text into a `Reading { id, name, organization, email, phone, url, format }` (spec 015, C1). Features: `metrics`, `ts`, `wasm`.
 - [mbr-config](crates/mbr-config/llms.md): Configuration for mbround18 services. Features: `clap`, `dotenv`, `figment`, `telemetry`.
 - [mbr-contract-kit](crates/mbr-contract-kit/llms.md): Build-time kit that exports a service's shared Rust types to TypeScript and checks them against the committed GraphQL contract. Features: `graphql`, `ts`, `wasm`.
-- [mbr-dice](crates/mbr-dice/llms.md): Tabletop dice notation (specs 036, 037). Features: `wasm`.
+- [mbr-dice](crates/mbr-dice/llms.md): Tabletop dice notation (specs 036 to 038). Features: `wasm`.
 - [mbr-encounters](crates/mbr-encounters/llms.md): Encounters. Features: `events`, `integration`, `metrics`, `outbox`, `people`, `postgres`, `ts`, `wasm`.
 - [mbr-errors](crates/mbr-errors/llms.md): One `ApiError` for HTTP and GraphQL services. Features: `axum`, `graphql`, `reqwest`, `sqlx`.
 - [mbr-event-feeds](crates/mbr-event-feeds/llms.md): Parse event listings that venues publish into plain Rust types.

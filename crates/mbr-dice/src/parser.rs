@@ -1,6 +1,6 @@
 //! A hand-written tokenizer and recursive-descent parser. `docs/guides/dice.md` has the grammar.
 
-use crate::ast::{BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
+use crate::ast::{Amount, BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
 use crate::keywords::{self, Keyword};
 
@@ -12,6 +12,9 @@ pub const MAX_NESTING: usize = 64;
 
 /// The most faces a die written as `d{...}` may list. Every die in a result carries its list.
 pub const MAX_LISTED_FACES: usize = 100;
+
+/// The longest label, in bytes. Every die in a result carries its label.
+pub const MAX_LABEL_LEN: usize = 64;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
@@ -32,6 +35,8 @@ enum Token {
     Percent,
     /// `!`, `!p` or `!!`.
     Bang(ExplodeKind),
+    /// `[fire]`, without the brackets or the spaces around the text.
+    Label(String),
     Eof,
 }
 
@@ -48,6 +53,7 @@ pub(crate) fn parse(source: &str) -> Result<Expr, FormulaError> {
         tokens,
         pos: 0,
         depth: 0,
+        in_amount: false,
     };
     let expr = parser.parse_expr()?;
     match parser.peek() {
@@ -104,6 +110,17 @@ fn tokenize(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
             }
             let end_byte = if i < chars.len() { chars[i].0 } else { len };
             tokens.push((Token::Ident(source[start_byte..end_byte].to_string()), pos));
+        } else if c == '[' {
+            let rest = &source[pos + 1..];
+            let text = rest.split(']').next().unwrap_or_default();
+            if text.len() == rest.len() {
+                return Err(FormulaError::ParseError {
+                    message: "a label needs a closing ']'".to_string(),
+                    position: pos,
+                });
+            }
+            tokens.push((Token::Label(check_label(text, pos)?), pos));
+            i += text.chars().count() + 2;
         } else {
             i += 1;
             let tok = match c {
@@ -146,10 +163,26 @@ fn tokenize(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
     Ok(tokens)
 }
 
+fn check_label(text: &str, position: usize) -> Result<String, FormulaError> {
+    let label = text.trim();
+    let message = if label.is_empty() {
+        "a label can't be empty".to_string()
+    } else if label.len() > MAX_LABEL_LEN {
+        format!("a label may be at most {MAX_LABEL_LEN} bytes long")
+    } else if label.contains(|c: char| c == '[' || c.is_control()) {
+        "a label can't hold square brackets or control characters".to_string()
+    } else {
+        return Ok(label.to_string());
+    };
+    Err(FormulaError::ParseError { message, position })
+}
+
 struct Parser {
     tokens: Vec<(Token, usize)>,
     pos: usize,
     depth: usize,
+    /// Inside a modifier's parentheses, where nothing rolls.
+    in_amount: bool,
 }
 
 impl Parser {
@@ -242,15 +275,26 @@ impl Parser {
 
     /// A number or a parenthesized expression is the count of a dice term when a `d` follows.
     fn parse_dice_or_primary(&mut self) -> Result<Expr, FormulaError> {
-        // `d20` is `1d20`.
-        if self.peek_starts_with_d() {
+        // `d20` is `1d20`. In a modifier's number there are no dice, so `DC` is a name there.
+        if !self.in_amount && self.peek_starts_with_d() {
+            self.check_lone_coin()?;
             self.consume_leading_d();
+            return self.parse_dice_term(Expr::Number(1.0));
+        }
+
+        if !self.in_amount && self.peek_is_flip() {
+            // `flip` is `1dc`: what follows the `d` is a `c`.
+            self.tokens[self.pos].0 = Token::Ident("c".to_string());
             return self.parse_dice_term(Expr::Number(1.0));
         }
 
         let count_candidate = match self.peek().clone() {
             Token::Number(n) => {
                 self.advance();
+                // Before looking for a `d`: `2[a]d6` is not two dice.
+                if matches!(self.peek(), Token::Label(_)) {
+                    return Ok(self.labelled(Expr::Number(n)));
+                }
                 Some(Expr::Number(n))
             }
             Token::LParen => {
@@ -277,6 +321,23 @@ impl Parser {
     /// can't begin with a `d`.
     fn peek_starts_with_d(&self) -> bool {
         matches!(self.peek(), Token::Ident(name) if name.starts_with(['d', 'D']))
+    }
+
+    fn peek_is_flip(&self) -> bool {
+        matches!(self.peek(), Token::Ident(name) if name.eq_ignore_ascii_case("flip"))
+    }
+
+    /// `1d20 + DC` most likely means a target number, so a coin needs its count. `dcc1` has a
+    /// called face, which no name can have.
+    fn check_lone_coin(&self) -> Result<(), FormulaError> {
+        let Token::Ident(word) = self.peek() else {
+            return Ok(());
+        };
+        let word = word.to_ascii_lowercase();
+        if word.starts_with("dc") && word != "dcc" {
+            return Err(self.err("write 'flip' or '1dc' for one coin"));
+        }
+        Ok(())
     }
 
     /// Takes the first letter off the current word, leaving the rest as the current token.
@@ -336,11 +397,33 @@ impl Parser {
         if compounds(&modifiers) {
             modifiers.iter_mut().for_each(count_the_sum);
         }
+        let label = self.take_label();
+        if label.is_some() && matches!(self.peek(), Token::Ident(_) | Token::Bang(_)) {
+            return Err(self.err("a label goes after the modifiers"));
+        }
         Ok(Expr::Dice(DiceTerm {
             count: Box::new(count),
             sides,
             modifiers,
+            label,
         }))
+    }
+
+    fn take_label(&mut self) -> Option<String> {
+        let Token::Label(label) = self.peek() else {
+            return None;
+        };
+        let label = label.clone();
+        self.advance();
+        Some(label)
+    }
+
+    /// `expr` with the label after it, if there is one.
+    fn labelled(&mut self, expr: Expr) -> Expr {
+        match self.take_label() {
+            Some(label) => Expr::Labelled(Box::new(expr), label),
+            None => expr,
+        }
     }
 
     /// `{0,0,1,1,2,3}`: whole numbers, negative ones included.
@@ -359,7 +442,7 @@ impl Parser {
     }
 
     /// Penetrating and compounding explosions don't mix with any other kind.
-    fn check_explosions(&self, modifiers: &[Modifier]) -> Result<(), FormulaError> {
+    fn check_explosions(&self, modifiers: &[Modifier<Amount>]) -> Result<(), FormulaError> {
         let mut kinds = modifiers.iter().filter_map(|m| match m {
             Modifier::Explode { kind, .. } => Some(*kind),
             Modifier::ExplodeOnce(_) => Some(ExplodeKind::Plain),
@@ -374,16 +457,16 @@ impl Parser {
     }
 
     /// The `c0` or `c1` of `dcc1`: count the coins that show that face.
-    fn parse_called_face(&mut self) -> Result<Modifier, FormulaError> {
+    fn parse_called_face(&mut self) -> Result<Modifier<Amount>, FormulaError> {
         self.advance();
         match self.parse_whole()? {
-            face @ (0 | 1) => Ok(Modifier::CountSuccesses(Condition::Eq(face))),
+            face @ (0 | 1) => Ok(Modifier::CountSuccesses(Condition::Eq(Amount::Fixed(face)))),
             _ => Err(self.err("a called coin is 0 (tails) or 1 (heads)")),
         }
     }
 
     /// `ms` answers a different question from the other counts, so it stands alone.
-    fn check_counting(&self, modifiers: &[Modifier]) -> Result<(), FormulaError> {
+    fn check_counting(&self, modifiers: &[Modifier<Amount>]) -> Result<(), FormulaError> {
         let margins = modifiers
             .iter()
             .filter(|m| matches!(m, Modifier::MarginOfSuccess(_)))
@@ -392,14 +475,14 @@ impl Parser {
             return Err(self.err("'ms' can't be combined with another counting modifier"));
         }
         let implodes = modifiers.iter().any(|m| matches!(m, Modifier::Implode(_)));
-        let counts_rolls = margins == 0 && modifiers.iter().any(|m| m.counts());
+        let counts_rolls = margins == 0 && modifiers.iter().any(Modifier::counts);
         if implodes && counts_rolls && !compounds(modifiers) {
             return Err(self.err("an imploding die can't be counted roll by roll"));
         }
         Ok(())
     }
 
-    fn parse_modifiers(&mut self) -> Result<Vec<Modifier>, FormulaError> {
+    fn parse_modifiers(&mut self) -> Result<Vec<Modifier<Amount>>, FormulaError> {
         let mut modifiers = Vec::new();
         loop {
             let word = match self.peek().clone() {
@@ -427,7 +510,7 @@ impl Parser {
         Ok(modifiers)
     }
 
-    fn parse_modifier(&mut self, keyword: Keyword) -> Result<Modifier, FormulaError> {
+    fn parse_modifier(&mut self, keyword: Keyword) -> Result<Modifier<Amount>, FormulaError> {
         Ok(match keyword {
             Keyword::KeepHighest => Modifier::KeepHighest(self.parse_optional_count()?),
             Keyword::KeepLowest => Modifier::KeepLowest(self.parse_optional_count()?),
@@ -440,43 +523,69 @@ impl Parser {
             Keyword::ExplodeCompounding => self.parse_explode(ExplodeKind::Compounding)?,
             Keyword::ExplodeOnce => Modifier::ExplodeOnce(self.parse_condition()?),
             Keyword::Implode => Modifier::Implode(self.parse_condition_or(Condition::MinFace)?),
-            Keyword::Min => Modifier::Min(self.parse_int()?),
-            Keyword::Max => Modifier::Max(self.parse_int()?),
+            Keyword::Min => Modifier::Min(self.parse_amount()?),
+            Keyword::Max => Modifier::Max(self.parse_amount()?),
             Keyword::CountSuccesses => Modifier::CountSuccesses(self.parse_condition()?),
             Keyword::ExtraSuccess => Modifier::ExtraSuccess(self.parse_condition()?),
             Keyword::CountFailures => Modifier::CountFailures(self.parse_condition()?),
             Keyword::SubtractFailures => Modifier::SubtractFailureValue(self.parse_condition()?),
             Keyword::Even => Modifier::Even,
             Keyword::Odd => Modifier::Odd,
-            Keyword::Margin => Modifier::MarginOfSuccess(self.parse_int()?),
+            Keyword::Margin => Modifier::MarginOfSuccess(self.parse_amount()?),
         })
     }
 
     /// `x6` explodes on a 6. `x3=6` does too, at most three times.
-    fn parse_explode(&mut self, kind: ExplodeKind) -> Result<Modifier, FormulaError> {
-        let next = self.tokens.get(self.pos + 1).map(|(token, _)| token);
-        let capped = matches!(self.peek(), Token::Number(_))
-            && matches!(next, Some(Token::Eq | Token::Gt | Token::Lt));
-        let cap = if capped {
-            Some(self.parse_optional_count()?)
+    fn parse_explode(&mut self, kind: ExplodeKind) -> Result<Modifier<Amount>, FormulaError> {
+        let mut cap = None;
+        let condition = if matches!(self.peek(), Token::Number(_) | Token::LParen) {
+            let n = self.parse_amount()?;
+            if matches!(self.peek(), Token::Eq | Token::Gt | Token::Lt) {
+                cap = Some(n);
+                self.parse_condition()?
+            } else {
+                Condition::Eq(n)
+            }
         } else {
-            None
+            self.parse_condition()?
         };
         Ok(Modifier::Explode {
             kind,
             cap,
-            condition: self.parse_condition()?,
+            condition,
         })
     }
 
     /// The number of dice to keep or drop: 1 when it isn't written.
-    fn parse_optional_count(&mut self) -> Result<u32, FormulaError> {
-        if !matches!(self.peek(), Token::Number(_)) {
-            return Ok(1);
+    fn parse_optional_count(&mut self) -> Result<Amount, FormulaError> {
+        if matches!(self.peek(), Token::Number(_) | Token::LParen) {
+            self.parse_amount()
+        } else {
+            Ok(Amount::Fixed(1))
         }
-        let position = self.peek_pos();
-        let n = self.parse_whole()?;
-        u32::try_from(n).map_err(|_| too_large(position))
+    }
+
+    /// A modifier's number: written out, or worked out from what is in the parentheses.
+    fn parse_amount(&mut self) -> Result<Amount, FormulaError> {
+        match self.peek() {
+            Token::LParen => {
+                let position = self.peek_pos();
+                self.advance();
+                let outer = std::mem::replace(&mut self.in_amount, true);
+                let inner = self.parse_expr()?;
+                self.in_amount = outer;
+                self.expect(&Token::RParen)?;
+                if has_dice(&inner) {
+                    return Err(FormulaError::ParseError {
+                        message: "a modifier's number can't roll dice".to_string(),
+                        position,
+                    });
+                }
+                Ok(Amount::Expr(Box::new(inner)))
+            }
+            Token::Number(_) | Token::Minus => Ok(Amount::Fixed(self.parse_int()?)),
+            _ => Err(self.err("expected a number, or a placeholder in parentheses")),
+        }
     }
 
     /// A whole number no larger than a die can be, which keeps every later sum in range.
@@ -508,35 +617,38 @@ impl Parser {
 
     /// A comparison (`=n`, `>n`, `>=n`, `<n`, `<=n`), a bare `n` for `=n`, or nothing for the
     /// die's highest face.
-    fn parse_condition(&mut self) -> Result<Condition, FormulaError> {
+    fn parse_condition(&mut self) -> Result<Condition<Amount>, FormulaError> {
         self.parse_condition_or(Condition::MaxFace)
     }
 
-    fn parse_condition_or(&mut self, bare: Condition) -> Result<Condition, FormulaError> {
+    fn parse_condition_or(
+        &mut self,
+        bare: Condition<Amount>,
+    ) -> Result<Condition<Amount>, FormulaError> {
         match self.peek() {
             Token::Eq => {
                 self.advance();
-                Ok(Condition::Eq(self.parse_int()?))
+                Ok(Condition::Eq(self.parse_amount()?))
             }
             Token::Gt => {
                 self.advance();
                 if matches!(self.peek(), Token::Eq) {
                     self.advance();
-                    Ok(Condition::Gte(self.parse_int()?))
+                    Ok(Condition::Gte(self.parse_amount()?))
                 } else {
-                    Ok(Condition::Gt(self.parse_int()?))
+                    Ok(Condition::Gt(self.parse_amount()?))
                 }
             }
             Token::Lt => {
                 self.advance();
                 if matches!(self.peek(), Token::Eq) {
                     self.advance();
-                    Ok(Condition::Lte(self.parse_int()?))
+                    Ok(Condition::Lte(self.parse_amount()?))
                 } else {
-                    Ok(Condition::Lt(self.parse_int()?))
+                    Ok(Condition::Lt(self.parse_amount()?))
                 }
             }
-            Token::Number(_) => Ok(Condition::Eq(self.parse_whole()?)),
+            Token::Number(_) | Token::LParen => Ok(Condition::Eq(self.parse_amount()?)),
             _ => Ok(bare),
         }
     }
@@ -561,7 +673,7 @@ impl Parser {
                     "ceil" => self.parse_math_fn(MathFn::Ceil),
                     "round" => self.parse_math_fn(MathFn::Round),
                     "abs" => self.parse_math_fn(MathFn::Abs),
-                    _ => Ok(Expr::Placeholder(name)),
+                    _ => Ok(self.labelled(Expr::Placeholder(name))),
                 }
             }
             _ => Err(self.err("expected a number, placeholder, dice term, or '('")),
@@ -605,7 +717,7 @@ impl Parser {
 }
 
 /// Whether counting tests a die by its sum.
-pub(crate) fn compounds(modifiers: &[Modifier]) -> bool {
+pub(crate) fn compounds<N>(modifiers: &[Modifier<N>]) -> bool {
     modifiers.iter().any(|m| {
         matches!(
             m,
@@ -619,7 +731,7 @@ pub(crate) fn compounds(modifiers: &[Modifier]) -> bool {
 
 /// A compounding die is counted by its sum, which is past the highest face once it explodes. So
 /// a bare condition means "or more".
-const fn count_the_sum(modifier: &mut Modifier) {
+fn count_the_sum(modifier: &mut Modifier<Amount>) {
     if let Modifier::CountSuccesses(c)
     | Modifier::ExtraSuccess(c)
     | Modifier::CountFailures(c)
@@ -627,6 +739,16 @@ const fn count_the_sum(modifier: &mut Modifier) {
         && matches!(c, Condition::MaxFace)
     {
         *c = Condition::MaxFaceOrMore;
+    }
+}
+
+/// Whether rolling `expr` would roll dice, or compare totals as a pool does.
+fn has_dice(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(_) | Expr::Placeholder(_) => false,
+        Expr::Dice(_) | Expr::Pool(..) => true,
+        Expr::Neg(inner) | Expr::MathFn(_, inner) | Expr::Labelled(inner, _) => has_dice(inner),
+        Expr::BinOp(lhs, _, rhs) => has_dice(lhs) || has_dice(rhs),
     }
 }
 

@@ -40,7 +40,7 @@ pub mod wasm;
 pub use breakdown::{Addend, AddendKind, Breakdown, breakdown};
 pub use error::FormulaError;
 pub use eval::{MAX_ITERATIONS_PER_DIE, MAX_TOTAL_DICE, PlaceholderBindings, resolve};
-pub use parser::{MAX_FORMULA_LEN, MAX_LISTED_FACES, MAX_NESTING};
+pub use parser::{MAX_FORMULA_LEN, MAX_LABEL_LEN, MAX_LISTED_FACES, MAX_NESTING};
 pub use replay::{Recorded, ReplayEdit, lowest_die, replay};
 pub use rewrite::{AddModifier, TermEdit, TermView, rewrite_dice_terms};
 
@@ -149,6 +149,9 @@ pub struct DieOutcome {
     /// What the die is worth: its [`counted`](Self::counted) rolls added up, or taken off, as
     /// `steps` says, each clamped by `min` and `max`.
     pub final_value: i64,
+    /// The label of its dice term. It is text from the formula, so escape it before showing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 impl DieOutcome {

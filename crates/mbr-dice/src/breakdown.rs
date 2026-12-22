@@ -5,7 +5,7 @@
 //! `None`: show `formula = total` for those, rather than parts that don't add up.
 
 use crate::ast::{BinOp, DiceTerm, Expr, Modifier, Sides};
-use crate::eval::{is_extra, is_success, tested_values};
+use crate::eval::{fix_modifiers, is_extra, is_success, tested_values};
 use crate::parser::whole;
 use crate::{DiceFormula, DieSides, PlaceholderBindings, ResolutionKind, RollResolution};
 
@@ -26,6 +26,8 @@ pub struct Addend {
     pub negative: bool,
     /// What it is.
     pub kind: AddendKind,
+    /// Its label in the formula.
+    pub label: Option<String>,
 }
 
 /// What a part of a sum is.
@@ -93,6 +95,12 @@ impl Walk<'_> {
                 let value = *self.bindings.get(name)?;
                 self.constant(value, Some(name.clone()), negative)
             }
+            // The parser only labels a number or a placeholder this way, so it adds one part.
+            Expr::Labelled(inner, label) => {
+                self.sum(inner, negative)?;
+                self.addends.last_mut()?.label = Some(label.clone());
+                Some(())
+            }
             Expr::Neg(inner) => self.sum(inner, !negative),
             Expr::BinOp(lhs, op, rhs) => match op {
                 BinOp::Add => {
@@ -106,7 +114,7 @@ impl Walk<'_> {
                 BinOp::Mul | BinOp::Div => None,
             },
             Expr::Dice(term) => {
-                if term.modifiers.iter().any(|m| m.counts()) {
+                if term.modifiers.iter().any(Modifier::counts) {
                     return None;
                 }
                 let start = self.claim(term)?;
@@ -119,6 +127,7 @@ impl Walk<'_> {
                                 index,
                                 value: die.final_value,
                             },
+                            label: term.label.clone(),
                         });
                     }
                 }
@@ -138,6 +147,7 @@ impl Walk<'_> {
                 value: value.abs(),
                 placeholder,
             },
+            label: None,
         });
         Some(())
     }
@@ -145,7 +155,7 @@ impl Walk<'_> {
     /// Whether each die of a term with `cs`, `ds` or `cf` succeeded: one of its rolls matched
     /// `cs` or `ds`, or with `cf` alone, none matched. The other ways of counting have no such mark.
     fn successes(&mut self, term: &DiceTerm) -> Option<Vec<bool>> {
-        let modifiers = &term.modifiers;
+        let modifiers = &fix_modifiers(&term.modifiers, self.bindings).ok()?;
         if modifiers.iter().any(|m| {
             m.counts()
                 && !matches!(
@@ -160,7 +170,7 @@ impl Walk<'_> {
         let has_successes = modifiers
             .iter()
             .any(|m| matches!(m, Modifier::CountSuccesses(_) | Modifier::ExtraSuccess(_)));
-        if !has_successes && !modifiers.iter().any(|m| m.counts()) {
+        if !has_successes && !modifiers.iter().any(Modifier::counts) {
             return None;
         }
         let start = self.claim(term)?;
@@ -215,6 +225,7 @@ impl Walk<'_> {
         let value = match expr {
             Expr::Number(n) => *n,
             Expr::Placeholder(name) => *self.bindings.get(name)?,
+            Expr::Labelled(inner, _) => return self.whole(inner),
             _ => return None,
         };
         whole(value)

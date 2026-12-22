@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-use crate::ast::{BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
+use crate::ast::{Amount, BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
 use crate::parser::{parse, whole};
 
@@ -25,6 +25,8 @@ pub struct TermView {
     pub rerolls: bool,
     /// Whether it already has a `min` or `max`.
     pub clamps: bool,
+    /// Its label.
+    pub label: Option<String>,
 }
 
 /// A modifier an edit may add to a term.
@@ -83,7 +85,7 @@ pub fn rewrite_dice_terms(
 
 fn visit_terms(expr: &mut Expr, f: &mut impl FnMut(&mut DiceTerm)) {
     match expr {
-        Expr::Number(_) | Expr::Placeholder(_) => {}
+        Expr::Number(_) | Expr::Placeholder(_) | Expr::Labelled(..) => {}
         Expr::Dice(term) => {
             f(term);
             visit_terms(&mut term.count, f);
@@ -108,7 +110,7 @@ fn literal(expr: &Expr) -> Option<u32> {
 }
 
 fn view_of(term: &DiceTerm, index: usize) -> TermView {
-    let has = |f: fn(&Modifier) -> bool| term.modifiers.iter().any(f);
+    let has = |f: fn(&Modifier<Amount>) -> bool| term.modifiers.iter().any(f);
     TermView {
         index,
         count: literal(&term.count),
@@ -119,6 +121,7 @@ fn view_of(term: &DiceTerm, index: usize) -> TermView {
         keeps: has(|m| family(m) == 2),
         rerolls: has(|m| family(m) == 0),
         clamps: has(|m| family(m) == 3),
+        label: term.label.clone(),
     }
 }
 
@@ -128,10 +131,10 @@ fn apply(term: &mut DiceTerm, change: TermEdit) {
     }
     term.modifiers
         .extend(change.add.into_iter().map(|add| match add {
-            AddModifier::KeepHighest(n) => Modifier::KeepHighest(n),
-            AddModifier::KeepLowest(n) => Modifier::KeepLowest(n),
-            AddModifier::RerollOnceEq(n) => Modifier::Reroll(Condition::Eq(n)),
-            AddModifier::Min(n) => Modifier::Min(n),
+            AddModifier::KeepHighest(n) => Modifier::KeepHighest(Amount::Fixed(n.into())),
+            AddModifier::KeepLowest(n) => Modifier::KeepLowest(Amount::Fixed(n.into())),
+            AddModifier::RerollOnceEq(n) => Modifier::Reroll(Condition::Eq(Amount::Fixed(n))),
+            AddModifier::Min(n) => Modifier::Min(Amount::Fixed(n)),
         }));
     // A stable sort, so modifiers of one family keep their order.
     term.modifiers.sort_by_key(family);
@@ -139,7 +142,7 @@ fn apply(term: &mut DiceTerm, change: TermEdit) {
 
 /// The canonical print order: rerolls, explosions, keep and drop, clamps,
 /// counting.
-const fn family(modifier: &Modifier) -> u8 {
+const fn family<N>(modifier: &Modifier<N>) -> u8 {
     match modifier {
         Modifier::Reroll(_) | Modifier::RerollRecursive(_) => 0,
         Modifier::Explode { .. } | Modifier::ExplodeOnce(_) | Modifier::Implode(_) => 1,
@@ -187,6 +190,10 @@ fn write_expr(out: &mut String, expr: &Expr) {
     match expr {
         Expr::Number(n) => write_number(out, *n),
         Expr::Placeholder(name) => out.push_str(name),
+        Expr::Labelled(inner, label) => {
+            write_expr(out, inner);
+            write_label(out, label);
+        }
         Expr::Dice(term) => write_term(out, term),
         Expr::Pool(items, modifiers) => {
             out.push('{');
@@ -266,25 +273,41 @@ fn write_term(out: &mut String, term: &DiceTerm) {
         out.push(' ');
     }
     write_modifiers(out, &term.modifiers);
+    if let Some(label) = &term.label {
+        write_label(out, label);
+    }
 }
 
-fn write_modifiers(out: &mut String, modifiers: &[Modifier]) {
+fn write_label(out: &mut String, label: &str) {
+    let _ = write!(out, "[{label}]");
+}
+
+fn write_amount(out: &mut String, amount: &Amount) {
+    match amount {
+        Amount::Fixed(n) => {
+            let _ = write!(out, "{n}");
+        }
+        Amount::Expr(expr) => write_wrapped(out, expr, true),
+    }
+}
+
+fn write_modifiers(out: &mut String, modifiers: &[Modifier<Amount>]) {
     for (i, modifier) in modifiers.iter().enumerate() {
         // A modifier that ends in a letter (`x`, `eo`) would run into the
         // next one's keyword.
         if i > 0 && out.ends_with(|c: char| c.is_ascii_alphabetic()) {
             out.push(' ');
         }
-        write_modifier(out, *modifier);
+        write_modifier(out, modifier);
     }
 }
 
-fn write_modifier(out: &mut String, modifier: Modifier) {
+fn write_modifier(out: &mut String, modifier: &Modifier<Amount>) {
     let (keyword, number, condition) = match modifier {
-        Modifier::KeepHighest(n) => ("kh", Some(i64::from(n)), None),
-        Modifier::KeepLowest(n) => ("kl", Some(i64::from(n)), None),
-        Modifier::DropHighest(n) => ("dh", Some(i64::from(n)), None),
-        Modifier::DropLowest(n) => ("dl", Some(i64::from(n)), None),
+        Modifier::KeepHighest(n) => ("kh", Some(n), None),
+        Modifier::KeepLowest(n) => ("kl", Some(n), None),
+        Modifier::DropHighest(n) => ("dh", Some(n), None),
+        Modifier::DropLowest(n) => ("dl", Some(n), None),
         Modifier::Reroll(c) => ("r", None, Some(c)),
         Modifier::RerollRecursive(c) => ("rr", None, Some(c)),
         Modifier::Explode {
@@ -297,7 +320,7 @@ fn write_modifier(out: &mut String, modifier: Modifier) {
                 ExplodeKind::Penetrating => "xp",
                 ExplodeKind::Compounding => "xs",
             };
-            (keyword, cap.map(i64::from), Some(condition))
+            (keyword, cap.as_ref(), Some(condition))
         }
         Modifier::ExplodeOnce(c) => ("xo", None, Some(c)),
         Modifier::Implode(c) => ("i", None, Some(c)),
@@ -313,19 +336,20 @@ fn write_modifier(out: &mut String, modifier: Modifier) {
     };
     out.push_str(keyword);
     if let Some(n) = number {
-        let _ = write!(out, "{n}");
+        write_amount(out, n);
     }
     let (op, n) = match condition {
         None | Some(Condition::MaxFace | Condition::MaxFaceOrMore | Condition::MinFace) => return,
         // `x3=6` and `=-1` need the sign that `x6` can go without.
-        Some(Condition::Eq(n)) if number.is_none() && n >= 0 => ("", n),
+        Some(Condition::Eq(n)) if number.is_none() && !matches!(n, Amount::Fixed(..0)) => ("", n),
         Some(Condition::Eq(n)) => ("=", n),
         Some(Condition::Gt(n)) => (">", n),
         Some(Condition::Gte(n)) => (">=", n),
         Some(Condition::Lt(n)) => ("<", n),
         Some(Condition::Lte(n)) => ("<=", n),
     };
-    let _ = write!(out, "{op}{n}");
+    out.push_str(op);
+    write_amount(out, n);
 }
 
 #[cfg(test)]
