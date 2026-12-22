@@ -28,7 +28,7 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 # wasm-check also covers 010's contract module and the mbr-flags core.
 WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline \
                mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm \
-               mbr-textcheck mbr-event-feeds
+               mbr-textcheck mbr-event-feeds mbr-dice
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
@@ -39,6 +39,7 @@ WASM_FEATURES_mbr-encounters := wasm
 WASM_FEATURES_mbr-gatherings := wasm
 WASM_FEATURES_mbr-annotations := wasm
 WASM_FEATURES_mbr-export := wasm
+WASM_FEATURES_mbr-dice := wasm
 # 014: mbr-offline exports its wire types to packages/offline/src/generated as well.
 # 015: the capture crates export to packages/capture/src/generated/<crate>.
 BINDINGS_CRATES := example-contracts mbr-offline mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export
@@ -53,7 +54,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -305,6 +306,9 @@ capture-wasm: ## Build mbr-capture-wasm to packages/capture/wasm (browser) and w
 capture-wasm-test: capture-wasm ## Capture fixtures through WASM: wasm-bindgen tests per crate, then the @mbround18/capture suite
 	$(foreach c,$(CAPTURE_WASM_TESTED),wasm-pack test --node crates/$(c) --features wasm &&) true
 	pnpm --filter @mbround18/capture test
+
+dice-wasm-test: ## Dice fixtures through WASM (crates/mbr-dice/fixtures/rolls.json)
+	wasm-pack test --node crates/mbr-dice --features wasm
 
 e2e: offline-wasm capture-wasm ## Playwright suites (apps/example-web against the built example service)
 	# Build the servers first: Playwright's webServer timeout should cover startup, not a cold compile.

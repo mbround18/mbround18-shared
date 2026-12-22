@@ -5871,6 +5871,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-dice"
+version = "0.5.0"
+dependencies = [
+ "rand_chacha 0.10.1",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+]
+
+[[package]]
 name = "mbr-encounters"
 version = "0.5.0"
 dependencies = [
