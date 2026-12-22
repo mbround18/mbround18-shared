@@ -110,7 +110,7 @@ fn every_modifier_rolls_as_if_the_number_were_written() {
     }
 }
 
-/// Elsewhere a word that begins with a `d` is dice: `DC` is a coin.
+/// Elsewhere a word that begins with a `d` is dice.
 #[test]
 fn a_name_in_a_modifier_may_begin_with_a_d() {
     let values = [("DC", 12.0), ("dex", 1.0), ("d", 2.0)];
@@ -118,11 +118,53 @@ fn a_name_in_a_modifier_may_begin_with_a_d() {
         ("1d20ms(DC)", &[15][..], successes(3)),
         ("1d20ms(10 + (dex))", &[15], successes(4)),
         ("2d20kh(dex)ms(DC)", &[15, 3], successes(3)),
-        ("3d6kh(d) + dc", &[1, 2, 3, 2], total(6.0)),
+        ("3d6kh(d) + 1dc", &[1, 2, 3, 2], total(6.0)),
     ] {
         assert_eq!(roll(formula, &values, faces).kind, kind, "{formula}");
     }
     assert!(DiceFormula::parse("4d6kh(d4)").is_err());
+}
+
+#[test]
+fn flip_is_one_coin() {
+    for (formula, means, faces) in [
+        ("flip", "1dc", &[2][..]),
+        ("Flip[call it]", "1dc", &[1]),
+        ("1d20 + FLIP * 2", "1d20 + 1dc * 2", &[7, 2]),
+        ("{flip, 1d4}kh1", "{1dc, 1d4}kh1", &[2, 3]),
+        ("flip cs=1", "1dccs=1", &[2]),
+        ("dcc1", "1dcc1", &[2]),
+        ("(FLIPS)dc", "2dc", &[1, 2]),
+    ] {
+        let mut flipped = roll(formula, &[("FLIPS", 2.0)], faces);
+        for die in &mut flipped.dice {
+            die.label = None;
+        }
+        let plain = roll(means, &[], faces);
+        assert_eq!(
+            (flipped.dice, flipped.kind),
+            (plain.dice, plain.kind),
+            "{formula}"
+        );
+    }
+    // A longer word is still a placeholder.
+    assert_eq!(roll("flips", &[("flips", 2.0)], &[]).kind, total(2.0));
+    let printed = rewrite_dice_terms("flip[a] + 1", |_| Some(TermEdit::default()));
+    assert_eq!(printed.as_deref(), Ok("1dc[a] + 1"));
+}
+
+#[test]
+fn a_coin_needs_its_count() {
+    for (formula, position) in [
+        ("dc", 0),
+        ("1d20 + DC", 7),
+        ("dckh1", 0),
+        ("dc[a]", 0),
+        ("(dc)d6", 1),
+        ("3flip", 1),
+    ] {
+        assert_eq!(parse_error(formula), position, "{formula}");
+    }
 }
 
 #[test]

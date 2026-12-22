@@ -89,7 +89,8 @@ A person labels each part with its kind of damage, and the caller applies resist
 - **FR-003**: The value MUST be worked out once per term, before any of its dice are rolled, and rounded as a dice count is. A value outside the range allowed for a written number MUST be an error.
 - **FR-004**: A placeholder without a value MUST be an error that names it, even when the term rolls no dice.
 - **FR-005**: The faces of `d{...}` and the called face of a coin (`dcc1`) stay fixed numbers.
-- **FR-005a**: Inside a modifier's parentheses a placeholder's name MAY begin with `d`, since nothing there is dice. Elsewhere such a word is still dice: `DC` is a coin.
+- **FR-005a**: Inside a modifier's parentheses a placeholder's name MAY begin with `d`, since nothing there is dice. Elsewhere such a word is still dice, so it can't be a name.
+- **FR-005b**: `flip`, in any case, MUST mean `1dc`. `dc` without a count MUST be an error that suggests both (owner's decision, 2026-12-22). `dcc1` without a count still works.
 
 **Labels**
 
@@ -101,7 +102,7 @@ A person labels each part with its kind of damage, and the caller applies resist
 
 **Everything else**
 
-- **FR-011**: No formula that is valid under 037 may change its result.
+- **FR-011**: No formula that is valid under 037 may change its result, except a `dc` without a count and a placeholder named `flip` (FR-005b).
 - **FR-012**: Replay MUST take labels and modifier values from the formula and bindings it is given, not from the stored dice.
 - **FR-013**: Explanation and rewriting MUST cover both additions. An edit MUST be able to see a term's label.
 - **FR-014**: The browser build MUST support both, with new cases in the shared table.

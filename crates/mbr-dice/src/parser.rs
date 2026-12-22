@@ -277,7 +277,14 @@ impl Parser {
     fn parse_dice_or_primary(&mut self) -> Result<Expr, FormulaError> {
         // `d20` is `1d20`. In a modifier's number there are no dice, so `DC` is a name there.
         if !self.in_amount && self.peek_starts_with_d() {
+            self.check_lone_coin()?;
             self.consume_leading_d();
+            return self.parse_dice_term(Expr::Number(1.0));
+        }
+
+        if !self.in_amount && self.peek_is_flip() {
+            // `flip` is `1dc`: what follows the `d` is a `c`.
+            self.tokens[self.pos].0 = Token::Ident("c".to_string());
             return self.parse_dice_term(Expr::Number(1.0));
         }
 
@@ -314,6 +321,23 @@ impl Parser {
     /// can't begin with a `d`.
     fn peek_starts_with_d(&self) -> bool {
         matches!(self.peek(), Token::Ident(name) if name.starts_with(['d', 'D']))
+    }
+
+    fn peek_is_flip(&self) -> bool {
+        matches!(self.peek(), Token::Ident(name) if name.eq_ignore_ascii_case("flip"))
+    }
+
+    /// `1d20 + DC` most likely means a target number, so a coin needs its count. `dcc1` has a
+    /// called face, which no name can have.
+    fn check_lone_coin(&self) -> Result<(), FormulaError> {
+        let Token::Ident(word) = self.peek() else {
+            return Ok(());
+        };
+        let word = word.to_ascii_lowercase();
+        if word.starts_with("dc") && word != "dcc" {
+            return Err(self.err("write 'flip' or '1dc' for one coin"));
+        }
+        Ok(())
     }
 
     /// Takes the first letter off the current word, leaving the rest as the current token.

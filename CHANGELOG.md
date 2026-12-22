@@ -14,6 +14,7 @@ All notable changes to this repository are recorded here. The format follows
   - Feature `wasm`: `validateFormula`, `roll`, `replayRoll` and `lowestDie`.
   - More notation (037): `d%`; dice with listed faces, `d{0,0,1,1,2,3}`; penetrating (`xp`) and compounding (`xs`) explosions; implosion (`i`); double successes (`ds`); and `!`, `!p`, `!!` as spellings of `x`, `xp`, `xs`.
   - Placeholders in modifiers, `cs>=(TARGET)`, and labels, `2d6[fire]`, on dice, numbers and placeholders (038). `DieOutcome`, `Addend` and `TermView` have a `label`.
+  - `flip` is `1dc`. `dc` without a count is an error, so `1d20 + DC` can't add a coin by accident (038).
   - Guide: `docs/guides/dice.md`, with the differences from `thunderforge-dice` and `bubbles-game-system`.
 
 ## [0.5.0] - 2026-12-21

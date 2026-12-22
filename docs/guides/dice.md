@@ -23,14 +23,14 @@ Check a formula with `DiceFormula::parse` when it is saved, not when it is rolle
 | `d%`, `2d%` | The same as `d100`, `2d100` |
 | `2d{0,0,1,1,2,3}` | Dice with these faces: up to 100 whole numbers, negative ones included. A repeated face is likelier |
 | `4dF` | Fate dice: -1, 0 or 1 |
-| `3dc` | Coins: 0 or 1 |
+| `3dc`, `flip` | Coins: 0 or 1. `flip` is `1dc`; `dc` alone is an error |
 | `3dcc1`, `3dcc0` | Coins, counting the heads (1) or the tails (0) |
 | `+ - * /`, `( )` | Arithmetic, with the usual precedence |
 | `floor( )`, `ceil( )`, `round( )`, `abs( )` | Rounding and absolute value |
 | `STAT` | A placeholder: letters and `_`, with its value in the bindings |
 | `{2d8, 3d6}kh1` | A pool: keep or drop whole items by their totals |
 
-A placeholder without a value is an error, never 0. Its name can't start with `d`, which begins dice: `1d20 + DEX` is an error, and `1d20 + DC` adds a coin. Inside a modifier's parentheses any name works.
+A placeholder without a value is an error, never 0. Its name can't start with `d`, which begins dice: `1d20 + DEX` and `1d20 + DC` are errors. It can't be `flip`, `floor`, `ceil`, `round` or `abs` either. Inside a modifier's parentheses any name works.
 
 ### Labels
 
@@ -138,7 +138,7 @@ Formulas can come from anyone. Going over a limit is an error, never a shorter r
 `RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept, what it is worth and its label; `counted()` gives the rolls that count. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
 
 - `breakdown` explains a roll part by part. It answers `None` when the formula isn't a plain sum of dice and constants.
-- `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest. It prints `!`, `!p`, `!!` and `d%` as `x`, `xp`, `xs` and `d100`.
+- `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest. It prints `!`, `!p`, `!!`, `d%` and `flip` as `x`, `xp`, `xs`, `d100` and `1dc`.
 - `replay` rolls a stored roll again and keeps its dice. Give it a reshaped formula, or `ReplayEdit::RerollDie` to roll one die again; `lowest_die` finds the one to change.
 
 A resolution can be stored as JSON. It doesn't hold the values its placeholders had, so store the bindings beside it if you want to replay it. A replay takes labels and numbers from the formula and bindings you give it. It uses the current rules and refuses dice that don't fit the formula.
@@ -168,6 +168,7 @@ Change the dependency and the imports; the names and signatures are the same, an
 - `cs`, `cf`, `even` and `odd` combine, where one used to hide the others.
 - Several keeps and drops each act on what is left.
 - `ms` with other counting, a fractional modifier number, and a pool modifier other than keep or drop are errors.
+- A lone coin needs its count: `1dc` or `flip`, not `dc`.
 - The limits on length and nesting are new.
 
 ### `bubbles-game-system`
@@ -179,5 +180,6 @@ Change the dependency and the imports; the names and signatures are the same, an
 - Rerolls and explosions run in the fixed order above, not as written.
 - `sf` takes from the successes, not from the sum. `cf` takes one from the successes, where it was a separate tally.
 - A bonus is added to a success count or margin, where it used to be ignored.
+- A lone `dc` is an error; write `1dc` or `flip`.
 - `4dc` is a total. Write `4dcc1` for heads as a success count; the number is the same.
 - There is one result, a total or a success count, instead of `sum`, `successes`, `failures` and `margin` side by side. Work the others out from the dice.
