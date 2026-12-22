@@ -125,12 +125,12 @@ fn the_guides_common_shapes_roll() {
     let guide = include_str!("../../../docs/guides/dice.md");
     let section = guide.split("### Common shapes").nth(1).unwrap();
     let section = section.split("\n## ").next().unwrap();
-    let bindings = ["POOL", "BONUS", "SKILL"].map(|name| (name.to_string(), 3.0));
+    let bindings = ["POOL", "BONUS", "SKILL", "DC"].map(|name| (name.to_string(), 3.0));
     let formulas: Vec<_> = section
         .lines()
         .filter_map(|line| line.rsplit_once(" | `")?.1.strip_suffix("` |"))
         .collect();
-    assert_eq!(formulas.len(), 17);
+    assert_eq!(formulas.len(), 19);
     for formula in formulas {
         let parsed = DiceFormula::parse(formula).unwrap();
         let mut rng = ChaCha20Rng::seed_from_u64(1);

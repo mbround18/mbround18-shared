@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: "Placeholders in modifiers" and "labels", the two additions recommended after specs 036 and 037. The owner approved both on 2026-12-22, to be built before the first release of `mbr-dice`.
 
@@ -89,6 +89,7 @@ A person labels each part with its kind of damage, and the caller applies resist
 - **FR-003**: The value MUST be worked out once per term, before any of its dice are rolled, and rounded as a dice count is. A value outside the range allowed for a written number MUST be an error.
 - **FR-004**: A placeholder without a value MUST be an error that names it, even when the term rolls no dice.
 - **FR-005**: The faces of `d{...}` and the called face of a coin (`dcc1`) stay fixed numbers.
+- **FR-005a**: Inside a modifier's parentheses a placeholder's name MAY begin with `d`, since nothing there is dice. Elsewhere such a word is still dice: `DC` is a coin.
 
 **Labels**
 

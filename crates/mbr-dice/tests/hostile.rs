@@ -7,8 +7,8 @@ mod common;
 use common::Faces;
 use mbr_dice::{
     AddModifier, DiceFormula, FormulaError, MAX_FORMULA_LEN, MAX_ITERATIONS_PER_DIE, MAX_NESTING,
-    MAX_TOTAL_DICE, PlaceholderBindings, Recorded, ReplayEdit, ResolutionKind, TermEdit, breakdown,
-    replay, resolve, rewrite_dice_terms,
+    MAX_TOTAL_DICE, PlaceholderBindings, Recorded, ReplayEdit, ResolutionKind, RollResolution,
+    TermEdit, breakdown, replay, resolve, rewrite_dice_terms,
 };
 use rand_chacha::ChaCha20Rng;
 use rand_core::{Rng, SeedableRng};
@@ -312,44 +312,145 @@ fn check_generated(seed: u64, formulas: u32, added: &[&str]) -> u32 {
             continue;
         };
 
-        // Printing and reading back changes nothing.
-        let printed = rewrite_dice_terms(&formula, |_| Some(TermEdit::default()))
-            .unwrap_or_else(|e| panic!("{formula}: {e}"));
         let seed = u64::from(rng.next_u32());
-        let first = resolve(&parsed, &bindings, &mut seeded(seed));
-        let again = resolve(
-            &DiceFormula::parse(&printed).unwrap(),
-            &bindings,
-            &mut seeded(seed),
-        );
-        assert_eq!(
-            first.as_ref().map(|roll| (&roll.dice, roll.kind)),
-            again.as_ref().map(|roll| (&roll.dice, roll.kind)),
-            "{formula} printed as {printed}"
-        );
-
-        let Ok(roll) = first else { continue };
-        if added.is_empty() || added.iter().any(|piece| formula.contains(piece)) {
+        if check_one(&formula, &parsed, &bindings, seed).is_ok()
+            && (added.is_empty() || added.iter().any(|piece| formula.contains(piece)))
+        {
             rolled += 1;
         }
-        let drawn: usize = roll.dice.iter().map(|die| die.rolls.len()).sum();
-        assert!(drawn <= MAX_TOTAL_DICE as usize, "{formula}");
-        if let ResolutionKind::Total(total) = roll.kind {
-            assert!(total.is_finite(), "{formula}");
-        }
-
-        // A replay that changes nothing draws nothing and gives the same roll.
-        let recorded = Recorded {
-            formula: &formula,
-            bindings: &bindings,
-            resolution: &roll,
-        };
-        let same = replay(recorded, None, ReplayEdit::None, &mut Faces::new(&[]));
-        assert_eq!(same.as_ref(), Ok(&roll), "{formula}");
-        let _ = breakdown(&formula, &roll, &bindings);
-        let _ = replay(recorded, None, ReplayEdit::RerollDie(0), &mut seeded(seed));
     }
     rolled
+}
+
+/// Rolls a formula and checks what must hold for every one.
+fn check_one(
+    formula: &str,
+    parsed: &DiceFormula,
+    bindings: &PlaceholderBindings,
+    seed: u64,
+) -> Result<RollResolution, FormulaError> {
+    // Printing and reading back changes nothing.
+    let printed = rewrite_dice_terms(formula, |_| Some(TermEdit::default()))
+        .unwrap_or_else(|e| panic!("{formula}: {e}"));
+    let first = resolve(parsed, bindings, &mut seeded(seed));
+    let again = resolve(
+        &DiceFormula::parse(&printed).unwrap(),
+        bindings,
+        &mut seeded(seed),
+    );
+    // Printing puts modifiers in order, so when two numbers are wrong the other may come first.
+    assert_eq!(
+        first.as_ref().ok().map(|roll| (&roll.dice, roll.kind)),
+        again.as_ref().ok().map(|roll| (&roll.dice, roll.kind)),
+        "{formula} printed as {printed}"
+    );
+
+    let roll = first?;
+    let drawn: usize = roll.dice.iter().map(|die| die.rolls.len()).sum();
+    assert!(drawn <= MAX_TOTAL_DICE as usize, "{formula}");
+    if let ResolutionKind::Total(total) = roll.kind {
+        assert!(total.is_finite(), "{formula}");
+    }
+
+    // A replay that changes nothing draws nothing and gives the same roll.
+    let recorded = Recorded {
+        formula,
+        bindings,
+        resolution: &roll,
+    };
+    let same = replay(recorded, None, ReplayEdit::None, &mut Faces::new(&[]));
+    assert_eq!(same.as_ref(), Ok(&roll), "{formula}");
+    let _ = breakdown(formula, &roll, bindings);
+    let _ = replay(recorded, None, ReplayEdit::RerollDie(0), &mut seeded(seed));
+    Ok(roll)
+}
+
+/// Each generated formula is also written without what 038 added: its numbers written out and its
+/// labels removed. When both roll, they roll the same.
+#[test]
+fn placeholders_and_labels_change_nothing_else() {
+    let pairs = [
+        ("kh(STAT)", "kh3"),
+        ("kl(STAT - 1)", "kl2"),
+        ("d(1)", "d1"),
+        ("dh(floor(STAT / 2))", "dh1"),
+        ("r(STAT)", "r3"),
+        ("rr<(STAT)", "rr<3"),
+        ("x(STAT)", "x3"),
+        ("x(STAT)=6", "x3=6"),
+        ("!>=(STAT + 2)", "!>=5"),
+        ("xp(STAT)=(STAT * 2)", "xp3=6"),
+        ("xs(STAT)", "xs3"),
+        ("i<(STAT)", "i<3"),
+        ("min(NEG)", "min-3"),
+        ("max(STAT[most])", "max3"),
+        ("cs>=(STAT)", "cs>=3"),
+        ("ds(STAT)", "ds3"),
+        ("cf=(1)", "cf=1"),
+        ("ms(NEG)", "ms-3"),
+        ("kh(NEG)", "kh0"),
+        ("cs>=(HUGE)", "cs"),
+        ("cs>=(NAN)", "cs"),
+        ("kh(1d4)", "kh1"),
+        ("[a]", ""),
+        ("[b] + ", " + "),
+        ("[fire damage]", ""),
+        ("[", ""),
+        ("[]", ""),
+        ("2d6[a]", "2d6"),
+        ("STAT[b]", "STAT"),
+    ];
+    let bindings = PlaceholderBindings::from([
+        ("STAT".to_string(), 3.0),
+        ("NEG".to_string(), -2.5),
+        ("HUGE".to_string(), f64::MAX),
+        ("NAN".to_string(), f64::NAN),
+    ]);
+    // Several times each, so that most formulas have some. The marks can't be part of a formula.
+    let marks: Vec<String> = (0..pairs.len()).map(|i| format!("<<{i}>>")).collect();
+    let extra: Vec<&str> = marks.iter().map(String::as_str).collect();
+    let extra = extra.repeat(6);
+    let fill = |template: &str, added: bool| {
+        let mut out = template.to_string();
+        for (mark, (new, old)) in marks.iter().zip(pairs) {
+            out = out.replace(mark, if added { new } else { old });
+        }
+        out
+    };
+
+    let mut rng = seeded(38);
+    let mut compared = 0;
+    for _ in 0..200_000 {
+        let template = generated(&mut rng, &extra);
+        let formula = fill(&template, true);
+        let Ok(parsed) = DiceFormula::parse(&formula) else {
+            continue;
+        };
+        if !template.contains("<<") {
+            continue;
+        }
+        let seed = u64::from(rng.next_u32());
+        let Ok(mut roll) = check_one(&formula, &parsed, &bindings, seed) else {
+            continue;
+        };
+        compared += 1;
+        let plain = fill(&template, false);
+        let expected = resolve(
+            &DiceFormula::parse(&plain).unwrap_or_else(|e| panic!("{plain}: {e}")),
+            &bindings,
+            &mut seeded(seed),
+        )
+        .unwrap_or_else(|e| panic!("{plain}: {e}"));
+        for die in &mut roll.dice {
+            die.label = None;
+        }
+        assert_eq!(
+            (roll.dice, roll.kind),
+            (expected.dice, expected.kind),
+            "{formula} against {plain}"
+        );
+    }
+    assert!(compared > 10_000, "only {compared} formulas rolled");
 }
 
 #[test]

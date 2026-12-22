@@ -30,7 +30,15 @@ Check a formula with `DiceFormula::parse` when it is saved, not when it is rolle
 | `STAT` | A placeholder: letters and `_`, with its value in the bindings |
 | `{2d8, 3d6}kh1` | A pool: keep or drop whole items by their totals |
 
-A placeholder can't start with `d`. A placeholder without a value is an error, never 0.
+A placeholder without a value is an error, never 0. Its name can't start with `d`, which begins dice: `1d20 + DEX` is an error, and `1d20 + DC` adds a coin. Inside a modifier's parentheses any name works.
+
+### Labels
+
+Text in square brackets names a part of the roll: `2d6[fire] + 1d8[cold] + STR[slashing]`. A label goes after a dice term and its modifiers, or after a number or placeholder, one to each. It never changes the roll. Every die of the term has it in `DieOutcome::label`, dropped dice too, and `breakdown` gives it for each part.
+
+Spaces around the text are removed. An empty label, one longer than `MAX_LABEL_LEN`, or one with square brackets or control characters is an error. So is a label anywhere else, such as `(2d6 + 1)[fire]` or `2d6[fire]kh1`.
+
+A label is text someone typed. Escape it when you show it.
 
 ## Modifiers
 
@@ -59,6 +67,8 @@ Modifiers follow the size and can be joined: `6d10x10cs>=8`.
 
 A condition is `=`, `<`, `<=`, `>` or `>=` and a whole number. `x6` means `x=6`, and a modifier alone means the highest face, or the lowest for `i`. `>` is strict, where some tools read it as "or more": `x>5` and `!>5` on a d6 are only a 6. After `x`, a number followed by a comparison is a limit: `x2=6` is "at most twice, on a 6".
 
+Any of these numbers can be a formula in parentheses: `(POOL)d10cs>=(TARGET)`, `4d6kh(KEEP)`, `1d20ms(DC + 2)`, `1d6x(TIMES)=6`. It can use placeholders, arithmetic and the rounding functions, but not dice. It is worked out once, before the dice roll, and rounded to a whole number. A number of dice or a limit below 0 is an error. `x(N)` explodes on N; `x(N)=6` explodes at most N times.
+
 Writing a condition modifier twice means "either". Several keeps and drops each act on what the ones before them left.
 
 These are errors:
@@ -67,7 +77,8 @@ These are errors:
 - `xp` or `xs` with each other, `x` or `xo`.
 - `i` with counting, unless it is `ms` or the die has `xs`: a roll taken off can't be tested by itself.
 - Any modifier on a pool except keep and drop.
-- A space inside `!p` or `!!`, or an expression or placeholder inside `d{ }`.
+- A placeholder without parentheses, as in `cs>=TARGET`.
+- A space inside `!p` or `!!`, or an expression or placeholder inside `d{ }` or after `dcc`.
 
 `!=` isn't "not equal": `1d6!=6` explodes on a 6.
 
@@ -106,6 +117,8 @@ For example, `1d6x` rolling 6, 6, 2 is one die worth 14. `1d6xcs>=5` with the sa
 | One success for each die that explodes past 8 | `(POOL)d6xscs>=8` |
 | One extra roll added on a 10, or taken off on a 1 | `1d10xoi1 + SKILL` |
 | Never less than 10 on the die | `1d20min10 + BONUS` |
+| How far a check beats its target | `1d20ms(DC)[to hit]` |
+| Damage of two types | `2d6[fire] + 1d8[cold]` |
 
 ## Limits
 
@@ -116,18 +129,19 @@ Formulas can come from anyone. Going over a limit is an error, never a shorter r
 | `MAX_FORMULA_LEN` | 1,000 bytes |
 | `MAX_NESTING` | 64 levels |
 | `MAX_LISTED_FACES` | 100 faces in one `d{ }` |
+| `MAX_LABEL_LEN` | 64 bytes in one label |
 | `MAX_TOTAL_DICE` | 1,000 dice in one roll, every extra roll included |
 | `MAX_ITERATIONS_PER_DIE` | 100 extra rolls for one die, which stops `1d6x>=1` |
 
 ## Results
 
-`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept and what it is worth; `counted()` gives the rolls that count. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
+`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept, what it is worth and its label; `counted()` gives the rolls that count. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
 
 - `breakdown` explains a roll part by part. It answers `None` when the formula isn't a plain sum of dice and constants.
 - `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest. It prints `!`, `!p`, `!!` and `d%` as `x`, `xp`, `xs` and `d100`.
 - `replay` rolls a stored roll again and keeps its dice. Give it a reshaped formula, or `ReplayEdit::RerollDie` to roll one die again; `lowest_die` finds the one to change.
 
-A resolution can be stored as JSON. It doesn't hold the values its placeholders had, so store the bindings beside it if you want to replay it. A replay uses the current rules and refuses dice that don't fit the formula.
+A resolution can be stored as JSON. It doesn't hold the values its placeholders had, so store the bindings beside it if you want to replay it. A replay takes labels and numbers from the formula and bindings you give it. It uses the current rules and refuses dice that don't fit the formula.
 
 ## In the browser
 

@@ -8,7 +8,9 @@ use std::collections::HashMap;
 
 use rand_core::Rng;
 
-use crate::ast::{BinOp, DiceTerm, ExplodeKind, Expr, FaceRange, MathFn, Modifier, Sides};
+use crate::ast::{
+    Amount, BinOp, Condition, DiceTerm, ExplodeKind, Expr, FaceRange, MathFn, Modifier, Sides,
+};
 use crate::error::FormulaError;
 use crate::parser::{compounds, whole};
 use crate::replay::DrawSource;
@@ -107,13 +109,8 @@ pub(crate) fn resolve_with<'a, R: Rng>(
 fn eval_expr<R: Rng>(ctx: &mut EvalCtx<'_, R>, expr: &Expr) -> Result<ExprValue, FormulaError> {
     match expr {
         Expr::Number(n) => ExprValue::total(*n).finite(),
-        Expr::Placeholder(name) => {
-            let value = ctx
-                .bindings
-                .get(name)
-                .ok_or_else(|| FormulaError::MissingPlaceholder(name.clone()))?;
-            ExprValue::total(*value).finite()
-        }
+        Expr::Placeholder(name) => bound(ctx.bindings, name),
+        Expr::Labelled(inner, _) => eval_expr(ctx, inner),
         Expr::Neg(inner) => Ok(ExprValue::total(-eval_expr(ctx, inner)?.value)),
         Expr::BinOp(lhs, op, rhs) => {
             let l = eval_expr(ctx, lhs)?;
@@ -122,16 +119,113 @@ fn eval_expr<R: Rng>(ctx: &mut EvalCtx<'_, R>, expr: &Expr) -> Result<ExprValue,
         }
         Expr::MathFn(kind, inner) => {
             let v = eval_expr(ctx, inner)?.value;
-            Ok(ExprValue::total(match kind {
-                MathFn::Floor => v.floor(),
-                MathFn::Ceil => v.ceil(),
-                MathFn::Round => v.round(),
-                MathFn::Abs => v.abs(),
-            }))
+            Ok(ExprValue::total(apply(*kind, v)))
         }
         Expr::Dice(term) => eval_dice_term(ctx, term),
         Expr::Pool(items, modifiers) => eval_pool(ctx, items, modifiers),
     }
+}
+
+fn bound(bindings: &PlaceholderBindings, name: &str) -> Result<ExprValue, FormulaError> {
+    let value = bindings
+        .get(name)
+        .ok_or_else(|| FormulaError::MissingPlaceholder(name.to_string()))?;
+    ExprValue::total(*value).finite()
+}
+
+const fn apply(kind: MathFn, v: f64) -> f64 {
+    match kind {
+        MathFn::Floor => v.floor(),
+        MathFn::Ceil => v.ceil(),
+        MathFn::Round => v.round(),
+        MathFn::Abs => v.abs(),
+    }
+}
+
+/// [`eval_expr`] for an expression without dice, which needs no randomness.
+fn eval_diceless(expr: &Expr, bindings: &PlaceholderBindings) -> Result<ExprValue, FormulaError> {
+    match expr {
+        Expr::Number(n) => ExprValue::total(*n).finite(),
+        Expr::Placeholder(name) => bound(bindings, name),
+        Expr::Labelled(inner, _) => eval_diceless(inner, bindings),
+        Expr::Neg(inner) => Ok(ExprValue::total(-eval_diceless(inner, bindings)?.value)),
+        Expr::BinOp(lhs, op, rhs) => {
+            let l = eval_diceless(lhs, bindings)?;
+            let r = eval_diceless(rhs, bindings)?;
+            combine(&l, *op, &r)
+        }
+        Expr::MathFn(kind, inner) => {
+            let v = eval_diceless(inner, bindings)?.value;
+            Ok(ExprValue::total(apply(*kind, v)))
+        }
+        // The parser refuses these.
+        Expr::Dice(_) | Expr::Pool(..) => Err(unrollable("a modifier's number can't roll dice")),
+    }
+}
+
+/// `modifiers` with every number worked out from `bindings`.
+pub(crate) fn fix_modifiers(
+    modifiers: &[Modifier<Amount>],
+    bindings: &PlaceholderBindings,
+) -> Result<Vec<Modifier>, FormulaError> {
+    // The same range as for a number the parser reads.
+    let number = |amount: &Amount| match amount {
+        Amount::Fixed(n) => Ok(*n),
+        Amount::Expr(expr) => whole(eval_diceless(expr, bindings)?.value)
+            .filter(|n| u32::try_from(n.unsigned_abs()).is_ok())
+            .ok_or_else(|| unrollable("a modifier's number is too large")),
+    };
+    let count = |amount: &Amount| match number(amount)? {
+        n if n < 0 => Err(unrollable(
+            "a number of dice or explosions must not be negative",
+        )),
+        n => Ok(n),
+    };
+    let condition = |condition: &Condition<Amount>| {
+        Ok::<_, FormulaError>(match condition {
+            Condition::Eq(n) => Condition::Eq(number(n)?),
+            Condition::Gt(n) => Condition::Gt(number(n)?),
+            Condition::Gte(n) => Condition::Gte(number(n)?),
+            Condition::Lt(n) => Condition::Lt(number(n)?),
+            Condition::Lte(n) => Condition::Lte(number(n)?),
+            Condition::MaxFace => Condition::MaxFace,
+            Condition::MaxFaceOrMore => Condition::MaxFaceOrMore,
+            Condition::MinFace => Condition::MinFace,
+        })
+    };
+    modifiers
+        .iter()
+        .map(|modifier| {
+            Ok(match modifier {
+                Modifier::KeepHighest(n) => Modifier::KeepHighest(count(n)?),
+                Modifier::KeepLowest(n) => Modifier::KeepLowest(count(n)?),
+                Modifier::DropHighest(n) => Modifier::DropHighest(count(n)?),
+                Modifier::DropLowest(n) => Modifier::DropLowest(count(n)?),
+                Modifier::Reroll(c) => Modifier::Reroll(condition(c)?),
+                Modifier::RerollRecursive(c) => Modifier::RerollRecursive(condition(c)?),
+                Modifier::Explode {
+                    kind,
+                    cap,
+                    condition: c,
+                } => Modifier::Explode {
+                    kind: *kind,
+                    cap: cap.as_ref().map(count).transpose()?,
+                    condition: condition(c)?,
+                },
+                Modifier::ExplodeOnce(c) => Modifier::ExplodeOnce(condition(c)?),
+                Modifier::Implode(c) => Modifier::Implode(condition(c)?),
+                Modifier::Min(n) => Modifier::Min(number(n)?),
+                Modifier::Max(n) => Modifier::Max(number(n)?),
+                Modifier::CountSuccesses(c) => Modifier::CountSuccesses(condition(c)?),
+                Modifier::ExtraSuccess(c) => Modifier::ExtraSuccess(condition(c)?),
+                Modifier::CountFailures(c) => Modifier::CountFailures(condition(c)?),
+                Modifier::SubtractFailureValue(c) => Modifier::SubtractFailureValue(condition(c)?),
+                Modifier::Even => Modifier::Even,
+                Modifier::Odd => Modifier::Odd,
+                Modifier::MarginOfSuccess(n) => Modifier::MarginOfSuccess(number(n)?),
+            })
+        })
+        .collect()
 }
 
 fn combine(l: &ExprValue, op: BinOp, r: &ExprValue) -> Result<ExprValue, FormulaError> {
@@ -189,6 +283,8 @@ fn eval_dice_term<R: Rng>(
         },
     };
 
+    let modifiers = &fix_modifiers(&term.modifiers, ctx.bindings)?;
+
     ctx.take_dice_budget(count)?;
     if let Some(source) = ctx.source.as_deref_mut() {
         source.begin_term(count, &sides)?;
@@ -199,22 +295,24 @@ fn eval_dice_term<R: Rng>(
         let recorded = ctx.source.as_deref_mut().and_then(DrawSource::next_die);
         dice.push(match recorded {
             Some(outcome) => outcome,
-            None => roll_die(ctx, &sides, &term.modifiers)?,
+            None => roll_die(ctx, &sides, modifiers)?,
         });
     }
 
     // What counting tests for each die: its rolls, or their sum.
     let mut values: Vec<Vec<i64>> = Vec::with_capacity(dice.len());
     for die in &mut dice {
-        let tested = tested_values(die, &term.modifiers);
+        let tested = tested_values(die, modifiers);
         die.final_value = tested.iter().sum();
         values.push(tested);
     }
 
     let ranks: Vec<i64> = dice.iter().map(|die| die.final_value).collect();
-    let kept = kept_after(&ranks, &term.modifiers, Ord::cmp);
+    let kept = kept_after(&ranks, modifiers, Ord::cmp);
     for (die, kept) in dice.iter_mut().zip(&kept) {
         die.kept = *kept;
+        // A recorded die may come from a formula with other labels.
+        die.label.clone_from(&term.label);
     }
     let kept_values: Vec<i64> = values
         .into_iter()
@@ -225,7 +323,7 @@ fn eval_dice_term<R: Rng>(
 
     ctx.dice.extend(dice);
 
-    let success_count = count_successes(&kept_values, &term.modifiers, sides.range());
+    let success_count = count_successes(&kept_values, modifiers, sides.range());
     Ok(ExprValue {
         value: to_f64(success_count.unwrap_or_else(|| kept_values.iter().sum())),
         success_count,
@@ -246,6 +344,7 @@ fn roll_die<R: Rng>(
         steps: Vec::new(),
         kept: true,
         final_value: last,
+        label: None,
     };
     let mut iterations = 0;
     let mut again = |ctx: &mut EvalCtx<'_, R>, step| {
@@ -380,7 +479,7 @@ fn kept_after<T>(
 
 /// Successes less failures among the rolls that count, or `None` when the term doesn't count.
 fn count_successes(rolls: &[i64], modifiers: &[Modifier], faces: FaceRange) -> Option<i64> {
-    if !modifiers.iter().any(|m| m.counts()) {
+    if !modifiers.iter().any(Modifier::counts) {
         return None;
     }
     if let Some(target) = modifiers.iter().find_map(|m| match m {
@@ -426,8 +525,9 @@ pub(crate) const fn is_extra(modifier: Modifier, roll: i64, faces: FaceRange) ->
 fn eval_pool<R: Rng>(
     ctx: &mut EvalCtx<'_, R>,
     items: &[Expr],
-    modifiers: &[Modifier],
+    modifiers: &[Modifier<Amount>],
 ) -> Result<ExprValue, FormulaError> {
+    let modifiers = &fix_modifiers(modifiers, ctx.bindings)?;
     let mut totals = Vec::with_capacity(items.len());
     for item in items {
         totals.push(eval_expr(ctx, item)?.value);
