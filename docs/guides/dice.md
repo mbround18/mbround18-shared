@@ -161,15 +161,39 @@ Use a seeded generator, such as `ChaCha20Rng::seed_from_u64(7)`, and check the r
 
 ### `thunderforge-dice`
 
-Change the dependency and the imports; the names and signatures are the same, and stored rolls still load. These results differ:
+This compares ThunderForge at `4cfbf6f0` with `mbr-dice` 0.6.0. Change the dependency and the imports; most names and signatures are the same, stored rolls still load, and most formulas roll the same dice from the same seed.
 
-- An exploded die is worth its whole chain, not its last roll.
-- `min` and `max` act on each roll, before keep and drop.
-- `cs`, `cf`, `even` and `odd` combine, where one used to hide the others.
-- Several keeps and drops each act on what is left.
-- `ms` with other counting, a fractional modifier number, and a pool modifier other than keep or drop are errors.
-- A lone coin needs its count: `1dc` or `flip`, not `dc`.
-- The limits on length and nesting are new.
+Rewrite these formulas, stored ones included. The first group still parses, but gives a different result:
+
+| ThunderForge | Here | Why |
+|---|---|---|
+| `6d6xcs>=5` | `6d6xscs>=5` | After `x`, counting tests each roll. `xs` tests the sum once, as ThunderForge does. `cf`, `sf`, `eo` and `od` need it too |
+| `6d6xcs` | `6d6xscs=6` | After `xs`, a bare `cs` means the highest face or more, so name the face |
+| `6d6xocs>=5` | `6d6xs1=6cs>=5` | `xo` and `xs` can't be joined; `xs1=6` explodes at most once, on a 6 |
+
+These are now errors:
+
+| ThunderForge | Here |
+|---|---|
+| `dc`, `1d20 + dc` | `1dc` or `flip` |
+| `ms` with other counting, as in `6d6cs>=4ms2` | `6d6ms2`: the counting was ignored |
+| A fractional modifier number, as in `4d6x5.5` | A whole number |
+| Counting, `min` or any other modifier on a pool, except keep and drop | Put it on the dice inside the pool |
+
+These have no direct rewrite:
+
+- `min` and `max` act on each roll of an exploded die, not on its sum, and before keep and drop, not after.
+- `cs`, `eo` and `od` combine, where one used to hide the others.
+- A condition modifier written twice, such as `r=1r=2`, means "either", where only one counted.
+- Several keeps and drops each act on what is left, where each used to act on all the dice.
+
+In code:
+
+- `natural_value()` is `counted().iter().sum::<i64>()`. That is wrong for `xp` and `i`, which ThunderForge doesn't have: `steps` says which rolls lose 1 or are taken off.
+- `FormulaTooLong` and `NestedTooDeeply` are a `ParseError` here. `FormulaError` is `#[non_exhaustive]`, so a `match` needs a wildcard arm.
+- There is no `DieTooLarge` or `MAX_DIE_SIDES`: a die can have up to `u32::MAX` sides, not 10,000. Check the size yourself if a renderer or layout depends on it.
+- `check_formula_length` is gone; `DiceFormula::parse` checks the length. Nesting can go to 64 levels, not 32.
+- `DieOutcome`, `Addend` and `TermView` have a new `label` field. `DieSides` adds `Faces`, so it is no longer `Copy`, and `ChainStep` adds `Penetrate` and `Implode`.
 
 ### `bubbles-game-system`
 
