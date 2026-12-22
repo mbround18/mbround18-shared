@@ -1,5 +1,7 @@
 //! Modifier keywords, and how a run of letters such as `xcs` splits into them.
 
+use crate::Dialect;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Keyword {
     KeepHighest,
@@ -53,19 +55,35 @@ const KEYWORDS: [(&str, Keyword); 25] = [
     ("i", Keyword::Implode),
 ];
 
+/// The keywords `thunderforge-dice` had.
+const OLDER: [&str; 16] = [
+    "min", "max", "kh", "kl", "dh", "dl", "rr", "xo", "cs", "cf", "sf", "eo", "od", "ms", "r", "x",
+];
+
 /// How many keywords the rest of a word takes, and the first of them with its length.
 type Split = (usize, Option<(Keyword, usize)>);
 
 /// Splits `word` into the fewest keywords, or `None` when it isn't made only of keywords.
 /// Each comes with the length of its text.
-pub(crate) fn split(word: &str) -> Option<Vec<(Keyword, usize)>> {
+///
+/// In the `ThunderForge` dialect a word made only of older keywords splits into those, so `xod`
+/// is `x` and `od`.
+pub(crate) fn split(word: &str, dialect: Dialect) -> Option<Vec<(Keyword, usize)>> {
     let word = word.to_ascii_lowercase();
+    let older = match dialect {
+        Dialect::Standard => None,
+        Dialect::ThunderForge => split_into(&word, |text| OLDER.contains(&text)),
+    };
+    older.or_else(|| split_into(&word, |_| true))
+}
+
+fn split_into(word: &str, allowed: impl Fn(&str) -> bool) -> Option<Vec<(Keyword, usize)>> {
     // `best[i]` is the shortest split of `word[i..]`.
     let mut best: Vec<Option<Split>> = vec![None; word.len() + 1];
     best[word.len()] = Some((0, None));
     for start in (0..word.len()).rev() {
         for (text, keyword) in KEYWORDS {
-            if !word[start..].starts_with(text) {
+            if !allowed(text) || !word[start..].starts_with(text) {
                 continue;
             }
             let Some((rest, _)) = best[start + text.len()] else {
@@ -90,7 +108,12 @@ mod tests {
     use super::*;
 
     fn words(word: &str) -> Option<Vec<Keyword>> {
-        Some(split(word)?.into_iter().map(|(k, _)| k).collect())
+        Some(
+            split(word, Dialect::Standard)?
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect(),
+        )
     }
 
     #[test]

@@ -1,7 +1,6 @@
 //! Editing dice terms, and printing formulas that read back the same.
 
 use super::*;
-use crate::parser::parse;
 
 fn first_d20(edit: TermEdit) -> impl FnMut(&TermView) -> Option<TermEdit> {
     let mut edit = Some(edit);
@@ -57,7 +56,7 @@ fn rerolls_print_before_keeps() {
     )
     .unwrap();
     assert_eq!(rerolled, "1d20r1 + MODIFIER");
-    assert!(parse(&rerolled).is_ok());
+    assert!(DiceFormula::parse(&rerolled).is_ok());
 
     let both = rewrite_dice_terms(
         "1d20 + 3",
@@ -68,7 +67,7 @@ fn rerolls_print_before_keeps() {
     )
     .unwrap();
     assert_eq!(both, "2d20r1kh1 + 3");
-    assert!(parse(&both).is_ok());
+    assert!(DiceFormula::parse(&both).is_ok());
 }
 
 #[test]
@@ -159,10 +158,10 @@ fn print_then_parse_gives_the_same_tree() {
         "2d20r1kh1min2",
     ];
     for formula in corpus {
-        let ast = parse(formula).unwrap();
+        let ast = DiceFormula::parse(formula).unwrap().ast;
         let printed = print_expr(&ast);
         assert_eq!(
-            parse(&printed).unwrap(),
+            DiceFormula::parse(&printed).unwrap().ast,
             ast,
             "{formula} printed as {printed}"
         );

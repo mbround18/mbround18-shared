@@ -8,7 +8,8 @@ use std::fmt::Write as _;
 
 use crate::ast::{Amount, BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
-use crate::parser::{parse, whole};
+use crate::parser::whole;
+use crate::{DiceFormula, ParseOptions};
 
 /// What an edit sees of one dice term.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,9 +61,22 @@ pub struct TermEdit {
 /// [`FormulaError::ParseError`] when `formula` doesn't parse, or the rewritten one wouldn't.
 pub fn rewrite_dice_terms(
     formula: &str,
-    mut edit: impl FnMut(&TermView) -> Option<TermEdit>,
+    edit: impl FnMut(&TermView) -> Option<TermEdit>,
 ) -> Result<String, FormulaError> {
-    let mut ast = parse(formula)?;
+    rewrite_dice_terms_with(formula, edit, ParseOptions::default())
+}
+
+/// [`rewrite_dice_terms`], reading `formula` with other options. The result is to be read with
+/// the same ones.
+///
+/// # Errors
+/// As for [`rewrite_dice_terms`].
+pub fn rewrite_dice_terms_with(
+    formula: &str,
+    mut edit: impl FnMut(&TermView) -> Option<TermEdit>,
+    options: ParseOptions,
+) -> Result<String, FormulaError> {
+    let mut ast = DiceFormula::parse_with(formula, options)?.ast;
     let mut index = 0;
     let mut changed = false;
     visit_terms(&mut ast, &mut |term| {
@@ -76,7 +90,7 @@ pub fn rewrite_dice_terms(
     if changed {
         let printed = print_expr(&ast);
         // An edit can ask for a number, or reach a length, that no formula may have.
-        parse(&printed)?;
+        DiceFormula::parse_with(&printed, options)?;
         Ok(printed)
     } else {
         Ok(formula.to_string())

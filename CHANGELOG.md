@@ -5,6 +5,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+### Added
+
+- `mbr-dice` (039): `DiceFormula::parse_with` and `ParseOptions`.
+  - `ParseOptions::THUNDERFORGE` reads formulas as `thunderforge-dice` did, so stored formulas need no rewriting. The newer notation works in it too.
+  - `Limits` lowers the caps on length, depth, sides, dice and rolls per die.
+  - `breakdown_with`, `replay_with` and `rewrite_dice_terms_with` take the same options, and `validateFormula`, `roll` and `replayRoll` take an optional dialect name.
+  - `DieOutcome::natural_value()`: what the die showed, before `min` and `max`.
+
+### Changed
+
+- `mbr-dice`: the Rust functions `wasm::{validate_formula, roll, replay_roll}` have a new last argument, `dialect: Option<String>`. JavaScript callers can leave it out.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

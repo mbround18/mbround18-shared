@@ -5,7 +5,7 @@ frontend's generated code against the committed GraphQL contract.
 
 ```toml
 [dependencies]
-mbr-contract-kit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-contract-kit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 ## What is in the box
@@ -42,7 +42,7 @@ The targets need cargo, pnpm, git and the `wasm32-unknown-unknown` target.
 
 ```toml
 [dependencies]
-mbr-contract-kit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-contract-kit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 
 [lib]
 crate-type = ["rlib"]          # add "cdylib" only if the `wasm` feature is built with wasm-bindgen

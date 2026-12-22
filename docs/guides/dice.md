@@ -133,9 +133,11 @@ Formulas can come from anyone. Going over a limit is an error, never a shorter r
 | `MAX_TOTAL_DICE` | 1,000 dice in one roll, every extra roll included |
 | `MAX_ITERATIONS_PER_DIE` | 100 extra rolls for one die, which stops `1d6x>=1` |
 
+To set lower ones, pass `ParseOptions` with your own `Limits` to `DiceFormula::parse_with`. `max_sides` caps a die's size. `max_depth` caps how deep a formula goes, counting each operator in `1+1+1` as a level. A limit above the crate's own has no effect.
+
 ## Results
 
-`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept, what it is worth and its label; `counted()` gives the rolls that count. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
+`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept, what it is worth and its label; `counted()` gives the rolls that count, and `natural_value()` is what the die came to before `min` and `max`. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
 
 - `breakdown` explains a roll part by part. It answers `None` when the formula isn't a plain sum of dice and constants.
 - `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest. It prints `!`, `!p`, `!!`, `d%` and `flip` as `x`, `xp`, `xs`, `d100` and `1dc`.
@@ -161,9 +163,33 @@ Use a seeded generator, such as `ChaCha20Rng::seed_from_u64(7)`, and check the r
 
 ### `thunderforge-dice`
 
-This compares ThunderForge at `4cfbf6f0` with `mbr-dice` 0.6.0. Change the dependency and the imports; most names and signatures are the same, stored rolls still load, and most formulas roll the same dice from the same seed.
+Read its formulas in the ThunderForge dialect. Each one means what it did, so stored formulas need no rewriting, and the same seed rolls the same dice:
 
-Rewrite these formulas, stored ones included. The first group still parses, but gives a different result:
+```rust
+use mbr_dice::{DiceFormula, ParseOptions};
+
+let formula = DiceFormula::parse_with("6d6xcs>=5", ParseOptions::THUNDERFORGE)?;
+```
+
+`ParseOptions::THUNDERFORGE` also sets ThunderForge's limits: 1,000 characters, 32 levels, 10,000 sides, 1,000 dice and 100 extra rolls for a die. `resolve` uses the options the formula was read with. Functions that take the formula as text have a form that takes the options: `breakdown_with`, `replay_with` and `rewrite_dice_terms_with`. Use the same options for a roll every time. In the browser, pass `"thunderforge"` as the last argument of `validateFormula`, `roll` and `replayRoll`.
+
+Stored rolls load as they are, including older ones without `steps`.
+
+`crates/mbr-dice/tests/thunderforge.rs` checks the dialect against rolls recorded from ThunderForge at `4cfbf6f0`. It differs in these ways:
+
+- This crate's newer notation works too: `!`, `xp`, `d%`, `[fire]` and the rest. `flip` is a coin, not a placeholder.
+- A modifier's number can't be over 4,294,967,295.
+- When a die has the same counting modifier twice, as in `6d6cs3cs5`, both engines count the first. ThunderForge's `breakdown` marked dice by the last; here it marks them by the first too.
+
+In code, in either dialect:
+
+- `FormulaTooLong`, `NestedTooDeeply` and `DieTooLarge` are a `ParseError` here. `FormulaError` is `#[non_exhaustive]`, so a `match` needs a wildcard arm.
+- `check_formula_length` is gone; parsing checks the length.
+- `DieOutcome`, `Addend` and `TermView` have a new `label` field. `DieSides` adds `Faces`, so it is no longer `Copy`, and `ChainStep` adds `Penetrate` and `Implode`.
+
+#### Moving to the default notation
+
+The dialect is there so you don't have to do this. Rewrite these formulas, stored ones included. The first group still parses, but gives a different result:
 
 | ThunderForge | Here | Why |
 |---|---|---|
@@ -187,13 +213,7 @@ These have no direct rewrite:
 - A condition modifier written twice, such as `r=1r=2`, means "either", where only one counted.
 - Several keeps and drops each act on what is left, where each used to act on all the dice.
 
-In code:
-
-- `natural_value()` is `counted().iter().sum::<i64>()`. That is wrong for `xp` and `i`, which ThunderForge doesn't have: `steps` says which rolls lose 1 or are taken off.
-- `FormulaTooLong` and `NestedTooDeeply` are a `ParseError` here. `FormulaError` is `#[non_exhaustive]`, so a `match` needs a wildcard arm.
-- There is no `DieTooLarge` or `MAX_DIE_SIDES`: a die can have up to `u32::MAX` sides, not 10,000. Check the size yourself if a renderer or layout depends on it.
-- `check_formula_length` is gone; `DiceFormula::parse` checks the length. Nesting can go to 64 levels, not 32.
-- `DieOutcome`, `Addend` and `TermView` have a new `label` field. `DieSides` adds `Faces`, so it is no longer `Copy`, and `ChainStep` adds `Penetrate` and `Implode`.
+The default limits are higher too: any die size up to `u32::MAX`, and 64 levels.
 
 ### `bubbles-game-system`
 

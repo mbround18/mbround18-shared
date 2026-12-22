@@ -5,7 +5,7 @@ SDL file, the server and the TypeScript client in step.
 
 ```toml
 [dependencies]
-mbr-graphql-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
+mbr-graphql-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
 ```
 
 ## What is in the box

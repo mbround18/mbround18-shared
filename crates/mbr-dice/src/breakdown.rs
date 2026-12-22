@@ -7,7 +7,10 @@
 use crate::ast::{BinOp, DiceTerm, Expr, Modifier, Sides};
 use crate::eval::{fix_modifiers, is_extra, is_success, tested_values};
 use crate::parser::whole;
-use crate::{DiceFormula, DieSides, PlaceholderBindings, ResolutionKind, RollResolution};
+use crate::{
+    Dialect, DiceFormula, DieSides, ParseOptions, PlaceholderBindings, ResolutionKind,
+    RollResolution,
+};
 
 /// A resolved roll, explained.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,10 +62,22 @@ pub fn breakdown(
     resolution: &RollResolution,
     bindings: &PlaceholderBindings,
 ) -> Option<Breakdown> {
-    let parsed = DiceFormula::parse(formula).ok()?;
+    breakdown_with(formula, resolution, bindings, ParseOptions::default())
+}
+
+/// [`breakdown`], reading `formula` with the options it was rolled with.
+#[must_use]
+pub fn breakdown_with(
+    formula: &str,
+    resolution: &RollResolution,
+    bindings: &PlaceholderBindings,
+    options: ParseOptions,
+) -> Option<Breakdown> {
+    let parsed = DiceFormula::parse_with(formula, options).ok()?;
     let mut walk = Walk {
         resolution,
         bindings,
+        dialect: options.dialect,
         cursor: 0,
         addends: Vec::new(),
     };
@@ -82,6 +97,7 @@ pub fn breakdown(
 struct Walk<'a> {
     resolution: &'a RollResolution,
     bindings: &'a PlaceholderBindings,
+    dialect: Dialect,
     /// The next die of the resolution a dice term will claim.
     cursor: usize,
     addends: Vec<Addend>,
@@ -178,7 +194,12 @@ impl Walk<'_> {
             .iter()
             .map(|die| {
                 let faces = die.sides.range();
-                let mut rolls = tested_values(die, modifiers).into_iter();
+                let mut rolls = match self.dialect {
+                    Dialect::Standard => tested_values(die, modifiers, self.dialect),
+                    // An exploded die stored without steps still has its worth.
+                    Dialect::ThunderForge => vec![die.final_value],
+                }
+                .into_iter();
                 let succeeded = if has_successes {
                     rolls.any(|roll| {
                         modifiers

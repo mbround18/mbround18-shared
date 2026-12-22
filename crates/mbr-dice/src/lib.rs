@@ -29,6 +29,7 @@ mod draw;
 mod error;
 mod eval;
 mod keywords;
+mod options;
 mod parser;
 mod replay;
 mod rewrite;
@@ -37,12 +38,13 @@ mod testing;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
-pub use breakdown::{Addend, AddendKind, Breakdown, breakdown};
+pub use breakdown::{Addend, AddendKind, Breakdown, breakdown, breakdown_with};
 pub use error::FormulaError;
 pub use eval::{MAX_ITERATIONS_PER_DIE, MAX_TOTAL_DICE, PlaceholderBindings, resolve};
+pub use options::{Dialect, Limits, ParseOptions};
 pub use parser::{MAX_FORMULA_LEN, MAX_LABEL_LEN, MAX_LISTED_FACES, MAX_NESTING};
-pub use replay::{Recorded, ReplayEdit, lowest_die, replay};
-pub use rewrite::{AddModifier, TermEdit, TermView, rewrite_dice_terms};
+pub use replay::{Recorded, ReplayEdit, lowest_die, replay, replay_with};
+pub use rewrite::{AddModifier, TermEdit, TermView, rewrite_dice_terms, rewrite_dice_terms_with};
 
 use ast::FaceRange;
 
@@ -56,12 +58,13 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
 
-/// A formula that has been parsed. [`parse`](Self::parse) is the only way to get one, so
-/// holding one means its text is valid.
+/// A formula that has been parsed. Parsing is the only way to get one, so holding one means its
+/// text is valid. It rolls with the options it was parsed with.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiceFormula {
     pub(crate) source: String,
     pub(crate) ast: ast::Expr,
+    pub(crate) options: ParseOptions,
 }
 
 impl DiceFormula {
@@ -71,9 +74,29 @@ impl DiceFormula {
     /// [`FormulaError::ParseError`] when any of the text isn't understood, or is longer or more
     /// nested than allowed.
     pub fn parse(source: &str) -> Result<Self> {
+        Self::parse_with(source, ParseOptions::default())
+    }
+
+    /// [`parse`](Self::parse), in another dialect or with stricter limits.
+    ///
+    /// ```
+    /// use mbr_dice::{DiceFormula, ParseOptions};
+    ///
+    /// assert!(DiceFormula::parse("1d20000").is_ok());
+    /// assert!(DiceFormula::parse_with("1d20", ParseOptions::THUNDERFORGE).is_ok());
+    /// ```
+    ///
+    /// # Errors
+    /// As for [`parse`](Self::parse). A die's size is only checked when it is rolled.
+    pub fn parse_with(source: &str, options: ParseOptions) -> Result<Self> {
+        let options = ParseOptions {
+            limits: options.limits.capped(),
+            ..options
+        };
         Ok(Self {
             source: source.to_string(),
-            ast: parser::parse(source)?,
+            ast: parser::parse(source, options)?,
+            options,
         })
     }
 
@@ -160,6 +183,20 @@ impl DieOutcome {
     #[must_use]
     pub fn counted(&self) -> &[i64] {
         &self.rolls[self.counted_from()..]
+    }
+
+    /// What the die showed, before `min` and `max`: its [`counted`](Self::counted) rolls added up,
+    /// or taken off, as `steps` says. This is the number to show on a die.
+    ///
+    /// A die stored without steps reads as rerolled, so it is worth its last roll.
+    #[must_use]
+    pub fn natural_value(&self) -> i64 {
+        if self.rolls.is_empty() {
+            return self.final_value;
+        }
+        self.worths(|roll| roll)
+            .into_iter()
+            .fold(0, i64::saturating_add)
     }
 
     /// What each roll that counts is worth, with `clamp` applied. Saturating, because a stored
