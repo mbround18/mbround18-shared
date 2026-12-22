@@ -19,6 +19,13 @@ env:
   RUSTFLAGS: -D warnings
   # Debuginfo for ~740 crates fills the runner disk (ld died with SIGBUS); CI has no debugger.
   CARGO_PROFILE_DEV_DEBUG: "0"
+  # sccache for the `paws run --toolchain rust` steps (paws installs it and sets RUSTC_WRAPPER inside
+  # the container only). The keys are set per step: pull requests get a read-only key, pushes to
+  # main a writer; forks get neither and build uncached. docs: paws docs/guides/rust-sccache.md.
+  SCCACHE_BUCKET: ${{ vars.SCCACHE_BUCKET }}
+  SCCACHE_ENDPOINT: ${{ vars.SCCACHE_ENDPOINT }}
+  SCCACHE_S3_KEY_PREFIX: ${{ vars.SCCACHE_S3_KEY_PREFIX }}
+  SCCACHE_S3_RW_MODE: ${{ github.event_name == 'pull_request' && 'READ_ONLY' || 'READ_WRITE' }}
 
 # Most jobs run a Makefile target in a container through paws (https://github.com/mbround18/paws),
 # so CI and `make` run the same commands. Jobs that need a Docker daemon (testcontainers),
@@ -30,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make fmt-check
 
@@ -40,9 +47,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make lint deps-check
+        env:
+          SCCACHE_AWS_ACCESS_KEY_ID: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_ACCESS_KEY_ID || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_ACCESS_KEY_ID) || '' }}
+          SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_SECRET_ACCESS_KEY || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_SECRET_ACCESS_KEY) || '' }}
 
   test:
     name: test
@@ -89,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
@@ -97,6 +107,9 @@ jobs:
           --setup "curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && apt-get install -y nodejs && npm install -g corepack && corepack enable && curl -fsSL https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C /usr/local/bin wasm-pack-v0.15.0-x86_64-unknown-linux-musl/wasm-pack"
           --step "git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm checkout"
           -- make web-install bindings-check wasm-check offline-wasm-test
+        env:
+          SCCACHE_AWS_ACCESS_KEY_ID: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_ACCESS_KEY_ID || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_ACCESS_KEY_ID) || '' }}
+          SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_SECRET_ACCESS_KEY || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_SECRET_ACCESS_KEY) || '' }}
 
   deny:
     name: deny
@@ -104,9 +117,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- make deny
+        env:
+          SCCACHE_AWS_ACCESS_KEY_ID: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_ACCESS_KEY_ID || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_ACCESS_KEY_ID) || '' }}
+          SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_SECRET_ACCESS_KEY || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_SECRET_ACCESS_KEY) || '' }}
 
   llms:
     name: llms.txt is current
@@ -114,9 +130,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make llms-check templates-check
+        env:
+          SCCACHE_AWS_ACCESS_KEY_ID: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_ACCESS_KEY_ID || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_ACCESS_KEY_ID) || '' }}
+          SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_SECRET_ACCESS_KEY || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_SECRET_ACCESS_KEY) || '' }}
 
   k8s-check:
     name: Kubernetes template renders and validates
@@ -152,9 +171,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       - run: paws run --toolchain rust --apt file -- make probe-build PROBE_TARGET=${{ matrix.target }}
+        env:
+          SCCACHE_AWS_ACCESS_KEY_ID: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_ACCESS_KEY_ID || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_ACCESS_KEY_ID) || '' }}
+          SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && secrets.SCCACHE_RW_SECRET_ACCESS_KEY || (github.event_name == 'pull_request' && secrets.SCCACHE_RO_SECRET_ACCESS_KEY) || '' }}
 
   web:
     name: web
@@ -162,7 +184,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       # `paws run --toolchain node` is not supported (paws builds that image), so name it.
       - run: paws run --image node:26-bookworm --setup "npm install -g corepack && corepack enable" -- make web-install web-check
@@ -222,7 +244,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@7d2ad18738d5cac1581ec07416887e61124a6e54 # v0.0.1-prerelease.57
+      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
         with: { version: action-ref }
       # Build only: `paws docker` publishes on a push to main, so this job runs on pull requests.
       - run: paws docker --dockerfile templates/Dockerfile --context . --image example-service --build-arg BIN=example-service
