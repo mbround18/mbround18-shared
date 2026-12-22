@@ -1,0 +1,44 @@
+[package]
+name = "mbr-dice"
+description = "Tabletop dice notation: parse a formula, roll it with your own randomness, and explain, reshape or replay the result; pure, builds for wasm32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["dice", "tabletop", "rpg", "notation", "random"]
+categories = ["parser-implementations", "game-development"]
+
+[features]
+default = []
+## wasm-bindgen exports `validateFormula`, `roll`, `replayRoll` and `lowestDie`.
+wasm = ["dep:wasm-bindgen", "dep:serde_json"]
+
+[dependencies]
+rand_core = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+serde_json = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+rand_chacha = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[[test]]
+name = "fixtures"
+required-features = ["wasm"]
+
+[[test]]
+name = "wasm"
+required-features = ["wasm"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

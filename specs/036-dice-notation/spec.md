@@ -140,9 +140,9 @@ Ported tests keep their expectations except where a rule above changed them:
 | Ported test | Was | Now | Rule |
 |---|---|---|---|
 | `explode_chain_on_max_face` | `1d6x` with 6, 6, 2 is 2 | 14 | FR-003 |
-| `genie_manifestation_roll_composes_keep_explode_and_success_count` | exploded die is 3; 1 success | 9; 2 successes | FR-003, FR-005 |
+| the pool that keeps, explodes and counts | exploded die is 3; 1 success | 9; 2 successes | FR-003, FR-005 |
 
-Four tests were also renamed to neutral names, with the same assertions (FR-019). Behaviour that no ported test covered but that also changes: clamps before keep/drop; several keep/drops acting on what is left; `cs`, `cf`, `eo` and `od` combining instead of one hiding the others; and the new errors in FR-011 and FR-012.
+Tests named after a game got neutral names (FR-019); one lost an assertion that compared two constants. Behaviour that no ported test covered but that also changes: clamps before keep/drop; several keep/drops acting on what is left; `cs`, `cf`, `eo` and `od` combining instead of one hiding the others; and the new errors in FR-011 and FR-012.
 
 ### Key Entities
 
