@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 ### Added
 
 - `mbr-dice` (036): tabletop dice notation, for native and wasm32.

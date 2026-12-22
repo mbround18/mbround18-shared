@@ -5,7 +5,7 @@ memory, a TOML/JSON file and `FLAG_*` env vars, atomic reloads and one snapshot 
 
 ```toml
 [dependencies]
-mbr-flags = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["axum", "watch"] }
+mbr-flags = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0", features = ["axum", "watch"] }
 ```
 
 ## What is in the box

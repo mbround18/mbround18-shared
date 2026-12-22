@@ -4,7 +4,7 @@ Envelope encryption at rest. The `MS1` format is XChaCha20-Poly1305 twice: a per
 
 ```toml
 [dependencies]
-mbr-seal = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0" }
+mbr-seal = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
 ```
 
 ```rust
