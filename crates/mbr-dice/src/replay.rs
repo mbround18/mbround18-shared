@@ -113,7 +113,7 @@ pub fn replay<R: Rng>(
 /// Where the evaluator takes a term's dice from, before drawing fresh ones.
 pub(crate) trait DrawSource {
     /// A dice term is about to roll `count` dice of `sides`.
-    fn begin_term(&mut self, count: u32, sides: DieSides) -> Result<(), FormulaError>;
+    fn begin_term(&mut self, count: u32, sides: &DieSides) -> Result<(), FormulaError>;
     /// The next recorded die of the current term, or `None` to draw one.
     fn next_die(&mut self) -> Option<DieOutcome>;
 }
@@ -129,7 +129,7 @@ fn reroll<R: Rng>(die: &mut DieOutcome, rng: &mut R) {
     if die.steps.len() + 1 == die.rolls.len() {
         die.steps.push(ChainStep::Reroll);
     }
-    die.rolls.push(draw::face(die.sides, rng));
+    die.rolls.push(draw::face(&die.sides, rng));
 }
 
 /// Pass one: the recorded dice in one line, taken a term at a time.
@@ -140,12 +140,12 @@ struct Flat {
 }
 
 impl DrawSource for Flat {
-    fn begin_term(&mut self, count: u32, sides: DieSides) -> Result<(), FormulaError> {
+    fn begin_term(&mut self, count: u32, sides: &DieSides) -> Result<(), FormulaError> {
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         if self.dice.len() < count {
             return Err(mismatch("fewer dice were recorded than the formula rolls"));
         }
-        if self.dice.iter().take(count).any(|d| d.sides != sides) {
+        if self.dice.iter().take(count).any(|d| d.sides != *sides) {
             return Err(mismatch("a recorded die has the wrong number of sides"));
         }
         self.sizes.push(count);
@@ -170,7 +170,7 @@ struct Grouped {
 }
 
 impl DrawSource for Grouped {
-    fn begin_term(&mut self, count: u32, sides: DieSides) -> Result<(), FormulaError> {
+    fn begin_term(&mut self, count: u32, sides: &DieSides) -> Result<(), FormulaError> {
         let group = self
             .groups
             .get(self.next)
@@ -178,7 +178,7 @@ impl DrawSource for Grouped {
         if usize::try_from(count).is_ok_and(|count| count < group.len()) {
             return Err(mismatch("a term rolls fewer dice than were recorded"));
         }
-        if group.iter().any(|d| d.sides != sides) {
+        if group.iter().any(|d| d.sides != *sides) {
             return Err(mismatch("a term's die has changed its sides"));
         }
         self.current = Some(self.next);

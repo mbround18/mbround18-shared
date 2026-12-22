@@ -5,7 +5,7 @@
 //! `None`: show `formula = total` for those, rather than parts that don't add up.
 
 use crate::ast::{BinOp, DiceTerm, Expr, Modifier, Sides};
-use crate::eval::{clamp, is_success};
+use crate::eval::{is_extra, is_success, tested_values};
 use crate::parser::whole;
 use crate::{DiceFormula, DieSides, PlaceholderBindings, ResolutionKind, RollResolution};
 
@@ -49,7 +49,7 @@ pub enum AddendKind {
 
 /// Explains `resolution`, the result of rolling `formula` with `bindings`.
 ///
-/// `None` when the formula is neither a plain sum nor a single term with `cs` or `cf`, or when
+/// `None` when the formula is neither a plain sum nor a single term with `cs`, `ds` or `cf`, or when
 /// the resolution doesn't fit it.
 #[must_use]
 pub fn breakdown(
@@ -142,18 +142,24 @@ impl Walk<'_> {
         Some(())
     }
 
-    /// Whether each die of a term with `cs`, `cf` or both succeeded: one of its rolls matched
-    /// `cs`, or with `cf` alone, none matched. The other ways of counting have no such mark.
+    /// Whether each die of a term with `cs`, `ds` or `cf` succeeded: one of its rolls matched
+    /// `cs` or `ds`, or with `cf` alone, none matched. The other ways of counting have no such mark.
     fn successes(&mut self, term: &DiceTerm) -> Option<Vec<bool>> {
         let modifiers = &term.modifiers;
         if modifiers.iter().any(|m| {
-            m.counts() && !matches!(m, Modifier::CountSuccesses(_) | Modifier::CountFailures(_))
+            m.counts()
+                && !matches!(
+                    m,
+                    Modifier::CountSuccesses(_)
+                        | Modifier::ExtraSuccess(_)
+                        | Modifier::CountFailures(_)
+                )
         }) {
             return None;
         }
         let has_successes = modifiers
             .iter()
-            .any(|m| matches!(m, Modifier::CountSuccesses(_)));
+            .any(|m| matches!(m, Modifier::CountSuccesses(_) | Modifier::ExtraSuccess(_)));
         if !has_successes && !modifiers.iter().any(|m| m.counts()) {
             return None;
         }
@@ -161,15 +167,19 @@ impl Walk<'_> {
         let marks = self.resolution.dice[start..self.cursor]
             .iter()
             .map(|die| {
-                let max_face = die.sides.max_face();
-                let mut rolls = die.counted().iter().map(|roll| clamp(*roll, modifiers));
+                let faces = die.sides.range();
+                let mut rolls = tested_values(die, modifiers).into_iter();
                 let succeeded = if has_successes {
-                    rolls.any(|roll| modifiers.iter().any(|m| is_success(*m, roll, max_face)))
+                    rolls.any(|roll| {
+                        modifiers
+                            .iter()
+                            .any(|m| is_success(*m, roll, faces) || is_extra(*m, roll, faces))
+                    })
                 } else {
                     !rolls.any(|roll| {
-                        modifiers.iter().any(|m| {
-                            matches!(m, Modifier::CountFailures(c) if c.matches(roll, max_face))
-                        })
+                        modifiers.iter().any(
+                            |m| matches!(m, Modifier::CountFailures(c) if c.matches(roll, faces)),
+                        )
                     })
                 };
                 die.kept && succeeded
@@ -185,6 +195,7 @@ impl Walk<'_> {
         let sides = match &term.sides {
             Sides::Fate => DieSides::Fate,
             Sides::Coin => DieSides::Coin,
+            Sides::Faces(faces) => DieSides::Faces(faces.clone()),
             Sides::Numeric(expr) => DieSides::Numeric(u32::try_from(self.whole(expr)?).ok()?),
         };
         let count = usize::try_from(count).ok()?;

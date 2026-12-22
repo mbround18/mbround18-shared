@@ -9,11 +9,17 @@ use crate::DieSides;
 const MAX_REDRAWS: u32 = 64;
 
 /// Rolls one die, every face equally likely.
-pub(crate) fn face<R: Rng>(sides: DieSides, rng: &mut R) -> i64 {
+pub(crate) fn face<R: Rng>(sides: &DieSides, rng: &mut R) -> i64 {
     match sides {
-        DieSides::Numeric(n) => 1 + i64::from(below(n.max(1), rng)),
+        DieSides::Numeric(n) => 1 + i64::from(below((*n).max(1), rng)),
         DieSides::Fate => i64::from(below(3, rng)) - 1,
         DieSides::Coin => i64::from(below(2, rng)),
+        DieSides::Faces(faces) => {
+            // The parser allows neither an empty list nor a long one.
+            let count = u32::try_from(faces.len()).unwrap_or(u32::MAX).max(1);
+            let index = usize::try_from(below(count, rng)).unwrap_or(0);
+            faces.get(index).copied().unwrap_or(0)
+        }
     }
 }
 
@@ -41,11 +47,11 @@ mod tests {
         // 2^32 = 6 * 715_827_882 + 4, so the last four draws are unfair on a d6.
         for unfair in u32::MAX - 3..=u32::MAX {
             let mut rng = Cycle::new(vec![unfair, 1]);
-            assert_eq!(face(DieSides::Numeric(6), &mut rng), 2);
+            assert_eq!(face(&DieSides::Numeric(6), &mut rng), 2);
             assert_eq!(rng.drawn(), 2);
         }
         let mut rng = Cycle::new(vec![u32::MAX - 4]);
-        assert_eq!(face(DieSides::Numeric(6), &mut rng), 6);
+        assert_eq!(face(&DieSides::Numeric(6), &mut rng), 6);
         assert_eq!(rng.drawn(), 1);
     }
 
@@ -53,7 +59,7 @@ mod tests {
     fn a_size_that_divides_evenly_never_redraws() {
         for n in [1, 2, 4, 8, 256] {
             let mut rng = Cycle::new(vec![u32::MAX]);
-            assert_eq!(face(DieSides::Numeric(n), &mut rng), i64::from(n));
+            assert_eq!(face(&DieSides::Numeric(n), &mut rng), i64::from(n));
             assert_eq!(rng.drawn(), 1);
         }
     }
@@ -61,7 +67,7 @@ mod tests {
     #[test]
     fn a_stuck_generator_still_gives_a_face() {
         let mut rng = Cycle::new(vec![u32::MAX]);
-        assert!((1..=6).contains(&face(DieSides::Numeric(6), &mut rng)));
-        assert!((-1..=1).contains(&face(DieSides::Fate, &mut rng)));
+        assert!((1..=6).contains(&face(&DieSides::Numeric(6), &mut rng)));
+        assert!((-1..=1).contains(&face(&DieSides::Fate, &mut rng)));
     }
 }

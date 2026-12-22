@@ -9,10 +9,14 @@ pub(crate) enum Keyword {
     Reroll,
     RerollRecursive,
     Explode,
+    ExplodePenetrating,
+    ExplodeCompounding,
     ExplodeOnce,
+    Implode,
     Min,
     Max,
     CountSuccesses,
+    ExtraSuccess,
     CountFailures,
     SubtractFailures,
     Even,
@@ -21,7 +25,7 @@ pub(crate) enum Keyword {
 }
 
 /// Longest first, so that a tie between two ways to split goes to the longer first keyword.
-const KEYWORDS: [(&str, Keyword); 21] = [
+const KEYWORDS: [(&str, Keyword); 25] = [
     ("even", Keyword::Even),
     ("odd", Keyword::Odd),
     ("min", Keyword::Min),
@@ -32,6 +36,9 @@ const KEYWORDS: [(&str, Keyword); 21] = [
     ("dl", Keyword::DropLowest),
     ("rr", Keyword::RerollRecursive),
     ("xo", Keyword::ExplodeOnce),
+    ("xp", Keyword::ExplodePenetrating),
+    ("xs", Keyword::ExplodeCompounding),
+    ("ds", Keyword::ExtraSuccess),
     ("cs", Keyword::CountSuccesses),
     ("cf", Keyword::CountFailures),
     ("df", Keyword::CountFailures),
@@ -43,6 +50,7 @@ const KEYWORDS: [(&str, Keyword); 21] = [
     ("d", Keyword::DropLowest),
     ("r", Keyword::Reroll),
     ("x", Keyword::Explode),
+    ("i", Keyword::Implode),
 ];
 
 /// How many keywords the rest of a word takes, and the first of them with its length.
@@ -93,6 +101,31 @@ mod tests {
         assert_eq!(words("xocs"), Some(vec![ExplodeOnce, CountSuccesses]));
         assert_eq!(words("xodd"), Some(vec![Explode, Odd]));
         assert_eq!(words("xod"), Some(vec![ExplodeOnce, DropLowest]));
+    }
+
+    #[test]
+    fn a_word_that_split_before_a_keyword_was_added_splits_the_same() {
+        use Keyword::{ExplodeCompounding, ExplodePenetrating, ExtraSuccess, Implode};
+        let added = [
+            ExplodePenetrating,
+            ExplodeCompounding,
+            ExtraSuccess,
+            Implode,
+        ];
+        let old: Vec<&str> = KEYWORDS
+            .iter()
+            .filter(|(_, keyword)| !added.contains(keyword))
+            .map(|(text, _)| *text)
+            .collect();
+        assert_eq!(old.len(), 21);
+        for a in &old {
+            for b in &old {
+                for c in &old {
+                    let split = words(&format!("{a}{b}{c}")).unwrap();
+                    assert!(split.iter().all(|k| !added.contains(k)), "{a}{b}{c}");
+                }
+            }
+        }
     }
 
     #[test]

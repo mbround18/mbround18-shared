@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-use crate::ast::{BinOp, Condition, DiceTerm, Expr, MathFn, Modifier, Sides};
+use crate::ast::{BinOp, Condition, DiceTerm, ExplodeKind, Expr, MathFn, Modifier, Sides};
 use crate::error::FormulaError;
 use crate::parser::{parse, whole};
 
@@ -114,7 +114,7 @@ fn view_of(term: &DiceTerm, index: usize) -> TermView {
         count: literal(&term.count),
         sides: match &term.sides {
             Sides::Numeric(expr) => literal(expr),
-            Sides::Fate | Sides::Coin => None,
+            Sides::Fate | Sides::Coin | Sides::Faces(_) => None,
         },
         keeps: has(|m| family(m) == 2),
         rerolls: has(|m| family(m) == 0),
@@ -142,13 +142,14 @@ fn apply(term: &mut DiceTerm, change: TermEdit) {
 const fn family(modifier: &Modifier) -> u8 {
     match modifier {
         Modifier::Reroll(_) | Modifier::RerollRecursive(_) => 0,
-        Modifier::Explode { .. } | Modifier::ExplodeOnce(_) => 1,
+        Modifier::Explode { .. } | Modifier::ExplodeOnce(_) | Modifier::Implode(_) => 1,
         Modifier::KeepHighest(_)
         | Modifier::KeepLowest(_)
         | Modifier::DropHighest(_)
         | Modifier::DropLowest(_) => 2,
         Modifier::Min(_) | Modifier::Max(_) => 3,
         Modifier::CountSuccesses(_)
+        | Modifier::ExtraSuccess(_)
         | Modifier::CountFailures(_)
         | Modifier::SubtractFailureValue(_)
         | Modifier::Even
@@ -251,6 +252,15 @@ fn write_term(out: &mut String, term: &DiceTerm) {
             write_operand(out, sides);
             ends_in_letter = false;
         }
+        Sides::Faces(faces) => {
+            out.push('{');
+            for (i, face) in faces.iter().enumerate() {
+                let comma = if i > 0 { ", " } else { "" };
+                let _ = write!(out, "{comma}{face}");
+            }
+            out.push('}');
+            ends_in_letter = false;
+        }
     }
     if ends_in_letter && !term.modifiers.is_empty() {
         out.push(' ');
@@ -277,11 +287,24 @@ fn write_modifier(out: &mut String, modifier: Modifier) {
         Modifier::DropLowest(n) => ("dl", Some(i64::from(n)), None),
         Modifier::Reroll(c) => ("r", None, Some(c)),
         Modifier::RerollRecursive(c) => ("rr", None, Some(c)),
-        Modifier::Explode { cap, condition } => ("x", cap.map(i64::from), Some(condition)),
+        Modifier::Explode {
+            kind,
+            cap,
+            condition,
+        } => {
+            let keyword = match kind {
+                ExplodeKind::Plain => "x",
+                ExplodeKind::Penetrating => "xp",
+                ExplodeKind::Compounding => "xs",
+            };
+            (keyword, cap.map(i64::from), Some(condition))
+        }
         Modifier::ExplodeOnce(c) => ("xo", None, Some(c)),
+        Modifier::Implode(c) => ("i", None, Some(c)),
         Modifier::Min(n) => ("min", Some(n), None),
         Modifier::Max(n) => ("max", Some(n), None),
         Modifier::CountSuccesses(c) => ("cs", None, Some(c)),
+        Modifier::ExtraSuccess(c) => ("ds", None, Some(c)),
         Modifier::CountFailures(c) => ("cf", None, Some(c)),
         Modifier::SubtractFailureValue(c) => ("sf", None, Some(c)),
         Modifier::Even => ("eo", None, None),
@@ -293,7 +316,7 @@ fn write_modifier(out: &mut String, modifier: Modifier) {
         let _ = write!(out, "{n}");
     }
     let (op, n) = match condition {
-        None | Some(Condition::MaxFace) => return,
+        None | Some(Condition::MaxFace | Condition::MaxFaceOrMore | Condition::MinFace) => return,
         // `x3=6` and `=-1` need the sign that `x6` can go without.
         Some(Condition::Eq(n)) if number.is_none() && n >= 0 => ("", n),
         Some(Condition::Eq(n)) => ("=", n),

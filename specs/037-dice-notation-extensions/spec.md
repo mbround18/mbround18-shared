@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Approved, not implemented
+**Status**: Implemented
 
 **Input**: inbox proposal `2026-12-22-dice-notation-extensions`, kept in full as [research.md](research.md). The owner approved all seven additions on 2026-12-22, with the proposal's recommended answers. Not blocking.
 
@@ -147,7 +147,7 @@ A person rolls penetrating or compounding dice.
 
 **Faces**
 
-- **FR-012**: `d{...}` MUST take one or more whole numbers, negative ones included, within the size limit for a die. Each listed face is equally likely, so a repeated face is likelier. Expressions and placeholders among the faces MUST be an error.
+- **FR-012**: `d{...}` MUST take one or more whole numbers, negative ones included, within the size limit for a die. A die lists at most 100 faces, because every die in a result carries its list. Each listed face is equally likely, so a repeated face is likelier. Expressions and placeholders among the faces MUST be an error.
 - **FR-013**: Every modifier MUST work on such a die. Its highest and lowest faces are the largest and smallest listed.
 
 **Order and limits**

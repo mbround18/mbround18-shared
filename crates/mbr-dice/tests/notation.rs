@@ -130,7 +130,7 @@ fn the_guides_common_shapes_roll() {
         .lines()
         .filter_map(|line| line.rsplit_once(" | `")?.1.strip_suffix("` |"))
         .collect();
-    assert_eq!(formulas.len(), 12);
+    assert_eq!(formulas.len(), 17);
     for formula in formulas {
         let parsed = DiceFormula::parse(formula).unwrap();
         let mut rng = ChaCha20Rng::seed_from_u64(1);

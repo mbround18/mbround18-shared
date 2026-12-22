@@ -20,6 +20,8 @@ Check a formula with `DiceFormula::parse` when it is saved, not when it is rolle
 |---|---|
 | `2d6`, `d20` | Dice; one if there is no count |
 | `(1d4)d(2d6)`, `(POOL)d10` | A count or size that is itself a formula |
+| `d%`, `2d%` | The same as `d100`, `2d100` |
+| `2d{0,0,1,1,2,3}` | Dice with these faces: up to 100 whole numbers, negative ones included. A repeated face is likelier |
 | `4dF` | Fate dice: -1, 0 or 1 |
 | `3dc` | Coins: 0 or 1 |
 | `3dcc1`, `3dcc0` | Coins, counting the heads (1) or the tails (0) |
@@ -41,30 +43,47 @@ Modifiers follow the size and can be joined: `6d10x10cs>=8`.
 | `x`, `x>=5` | Explode: roll again and add it, for as long as the last roll matches |
 | `x2=6` | Explode at most twice |
 | `xo`, `xo>=5` | Explode at most once |
+| `xp`, `xp2=6` | Explode, and take 1 off each added roll |
+| `xs`, `xs>=5` | Explode, and count the die once, by its sum |
+| `!`, `!p`, `!!` | Other spellings of `x`, `xp` and `xs` |
+| `i`, `i<3` | Implode: if the first roll matches, roll once more and take it off |
 | `min2`, `max5` | Count a lower (higher) roll as this |
 | `kh3` or `k3`, `kl1` | Keep the highest or lowest dice |
 | `dl1` or `d1`, `dh1` | Drop the lowest or highest dice |
 | `cs>=8` | Count successes instead of adding up |
+| `ds`, `ds>=9` | One more success for each match, whether or not `cs` matches too |
 | `cf=1` or `df=1` | Take one from the successes for each match |
 | `sf=1` | Take the value of each match from the successes |
 | `even` or `eo`, `odd` or `od` | Count even or odd rolls |
 | `ms15` | The total less 15 |
 
-A condition is `=`, `<`, `<=`, `>` or `>=` and a whole number. `x6` means `x=6`, and `x` or `cs` alone means the highest face. `>` is strict: `x>5` on a d6 is only a 6. After `x`, a number followed by a comparison is a limit: `x2=6` is "at most twice, on a 6".
+A condition is `=`, `<`, `<=`, `>` or `>=` and a whole number. `x6` means `x=6`, and a modifier alone means the highest face, or the lowest for `i`. `>` is strict, where some tools read it as "or more": `x>5` and `!>5` on a d6 are only a 6. After `x`, a number followed by a comparison is a limit: `x2=6` is "at most twice, on a 6".
 
-Writing a condition modifier twice means "either". Several keeps and drops each act on what the ones before them left. `ms` can't be combined with other counting. Pools only keep and drop.
+Writing a condition modifier twice means "either". Several keeps and drops each act on what the ones before them left.
+
+These are errors:
+
+- `ms` with other counting.
+- `xp` or `xs` with each other, `x` or `xo`.
+- `i` with counting, unless it is `ms` or the die has `xs`: a roll taken off can't be tested by itself.
+- Any modifier on a pool except keep and drop.
+- A space inside `!p` or `!!`, or an expression or placeholder inside `d{ }`.
+
+`!=` isn't "not equal": `1d6!=6` explodes on a 6.
 
 ### The order they apply in
 
 The order is fixed, however the modifiers are written:
 
 1. Rerolls: `r`, then `rr`.
-2. Explosions: `xo`, then `x`.
-3. `min` and `max`, on each roll.
-4. Keep and drop. A die ranks by its whole chain, so an exploded die is one die worth the sum.
-5. Counting. Each roll in a chain is tested, so one exploded die can score more than once.
+2. Explosions: `xo`, then `x`; or `xp` or `xs`. The face rolled decides whether to go on, even when `xp` makes it worth less.
+3. Implosion. Only the first roll, after rerolls, can implode, and the roll taken off ends it.
+4. The 1 that `xp` takes off each added roll.
+5. `min` and `max`, on each roll.
+6. Keep and drop. A die ranks by its whole chain, so an exploded die is one die worth the sum, kept or dropped whole.
+7. Counting. Each roll in a chain is tested, so one exploded die can score more than once. With `xs` the sum is tested once, and a modifier alone means the highest face or more.
 
-For example, `1d6x` rolling 6, 6, 2 is one die worth 14. `1d6xcs>=5` with the same rolls is 2 successes.
+For example, `1d6x` rolling 6, 6, 2 is one die worth 14. `1d6xcs>=5` with the same rolls is 2 successes, `1d6xscs>=5` is 1, and `1d6xp` is worth 6 + 5 + 1 = 12. `1d10i1` rolling 1, 7 is worth -6.
 
 ### Common shapes
 
@@ -78,9 +97,14 @@ For example, `1d6x` rolling 6, 6, 2 is one die worth 14. `1d6xcs>=5` with the sa
 | The same, where 9 and 10 roll again | `(POOL)d10x>=9cs>=8` |
 | Successes, with each 1 cancelling one | `6d10cs>=7cf=1` |
 | Successes on dice of different sizes | `1d8cs>=6 + 1d10cs>=6` |
+| Successes, where a 10 is worth two | `(POOL)d10cs>=7ds10` |
 | Fate dice plus a rating | `4dF + SKILL` |
 | Two digits read from two dice, 11 to 66 | `1d6 * 10 + 1d6` |
-| Percentile dice | `1d100` |
+| Percentile dice | `1d%` |
+| Dice with blank and repeated faces | `3d{0,0,1,1,2,3}` |
+| An exploding die that loses 1 on each extra roll | `1d6xp + BONUS` |
+| One success for each die that explodes past 8 | `(POOL)d6xscs>=8` |
+| One extra roll added on a 10, or taken off on a 1 | `1d10xoi1 + SKILL` |
 | Never less than 10 on the die | `1d20min10 + BONUS` |
 
 ## Limits
@@ -91,15 +115,16 @@ Formulas can come from anyone. Going over a limit is an error, never a shorter r
 |---|---|
 | `MAX_FORMULA_LEN` | 1,000 bytes |
 | `MAX_NESTING` | 64 levels |
-| `MAX_TOTAL_DICE` | 1,000 dice in one roll, rerolls and explosions included |
+| `MAX_LISTED_FACES` | 100 faces in one `d{ }` |
+| `MAX_TOTAL_DICE` | 1,000 dice in one roll, every extra roll included |
 | `MAX_ITERATIONS_PER_DIE` | 100 extra rolls for one die, which stops `1d6x>=1` |
 
 ## Results
 
-`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has every roll it made, the reason for each extra one, whether it was kept and what it is worth; `counted()` gives the rolls that count.
+`RollResolution` holds the formula, the dice and a `ResolutionKind`: a `Total` or a `SuccessCount`. A `DieOutcome` has the face of every roll it made, the reason for each extra one, whether it was kept and what it is worth; `counted()` gives the rolls that count. The reasons are `Reroll`, `Explode`, `Penetrate` (worth the face less 1) and `Implode` (taken off).
 
 - `breakdown` explains a roll part by part. It answers `None` when the formula isn't a plain sum of dice and constants.
-- `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest.
+- `rewrite_dice_terms` changes the dice in a formula, such as adding a die and keeping the highest. It prints `!`, `!p`, `!!` and `d%` as `x`, `xp`, `xs` and `d100`.
 - `replay` rolls a stored roll again and keeps its dice. Give it a reshaped formula, or `ReplayEdit::RerollDie` to roll one die again; `lowest_die` finds the one to change.
 
 A resolution can be stored as JSON. It doesn't hold the values its placeholders had, so store the bindings beside it if you want to replay it. A replay uses the current rules and refuses dice that don't fit the formula.
