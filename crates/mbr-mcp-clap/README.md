@@ -6,7 +6,7 @@ one `match` arm, and an agent can drive the CLI without ever building a shell co
 
 ```toml
 [dependencies]
-mbr-mcp-clap = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0" }
+mbr-mcp-clap = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0" }
 ```
 
 ```sh

@@ -4,10 +4,10 @@ Outbound email port with SMTP (lettre, rustls), Resend and in-memory adapters ch
 
 ```toml
 [dependencies]
-mbr-mail = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["smtp", "resend"] }
+mbr-mail = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0", features = ["smtp", "resend"] }
 
 [dev-dependencies]
-mbr-mail = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.5.0", features = ["mem"] }
+mbr-mail = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.0", features = ["mem"] }
 ```
 
 Guide: [`docs/guides/mail.md`](../../docs/guides/mail.md).
