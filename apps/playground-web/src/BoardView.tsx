@@ -35,7 +35,7 @@ function Frame(props: {
   return (
     <div className="frame">
       {run !== null && film !== undefined ? (
-        <video key={`${run.id}/${film}`} src={fileUrl(run.id, film)} controls loop muted playsInline preload="metadata" aria-label={`${name}, clip`} />
+        <video key={`${run.id}/${film}`} src={fileUrl(run.id, film)} poster={art === undefined ? undefined : fileUrl(run.id, art)} controls loop muted playsInline preload="metadata" aria-label={`${name}, clip`} />
       ) : run !== null && art !== undefined ? (
         <img src={fileUrl(run.id, art)} alt={`${name}, first frame`} />
       ) : (

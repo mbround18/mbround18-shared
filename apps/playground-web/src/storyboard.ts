@@ -98,6 +98,9 @@ export function missing(board: Board): string | null {
 
 const LOOK = "\n{{look}}";
 
+/** The animator sees neither the plan nor the other shots, so it is told what is on screen too. */
+const setting = (scene: string): string => `\n${scene}${LOOK}`;
+
 /** All pictures come before all clips, so each model is loaded once. */
 export function toSteps(board: Board): Step[] {
   const pictures = board.shots.flatMap((s, i): Step[] =>
@@ -105,12 +108,14 @@ export function toSteps(board: Board): Step[] {
       ? []
       : [{ id: pictureId(s), kind: "image", prompt: s.picture + LOOK, width: 1152, height: 768, seed: s.pictureSeed }],
   );
+  let scene = "";
   const clips = board.shots.map((s, i): Step => {
     const before = continues(board, i) ? board.shots[i - 1] : undefined;
+    if (before === undefined) scene = s.picture;
     return {
       id: clipId(s),
       kind: "video",
-      prompt: before === undefined ? `${s.motion}\n${s.picture}` : s.motion,
+      prompt: s.motion + setting(scene),
       from: before === undefined ? pictureId(s) : clipId(before),
       seconds: s.seconds,
       looping: false,
@@ -130,17 +135,20 @@ export function toSteps(board: Board): Step[] {
 export function fromRun(run: Run): Board | null {
   const steps = run.steps.map(plan);
   const board = emptyBoard();
+  let scene = "";
   for (const step of steps) {
     if (step.kind === "note") board.look = step.words;
     if (step.kind !== "video") continue;
     const id = step.id.replace(/-clip$/, "");
     const art = steps.find((s) => s.id === `${id}-picture`);
     const picture = art?.kind === "image" ? art.prompt.slice(0, -LOOK.length) : "";
+    if (art !== undefined) scene = picture;
+    const told = setting(scene);
     board.tier = step.tier;
     board.shots.push({
       id,
       picture,
-      motion: art === undefined ? step.prompt : step.prompt.slice(0, -picture.length - 1),
+      motion: step.prompt.endsWith(told) ? step.prompt.slice(0, -told.length) : step.prompt,
       seconds: step.seconds,
       start: art === undefined ? "previous" : "picture",
       pictureSeed: art?.kind === "image" ? (art.seed ?? seed()) : seed(),

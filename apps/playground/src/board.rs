@@ -18,7 +18,9 @@ const SYSTEM: &str = "You plan short animated films as storyboards. Answer with 
     a name alone means nothing to the painter. Don't mention anyone who is out of sight, what \
     happened before, or words on screen. \
     \"motion\" is under 30 words: one simple movement that fits in a few seconds, and what \
-    the camera does. Vary the framing between wide, medium and close. The shots together tell the \
+    the camera does. Call whoever moves by their looks (\"the tiny orange kobold in a blue \
+    scarf\"), never by name or \"he\". Everyone stays in view: nobody walks out of the picture or \
+    into it, and the camera moves only a little. Vary the framing between wide, medium and close. The shots together tell the \
     story from beginning to end.";
 
 /// A planned film.

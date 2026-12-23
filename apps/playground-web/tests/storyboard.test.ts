@@ -25,7 +25,7 @@ const run = (steps: readonly Step[]): Run => ({
 test("a plan becomes steps: pictures, then clips, then the film", () => {
   const steps = toSteps(board());
   expect(steps.map((s) => s.id)).toEqual(["look", "s1-picture", "s3-picture", "s1-clip", "s2-clip", "s3-clip", "film"]);
-  expect(steps[4]).toMatchObject({ from: "s1-clip", prompt: "we go in" });
+  expect(steps[4]).toMatchObject({ from: "s1-clip", prompt: "we go in\na door\n{{look}}" });
   expect(steps[1]).toMatchObject({ prompt: "a door\n{{look}}" });
   expect(fromPlan("nope")).toBeNull();
 });
