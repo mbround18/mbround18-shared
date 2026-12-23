@@ -25,7 +25,7 @@ export interface Board {
 }
 
 export const seed = (): number => Math.floor(Math.random() * 2 ** 32);
-export const emptyBoard = (): Board => ({ look: "", tier: "draft", shots: [] });
+export const emptyBoard = (): Board => ({ look: "", tier: "final", shots: [] });
 export const pictureId = (shot: Shot): string => `${shot.id}-picture`;
 export const clipId = (shot: Shot): string => `${shot.id}-clip`;
 export const length = (board: Board): number => board.shots.reduce((sum, s) => sum + s.seconds, 0);

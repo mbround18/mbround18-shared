@@ -39,7 +39,7 @@ export function blank(kind: Kind): StepKind {
     case "svg":
       return { kind, route: "trace", prompt: PROMPTS.svg, from: null, palette: 12 };
     case "video":
-      return { kind, prompt: PROMPTS.video, from: null, seconds: 3, looping: false, tier: "draft", seed: null };
+      return { kind, prompt: PROMPTS.video, from: null, seconds: 3, looping: false, tier: "final", seed: null };
     case "card":
       return { kind, title: "Untitled beast", body: "It is very small and very brave.", from: null };
   }

@@ -20,6 +20,7 @@
 - **FR-003** `reuse` without a step keeps every result whose step, and everything it uses, is unchanged. `only` runs the named steps and what they need; the rest are marked skipped.
 - **FR-004** Joining lives in `mbr-ffmpeg` (`Ffmpeg::join`): clips of any size or frame rate become one film.
 - **FR-005** A planned picture describes its visible characters in full, because the picture model sees one shot at a time.
+- **FR-006** Clips default to the 13B model (`final`). On the same two shots, the 2B `draft` model replaced the kobold with a person and the 13B kept it.
 
 ## Limits
 

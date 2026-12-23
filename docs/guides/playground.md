@@ -23,6 +23,8 @@ No GPU? `make playground PLAYGROUND_FEATURES= PLAYGROUND_ARGS=--sample` runs eve
 
 Change a shot and make the film again: only that shot, and any that go on from it, is redone. **Starts from** lets a shot go on from the last frame of the one before, for a moment longer than one clip. A long chain drifts away from the first picture, so start from a new picture every few shots. Films have no sound.
 
+Clips use the larger model by default, about 75 seconds each on a 24 GB card (a 15 GB download the first time). **Draft** takes about 40 seconds, but it often turns creatures into people; use it only to check timing.
+
 If something odd appears in a clip, it is usually because the movement was too big. The animator invents whatever it can't see, so keep the characters in view, ask for one small movement, and name them by their looks ("the orange kobold"), not "he". **Another take** tries again.
 
 The same box also makes a single picture, clip, sticker, card or piece of writing.

@@ -29,7 +29,7 @@ export function fromIdea(make: Exclude<Make, "storyboard">, idea: string, detail
       return [
         ...first,
         { id: "picture", kind: "image", prompt, width: 1152, height: 768, seed: null },
-        { id: "clip", kind: "video", prompt, from: "picture", seconds: 4, looping: false, tier: "draft", seed: null },
+        { id: "clip", kind: "video", prompt, from: "picture", seconds: 4, looping: false, tier: "final", seed: null },
       ];
     case "sticker":
       return [...first, { id: "sticker", kind: "svg", route: "trace", prompt, from: null, palette: 12 }];

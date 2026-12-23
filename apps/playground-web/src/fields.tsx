@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import type { Tier } from "./api.ts";
 
 const TIERS: readonly { value: Tier; label: string }[] = [
-  { value: "draft", label: "Draft, quickest" },
+  { value: "draft", label: "Draft, rough" },
   { value: "preview", label: "Preview" },
-  { value: "final", label: "Final, slowest" },
+  { value: "final", label: "Final, best" },
 ];
 
 export function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
