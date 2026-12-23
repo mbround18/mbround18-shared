@@ -1,13 +1,16 @@
 //! The JSON API under `/api`.
 
+use axum::body::Body;
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Request, State};
 use axum::http::{StatusCode, header};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use mbr_errors::ApiError;
 use serde::Deserialize;
+use tower::ServiceExt as _;
+use tower_http::services::ServeFile;
 use uuid::Uuid;
 
 use crate::engines::Status;
@@ -19,6 +22,8 @@ struct Start {
     #[serde(flatten)]
     pipeline: Pipeline,
     reuse: Option<Reuse>,
+    /// Make just these steps.
+    only: Option<Vec<String>>,
 }
 
 /// The routes.
@@ -49,7 +54,9 @@ async fn start(
     body: Result<Json<Start>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Run>), ApiError> {
     let Json(body) = body?;
-    let run = runs.start(body.pipeline, body.reuse).await;
+    let run = runs
+        .start(body.pipeline, body.reuse, body.only.as_deref())
+        .await;
     let run = run.map_err(|p| ApiError::unprocessable("invalid_pipeline", p.to_string()))?;
     Ok((StatusCode::ACCEPTED, Json(run)))
 }
@@ -69,14 +76,15 @@ async fn cancel(State(runs): State<Runs>, Path(id): Path<Uuid>) -> Result<Status
 async fn file(
     State(runs): State<Runs>,
     Path((id, name)): Path<(Uuid, String)>,
-) -> Result<impl IntoResponse, ApiError> {
+    request: Request,
+) -> Result<Response, ApiError> {
     let path = runs.file(id, &name).ok_or_else(missing)?;
-    let bytes = tokio::fs::read(&path).await.map_err(|_| missing())?;
     let content_type = match path.extension().and_then(|e| e.to_str()) {
         Some("png") => "image/png",
         Some("svg") => "image/svg+xml",
         Some("mp4") => "video/mp4",
         Some("pdf") => "application/pdf",
+        Some("json") => "application/json",
         _ => "text/plain; charset=utf-8",
     };
     // Opened on its own, a drawing is a document; keep it from running anything. A PDF viewer
@@ -86,6 +94,11 @@ async fn file(
     } else {
         "default-src 'self'"
     };
+    // `ServeFile` answers range requests, which a browser needs to skip through a film.
+    let Ok(served) = ServeFile::new(&path).oneshot(request).await;
+    if served.status() == StatusCode::NOT_FOUND {
+        return Err(missing());
+    }
     let headers = [
         (header::CONTENT_TYPE, content_type),
         // A run's files never change.
@@ -96,5 +109,5 @@ async fn file(
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::CONTENT_SECURITY_POLICY, policy),
     ];
-    Ok((headers, bytes))
+    Ok((headers, served.map(Body::new)).into_response())
 }

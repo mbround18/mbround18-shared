@@ -74,6 +74,7 @@ mbr-store-postgres = { path = "crates/mbr-store-postgres", version = "0.6.1", de
 mbr-store-testkit = { path = "crates/mbr-store-testkit", version = "0.6.1" }
 mbr-telemetry = { path = "crates/mbr-telemetry", version = "0.6.1", default-features = false }
 mbr-svggen = { path = "crates/mbr-svggen", version = "0.6.1" }
+mbr-ffmpeg = { path = "crates/mbr-ffmpeg", version = "0.6.1" }
 mbr-typst = { path = "crates/mbr-typst", version = "0.6.1" }
 mbr-videogen = { path = "crates/mbr-videogen", version = "0.6.1" }
 mbr-tenancy = { path = "crates/mbr-tenancy", version = "0.6.1" }

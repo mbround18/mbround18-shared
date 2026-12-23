@@ -1,0 +1,100 @@
+//! Turning an idea into a storyboard: what the language model is asked, and reading its answer.
+
+use mbr_svggen::{LanguageModel, Message};
+use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
+
+/// Most shots in a storyboard.
+pub const MAX_SHOTS: u32 = 24;
+
+const SYSTEM: &str = "You plan short animated films as storyboards. Answer with one JSON object \
+    and nothing else: {\"look\": string, \"shots\": [{\"picture\": string, \"motion\": string}]}. \
+    The painter and the animator see one shot at a time and remember nothing, so: \
+    \"look\" is under 70 words and is added to every picture: the art style, then each recurring \
+    character with the same few fixed visible traits (species, size, colours, clothing). \
+    \"picture\" is under 50 words and describes the first frame of the shot: who is there, where, \
+    the framing and the light. Say what is visible, never what happened before, and no on-screen \
+    words. \"motion\" is under 30 words: one simple movement that fits in a few seconds, and what \
+    the camera does. Vary the framing between wide, medium and close. The shots together tell the \
+    story from beginning to end.";
+
+/// A planned film.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Board {
+    /// Added to every picture, so the shots match.
+    pub look: String,
+    /// In order.
+    pub shots: Vec<Shot>,
+}
+
+/// One shot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Shot {
+    /// The first frame.
+    pub picture: String,
+    /// What moves.
+    pub motion: String,
+}
+
+/// Reads the model's answer, which may be wrapped in a code fence or a sentence.
+fn parse(answer: &str, shots: u32) -> Option<Board> {
+    let json = answer.get(answer.find('{')?..=answer.rfind('}')?)?;
+    let mut board: Board = serde_json::from_str(json).ok()?;
+    let tidy = |s: &mut String| *s = s.trim().chars().take(1500).collect();
+    tidy(&mut board.look);
+    for shot in &mut board.shots {
+        tidy(&mut shot.picture);
+        tidy(&mut shot.motion);
+    }
+    board.shots.retain(|s| !s.picture.is_empty());
+    board.shots.truncate(shots as usize);
+    (!board.shots.is_empty()).then_some(board)
+}
+
+/// Plans `idea` in `shots` shots. An answer that can't be read is asked for once more.
+pub(crate) async fn plan(
+    model: &dyn LanguageModel,
+    idea: &str,
+    shots: u32,
+    cancel: CancellationToken,
+) -> mbr_svggen::Result<Option<Board>> {
+    let mut messages = vec![
+        Message::system(SYSTEM),
+        Message::user(format!(
+            "Plan exactly {shots} shots for this idea:\n\n{idea}"
+        )),
+    ];
+    let first = model.complete(messages.clone(), cancel.clone()).await?;
+    if let Some(board) = parse(&first, shots) {
+        return Ok(Some(board));
+    }
+    messages.push(Message::assistant(first));
+    messages.push(Message::user(
+        "That wasn't the JSON object described. Answer again with only that object.",
+    ));
+    let second = model.complete(messages, cancel).await?;
+    Ok(parse(&second, shots))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn answers_are_read_through_fences_and_extra_fields() {
+        let answer = "Here you go:\n```json\n{\"title\":\"x\",\"look\":\" ink \",\"shots\":[\
+            {\"picture\":\" a door \",\"motion\":\"it opens\"},{\"picture\":\" \",\"motion\":\"\"},\
+            {\"picture\":\"b\",\"motion\":\"\"},{\"picture\":\"c\",\"motion\":\"\"}]}\n```";
+        let board = parse(answer, 2).unwrap();
+        assert_eq!(board.look, "ink");
+        assert_eq!(board.shots.len(), 2);
+        assert_eq!(board.shots[0].picture, "a door");
+    }
+
+    #[test]
+    fn an_answer_without_shots_is_refused() {
+        for answer in ["", "}{", "{\"look\":\"x\",\"shots\":[]}", "no"] {
+            assert_eq!(parse(answer, 3), None, "{answer}");
+        }
+    }
+}
