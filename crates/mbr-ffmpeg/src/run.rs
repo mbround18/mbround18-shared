@@ -34,7 +34,7 @@ use tracing::Instrument as _;
 
 use crate::{
     location,
-    plan::{ImagePlan, LadderPlan, POSTER_MIN_YAVG, PosterPlan, Rung, Size},
+    plan::{ImagePlan, JoinPlan, LadderPlan, POSTER_MIN_YAVG, PosterPlan, Rung, Size},
     probe::{self, Media, Source},
     types::{Failure, FailureCode},
 };
@@ -552,6 +552,42 @@ impl Ffmpeg {
                 .collect(),
             warnings,
         })
+    }
+
+    /// Cut `clips` together, in order, into the MP4 `output`.
+    ///
+    /// # Errors
+    ///
+    /// [`FailureCode::ProcessingFailed`] without clips or on a non-zero exit,
+    /// [`FailureCode::Timeout`] past the ffmpeg limit or on a stall, and
+    /// [`FailureCode::ToolUnavailable`].
+    pub async fn join(
+        &self,
+        plan: &JoinPlan,
+        clips: &[PathBuf],
+        output: &Path,
+    ) -> Result<(), Failure> {
+        if clips.is_empty() {
+            return Err(Failure::processing("no clips to join"));
+        }
+        let done = run(
+            "join",
+            &self.ffmpeg,
+            &plan.args(clips, output),
+            Stdout::Progress,
+            self.timeouts.ffmpeg,
+            self.timeouts.stall,
+        )
+        .await?;
+        if done.status.success() {
+            Ok(())
+        } else {
+            Err(Failure::processing(format!(
+                "ffmpeg {}: {}",
+                done.status,
+                done.stderr.summary()
+            )))
+        }
     }
 
     /// Write `out_dir/poster.jpg` from the first seek point whose frame

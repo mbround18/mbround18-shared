@@ -49,7 +49,9 @@ pub mod types;
 #[doc = include_str!("../llms.md")]
 struct ReadmeDoctests;
 
-pub use plan::{Crop, Encoding, ImagePlan, ImageSpec, LadderPlan, PosterPlan, Rect, Rung, Size};
+pub use plan::{
+    Crop, Encoding, ImagePlan, ImageSpec, JoinPlan, LadderPlan, PosterPlan, Rect, Rung, Size,
+};
 pub use probe::{Media, Source, Video};
 pub use run::{Ffmpeg, Image, Ladder, Measured, Poster, Timeouts, check_complete};
 pub use types::{Failure, FailureCode, Limits, Probe, Result};
