@@ -1622,6 +1622,7 @@ Contained ffprobe and ffmpeg for untrusted uploads. Pure modules turn ffprobe JS
 - `types`: `Limits` (camelCase serde, `allowed_duration_ms`), `Probe` (camelCase facts out), `FailureCode` (snake_case, `#[non_exhaustive]`, `retryable`, `as_str`, `message`), `Failure { code, detail }` (thiserror), `Result<T>`.
 - `probe`: `args(path)`, `parse(json) -> Source`, `classify(Source, &Limits) -> Media` (refusals in order: unreadable container, no video stream, codec off `CODECS`, too long), `check_duration`. `Media::probe()` gives the `Probe`. Rotation comes from the display matrix or the `rotate` tag; quarter turns swap width and height.
 - `plan`: `ladder(&Media, &Limits, &Encoding) -> LadderPlan` (one ffmpeg run, `split` graph, rungs at or under the source, never upscaled, even sides, H.264 High with per-step CRF/maxrate, HDR tone-mapped once, fps capped at 30 above 31), `poster` (720 short side, JPEG, seek points 1 s, 25 %, 50 %), `image(&ImageSpec, Size, Crop, &Encoding) -> ImagePlan` (crop clamped and trimmed to the first rendition's aspect, WebP renditions), `fit`, `seek_points`. `ImageSpec { renditions: Vec<(String, Size)>, minimum }` with `avatar()` (512, 128; min 256x256), `banner()` (1500x500, 750x250; min 1200x400), `new`, `fits`.
+- `plan::join(Size, fps, &Encoding) -> JoinPlan` and `Ffmpeg::join(&plan, &clips, output)`: clips of any shape cut together in order into one silent H.264 MP4 (fitted on black, one frame rate).
 - `location`: `args`, `parse -> Recorded::{Nothing, Point { lat, lng }, Malformed}` and `iso6709` (decimal-degree ISO 6709 only). Nothing logs the point.
 - `run`: `Ffmpeg { ffmpeg, ffprobe, timeouts }` (`Default` = PATH names; `new`) with `version`, `probe`, `recorded_point`, `transcode`, `poster`, `still_size`, `image`, `measure`, `verify_outputs`; free `check_complete` and `parse_version`. Every run: argument vector (no shell), stdin closed, stdout and stderr drained concurrently into capped buffers (4 MiB / 64 KiB), killed on drop, killed past `Timeouts::ffmpeg` (10 min) or `ffprobe` (1 min) and, for the ladder, when `out_time` stalls for `stall` (60 s): `FailureCode::Timeout`. A binary that cannot be started is `ToolUnavailable`. Each run is a `tracing` span `ffmpeg.run` with `operation`, `program`, `outcome` (`ok`, `exit_nonzero` or a failure code) and `duration_ms`.
 
@@ -4446,12 +4447,13 @@ Vitest runs `src/**` only (`tests/e2e` is excluded). Playwright: `make e2e` or `
 ## @mbround18/playground-web (0.6.1)
 
 ### Purpose
-The page for `apps/playground`: pick a starter, edit steps, run them, see each result beside its step. It is not a library. `make playground` builds it and serves `dist/`.
+The page for `apps/playground`: type an idea, plan and edit a storyboard and make a film, or build a pipeline step by step. It is not a library. `make playground` builds it and serves `dist/`.
 
 ### When not to use
 - Do not depend on it. It is `private` and is never published.
 
 ### Features
+- `src/storyboard.ts` turns shots into steps and back; `src/ideas.ts` turns the open prompt into a run.
 - `src/pipeline.ts` holds the step rules (names, references, what is still missing); `src/starters.ts` the ready-made pipelines; `src/useRun.ts` starts, follows and cancels a run.
 - `pnpm --filter @mbround18/playground-web dev` proxies `/api` to `http://127.0.0.1:8090`.
 
@@ -4617,7 +4619,7 @@ fn main() {}
 ## playground (0.6.1)
 
 ### Purpose
-A local web app for trying the generation crates by hand. A run is an ordered list of steps (`text`, `image`, `svg`, `video`, `card`); a later step uses an earlier one's words (`{{id}}`) or picture. It wires `mbr-imagegen`, `mbr-svggen`, `mbr-videogen` and `mbr-typst` together on one GPU. Guide: `docs/guides/playground.md`.
+A local web app for trying the generation crates by hand. A run is an ordered list of steps (`text`, `note`, `board`, `image`, `svg`, `video`, `film`, `card`); a later step uses an earlier one's words (`{{id}}`) or picture. It wires `mbr-imagegen`, `mbr-svggen`, `mbr-videogen`, `mbr-ffmpeg` and `mbr-typst` together on one GPU. Guide: `docs/guides/playground.md`.
 
 ### When not to use
 - Do not deploy it. It has no sign-in, runs one job at a time and listens on `127.0.0.1`.
@@ -4627,7 +4629,8 @@ A local web app for trying the generation crates by hand. A run is an ordered li
 - `gpu`: the real picture and clip models (CUDA). Without it, run with `--sample`.
 - `gpu-flash`: `gpu` with flash attention (a build of about 45 minutes the first time).
 - The picture and clip generators share a `GpuLock` and are released before the language model runs.
-- `GET /api/status`, `GET|POST /api/runs`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel`, `GET /api/runs/{id}/files/{name}`. `POST` takes `{ steps, reuse?: { run, step } }`; `reuse` keeps an earlier run's results before `step`.
+- `GET /api/status`, `GET|POST /api/runs`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel`, `GET /api/runs/{id}/files/{name}`. `POST` takes `{ steps, reuse?: { run, step? }, only?: [id] }`; `reuse` keeps an earlier run's results before `step`, or every unchanged one without it; `only` runs those steps and what they need.
+- `board` has the language model plan up to 24 shots from an idea; `film` joins clips. A `video` can start from an earlier clip's last frame.
 - Each run is a folder with `run.json` and `<step id>.<extension>` files. Runs survive a restart.
 
 ### Environment

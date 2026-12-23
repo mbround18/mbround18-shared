@@ -10,11 +10,14 @@ pub const MAX_SHOTS: u32 = 24;
 const SYSTEM: &str = "You plan short animated films as storyboards. Answer with one JSON object \
     and nothing else: {\"look\": string, \"shots\": [{\"picture\": string, \"motion\": string}]}. \
     The painter and the animator see one shot at a time and remember nothing, so: \
-    \"look\" is under 70 words and is added to every picture: the art style, then each recurring \
-    character with the same few fixed visible traits (species, size, colours, clothing). \
-    \"picture\" is under 50 words and describes the first frame of the shot: who is there, where, \
-    the framing and the light. Say what is visible, never what happened before, and no on-screen \
-    words. \"motion\" is under 30 words: one simple movement that fits in a few seconds, and what \
+    \"look\" is under 30 words and is added to every picture. It is only the art style, the \
+    colours and the mood; it never mentions a character, a place or a thing. \
+    \"picture\" is under 80 words and describes the first frame of the shot: the framing, the \
+    place, the light, and only who is visible. Describe each visible character in full every \
+    time, with exactly the same words in every shot (species, size, colours, clothing), because \
+    a name alone means nothing to the painter. Don't mention anyone who is out of sight, what \
+    happened before, or words on screen. \
+    \"motion\" is under 30 words: one simple movement that fits in a few seconds, and what \
     the camera does. Vary the framing between wide, medium and close. The shots together tell the \
     story from beginning to end.";
 

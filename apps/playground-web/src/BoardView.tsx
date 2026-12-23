@@ -162,11 +162,11 @@ export default function BoardView({ board, run, onChange, onRun, onUndo }: Props
       {film?.state === "failed" && <p className="failed" role="alert">{film.error}</p>}
 
       <div className="look">
-        <Field label="Look and characters, added to every picture">
+        <Field label="Look, added to every picture">
           <textarea
             rows={3}
             maxLength={1500}
-            placeholder="Storybook watercolour. Pip: a tiny orange kobold in a blue scarf."
+            placeholder="Storybook watercolour, soft colours, warm and gentle"
             value={board.look}
             onChange={(e) => { onChange({ ...board, look: e.target.value }); }}
           />
