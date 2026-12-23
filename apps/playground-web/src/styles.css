@@ -85,10 +85,10 @@ textarea { display: block; resize: vertical; field-sizing: content; max-height: 
 .starters strong, .starters span { display: block; }
 .starters span { color: var(--soft); font-size: 0.875rem; }
 
-.text { --kind: var(--text); }
+.text, .note, .board { --kind: var(--text); }
 .image { --kind: var(--image); }
 .svg { --kind: var(--svg); }
-.video { --kind: var(--video); }
+.video, .film { --kind: var(--video); }
 .card { --kind: var(--card); }
 
 .steps { display: grid; gap: 1rem; }
@@ -134,7 +134,47 @@ a { color: var(--accent); }
 .past button[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .thumb { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; overflow: hidden; padding: 0; border-radius: 0.5rem; background: var(--sunk); overflow-wrap: anywhere; }
 
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.title h2 { margin: 0; }
+.title .primary { margin-left: auto; }
+
+header nav { display: flex; gap: 0.25rem; margin-right: auto; padding: 0.25rem; background: var(--sunk); border-radius: 0.875rem; }
+header nav button { min-height: 2.5rem; background: none; border-color: transparent; border-radius: 0.625rem; }
+header nav button[aria-current] { background: var(--panel); border-color: var(--line); font-weight: 700; }
+
+.idea { display: grid; gap: 0.875rem; }
+.idea > label { font-size: 1.375rem; font-weight: 700; }
+.idea textarea { min-height: 6rem; font-size: 1.125rem; background: var(--panel); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.makes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.makes legend { float: left; margin-right: 0.25rem; line-height: 2.75rem; color: var(--soft); }
+.makes label { position: relative; }
+.makes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.makes span { display: block; padding: 0.5rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
+.makes input:checked + span { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 700; }
+.makes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.go { display: flex; flex-wrap: wrap; align-items: end; gap: 0.875rem; --kind: var(--accent); }
+.go .field { width: 6rem; }
+.go .working { min-height: 2.75rem; }
+.choices legend { font-size: 0.875rem; color: var(--soft); }
+
+.film { display: grid; justify-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.film video { width: 100%; max-width: 60rem; max-height: 75vh; border-radius: 1rem; background: #000; }
+.look { display: grid; gap: 0.875rem; margin-bottom: 1.5rem; }
+.run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.shot { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; overflow: clip; }
+.frame { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 2; background: var(--sunk); overflow: auto; }
+.frame img, .frame video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.badge { position: absolute; top: 0.5rem; left: 0.5rem; padding: 0.125rem 0.625rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.625rem; font-size: 0.875rem; }
+.shot h3 { flex: 1; }
+.moves { display: flex; gap: 0.25rem; }
+.moves button { min-width: 2.75rem; padding-inline: 0.5rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+.more { margin-top: 1rem; }
+
 @media (max-width: 48rem) {
+  header { gap: 0.5rem; }
   .step { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

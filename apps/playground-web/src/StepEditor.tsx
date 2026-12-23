@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
-import type { Step, Tier } from "./api.ts";
+import { useRef } from "react";
+import type { Step } from "./api.ts";
+import { Amount, Field, Quality, Seed } from "./fields.tsx";
 
 interface Props {
   readonly step: Step;
@@ -7,6 +8,8 @@ interface Props {
   readonly words: readonly string[];
   /** Earlier steps whose picture can be used. */
   readonly pictures: readonly string[];
+  /** Earlier clips. */
+  readonly clips: readonly string[];
   readonly onChange: (step: Step) => void;
 }
 
@@ -16,21 +19,6 @@ const SHAPES = [
   { label: "Landscape", width: 1152, height: 768 },
   { label: "Small and quick", width: 512, height: 512 },
 ];
-
-const TIERS: readonly { value: Tier; label: string }[] = [
-  { value: "draft", label: "Draft, quickest" },
-  { value: "preview", label: "Preview" },
-  { value: "final", label: "Final, slowest" },
-];
-
-function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
 
 function Prompt(props: {
   readonly label: string;
@@ -75,6 +63,7 @@ function From(props: {
   readonly none: string;
   readonly value: string | null;
   readonly pictures: readonly string[];
+  readonly clips?: readonly string[];
   readonly onChange: (from: string | null) => void;
 }) {
   return (
@@ -83,7 +72,7 @@ function From(props: {
         <option value="">{props.none}</option>
         {props.pictures.map((id) => (
           <option key={id} value={id}>
-            The picture from “{id}”
+            {props.clips?.includes(id) === true ? `The last frame of “${id}”` : `The picture from “${id}”`}
           </option>
         ))}
       </select>
@@ -91,59 +80,45 @@ function From(props: {
   );
 }
 
-function Seed({ value, onChange }: { readonly value: number | null; readonly onChange: (seed: number | null) => void }) {
-  return (
-    <Field label="Seed">
-      <input
-        type="text"
-        inputMode="numeric"
-        placeholder="random"
-        value={value ?? ""}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "").slice(0, 15);
-          onChange(digits === "" ? null : Number(digits));
-        }}
-      />
-    </Field>
-  );
-}
-
-/** A number box that lets you clear it while typing and settles inside its range. */
-function Amount(props: {
-  readonly label: string;
-  readonly min: number;
-  readonly max: number;
-  readonly value: number;
-  readonly onChange: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const settle = (): void => {
-    const typed = Number.parseInt(draft ?? "", 10);
-    if (!Number.isNaN(typed)) props.onChange(Math.min(props.max, Math.max(props.min, typed)));
-    setDraft(null);
-  };
-  return (
-    <Field label={props.label}>
-      <input
-        type="number"
-        min={props.min}
-        max={props.max}
-        value={draft ?? props.value}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const typed = e.target.valueAsNumber;
-          if (Number.isInteger(typed) && typed >= props.min && typed <= props.max) props.onChange(typed);
-        }}
-        onBlur={settle}
-      />
-    </Field>
-  );
-}
-
-export function StepEditor({ step, words, pictures, onChange }: Props) {
+export function StepEditor({ step, words, pictures, clips, onChange }: Props) {
   switch (step.kind) {
     case "text":
       return <Prompt label="What to write" value={step.prompt} words={words} onChange={(prompt) => { onChange({ ...step, prompt }); }} />;
+
+    case "note":
+      return <Prompt label="Your words" value={step.words} words={[]} onChange={(own) => { onChange({ ...step, words: own }); }} />;
+
+    case "board":
+      return (
+        <>
+          <Prompt label="What it’s about" value={step.idea} words={words} onChange={(idea) => { onChange({ ...step, idea }); }} />
+          <div className="options">
+            <Amount label="Shots" min={1} max={24} value={step.shots} onChange={(shots) => { onChange({ ...step, shots }); }} />
+          </div>
+        </>
+      );
+
+    case "film":
+      return clips.length === 0 ? (
+        <p className="hint">Add a clip before this step first.</p>
+      ) : (
+        <fieldset className="choices">
+          <legend>Clips, in step order</legend>
+          {clips.map((id) => (
+            <label className="check" key={id}>
+              <input
+                type="checkbox"
+                checked={step.clips.includes(id)}
+                onChange={(e) => {
+                  const chosen = clips.filter((c) => (c === id ? e.target.checked : step.clips.includes(c)));
+                  onChange({ ...step, clips: chosen });
+                }}
+              />
+              {id}
+            </label>
+          ))}
+        </fieldset>
+      );
 
     case "image": {
       const shape = SHAPES.findIndex((s) => s.width === step.width && s.height === step.height);
@@ -221,17 +196,10 @@ export function StepEditor({ step, words, pictures, onChange }: Props) {
               none="Start from the description"
               value={step.from}
               pictures={pictures}
+              clips={clips}
               onChange={(from) => { onChange({ ...step, from }); }}
             />
-            <Field label="Quality">
-              <select value={step.tier} onChange={(e) => { onChange({ ...step, tier: e.target.value as Tier }); }}>
-                {TIERS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Quality value={step.tier} onChange={(tier) => { onChange({ ...step, tier }); }} />
             <Amount label="Seconds" min={1} max={longest} value={step.seconds} onChange={(seconds) => { onChange({ ...step, seconds }); }} />
             <Seed value={step.seed} onChange={(seed) => { onChange({ ...step, seed }); }} />
             <label className="check">

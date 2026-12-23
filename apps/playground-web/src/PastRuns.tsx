@@ -13,6 +13,7 @@ const states: Readonly<Record<Run["state"], string>> = {
   done: "",
   failed: "failed",
   cancelled: "stopped",
+  skipped: "",
 };
 
 export default function PastRuns({ runs, current, onOpen }: Props) {

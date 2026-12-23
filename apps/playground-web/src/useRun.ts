@@ -1,38 +1,53 @@
 import { useCallback, useEffect, useState } from "react";
 import { getRun, isActive, type Run } from "./api.ts";
+import { load, save } from "./saved.ts";
 
-/** The run on show, refreshed every second until it settles. */
-export function useRun(onSettled: () => void): [Run | null, (run: Run | null) => void, string | null] {
+type Slot = [run: Run | null, setRun: (run: Run | null) => void, error: string | null];
+
+/** One run on show, refreshed every second until it settles and found again after a reload. */
+export function useRun(key: string, onSettled: (run: Run) => void): Slot {
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const id = run?.id;
-  const active = isActive(run?.state);
+  const [remembered, setRemembered] = useState(() => load(key, (v): v is string => typeof v === "string"));
+  const id = run?.id ?? remembered;
+  const watching = id !== null && (run === null || isActive(run.state));
 
   useEffect(() => {
-    if (id === undefined || !active) return;
+    if (!watching) return;
     let stopped = false;
     let timer = 0;
     const poll = async (): Promise<void> => {
-      let settled = false;
+      let next: Run | null = null;
       try {
-        const next = await getRun(id);
+        next = await getRun(id);
         if (stopped) return;
         setRun(next);
         setError(null);
-        settled = !isActive(next.state);
       } catch (e) {
         if (stopped) return;
+        // A remembered run may have been deleted since.
+        if (run === null) {
+          setRemembered(null);
+          return;
+        }
         setError(e instanceof Error ? e.message : String(e));
       }
-      if (settled) onSettled();
+      if (next !== null && !isActive(next.state)) onSettled(next);
       else timer = window.setTimeout(() => void poll(), 1000);
     };
-    timer = window.setTimeout(() => void poll(), 300);
+    timer = window.setTimeout(() => void poll(), run === null ? 0 : 300);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [id, active, onSettled]);
+    // `run` itself changes on every poll; only starting or stopping matters here.
+  }, [id, watching, onSettled]);
 
-  return [run, useCallback((next: Run | null) => { setRun(next); setError(null); }, []), error];
+  const show = useCallback((next: Run | null) => {
+    setRun(next);
+    setRemembered(next?.id ?? null);
+    setError(null);
+    save(key, next?.id ?? null);
+  }, [key]);
+  return [run, show, error];
 }

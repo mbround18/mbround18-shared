@@ -44,8 +44,8 @@ pub enum StepKind {
     },
     /// The person's own words, for several steps to share.
     Note {
-        /// The words.
-        text: String,
+        /// The words. Not `text`, which is where a step's result goes.
+        words: String,
     },
     /// A storyboard planned by the language model, as JSON.
     Board {
@@ -341,7 +341,7 @@ impl StepKind {
         let describe = || Err("write a description first.".to_owned());
         match self {
             Self::Text { prompt } if blank(prompt) => describe(),
-            Self::Note { text } if text.chars().count() > MAX_CHARS => {
+            Self::Note { words } if words.chars().count() > MAX_CHARS => {
                 Err(format!("keep it under {MAX_CHARS} characters."))
             }
             Self::Board { idea, .. } if blank(idea) => describe(),
@@ -458,7 +458,7 @@ mod tests {
         };
         let film =
             |clips: &[&str]| serde_json::json!({ "id": "film", "kind": "film", "clips": clips });
-        let look = serde_json::json!({ "id": "look", "kind": "note", "text": "ink" });
+        let look = serde_json::json!({ "id": "look", "kind": "note", "words": "ink" });
         let art = serde_json::json!({ "id": "art", "kind": "image", "prompt": "x", "width": 512, "height": 512 });
         let whole = |last| serde_json::json!([look, art, clip("a", "art"), clip("b", "a"), last]);
         let good = pipeline(&whole(film(&["a", "b"])));

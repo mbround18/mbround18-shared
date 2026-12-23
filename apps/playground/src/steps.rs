@@ -73,7 +73,7 @@ pub(crate) async fn run(
             let text = answer.map_err(|e| language(&e))?;
             Ok(Made::one("txt", text.trim().to_owned().into(), None))
         }
-        StepKind::Note { text } => Ok(Made::one("txt", text.clone().into(), None)),
+        StepKind::Note { words } => Ok(Made::one("txt", words.clone().into(), None)),
         StepKind::Board { idea, shots } => {
             storyboard(engines, &expand(idea, words), *shots, cancel).await
         }

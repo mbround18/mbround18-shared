@@ -211,7 +211,7 @@ async fn status_says_what_is_real() {
 /// Two shots, the second going on from the first, and the film.
 fn storyboard() -> Value {
     json!([
-        { "id": "look", "kind": "note", "text": "ink" },
+        { "id": "look", "kind": "note", "words": "ink" },
         { "id": "a-picture", "kind": "image", "prompt": "a door\n{{look}}", "width": 768, "height": 512, "seed": 1 },
         { "id": "a-clip", "kind": "video", "prompt": "it opens", "from": "a-picture", "seconds": 1, "looping": false, "tier": "draft", "seed": 1 },
         { "id": "b-clip", "kind": "video", "prompt": "we go in", "from": "a-clip", "seconds": 1, "looping": false, "tier": "draft", "seed": 1 },
@@ -262,6 +262,9 @@ async fn one_shot_at_a_time_and_only_what_changed() {
     assert_eq!(first["state"], "done", "{first:#}");
     let (made, kept, skipped) = (("done", false), ("done", true), ("skipped", false));
     assert_eq!(states(&first), [made, made, made, skipped, skipped]);
+    let (_, after_restart) =
+        send(&self::app(dir.path()).await, "GET", "/api/runs", json!({})).await;
+    assert_eq!(after_restart, json!([first]));
 
     // The next shot goes on from the last frame of a kept one.
     let body = json!({ "steps": steps, "reuse": { "run": first["id"] }, "only": ["b-clip"] });
@@ -282,7 +285,7 @@ async fn one_shot_at_a_time_and_only_what_changed() {
 async fn files_can_be_read_in_part() {
     let dir = tempfile::tempdir().unwrap();
     let app = app(dir.path()).await;
-    let steps = json!([{ "id": "note", "kind": "note", "text": "0123456789" }]);
+    let steps = json!([{ "id": "note", "kind": "note", "words": "0123456789" }]);
     let made = run(&app, json!({ "steps": steps })).await;
     let uri = format!("/api/runs/{}/files/note.txt", made["id"].as_str().unwrap());
     let request = Request::get(uri).header(header::RANGE, "bytes=2-4");
