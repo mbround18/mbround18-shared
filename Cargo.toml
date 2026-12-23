@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["apps/*", "crates/*", "apps/example-service/contracts"]
 # `apps/example-web` is a pnpm app (012), not a crate.
-exclude = ["apps/example-web"]
+exclude = ["apps/example-web", "apps/playground-web"]
 
 [workspace.package]
 version = "0.6.1"
@@ -73,6 +73,9 @@ mbr-store-mongo = { path = "crates/mbr-store-mongo", version = "0.6.1" }
 mbr-store-postgres = { path = "crates/mbr-store-postgres", version = "0.6.1", default-features = false }
 mbr-store-testkit = { path = "crates/mbr-store-testkit", version = "0.6.1" }
 mbr-telemetry = { path = "crates/mbr-telemetry", version = "0.6.1", default-features = false }
+mbr-svggen = { path = "crates/mbr-svggen", version = "0.6.1" }
+mbr-typst = { path = "crates/mbr-typst", version = "0.6.1" }
+mbr-videogen = { path = "crates/mbr-videogen", version = "0.6.1" }
 mbr-tenancy = { path = "crates/mbr-tenancy", version = "0.6.1" }
 mbr-testkit = { path = "crates/mbr-testkit", version = "0.6.1" }
 mbr-testkit-http = { path = "crates/mbr-testkit-http", version = "0.6.1" }

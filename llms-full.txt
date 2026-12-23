@@ -4443,6 +4443,31 @@ const Home = lazy(() => import("./pages/Home"));
 Vitest runs `src/**` only (`tests/e2e` is excluded). Playwright: `make e2e` or `pnpm e2e --project <area>`. The e2e suite uses a real `example-service` with an in-memory session store and the `mbr-auth-testkit` wiremock issuer, so there is no mocked auth in the app. To revoke a session in a test, save `context.cookies()`, POST `/auth/logout` with `x-csrf-token` from `/auth/me`, then restore the cookies.
 
 
+## @mbround18/playground-web (0.6.1)
+
+### Purpose
+The page for `apps/playground`: pick a starter, edit steps, run them, see each result beside its step. It is not a library. `make playground` builds it and serves `dist/`.
+
+### When not to use
+- Do not depend on it. It is `private` and is never published.
+
+### Features
+- `src/pipeline.ts` holds the step rules (names, references, what is still missing); `src/starters.ts` the ready-made pipelines; `src/useRun.ts` starts, follows and cancels a run.
+- `pnpm --filter @mbround18/playground-web dev` proxies `/api` to `http://127.0.0.1:8090`.
+
+### Environment
+- None. The dev server proxies `/api` to `http://127.0.0.1:8090`.
+
+### Wiring example
+```ts
+// make playground   # builds this page and serves it with the app
+// For page work: pnpm --filter @mbround18/playground-web dev
+```
+
+### Test adapter
+`tests/pipeline.test.ts` covers the step rules and checks every starter is runnable. Run the app with `--sample` for results without a GPU.
+
+
 ## example-service (0.6.1)
 
 ### Purpose
@@ -4587,4 +4612,36 @@ fn main() {}
 
 ### Test adapter
 `tests/probe.rs` serves 200 / 503 routes with `mbr_testkit_http::spawn` and runs the binary through `assert_cmd`, checking the exit code and stderr; a closed port checks the timeout bound.
+
+
+## playground (0.6.1)
+
+### Purpose
+A local web app for trying the generation crates by hand. A run is an ordered list of steps (`text`, `image`, `svg`, `video`, `card`); a later step uses an earlier one's words (`{{id}}`) or picture. It wires `mbr-imagegen`, `mbr-svggen`, `mbr-videogen` and `mbr-typst` together on one GPU. Guide: `docs/guides/playground.md`.
+
+### When not to use
+- Do not deploy it. It has no sign-in, runs one job at a time and listens on `127.0.0.1`.
+- Do not depend on it. Use the crates.
+
+### Features
+- `gpu`: the real picture and clip models (CUDA). Without it, run with `--sample`.
+- `gpu-flash`: `gpu` with flash attention (a build of about 45 minutes the first time).
+- The picture and clip generators share a `GpuLock` and are released before the language model runs.
+- `GET /api/status`, `GET|POST /api/runs`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel`, `GET /api/runs/{id}/files/{name}`. `POST` takes `{ steps, reuse?: { run, step } }`; `reuse` keeps an earlier run's results before `step`.
+- Each run is a folder with `run.json` and `<step id>.<extension>` files. Runs survive a restart.
+
+### Environment
+- `HOST`, `PORT` (8090), `STATIC_DIR`, `PLAYGROUND_DIR`, `PLAYGROUND_TEXT_URL`, `PLAYGROUND_TEXT_MODEL`, `PLAYGROUND_SAMPLE`.
+
+### Wiring example
+```rust
+// make playground-text   # the language model, once
+// make playground        # http://127.0.0.1:8090
+// Without a GPU:
+//   cargo run -p playground -- --sample --static-dir apps/playground-web/dist
+fn main() {}
+```
+
+### Test adapter
+`tests/api.rs` runs whole pipelines through the router with `Engines::sample` and a scripted language model: no GPU, no network.
 

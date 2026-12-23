@@ -25,6 +25,8 @@ Generating short clips? `mbr-videogen` has a video port with the same error code
 
 Making vector pictures? `mbr-svggen` makes real SVG documents, never a raster in an SVG wrapper: a language model on your own GPU writes and refines them, or a picture is traced into colour shapes, and a checker guarantees the result is vector-only; see [docs/guides/svggen.md](docs/guides/svggen.md).
 
+Want to try them all? `make playground` opens a page on your own machine that chains words, pictures, stickers, clips and printable cards; see [docs/guides/playground.md](docs/guides/playground.md).
+
 Running models locally? `mbr-models` keeps model files in your Hugging Face cache, downloads what is missing with resume and checksums, and lets the image and video generators load a model by name; see [docs/guides/models.md](docs/guides/models.md).
 
 The TypeScript packages ship source (no build step) and install from the same git tag:

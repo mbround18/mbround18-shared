@@ -97,9 +97,11 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 
 ## Apps (reference wiring)
 - [@mbround18/example-web](apps/example-web/llms.md): The reference app for the TypeScript packages.
+- [@mbround18/playground-web](apps/playground-web/llms.md): The page for `apps/playground`.
 - [example-service](apps/example-service/llms.md): Reference wiring of the mbround18-shared crates into one axum service.
 - [mbr](apps/mbr/llms.md): The `mbr` binary. Features: `integration`.
 - [mbr-probe](apps/mbr-probe/llms.md): `mbr-probe live|ready` is a static HTTP/1.1 healthcheck for distroless images that have no shell or curl.
+- [playground](apps/playground/llms.md): A local web app for trying the generation crates by hand. Features: `gpu`, `gpu-flash`.
 
 ## Full reference
 - [llms-full.txt](llms-full.txt)

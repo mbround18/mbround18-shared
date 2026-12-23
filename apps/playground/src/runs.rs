@@ -1,0 +1,375 @@
+//! Runs: one at a time, in order, each kept as a folder of files plus `run.json`.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use crate::engines::Engines;
+use crate::pipeline::{Pipeline, Problem, Step};
+use crate::steps;
+
+/// Where a run or a step has got to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    /// Not started.
+    Waiting,
+    /// Now.
+    Running,
+    /// Finished.
+    Done,
+    /// Went wrong; see the step's `error`.
+    Failed,
+    /// Stopped by the person, or by the app closing.
+    Cancelled,
+}
+
+/// One step's result.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StepRun {
+    /// The step as asked for.
+    #[serde(flatten)]
+    pub step: Step,
+    /// Progress.
+    pub state: State,
+    /// How long it took.
+    pub ms: Option<u64>,
+    /// Kept from an earlier run instead of made again.
+    #[serde(default)]
+    pub reused: bool,
+    /// The seed used.
+    pub seed_used: Option<u64>,
+    /// The words a text step wrote.
+    pub text: Option<String>,
+    /// File names, to fetch from the run.
+    pub files: Vec<String>,
+    /// What went wrong.
+    pub error: Option<String>,
+}
+
+/// One run of a pipeline.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Run {
+    /// Its id, which sorts by time.
+    pub id: Uuid,
+    /// When it was asked for.
+    pub created: jiff::Timestamp,
+    /// Progress.
+    pub state: State,
+    /// Results, in step order.
+    pub steps: Vec<StepRun>,
+}
+
+/// Keep the results before `step` from the run `run`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Reuse {
+    /// The earlier run.
+    pub run: Uuid,
+    /// The first step to make again.
+    pub step: String,
+}
+
+struct Shared {
+    dir: PathBuf,
+    engines: Engines,
+    runs: Mutex<BTreeMap<Uuid, Run>>,
+    cancels: Mutex<HashMap<Uuid, CancellationToken>>,
+}
+
+/// The runs, and the queue that works through them.
+#[derive(Clone)]
+pub struct Runs {
+    shared: Arc<Shared>,
+    queue: mpsc::UnboundedSender<Uuid>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Runs {
+    /// Opens `dir`, lists the runs already in it and starts the worker.
+    ///
+    /// # Errors
+    /// The folder can't be created or read.
+    pub async fn open(dir: PathBuf, engines: Engines) -> io::Result<Self> {
+        tokio::fs::create_dir_all(&dir).await?;
+        let runs = load(&dir).await?;
+        let (queue, mut jobs) = mpsc::unbounded_channel();
+        let shared = Arc::new(Shared {
+            dir,
+            engines,
+            runs: Mutex::new(runs),
+            cancels: Mutex::default(),
+        });
+        let worker = Arc::clone(&shared);
+        tokio::spawn(async move {
+            while let Some(id) = jobs.recv().await {
+                worker.work(id).await;
+            }
+        });
+        Ok(Self { shared, queue })
+    }
+
+    /// The models.
+    #[must_use]
+    pub fn engines(&self) -> &Engines {
+        &self.shared.engines
+    }
+
+    /// Checks a pipeline and queues it.
+    ///
+    /// # Errors
+    /// The pipeline's [`Problem`], or results to reuse that aren't there.
+    pub async fn start(&self, pipeline: Pipeline, reuse: Option<Reuse>) -> Result<Run, Problem> {
+        pipeline.validate()?;
+        let mut run = Run {
+            id: Uuid::now_v7(),
+            created: jiff::Timestamp::now(),
+            state: State::Waiting,
+            steps: pipeline.steps.into_iter().map(StepRun::waiting).collect(),
+        };
+        let dir = self.shared.dir.join(run.id.to_string());
+        let unsaved = |e: io::Error| Problem {
+            step: None,
+            message: format!("The run's folder can't be written: {e}"),
+        };
+        tokio::fs::create_dir_all(&dir).await.map_err(unsaved)?;
+        if let Some(reuse) = reuse {
+            self.copy_results(&mut run, &reuse, &dir).await?;
+        }
+        self.shared.save(&run).await.map_err(unsaved)?;
+        lock(&self.shared.cancels).insert(run.id, CancellationToken::new());
+        lock(&self.shared.runs).insert(run.id, run.clone());
+        // The worker lives as long as `shared`, so the queue is open.
+        let _ = self.queue.send(run.id);
+        Ok(run)
+    }
+
+    async fn copy_results(&self, run: &mut Run, reuse: &Reuse, dir: &Path) -> Result<(), Problem> {
+        let gone = |step: &str| Problem {
+            step: Some(step.to_owned()),
+            message: "its earlier result isn't there any more. Run everything.".into(),
+        };
+        let old = self.get(reuse.run).ok_or_else(|| gone(&reuse.step))?;
+        let old_dir = self.shared.dir.join(old.id.to_string());
+        let until = run.steps.iter().position(|s| s.step.id == reuse.step);
+        let until = until.ok_or_else(|| gone(&reuse.step))?;
+        for new in &mut run.steps[..until] {
+            let id = new.step.id.clone();
+            let same = |s: &&StepRun| {
+                s.state == State::Done
+                    && s.step.id == id
+                    && s.step.kind.name() == new.step.kind.name()
+            };
+            let kept = old.steps.iter().find(same).ok_or_else(|| gone(&id))?;
+            for file in &kept.files {
+                let copied = tokio::fs::copy(old_dir.join(file), dir.join(file)).await;
+                copied.map_err(|_| gone(&id))?;
+            }
+            // The step as it was when it made this result, not as edited since.
+            *new = StepRun {
+                reused: true,
+                ..kept.clone()
+            };
+        }
+        Ok(())
+    }
+
+    /// One run.
+    #[must_use]
+    pub fn get(&self, id: Uuid) -> Option<Run> {
+        lock(&self.shared.runs).get(&id).cloned()
+    }
+
+    /// The newest runs first, at most `limit`.
+    #[must_use]
+    pub fn recent(&self, limit: usize) -> Vec<Run> {
+        let runs = lock(&self.shared.runs);
+        runs.values().rev().take(limit).cloned().collect()
+    }
+
+    /// Stops a run, or takes it out of the queue. `false` when it isn't waiting or running.
+    #[must_use]
+    pub fn cancel(&self, id: Uuid) -> bool {
+        lock(&self.shared.cancels)
+            .get(&id)
+            .map(CancellationToken::cancel)
+            .is_some()
+    }
+
+    /// Stops everything, for shutdown.
+    pub fn cancel_all(&self) {
+        for cancel in lock(&self.shared.cancels).values() {
+            cancel.cancel();
+        }
+    }
+
+    /// The path of a file the run lists; never one it doesn't.
+    #[must_use]
+    pub fn file(&self, id: Uuid, name: &str) -> Option<PathBuf> {
+        let listed = self
+            .get(id)?
+            .steps
+            .iter()
+            .any(|s| s.files.iter().any(|f| f == name));
+        listed.then(|| self.shared.dir.join(id.to_string()).join(name))
+    }
+}
+
+impl StepRun {
+    const fn waiting(step: Step) -> Self {
+        Self {
+            step,
+            state: State::Waiting,
+            ms: None,
+            reused: false,
+            seed_used: None,
+            text: None,
+            files: Vec::new(),
+            error: None,
+        }
+    }
+}
+
+impl Shared {
+    async fn save(&self, run: &Run) -> io::Result<()> {
+        let json = serde_json::to_vec_pretty(run)?;
+        let dir = self.dir.join(run.id.to_string());
+        tokio::fs::write(dir.join("run.json.part"), json).await?;
+        tokio::fs::rename(dir.join("run.json.part"), dir.join("run.json")).await
+    }
+
+    async fn update(&self, id: Uuid, change: impl FnOnce(&mut Run) + Send) {
+        let changed = lock(&self.runs).get_mut(&id).map(|run| {
+            change(run);
+            run.clone()
+        });
+        let Some(run) = changed else { return };
+        if let Err(e) = self.save(&run).await {
+            tracing::warn!(run = %id, error = %e, "run not saved");
+        }
+    }
+
+    async fn work(&self, id: Uuid) {
+        let cancel = lock(&self.cancels).get(&id).cloned().unwrap_or_default();
+        let run = lock(&self.runs).get(&id).cloned();
+        if let Some(run) = run {
+            self.update(id, |r| r.state = State::Running).await;
+            let state = self.work_steps(&run, &cancel).await;
+            self.update(id, |r| r.state = state).await;
+        }
+        lock(&self.cancels).remove(&id);
+    }
+
+    async fn work_steps(&self, run: &Run, cancel: &CancellationToken) -> State {
+        let dir = self.dir.join(run.id.to_string());
+        let mut words = HashMap::new();
+        for (i, planned) in run.steps.iter().enumerate() {
+            let step = &planned.step;
+            if planned.state == State::Done {
+                words.extend(planned.text.clone().map(|text| (step.id.clone(), text)));
+                continue;
+            }
+            if cancel.is_cancelled() {
+                self.update(run.id, |r| r.steps[i].state = State::Cancelled)
+                    .await;
+                return State::Cancelled;
+            }
+            self.update(run.id, |r| r.steps[i].state = State::Running)
+                .await;
+            let started = Instant::now();
+            // Dropping the step also stops the generators, so a slow model load can't hold on.
+            let made = tokio::select! {
+                made = steps::run(&self.engines, step, &dir, &words, cancel.clone()) => made,
+                () = cancel.cancelled() => Err("Cancelled.".into()),
+            };
+            let made = match made {
+                Ok(made) => write(&dir, &step.id, made).await,
+                Err(error) => Err(error),
+            };
+            let ms = u64::try_from(started.elapsed().as_millis()).ok();
+            let state = match &made {
+                Ok(_) => State::Done,
+                Err(_) if cancel.is_cancelled() => State::Cancelled,
+                Err(_) => State::Failed,
+            };
+            tracing::info!(run = %run.id, step = %step.id, kind = step.kind.name(), ?state, ms, "step");
+            self.update(run.id, |r| {
+                let result = &mut r.steps[i];
+                result.state = state;
+                result.ms = ms;
+                match made {
+                    Ok(made) => {
+                        words.extend(made.text.clone().map(|text| (step.id.clone(), text)));
+                        result.files = made.files;
+                        result.text = made.text;
+                        result.seed_used = made.seed;
+                    }
+                    Err(error) => result.error = Some(error),
+                }
+            })
+            .await;
+            if state != State::Done {
+                return state;
+            }
+        }
+        State::Done
+    }
+}
+
+struct Written {
+    files: Vec<String>,
+    text: Option<String>,
+    seed: Option<u64>,
+}
+
+async fn write(dir: &Path, id: &str, made: steps::Made) -> Result<Written, String> {
+    let mut written = Written {
+        files: Vec::new(),
+        text: None,
+        seed: made.seed,
+    };
+    for (extension, bytes) in made.files {
+        let name = format!("{id}.{extension}");
+        let saved = tokio::fs::write(dir.join(&name), &bytes).await;
+        saved.map_err(|e| format!("{name} can't be written: {e}"))?;
+        if extension == "txt" {
+            written.text = Some(String::from_utf8_lossy(&bytes).into_owned());
+        }
+        written.files.push(name);
+    }
+    Ok(written)
+}
+
+async fn load(dir: &Path) -> io::Result<BTreeMap<Uuid, Run>> {
+    let mut runs = BTreeMap::new();
+    let mut entries = tokio::fs::read_dir(dir).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        let Ok(json) = tokio::fs::read(entry.path().join("run.json")).await else {
+            continue;
+        };
+        match serde_json::from_slice::<Run>(&json) {
+            Ok(mut run) if entry.file_name().to_str() == Some(run.id.to_string().as_str()) => {
+                // Whatever was going when the app stopped didn't finish.
+                let unfinished = |s: State| matches!(s, State::Waiting | State::Running);
+                if unfinished(run.state) {
+                    run.state = State::Cancelled;
+                    for step in run.steps.iter_mut().filter(|s| unfinished(s.state)) {
+                        step.state = State::Cancelled;
+                    }
+                }
+                runs.insert(run.id, run);
+            }
+            _ => tracing::warn!(folder = ?entry.file_name(), "not a run; ignored"),
+        }
+    }
+    Ok(runs)
+}

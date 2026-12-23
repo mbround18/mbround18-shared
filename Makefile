@@ -17,7 +17,9 @@ CARGO_FLAGS    ?= --workspace --locked
 IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
 # mbr-videogen (023) has the same CUDA features, so it gets the same treatment.
 VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local,compose
-GPU_EXCLUDES  := --exclude mbr-imagegen --exclude mbr-videogen
+# The playground's `gpu` feature turns the same ones on.
+PLAYGROUND_CPU := -p playground --locked
+GPU_EXCLUDES  := --exclude mbr-imagegen --exclude mbr-videogen --exclude playground
 # sccache, opt-in: RUSTC_WRAPPER=sccache only when sccache is on PATH (an existing RUSTC_WRAPPER wins).
 ifneq ($(shell command -v sccache 2>/dev/null),)
 export RUSTC_WRAPPER ?= sccache
@@ -54,7 +56,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: playground playground-text playground-text-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -68,6 +70,7 @@ test: gc-incremental ## Run all tests (removes this repo's test containers after
 	cargo test $(CARGO_FLAGS) --all-features $(GPU_EXCLUDES); rc=$$?; \
 		if [ $$rc -eq 0 ]; then cargo test $(IMAGEGEN_CPU); rc=$$?; fi; \
 		if [ $$rc -eq 0 ]; then cargo test $(VIDEOGEN_CPU); rc=$$?; fi; \
+		if [ $$rc -eq 0 ]; then cargo test $(PLAYGROUND_CPU); rc=$$?; fi; \
 		$(CLEAN_HOUSE) --quiet; exit $$rc
 
 test-gpu: ## GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 copy best) and MBR_VIDEOGEN_MODEL_DIR (LTX-Video 0.9.8); set CANDLE_FLASH_ATTN_BUILD_DIR to cache the ~45 min kernel build
@@ -77,6 +80,24 @@ test-gpu: ## GPU tests: needs CUDA, MBR_IMAGEGEN_MODEL_DIR (Z-Image-Turbo, bf16 
 		--test local_gpu -- --ignored --test-threads=1 --nocapture
 	cargo test -p mbr-videogen --locked --release --features local-flash-attn,mem,testkit,compose \
 		--test shared_gpu -- --ignored --nocapture
+
+PLAYGROUND_ARGS ?=
+PLAYGROUND_FEATURES ?= gpu
+PLAYGROUND_COMPOSE := docker compose -f apps/playground/compose.yaml
+# clang can pick a gcc folder without libstdc++; point the linker at the one g++ uses.
+playground: gc-incremental ## Generation playground on this machine's GPU (http://127.0.0.1:8090; PLAYGROUND_FEATURES= for sample pictures without CUDA)
+	pnpm --filter @mbround18/playground-web build
+	LIBRARY_PATH="$$(dirname "$$(g++ -print-file-name=libstdc++.so)")$${LIBRARY_PATH:+:$$LIBRARY_PATH}" \
+		cargo build --release --locked -p playground --features "$(PLAYGROUND_FEATURES)"
+	./target/release/playground --static-dir apps/playground-web/dist $(PLAYGROUND_ARGS)
+
+PLAYGROUND_TEXT_MODEL ?= gemma3:12b
+playground-text: ## Start the playground's language model (Ollama in Docker; ~8 GB download the first time)
+	$(PLAYGROUND_COMPOSE) up -d --wait
+	$(PLAYGROUND_COMPOSE) exec -T text ollama pull $(PLAYGROUND_TEXT_MODEL)
+
+playground-text-stop: ## Stop the playground's language model (the download is kept)
+	$(PLAYGROUND_COMPOSE) down
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
 	cargo test -p mbr-auth-store-postgres --locked --features integration; rc=$$?; \
@@ -148,6 +169,7 @@ lint: gc-incremental ## Clippy, warnings are errors
 	cargo clippy $(CARGO_FLAGS) --all-targets --all-features $(GPU_EXCLUDES) -- -D warnings
 	cargo clippy $(IMAGEGEN_CPU) --all-targets -- -D warnings
 	cargo clippy $(VIDEOGEN_CPU) --all-targets -- -D warnings
+	cargo clippy $(PLAYGROUND_CPU) --all-targets -- -D warnings
 
 fmt: ## Format
 	cargo fmt --all
@@ -162,6 +184,7 @@ doc: ## Build rustdoc, warnings are errors
 	RUSTDOCFLAGS="-D warnings" cargo doc $(CARGO_FLAGS) --no-deps --all-features $(GPU_EXCLUDES)
 	RUSTDOCFLAGS="-D warnings" cargo doc $(IMAGEGEN_CPU) --no-deps
 	RUSTDOCFLAGS="-D warnings" cargo doc $(VIDEOGEN_CPU) --no-deps
+	RUSTDOCFLAGS="-D warnings" cargo doc $(PLAYGROUND_CPU) --no-deps
 
 feeds: ## Refresh mbr-toolchain's embedded release snapshot from endoflife.date and GitHub (network)
 	cargo run -q -p mbr-toolchain --features fetch --example refresh-feeds -- crates/mbr-toolchain/feeds

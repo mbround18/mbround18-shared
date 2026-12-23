@@ -19,7 +19,7 @@ CI runs those Makefile targets in containers through [paws](https://github.com/m
 | Path | Holds |
 |---|---|
 | `crates/mbr-*` | Library crates. Agnostic core + adapters behind cargo features. The encounter-capture group (015) is `mbr-tenancy`, `mbr-codes`, `mbr-people`, `mbr-encounters`, `mbr-gatherings`, `mbr-annotations`, `mbr-export` and `mbr-capture-wasm`; `docs/guides/encounter-capture.md` explains how they fit. |
-| `apps/*` | Binaries: `example-service` (reference wiring), `xtask` (repo automation), `mbr-probe` (distroless health probe, `make probe-build`), `mbr` (project generator, toolchain doctor and MCP server; templates live in `crates/mbr-gen/templates`). |
+| `apps/*` | Binaries: `example-service` (reference wiring), `xtask` (repo automation), `mbr-probe` (distroless health probe, `make probe-build`), `mbr` (project generator, toolchain doctor and MCP server; templates live in `crates/mbr-gen/templates`), `playground` (try the generation crates by hand, `make playground`). |
 | `packages/*` | TypeScript packages, `@mbround18/*` scope, pnpm workspace. |
 | `templates/` | Dockerfile, CI workflow and the `k8s` Kustomize base for service repos to copy. `make k8s-check` renders and validates it; deployment is covered in `docs/guides/kubernetes.md`. |
 | `docs/guides/` | Anything an adopter must learn. `docs/research/` is the pattern inventory the specs came from. |

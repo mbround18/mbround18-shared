@@ -8219,6 +8219,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "playground"
+version = "0.6.1"
+dependencies = [
+ "axum",
+ "bytes",
+ "clap",
+ "http-body-util",
+ "image",
+ "jiff 1.1.1",
+ "mbr-config",
+ "mbr-errors",
+ "mbr-health",
+ "mbr-imagegen",
+ "mbr-models",
+ "mbr-server",
+ "mbr-spa",
+ "mbr-svggen",
+ "mbr-telemetry",
+ "mbr-typst",
+ "mbr-videogen",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "plist"
 version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
