@@ -137,7 +137,11 @@ pub(crate) fn check(cancel: &CancellationToken) -> Result<(), Stop> {
 pub(crate) struct Models {
     pub(crate) device: Device,
     pub(crate) dtype: DType,
-    pub(crate) transformer: ZImage,
+    /// `None` before the first job after a release, and while a text encoder that does not fit
+    /// beside it runs. [`encode`](Self::encode) loads it.
+    transformer: Option<ZImage>,
+    /// The text encoder did not fit beside the transformer once, so they take turns.
+    take_turns: bool,
     pub(crate) vae: AutoEncoderKL,
     tokenizer: Tokenizer,
     text_encoder: Option<ZImageTextEncoder>,
@@ -148,10 +152,13 @@ pub(crate) struct Models {
 }
 
 impl Models {
-    /// Loads every model the mode keeps resident, checking `cancel` between models.
+    /// Loads every model the mode keeps resident, checking `cancel` between models. Without
+    /// `transformer`, that one is left to the first [`encode`](Self::encode), so the text
+    /// encoder runs before it takes most of the memory.
     pub(crate) fn load(
         settings: LocalSettings,
         files: ModelFiles,
+        transformer: bool,
         cancel: &CancellationToken,
     ) -> Result<Self, LoadError> {
         let gone = || {
@@ -176,8 +183,9 @@ impl Models {
             move |e: candle_core::Error| LoadError::BadWeights(format!("{what}: {}", short(&e)))
         };
 
-        let transformer = ZImage::new(&Config::z_image_turbo(), &vb(&files.transformer)?)
-            .map_err(bad("transformer"))?;
+        let transformer = transformer
+            .then(|| load_transformer(&files, dtype, &device))
+            .transpose()?;
         gone()?;
         let vae = AutoEncoderKL::new(&VaeConfig::z_image(), vb(&files.vae)?).map_err(bad("vae"))?;
         gone()?;
@@ -193,6 +201,7 @@ impl Models {
             device,
             dtype,
             transformer,
+            take_turns: false,
             vae,
             tokenizer,
             text_encoder,
@@ -203,12 +212,68 @@ impl Models {
         })
     }
 
-    /// Caption features for `prompt`, from the cache when it has them.
-    pub(crate) fn encode(&mut self, prompt: &str) -> Result<Tensor, Stop> {
+    /// The image transformer.
+    ///
+    /// # Errors
+    /// A failure when it is not loaded; [`encode`](Self::encode) always leaves it loaded.
+    pub(crate) fn transformer(&self) -> Result<&ZImage, Stop> {
+        self.transformer
+            .as_ref()
+            .ok_or(Stop::Failed(GenerateError::Unreachable))
+    }
+
+    /// Caption features for `prompt`, from the cache when it has them. Leaves the transformer
+    /// loaded, whatever had to move to make room for the text encoder.
+    pub(crate) fn encode(
+        &mut self,
+        prompt: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Tensor, Stop> {
+        let feats = self.caption(prompt)?;
+        if self.transformer.is_none() {
+            check(cancel)?;
+            let loaded = load_transformer(&self.files, self.dtype, &self.device)
+                .map_err(|e| Stop::Failed(load_to_generate(&e)))?;
+            self.transformer = Some(loaded);
+        }
+        Ok(feats)
+    }
+
+    /// Unloads the transformer and waits until its memory is really free.
+    fn make_room(&mut self) -> Result<(), Stop> {
+        self.transformer = None;
+        Ok(self.device.synchronize()?)
+    }
+
+    fn caption(&mut self, prompt: &str) -> Result<Tensor, Stop> {
         let key: [u8; 32] = Sha256::digest(prompt.as_bytes()).into();
         if let Some(hit) = self.cache.as_mut().and_then(|c| c.get(&key)) {
             return Ok(hit.clone());
         }
+        let input = self.tokens(prompt)?;
+        if self.take_turns {
+            self.make_room()?;
+        }
+        let feats = match self.run_text_encoder(&input) {
+            Err(Stop::Failed(GenerateError::OutOfMemory)) if self.transformer.is_some() => {
+                tracing::info!(
+                    target: "imagegen.local.take_turns",
+                    "the text encoder does not fit beside the image model; loading them in turn"
+                );
+                self.take_turns = true;
+                self.make_room()?;
+                self.run_text_encoder(&input)?
+            }
+            other => other?,
+        };
+        if let Some(c) = self.cache.as_mut() {
+            c.put(key, feats.clone());
+        }
+        Ok(feats)
+    }
+
+    /// `prompt` in the model's chat template, as token ids (1, n).
+    fn tokens(&self, prompt: &str) -> Result<Tensor, Stop> {
         let text = format!("<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n");
         let mut ids = self
             .tokenizer
@@ -230,21 +295,19 @@ impl Models {
             ids.truncate(MAX_TOKENS);
         }
         let len = ids.len();
-        let input = Tensor::from_vec(ids, (1, len), &self.device)?;
-        let feats = if let Some(te) = &self.text_encoder {
-            te.forward(&input)?
-        } else {
-            let (tensors, _) = load_tensors(&self.files.text_encoder, self.dtype, &self.device)
-                .map_err(|e| Stop::Failed(load_to_generate(&e)))?;
-            let vb = VarBuilder::from_tensors(tensors, self.dtype, &self.device);
-            let te = ZImageTextEncoder::new(&TextEncoderConfig::z_image(), vb)?;
-            te.forward(&input)?
-            // `te` and its weights drop here, before the transformer runs.
-        };
-        if let Some(c) = self.cache.as_mut() {
-            c.put(key, feats.clone());
+        Ok(Tensor::from_vec(ids, (1, len), &self.device)?)
+    }
+
+    fn run_text_encoder(&self, input: &Tensor) -> Result<Tensor, Stop> {
+        if let Some(te) = &self.text_encoder {
+            return Ok(te.forward(input)?);
         }
-        Ok(feats)
+        let (tensors, _) = load_tensors(&self.files.text_encoder, self.dtype, &self.device)
+            .map_err(|e| Stop::Failed(load_to_generate(&e)))?;
+        let vb = VarBuilder::from_tensors(tensors, self.dtype, &self.device);
+        let te = ZImageTextEncoder::new(&TextEncoderConfig::z_image(), vb)?;
+        Ok(te.forward(input)?)
+        // `te` and its weights drop here, before the transformer runs.
     }
 
     /// Denoises seeded noise into latents (1, 16, H/8, W/8) for `cap`.
@@ -256,6 +319,7 @@ impl Models {
         seed: u64,
         cancel: &CancellationToken,
     ) -> Result<Tensor, Stop> {
+        let transformer = self.transformer()?;
         let (lh, lw) = (height as usize / VAE_SCALE, width as usize / VAE_SCALE);
         let mut x = noise(seed, (1, LATENT_CHANNELS, lh, lw), &self.device)?
             .to_dtype(self.dtype)?
@@ -268,7 +332,7 @@ impl Models {
             #[allow(clippy::cast_possible_truncation)] // model time is in [0, 1]
             let t =
                 Tensor::new(&[model_time(pair[0]) as f32], &self.device)?.to_dtype(self.dtype)?;
-            let v = self.transformer.forward(&x, &t, cap)?.neg()?;
+            let v = transformer.forward(&x, &t, cap)?.neg()?;
             x = (x + (v * (pair[1] - pair[0]))?)?;
             tracing::debug!(
                 target: "imagegen.local.step",
@@ -395,6 +459,17 @@ pub(crate) fn encode_png(
         ));
     }
     Ok(png)
+}
+
+fn load_transformer(
+    files: &ModelFiles,
+    dtype: DType,
+    device: &Device,
+) -> Result<ZImage, LoadError> {
+    let (tensors, _) = load_tensors(&files.transformer, dtype, device)?;
+    let vb = VarBuilder::from_tensors(tensors, dtype, device);
+    ZImage::new(&Config::z_image_turbo(), &vb)
+        .map_err(|e| LoadError::BadWeights(format!("transformer: {}", short(&e))))
 }
 
 /// A load failure during a request (per-request text encoder).
