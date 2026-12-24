@@ -157,6 +157,13 @@ impl Library {
             parts.push(format!("The light: {}", sentence(&scene.light)));
         }
         parts.push(sentence(look));
+        if let ([only], Some(_), false) = (stands.as_slice(), &scene.place, shot.close) {
+            // Otherwise the painter often puts them there twice, one in each chair.
+            parts.push(format!(
+                "There is exactly one {} in the picture; the rest of the place is empty.",
+                only.kind.trim()
+            ));
+        }
         Ok(Painting {
             prompt: paragraph(&parts),
             references,

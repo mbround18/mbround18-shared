@@ -96,6 +96,21 @@ fn the_same_house_is_used_before_and_after_the_forest() {
 }
 
 #[test]
+fn whoever_is_alone_in_a_place_is_there_once() {
+    let library = library();
+    let paint = |scene: &Scene, cast: &[&str]| {
+        library
+            .painting("Ink", scene, &shot("Pip rests", cast))
+            .unwrap()
+            .prompt
+    };
+    let once = "There is exactly one orange kobold in the picture; the rest of the place is empty.";
+    assert!(paint(&home(""), &["pip"]).ends_with(&format!("Ink. {once}")));
+    assert!(!paint(&home(""), &["pip", "moss"]).contains("exactly one"));
+    assert!(!paint(&Scene::default(), &["pip"]).contains("exactly one"));
+}
+
+#[test]
 fn only_whole_names_are_replaced_and_the_longest_wins() {
     let made = library()
         .painting(
