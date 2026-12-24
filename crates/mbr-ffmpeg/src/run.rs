@@ -34,7 +34,10 @@ use tracing::Instrument as _;
 
 use crate::{
     location,
-    plan::{ImagePlan, JoinPlan, LadderPlan, POSTER_MIN_YAVG, PosterPlan, Rung, Size},
+    plan::{
+        ImagePlan, JoinPlan, LadderPlan, MixPlan, POSTER_MIN_YAVG, PosterPlan, Rung,
+        SOUND_CONTAINERS, Size, Soundtrack,
+    },
     probe::{self, Media, Source},
     types::{Failure, FailureCode},
 };
@@ -570,10 +573,34 @@ impl Ffmpeg {
         if clips.is_empty() {
             return Err(Failure::processing("no clips to join"));
         }
+        self.write("join", &plan.args(clips, output)).await
+    }
+
+    /// Put `sound` on `film`, as the MP4 `output` (a different file). The picture is copied.
+    ///
+    /// # Errors
+    ///
+    /// [`FailureCode::ProcessingFailed`] for an empty soundtrack or on a non-zero exit (a
+    /// recording that isn't one, say), [`FailureCode::Timeout`] past the ffmpeg limit or on a
+    /// stall, and [`FailureCode::ToolUnavailable`].
+    pub async fn mix(
+        &self,
+        plan: &MixPlan,
+        film: &Path,
+        sound: &Soundtrack,
+        output: &Path,
+    ) -> Result<(), Failure> {
+        if sound.is_empty() {
+            return Err(Failure::processing("no sound to put on the film"));
+        }
+        self.write("mix", &plan.args(film, sound, output)).await
+    }
+
+    async fn write(&self, operation: &'static str, args: &[OsString]) -> Result<(), Failure> {
         let done = run(
-            "join",
+            operation,
             &self.ffmpeg,
-            &plan.args(clips, output),
+            args,
             Stdout::Progress,
             self.timeouts.ffmpeg,
             self.timeouts.stall,
@@ -588,6 +615,58 @@ impl Ffmpeg {
                 done.stderr.summary()
             )))
         }
+    }
+
+    /// How long a recording is, in milliseconds. Safe on a file someone uploaded: only
+    /// [`SOUND_CONTAINERS`] are opened.
+    ///
+    /// # Errors
+    ///
+    /// [`FailureCode::Unreadable`] when it isn't a recording or its length can't be told,
+    /// [`FailureCode::Timeout`] and [`FailureCode::ToolUnavailable`].
+    pub async fn sound_length(&self, path: &Path) -> Result<u32, Failure> {
+        let args: Vec<OsString> = [
+            OsStr::new("-v"),
+            OsStr::new("error"),
+            OsStr::new("-format_whitelist"),
+            OsStr::new(SOUND_CONTAINERS),
+            OsStr::new("-print_format"),
+            OsStr::new("json"),
+            OsStr::new("-show_entries"),
+            OsStr::new("format=duration:stream=codec_type"),
+            path.as_os_str(),
+        ]
+        .iter()
+        .map(|s| s.to_os_string())
+        .collect();
+        let done = run(
+            "sound_length",
+            &self.ffprobe,
+            &args,
+            Stdout::Capture,
+            self.timeouts.ffprobe,
+            self.timeouts.stall,
+        )
+        .await?;
+        let refuse = |why: String| Failure::new(FailureCode::Unreadable, why);
+        if !done.status.success() {
+            return Err(refuse(done.stderr.summary()));
+        }
+        let out: OutputProbe =
+            serde_json::from_slice(&done.stdout).map_err(|e| refuse(e.to_string()))?;
+        if !out
+            .streams
+            .iter()
+            .any(|s| s.codec_type.as_deref() == Some("audio"))
+        {
+            return Err(refuse("no audio stream".into()));
+        }
+        out.format
+            .and_then(|f| f.duration)
+            .and_then(|d| d.parse::<f64>().ok())
+            .map(|s| to_u32(s * 1000.0))
+            .filter(|&ms| ms > 0)
+            .ok_or_else(|| refuse("no length".into()))
     }
 
     /// Write `out_dir/poster.jpg` from the first seek point whose frame

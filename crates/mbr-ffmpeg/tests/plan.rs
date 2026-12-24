@@ -9,7 +9,9 @@ use std::{ffi::OsString, path::Path};
 
 use mbr_ffmpeg::{
     Limits, Media, Video,
-    plan::{Crop, Encoding, ImageSpec, Rect, Size, fit, image, join, ladder, poster, seek_points},
+    plan::{
+        Crop, Encoding, ImageSpec, Rect, Size, fit, image, join, ladder, mix, poster, seek_points,
+    },
 };
 
 fn media(width: u32, height: u32) -> Media {
@@ -528,4 +530,52 @@ fn a_join_normalises_every_clip_and_keeps_their_order() {
         .collect();
     assert_eq!(inputs, ["a.mp4", "-b.mp4"]);
     assert_eq!(args.last().unwrap(), "film.mp4");
+}
+
+#[test]
+fn a_held_clip_keeps_its_last_frame() {
+    let film = join(Size::new(768, 512), 24, &Encoding::default()).holding(vec![0, 1_250]);
+    let graph = film.filter_complex(3);
+    assert!(
+        graph.contains("setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1.250[c1]"),
+        "{graph}"
+    );
+    assert_eq!(graph.matches("tpad").count(), 1, "{graph}");
+}
+
+#[test]
+fn a_mix_numbers_its_inputs_and_only_ducks_when_someone_speaks() {
+    let line = |path: &str, at_ms| mbr_ffmpeg::Line {
+        path: path.into(),
+        at_ms,
+    };
+    let mut sound = mbr_ffmpeg::Soundtrack {
+        music: Some("tune.mp3".into()),
+        lines: vec![line("one.wav", 0), line("two.wav", 5_300)],
+    };
+    let plan = mix(20_000);
+    assert_eq!((plan.fade_in_ms, plan.fade_out_ms), (1_000, 2_500));
+    let graph = plan.filter_complex(&sound);
+    for part in [
+        "[1:a:0]",
+        "afade=t=out:st=17.500:d=2.500",
+        "[2:a:0]",
+        "[3:a:0]",
+        "adelay=delays=5300:all=1,asetpts=N/SR/TB[l1]",
+        "sidechaincompress",
+    ] {
+        assert!(graph.contains(part), "{part}: {graph}");
+    }
+    let args = plan.args(Path::new("in.mp4"), &sound, Path::new("out.mp4"));
+    // Every recording is opened with the playlist formats shut out.
+    assert_eq!(args.iter().filter(|a| *a == "-format_whitelist").count(), 3);
+    assert_eq!(args.iter().filter(|a| *a == "-stream_loop").count(), 1);
+
+    sound.lines.clear();
+    assert!(!plan.filter_complex(&sound).contains("sidechaincompress"));
+    sound.music = None;
+    assert!(sound.is_empty());
+    sound.lines.push(line("one.wav", 0));
+    assert!(plan.filter_complex(&sound).starts_with("[1:a:0]"));
+    assert_eq!(mix(2_000).fade_out_ms, 500);
 }

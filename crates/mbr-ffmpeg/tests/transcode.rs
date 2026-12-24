@@ -338,3 +338,129 @@ async fn clips_of_different_shapes_join_into_one_film() {
     assert_faststart(&film);
     assert!(ff.join(&join, &[], &film).await.is_err());
 }
+
+/// One tone, `secs` long.
+fn tone(path: &std::path::Path, hz: u32, secs: &str) {
+    let made = std::process::Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+        .arg(format!("sine=frequency={hz}:duration={secs}"))
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(made.success());
+}
+
+/// The mean volume around `hz` between two moments, in dB.
+fn loudness(path: &std::path::Path, hz: u32, from: &str, to: &str) -> f64 {
+    let out = std::process::Command::new("ffmpeg")
+        .args(["-hide_banner", "-nostats", "-i"])
+        .arg(path)
+        .arg("-af")
+        .arg(format!(
+            "atrim={from}:{to},bandpass=f={hz}:width_type=h:w=60,bandpass=f={hz}:width_type=h:w=60,volumedetect"
+        ))
+        .args(["-vn", "-f", "null", "-"])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stderr).into_owned();
+    let mean = log
+        .split("mean_volume: ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .unwrap_or_else(|| panic!("{log}"));
+    mean.parse().unwrap()
+}
+
+#[tokio::test]
+async fn a_film_gets_music_that_dips_under_a_line() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("mix");
+    let (clip, silent, music, line, film) = (
+        s.path("clip.mp4"),
+        s.path("silent.mp4"),
+        s.path("music.mp3"),
+        s.path("line.wav"),
+        s.path("film.mp4"),
+    );
+    video(&clip, "320x180", 24, "2", false, &[]);
+    // Shorter than the film, so it has to repeat.
+    tone(&music, 300, "3");
+    tone(&line, 2000, "2");
+    let ff = Ffmpeg::default();
+    let join = plan::join(plan::Size::new(320, 180), 24, &encoding()).holding(vec![0, 4_000]);
+    ff.join(&join, &[clip.clone(), clip], &silent)
+        .await
+        .unwrap();
+    let length = ff.measure(&silent).await.unwrap().duration_ms;
+    assert!((7_900..=8_100).contains(&length), "{length}");
+
+    let sound = mbr_ffmpeg::Soundtrack {
+        music: Some(music),
+        lines: vec![mbr_ffmpeg::Line {
+            path: line,
+            at_ms: 3_000,
+        }],
+    };
+    ff.mix(&plan::mix(length), &silent, &sound, &film)
+        .await
+        .unwrap();
+    let made = ff.measure(&film).await.unwrap();
+    assert!((7_900..=8_150).contains(&made.duration_ms), "{made:?}");
+    let info = ffprobe_all(&film);
+    assert!(has_audio(&info));
+    assert_eq!(video_stream(&info)["codec_name"], "h264");
+    assert_clean(&film);
+    assert_faststart(&film);
+
+    let open = loudness(&film, 300, "1.5", "2.8");
+    let under = loudness(&film, 300, "3.5", "4.8");
+    assert!(under < open - 6.0, "music at {open} dB, {under} under it");
+    assert!(loudness(&film, 2000, "3.5", "4.8") > under + 6.0);
+    // Back up after the line, though the music has started over by now, and out at the end.
+    assert!(loudness(&film, 300, "6", "6.5") > under + 3.0);
+    assert!(loudness(&film, 300, "7.8", "8") < open - 10.0);
+
+    assert!(
+        ff.mix(
+            &plan::mix(length),
+            &silent,
+            &mbr_ffmpeg::Soundtrack::default(),
+            &film
+        )
+        .await
+        .is_err()
+    );
+}
+
+#[tokio::test]
+async fn only_recordings_have_a_length() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("sound-length");
+    let ff = Ffmpeg::default();
+    for name in ["a.wav", "a.mp3", "a.flac", "a.ogg", "a.m4a"] {
+        let path = s.path(name);
+        tone(&path, 440, "2");
+        let ms = ff.sound_length(&path).await.unwrap();
+        assert!((1_950..=2_150).contains(&ms), "{name}: {ms}");
+    }
+    let silent = s.path("silent.mp4");
+    video(&silent, "320x180", 24, "1", false, &[]);
+    // Playlists that name a real recording next to them, dressed up as MP3s.
+    let (hls, concat, text) = (s.path("hls.mp3"), s.path("concat.mp3"), s.path("text.mp3"));
+    std::fs::write(
+        &hls,
+        "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\na.wav\n#EXT-X-ENDLIST\n",
+    )
+    .unwrap();
+    std::fs::write(&concat, "ffconcat version 1.0\nfile a.wav\n").unwrap();
+    std::fs::write(&text, "not a tune").unwrap();
+    for path in [silent, hls, concat, text] {
+        let refused = ff.sound_length(&path).await.unwrap_err();
+        assert_eq!(
+            refused.code,
+            mbr_ffmpeg::FailureCode::Unreadable,
+            "{}",
+            path.display()
+        );
+    }
+}
