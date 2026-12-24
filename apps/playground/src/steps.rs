@@ -336,7 +336,7 @@ async fn film(
 ) -> Result<Made, String> {
     let ffmpeg = Ffmpeg::default();
     let mut paths = Vec::new();
-    let mut holds = Vec::new();
+    let mut cuts = Vec::new();
     let mut size = None;
     let mut starts_ms = 0;
     let mut sound = Soundtrack {
@@ -344,33 +344,33 @@ async fn film(
             Some(id) => Some(recording(dir, id).await?),
             None => None,
         },
-        lines: Vec::new(),
+        ..Soundtrack::default()
     };
     for clip in clips {
         let path = dir.join(format!("{clip}.mp4"));
         let clip_is = ffmpeg.measure(&path).await.map_err(|e| unjoined(&e))?;
         size.get_or_insert_with(|| plan::Size::new(clip_is.width, clip_is.height));
-        let mut hold = 0;
+        let mut cut = plan::Cut::new(clip_is.duration_ms);
         if let Some(line) = lines.iter().find(|l| l.clip == *clip) {
             let said = recording(dir, &line.voice).await?;
             let needs =
                 LEAD_MS + TAIL_MS + ffmpeg.sound_length(&said).await.map_err(|e| unjoined(&e))?;
-            hold = needs.saturating_sub(clip_is.duration_ms);
+            cut.hold_ms = needs.saturating_sub(clip_is.duration_ms);
             sound.lines.push(Line {
                 path: said,
                 at_ms: starts_ms + LEAD_MS,
             });
         }
-        starts_ms += clip_is.duration_ms + hold;
-        holds.push(hold);
+        starts_ms += cut.shown_ms();
+        cuts.push(cut);
         paths.push(path);
     }
     let join = plan::join(
         size.ok_or("choose at least one clip")?,
         24,
         &Encoding::default(),
-    )
-    .holding(holds);
+        cuts,
+    );
     let silent = dir.join(format!("{id}.silent.mp4"));
     ffmpeg
         .join(&join, &paths, &silent)

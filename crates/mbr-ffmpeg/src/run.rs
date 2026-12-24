@@ -557,11 +557,11 @@ impl Ffmpeg {
         })
     }
 
-    /// Cut `clips` together, in order, into the MP4 `output`.
+    /// Cut `clips` together, one for each of the plan's cuts, into the MP4 `output`.
     ///
     /// # Errors
     ///
-    /// [`FailureCode::ProcessingFailed`] without clips or on a non-zero exit,
+    /// [`FailureCode::ProcessingFailed`] without clips, with more or fewer than the cuts, or on a non-zero exit,
     /// [`FailureCode::Timeout`] past the ffmpeg limit or on a stall, and
     /// [`FailureCode::ToolUnavailable`].
     pub async fn join(
@@ -570,8 +570,10 @@ impl Ffmpeg {
         clips: &[PathBuf],
         output: &Path,
     ) -> Result<(), Failure> {
-        if clips.is_empty() {
-            return Err(Failure::processing("no clips to join"));
+        if clips.is_empty() || clips.len() != plan.cuts.len() {
+            return Err(Failure::processing(
+                "no clips to join, or not one for each cut",
+            ));
         }
         self.write("join", &plan.args(clips, output)).await
     }
