@@ -161,8 +161,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .go .working { min-height: 2.75rem; }
 .choices legend { font-size: 0.875rem; color: var(--soft); }
 
-.film { display: grid; justify-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
-.film video { width: 100%; max-width: 60rem; max-height: 75vh; border-radius: 1rem; background: #000; }
+.film:not(.step) { display: grid; justify-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.film:not(.step) video { width: 100%; max-width: 60rem; max-height: 75vh; border-radius: 1rem; background: #000; }
 .look { display: grid; gap: 0.875rem; margin-bottom: 1.5rem; }
 .look .sound { display: grid; gap: 0.875rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
 .sound .run audio { flex: 1 1 14rem; }
@@ -183,7 +183,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .more { margin-top: 1rem; }
 
 @media (max-width: 48rem) {
-  header { gap: 0.5rem; }
+  header { flex-wrap: wrap; gap: 0.5rem; }
   .step { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
