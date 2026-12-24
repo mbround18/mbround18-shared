@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { Step } from "./api.ts";
 import { Amount, Field, Quality, Seed } from "./fields.tsx";
+import { Narrator, SoundFile } from "./sound.tsx";
 
 interface Props {
   readonly step: Step;
@@ -10,6 +11,12 @@ interface Props {
   readonly pictures: readonly string[];
   /** Earlier clips. */
   readonly clips: readonly string[];
+  /** Earlier music and recordings. */
+  readonly tunes: readonly string[];
+  /** Earlier lines read aloud. */
+  readonly lines: readonly string[];
+  /** The voices the narrator has. */
+  readonly voices: readonly string[];
   readonly onChange: (step: Step) => void;
 }
 
@@ -80,7 +87,7 @@ function From(props: {
   );
 }
 
-export function StepEditor({ step, words, pictures, clips, onChange }: Props) {
+export function StepEditor({ step, words, pictures, clips, tunes, lines, voices, onChange }: Props) {
   switch (step.kind) {
     case "text":
       return <Prompt label="What to write" value={step.prompt} words={words} onChange={(prompt) => { onChange({ ...step, prompt }); }} />;
@@ -102,22 +109,70 @@ export function StepEditor({ step, words, pictures, clips, onChange }: Props) {
       return clips.length === 0 ? (
         <p className="hint">Add a clip before this step first.</p>
       ) : (
-        <fieldset className="choices">
-          <legend>Clips, in step order</legend>
-          {clips.map((id) => (
-            <label className="check" key={id}>
-              <input
-                type="checkbox"
-                checked={step.clips.includes(id)}
-                onChange={(e) => {
-                  const chosen = clips.filter((c) => (c === id ? e.target.checked : step.clips.includes(c)));
-                  onChange({ ...step, clips: chosen });
-                }}
-              />
-              {id}
-            </label>
-          ))}
-        </fieldset>
+        <>
+          <fieldset className="choices">
+            <legend>Clips, in step order</legend>
+            {clips.map((id) => (
+              <label className="check" key={id}>
+                <input
+                  type="checkbox"
+                  checked={step.clips.includes(id)}
+                  onChange={(e) => {
+                    const chosen = clips.filter((c) => (c === id ? e.target.checked : step.clips.includes(c)));
+                    onChange({ ...step, clips: chosen, lines: step.lines.filter((l) => chosen.includes(l.clip)) });
+                  }}
+                />
+                {id}
+              </label>
+            ))}
+          </fieldset>
+          <div className="options">
+            {(tunes.length > 0 || step.music !== null) && (
+              <Field label="Music">
+                <select value={step.music ?? ""} onChange={(e) => { onChange({ ...step, music: e.target.value === "" ? null : e.target.value }); }}>
+                  <option value="">None</option>
+                  {tunes.map((id) => <option key={id}>{id}</option>)}
+                </select>
+              </Field>
+            )}
+            {lines.length > 0 && step.clips.map((clip) => (
+              <Field key={clip} label={`Said over “${clip}”`}>
+                <select
+                  value={step.lines.find((l) => l.clip === clip)?.voice ?? ""}
+                  onChange={(e) => {
+                    const others = step.lines.filter((l) => l.clip !== clip);
+                    onChange({ ...step, lines: e.target.value === "" ? others : [...others, { clip, voice: e.target.value }] });
+                  }}
+                >
+                  <option value="">Nothing</option>
+                  {lines.map((id) => <option key={id}>{id}</option>)}
+                </select>
+              </Field>
+            ))}
+          </div>
+        </>
+      );
+
+    case "sound":
+      return <SoundFile file={step.file} name={step.name} onChange={(file, name) => { onChange({ ...step, file, name }); }} />;
+
+    case "music":
+      return (
+        <>
+          <Prompt label="Instruments, tempo and mood" value={step.prompt} words={words} onChange={(prompt) => { onChange({ ...step, prompt }); }} />
+          <div className="options">
+            <Amount label="Seconds" min={10} max={600} value={step.seconds} onChange={(seconds) => { onChange({ ...step, seconds }); }} />
+            <Seed value={step.seed} onChange={(seed) => { onChange({ ...step, seed }); }} />
+          </div>
+        </>
+      );
+
+    case "voice":
+      return (
+        <>
+          <Prompt label="What to say" value={step.line} words={words} onChange={(line) => { onChange({ ...step, line }); }} />
+          <Narrator voices={voices} value={step.voice} onChange={(voice) => { onChange({ ...step, voice }); }} />
+        </>
       );
 
     case "image": {

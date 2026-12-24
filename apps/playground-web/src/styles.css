@@ -14,6 +14,7 @@
   --svg: light-dark(#1f6b4c, #7fd6ab);
   --video: light-dark(#7a3f94, #d7a3ee);
   --card: light-dark(#7d6010, #e7c665);
+  --sound: light-dark(#17677d, #7ccfe6);
   font: 1rem/1.5 ui-rounded, "Hiragino Maru Gothic ProN", Quicksand, Nunito, "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -90,6 +91,7 @@ textarea { display: block; resize: vertical; field-sizing: content; max-height: 
 .svg { --kind: var(--svg); }
 .video, .film { --kind: var(--video); }
 .card { --kind: var(--card); }
+.sound, .music, .voice { --kind: var(--sound); }
 
 .steps { display: grid; gap: 1rem; }
 .step {
@@ -116,6 +118,7 @@ textarea { display: block; resize: vertical; field-sizing: content; max-height: 
 
 .result { display: grid; align-content: center; justify-items: center; gap: 0.75rem; padding: 1.25rem; background: var(--sunk); min-height: 11rem; }
 .result img, .result video { display: block; max-width: 100%; max-height: 30rem; border-radius: 0.75rem; }
+audio { display: block; width: 100%; max-width: 26rem; min-width: 0; }
 .result blockquote { max-width: 34rem; font-size: 1.125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .result .failed { background: none; }
 .about { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.25rem 0.875rem; font-size: 0.875rem; color: var(--soft); }
@@ -158,9 +161,15 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .go .working { min-height: 2.75rem; }
 .choices legend { font-size: 0.875rem; color: var(--soft); }
 
-.film { display: grid; justify-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
-.film video { width: 100%; max-width: 60rem; max-height: 75vh; border-radius: 1rem; background: #000; }
+.film:not(.step) { display: grid; justify-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.film:not(.step) video { width: 100%; max-width: 60rem; max-height: 75vh; border-radius: 1rem; background: #000; }
 .look { display: grid; gap: 0.875rem; margin-bottom: 1.5rem; }
+.look .sound { display: grid; gap: 0.875rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+.sound .run audio { flex: 1 1 14rem; }
+.pick { display: grid; gap: 0.5rem; justify-items: start; }
+.pick input[type="file"] { padding: 0.375rem; }
+.pick input::file-selector-button { font: inherit; color: inherit; min-height: 2rem; margin-right: 0.75rem; padding: 0 0.875rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }
+.narrator { max-width: 22rem; }
 .run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
 .shot { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; overflow: clip; }
@@ -174,7 +183,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .more { margin-top: 1rem; }
 
 @media (max-width: 48rem) {
-  header { gap: 0.5rem; }
+  header { flex-wrap: wrap; gap: 0.5rem; }
   .step { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

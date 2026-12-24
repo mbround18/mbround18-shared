@@ -73,6 +73,7 @@ mbr-store-mongo = { path = "crates/mbr-store-mongo", version = "0.6.2" }
 mbr-store-postgres = { path = "crates/mbr-store-postgres", version = "0.6.2", default-features = false }
 mbr-store-testkit = { path = "crates/mbr-store-testkit", version = "0.6.2" }
 mbr-telemetry = { path = "crates/mbr-telemetry", version = "0.6.2", default-features = false }
+mbr-audiogen = { path = "crates/mbr-audiogen", version = "0.6.2" }
 mbr-svggen = { path = "crates/mbr-svggen", version = "0.6.2" }
 mbr-ffmpeg = { path = "crates/mbr-ffmpeg", version = "0.6.2" }
 mbr-typst = { path = "crates/mbr-typst", version = "0.6.2" }

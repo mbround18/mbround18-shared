@@ -2,11 +2,20 @@
 
 export type Tier = "draft" | "preview" | "final";
 
+/** A line said over a clip: both are step names. */
+export interface Spoken {
+  clip: string;
+  voice: string;
+}
+
 export type StepKind =
   | { kind: "text"; prompt: string }
   | { kind: "note"; words: string }
   | { kind: "board"; idea: string; shots: number }
-  | { kind: "film"; clips: string[] }
+  | { kind: "film"; clips: string[]; music: string | null; lines: Spoken[] }
+  | { kind: "sound"; file: string; name: string }
+  | { kind: "music"; prompt: string; seconds: number; seed: number | null }
+  | { kind: "voice"; line: string; voice: string | null }
   | { kind: "image"; prompt: string; width: number; height: number; seed: number | null }
   | { kind: "svg"; route: "trace" | "draw"; prompt: string; from: string | null; palette: number }
   | {
@@ -51,6 +60,10 @@ export interface Status {
   text: Engine;
   image: Engine;
   video: Engine;
+  music: Engine;
+  voice: Engine;
+  /** The voices the narrator has; empty when it isn't answering. */
+  voices: string[];
 }
 
 export interface Reuse {
@@ -88,5 +101,14 @@ export async function cancelRun(id: string): Promise<void> {
   await call(`runs/${id}/cancel`, { method: "POST" });
 }
 
+/** Keeps a recording on the server, which answers with the name to use for it. */
+export const addSound = (file: File): Promise<{ file: string; ms: number }> =>
+  read(`sounds?name=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "content-type": "application/octet-stream" },
+    body: file,
+  });
+
+export const soundUrl = (file: string): string => `/api/sounds/${file}`;
 export const fileUrl = (run: string, name: string): string => `/api/runs/${run}/files/${name}`;
 export const isActive = (state: State | undefined): boolean => state === "waiting" || state === "running";

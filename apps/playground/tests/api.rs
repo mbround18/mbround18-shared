@@ -206,6 +206,8 @@ async fn status_says_what_is_real() {
     let (_, status) = send(&app, "GET", "/api/status", json!({})).await;
     assert_eq!(status["text"]["model"], "parrot");
     assert_eq!(status["image"]["real"], false);
+    assert_eq!(status["music"]["ready"], true);
+    assert_eq!(status["voices"], json!(["low", "high"]));
 }
 
 /// Two shots, the second going on from the first, and the film.
@@ -302,12 +304,7 @@ async fn files_can_be_read_in_part() {
 
 #[tokio::test]
 async fn shots_are_joined_into_a_film() {
-    if std::process::Command::new("ffmpeg")
-        .arg("-version")
-        .output()
-        .is_err()
-    {
-        eprintln!("skipped: no ffmpeg");
+    if no_ffmpeg() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
@@ -316,4 +313,161 @@ async fn shots_are_joined_into_a_film() {
     println!("{run:#}");
     assert_eq!(run["state"], "done");
     assert_eq!(run["steps"][4]["files"], json!(["film.mp4"]));
+}
+
+fn no_ffmpeg() -> bool {
+    let missing = std::process::Command::new("ffmpeg")
+        .arg("-version")
+        .output()
+        .is_err();
+    if missing {
+        eprintln!("skipped: no ffmpeg");
+    }
+    missing
+}
+
+/// The length of a file a run made, by stream: `v` or `a`.
+fn seconds(dir: &Path, run: &Value, name: &str, stream: &str) -> f64 {
+    let path = dir.join(run["id"].as_str().unwrap()).join(name);
+    let probe = std::process::Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", stream])
+        .args(["-show_entries", "stream=duration", "-of", "csv=p=0"])
+        .arg(path)
+        .output()
+        .unwrap();
+    let answer = String::from_utf8(probe.stdout).unwrap();
+    answer.trim().parse().unwrap_or_default()
+}
+
+/// The storyboard with music and a line over its first shot, which lasts one second.
+fn with_sound(line: &str) -> Value {
+    let mut steps = storyboard();
+    let all = steps.as_array_mut().unwrap();
+    let mut film = all.pop().unwrap();
+    film["music"] = json!("tune");
+    film["lines"] = json!([{ "clip": "a-clip", "voice": "a-voice" }]);
+    all.extend([
+        json!({ "id": "tune", "kind": "music", "prompt": "a slow lute", "seconds": 10 }),
+        json!({ "id": "a-voice", "kind": "voice", "line": line }),
+        film,
+    ]);
+    steps
+}
+
+#[tokio::test]
+async fn a_film_has_sound_and_waits_for_its_lines() {
+    if no_ffmpeg() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    // The sample narrator takes a third of a second a word.
+    let short = run(&app, json!({ "steps": with_sound("Hm.") })).await;
+    assert_eq!(short["state"], "done", "{short:#}");
+    assert_eq!(short["steps"][6]["files"], json!(["film.mp4"]));
+    let near = |a: f64, b: f64| (a - b).abs() < 0.1;
+    // The first shot lasts until its line is over, with a breath on either side.
+    let fits = |run: &Value| {
+        let length = |name, stream| seconds(dir.path(), run, name, stream);
+        let (a, b) = (length("a-clip.mp4", "v"), length("b-clip.mp4", "v"));
+        let first = a.max(length("a-voice.wav", "a") + 0.7);
+        let (film, sound) = (length("film.mp4", "v"), length("film.mp4", "a"));
+        assert!(near(film, first + b), "{film} isn't {first} + {b}");
+        assert!(near(film, sound), "{film} of film, {sound} of sound");
+        film
+    };
+    let before = fits(&short);
+
+    // Only the line and the film are made again, and the first shot is held.
+    let said = "Six words take two seconds here.";
+    let body = json!({ "steps": with_sound(said), "reuse": { "run": short["id"] } });
+    let long = run(&app, body).await;
+    assert_eq!(long["state"], "done", "{long:#}");
+    let (made, kept) = (("done", false), ("done", true));
+    assert_eq!(
+        states(&long),
+        [kept, kept, kept, kept, kept, made, made],
+        "{long:#}"
+    );
+    assert!(fits(&long) > before + 1.0);
+
+    // What the steps were asked for survives a restart.
+    let again = self::app(dir.path()).await;
+    let (_, runs) = send(&again, "GET", "/api/runs", json!({})).await;
+    assert!(runs.as_array().unwrap().contains(&long));
+    assert_eq!(long["steps"][5]["line"], said);
+}
+
+async fn upload(app: &Router, name: &str, kind: &str, bytes: Vec<u8>) -> (StatusCode, Value) {
+    let request = Request::post(format!("/api/sounds?name={name}"))
+        .header(header::CONTENT_TYPE, kind)
+        .body(Body::from(bytes))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or_default())
+}
+
+#[tokio::test]
+async fn a_person_can_bring_their_own_music() {
+    if no_ffmpeg() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let tune = json!([{ "id": "tune", "kind": "music", "prompt": "a lute", "seconds": 10 }]);
+    let made = run(&app, json!({ "steps": tune })).await;
+    let made = dir.path().join(made["id"].as_str().unwrap());
+    let wav = std::fs::read(made.join("tune.wav")).unwrap();
+
+    let binary = "application/octet-stream";
+    let (status, kept) = upload(&app, "..%2Fmine.WAV", binary, wav.clone()).await;
+    assert_eq!(status, StatusCode::CREATED, "{kept}");
+    let length = kept["ms"].as_u64().unwrap();
+    assert!((9_900..=10_100).contains(&length), "{length}");
+    let file = kept["file"].as_str().unwrap();
+    let request = Request::get(format!("/api/sounds/{file}"));
+    let heard = app.clone().oneshot(request.body(Body::empty()).unwrap());
+    let heard = heard.await.unwrap();
+    assert_eq!(heard.headers()[header::CONTENT_TYPE], "audio/wav");
+
+    let mut steps = storyboard();
+    let own = json!({ "id": "own", "kind": "sound", "file": file, "name": "mine.WAV" });
+    steps[4]["music"] = json!("own");
+    steps.as_array_mut().unwrap().insert(4, own);
+    let made = run(&app, json!({ "steps": steps })).await;
+    assert_eq!(made["state"], "done", "{made:#}");
+    let length = |stream| seconds(dir.path(), &made, "film.mp4", stream);
+    let (picture, sound) = (length("v"), length("a"));
+    assert!((picture - sound).abs() < 0.1, "{picture} {sound}");
+
+    // Nothing is kept of a file that isn't sound, or isn't sent the way the page does.
+    for (name, kind, bytes) in [
+        ("a.mp3", binary, b"#EXTM3U\n/etc/passwd\n".to_vec()),
+        ("a.txt", binary, wav.clone()),
+        ("a.wav", "text/plain", wav),
+    ] {
+        let (status, problem) = upload(&app, name, kind, bytes).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
+    }
+    let uploads = std::fs::read_dir(dir.path().join("uploads")).unwrap();
+    assert_eq!(uploads.count(), 1);
+}
+
+#[tokio::test]
+async fn a_film_made_before_there_was_sound_still_opens() {
+    let dir = tempfile::tempdir().unwrap();
+    let app1 = app(dir.path()).await;
+    let steps = json!({ "steps": storyboard(), "only": ["look"] });
+    let made = run(&app1, steps).await;
+    let id = made["id"].as_str().unwrap();
+    let path = dir.path().join(id).join("run.json");
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let film = saved["steps"][4].as_object_mut().unwrap();
+    assert!(film.remove("music").is_some() && film.remove("lines").is_some());
+    std::fs::write(&path, saved.to_string()).unwrap();
+    let app2 = app(dir.path()).await;
+    let (_, runs) = send(&app2, "GET", "/api/runs", json!({})).await;
+    assert_eq!(runs, json!([made]));
 }

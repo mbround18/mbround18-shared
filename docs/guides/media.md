@@ -65,7 +65,14 @@ clear reason rather than a stretched result.
 `plan::join(size, fps, &encoding)` with `Ffmpeg::join(&plan, &clips, output)` cuts finished
 clips together in order into one silent H.264 MP4. Clips of another shape or frame rate are
 fitted inside the film's. Give it clips you made or already transcoded, not raw uploads: it
-doesn't probe or refuse anything.
+doesn't probe or refuse anything. `.holding(vec![ms, ..])` keeps each clip's last frame on screen
+a while longer.
+
+`Ffmpeg::mix(&plan::mix(film_ms), film, &soundtrack, output)` then adds sound without
+re-encoding the picture. `Soundtrack` is music, spoken lines with the moment each starts, or
+both: the music is repeated or cut to fit, faded at both ends and lowered under speech.
+`Ffmpeg::sound_length` measures a recording. [Making music and speech](audiogen.md) covers
+where the sound can come from.
 
 ## Running it safely
 

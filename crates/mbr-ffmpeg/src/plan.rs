@@ -379,19 +379,30 @@ pub struct JoinPlan {
     pub fps: u32,
     /// Preset and threads.
     pub encoding: Encoding,
+    /// How long each clip's last frame is held, in order; clips past the end aren't held.
+    pub holds_ms: Vec<u32>,
 }
 
-/// A straight-cut film at `size` (sides rounded down to even) and `fps`. Sound is dropped.
+/// A straight-cut film at `size` (sides rounded down to even) and `fps`. Sound is dropped;
+/// [`mix`] puts some on.
 #[must_use]
 pub fn join(size: Size, fps: u32, encoding: &Encoding) -> JoinPlan {
     JoinPlan {
         size: Size::new((size.width & !1).max(2), (size.height & !1).max(2)),
         fps: fps.max(1),
         encoding: encoding.clone(),
+        holds_ms: Vec::new(),
     }
 }
 
 impl JoinPlan {
+    /// Hold the last frame of each clip this long, in the clips' order.
+    #[must_use]
+    pub fn holding(mut self, holds_ms: Vec<u32>) -> Self {
+        self.holds_ms = holds_ms;
+        self
+    }
+
     /// The filter graph for `clips` inputs.
     #[must_use]
     pub fn filter_complex(&self, clips: usize) -> String {
@@ -403,9 +414,17 @@ impl JoinPlan {
                 graph,
                 "[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,\
                  pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={},format=yuv420p,\
-                 setpts=PTS-STARTPTS[c{i}];",
+                 setpts=PTS-STARTPTS",
                 self.fps
             );
+            if let Some(&hold) = self.holds_ms.get(i).filter(|&&hold| hold > 0) {
+                let _ = write!(
+                    graph,
+                    ",tpad=stop_mode=clone:stop_duration={}",
+                    seconds(hold)
+                );
+            }
+            let _ = write!(graph, "[c{i}];");
         }
         for i in 0..clips {
             let _ = write!(graph, "[c{i}]");
@@ -454,6 +473,170 @@ impl JoinPlan {
         a.extend(os(&[
             "-an",
             "-map_metadata",
+            "-1",
+            "-movflags",
+            "+faststart",
+        ]));
+        a.push(output.as_os_str().to_owned());
+        a
+    }
+}
+
+/// The audio containers taken for a soundtrack, as ffmpeg's `-format_whitelist`. Playlists
+/// (HLS, concat) are left out: they can name other files on the machine.
+pub const SOUND_CONTAINERS: &str = "wav,mp3,flac,ogg,aac,mov,matroska,aiff";
+
+/// Something said at a moment in a film.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    /// The recording.
+    pub path: PathBuf,
+    /// When it starts.
+    pub at_ms: u32,
+}
+
+/// What a film sounds like.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Soundtrack {
+    /// Repeated or cut to the film's length.
+    pub music: Option<PathBuf>,
+    /// Spoken over the music, which dips underneath.
+    pub lines: Vec<Line>,
+}
+
+impl Soundtrack {
+    /// Whether there is nothing to hear.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.music.is_none() && self.lines.is_empty()
+    }
+}
+
+/// How sound is put on a finished film. The picture is copied as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MixPlan {
+    /// The film's length, which the sound is cut or padded to.
+    pub length_ms: u32,
+    /// How long the music takes to come in.
+    pub fade_in_ms: u32,
+    /// How long the music takes to go out.
+    pub fade_out_ms: u32,
+}
+
+/// Sound for a film of `length_ms`: music fades in over 1 s and out over 2.5 s, or over a
+/// quarter of a film too short for that.
+#[must_use]
+pub fn mix(length_ms: u32) -> MixPlan {
+    MixPlan {
+        length_ms,
+        fade_in_ms: (length_ms / 4).min(1000),
+        fade_out_ms: (length_ms / 4).min(2500),
+    }
+}
+
+impl MixPlan {
+    /// The filter graph: the film is input 0, then the music if there is any, then the lines.
+    #[must_use]
+    pub fn filter_complex(&self, sound: &Soundtrack) -> String {
+        // loudnorm's own timestamps would undo adelay, so they are counted again.
+        const SHAPE: &str =
+            "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
+        let length = seconds(self.length_ms);
+        let mut graph = String::new();
+        // Writing to a String can't fail.
+        if sound.music.is_some() {
+            let _ = write!(
+                graph,
+                "[1:a:0]atrim=0:{length},asetpts=PTS-STARTPTS,loudnorm=I=-20:TP=-2:LRA=11,{SHAPE},\
+                 afade=t=in:d={},afade=t=out:st={}:d={}[music];",
+                seconds(self.fade_in_ms),
+                seconds(self.length_ms.saturating_sub(self.fade_out_ms)),
+                seconds(self.fade_out_ms),
+            );
+        }
+        let first = 1 + usize::from(sound.music.is_some());
+        for (i, line) in sound.lines.iter().enumerate() {
+            let _ = write!(
+                graph,
+                "[{}:a:0]asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5:LRA=11,{SHAPE},\
+                 adelay=delays={}:all=1,asetpts=N/SR/TB[l{i}];",
+                first + i,
+                line.at_ms
+            );
+        }
+        if !sound.lines.is_empty() {
+            for i in 0..sound.lines.len() {
+                let _ = write!(graph, "[l{i}]");
+            }
+            let _ = write!(
+                graph,
+                "amix=inputs={}:normalize=0:duration=longest,apad,atrim=0:{length}[voice];",
+                sound.lines.len()
+            );
+        }
+        graph.push_str(match (sound.music.is_some(), sound.lines.is_empty()) {
+            (true, false) => {
+                "[voice]asplit[say][key];\
+                 [music][key]sidechaincompress=threshold=0.02:ratio=8:attack=80:release=600[under];\
+                 [under][say]amix=inputs=2:normalize=0:duration=longest"
+            }
+            (true, true) => "[music]anull",
+            (false, _) => "[voice]anull",
+        });
+        // The end is padded, so music that couldn't be repeated doesn't leave the track short.
+        let _ = write!(
+            graph,
+            ",alimiter=limit=0.95:level=disabled,apad,atrim=0:{length}[sound]"
+        );
+        graph
+    }
+
+    /// The whole ffmpeg argument vector, putting `sound` on `film` as `output`.
+    #[must_use]
+    pub fn args(&self, film: &Path, sound: &Soundtrack, output: &Path) -> Vec<OsString> {
+        let mut a: Vec<OsString> = os(&[
+            "-hide_banner",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-nostats",
+            "-progress",
+            "pipe:1",
+            "-y",
+            "-i",
+        ])
+        .collect();
+        a.push(film.as_os_str().to_owned());
+        if let Some(music) = &sound.music {
+            a.extend(os(&[
+                "-stream_loop",
+                "-1",
+                "-format_whitelist",
+                SOUND_CONTAINERS,
+                "-i",
+            ]));
+            a.push(music.as_os_str().to_owned());
+        }
+        for line in &sound.lines {
+            a.extend(os(&["-format_whitelist", SOUND_CONTAINERS, "-i"]));
+            a.push(line.path.as_os_str().to_owned());
+        }
+        a.extend(os(&[
+            "-filter_complex",
+            &self.filter_complex(sound),
+            "-map",
+            "0:v:0",
+            "-map",
+            "[sound]",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
             "-1",
             "-movflags",
             "+faststart",

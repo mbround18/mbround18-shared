@@ -2,10 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { cancelRun, getRuns, getStatus, isActive, startRun, type Run, type Status, type Step } from "./api.ts";
 import { Idea } from "./Idea.tsx";
 import { fromIdea } from "./ideas.ts";
-import { plan } from "./pipeline.ts";
+import { plan, upgrade } from "./pipeline.ts";
 import { load, save } from "./saved.ts";
 import { STARTERS } from "./starters.ts";
-import { emptyBoard, fromPlan, fromRun, isBoard, toSteps, type Board } from "./storyboard.ts";
+import { emptyBoard, fromPlan, fromRun, isBoard, toSteps, upgradeBoard, type Board } from "./storyboard.ts";
 import { useRun } from "./useRun.ts";
 
 const BoardView = lazy(() => import("./BoardView.tsx"));
@@ -42,8 +42,8 @@ function Notices({ status }: { readonly status: Status | null }) {
 
 export function App() {
   const [view, setView] = useState<View>(() => load("playground.view", isView) ?? "board");
-  const [steps, setSteps] = useState<Step[]>(() => load("playground.steps", isSteps) ?? STARTERS[0]?.steps ?? []);
-  const [board, setBoard] = useState<Board>(() => load("playground.board", isBoard) ?? emptyBoard());
+  const [steps, setSteps] = useState<Step[]>(() => upgrade(load("playground.steps", isSteps) ?? STARTERS[0]?.steps ?? []));
+  const [board, setBoard] = useState<Board>(() => upgradeBoard(load("playground.board", isBoard) ?? emptyBoard()));
   const [replaced, setReplaced] = useState<{ board: Board; run: Run | null } | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [past, setPast] = useState<Run[]>([]);
@@ -157,6 +157,7 @@ export function App() {
             <BoardView
               board={board}
               run={boardRun}
+              status={status}
               onChange={setBoard}
               onRun={(next, only) =>
                 void attempt(async () => {
@@ -179,6 +180,7 @@ export function App() {
             <StepsView
               steps={steps}
               run={stepsRun}
+              voices={status?.voices ?? []}
               onChange={setSteps}
               onLoad={(next) => {
                 setProblem(null);

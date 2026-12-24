@@ -5,6 +5,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-audiogen` (042): instrumental music from a description and lines read aloud, from models on your own machine (ACE-Step 1.5 and any OpenAI-style speech server, such as Kokoro).
+- `mbr-ffmpeg` (042): `Ffmpeg::mix` puts music and spoken lines on a film, `JoinPlan::holding` holds a clip's last frame, and `Ffmpeg::sound_length` measures a recording.
+- The playground (042) makes films with music, your own recordings and a narrator. `make playground-voice` and `make playground-music` start the servers.
+
+### Changed
+
+- `make playground-text-stop` is now `make playground-stop`, and stops all three servers.
+
 ## [0.6.2] - 2026-12-23
 
 ### Added

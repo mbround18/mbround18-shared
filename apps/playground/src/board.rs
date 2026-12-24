@@ -8,7 +8,8 @@ use tokio_util::sync::CancellationToken;
 pub const MAX_SHOTS: u32 = 24;
 
 const SYSTEM: &str = "You plan short animated films as storyboards. Answer with one JSON object \
-    and nothing else: {\"look\": string, \"shots\": [{\"picture\": string, \"motion\": string}]}. \
+    and nothing else: {\"look\": string, \"music\": string, \"shots\": [{\"picture\": string, \"motion\": string, \
+    \"line\": string}]}. \
     The painter and the animator see one shot at a time and remember nothing, so: \
     \"look\" is under 30 words and is added to every picture. It is only the art style, the \
     colours and the mood; it never mentions a character, a place or a thing. \
@@ -20,14 +21,21 @@ const SYSTEM: &str = "You plan short animated films as storyboards. Answer with 
     \"motion\" is under 30 words: one simple movement that fits in a few seconds, and what \
     the camera does. Call whoever moves by their looks (\"the tiny orange kobold in a blue \
     scarf\"), never by name or \"he\". Everyone stays in view: nobody walks out of the picture or \
-    into it, and the camera moves only a little. Vary the framing between wide, medium and close. The shots together tell the \
-    story from beginning to end.";
+    into it, and the camera moves only a little. Vary the framing between wide, medium and close. \
+    \"line\" is what a storyteller says over the shot: one plain sentence of 5 to 10 words that \
+    moves the story on instead of describing the picture. Names and \"he\" or \"she\" are fine \
+    here, and read one after another the lines make a complete little story. \
+    \"music\" is under 20 words: the instruments, tempo and mood of one instrumental piece for \
+    the whole film. The shots together tell the story from beginning to end.";
 
 /// A planned film.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Board {
     /// Added to every picture, so the shots match.
     pub look: String,
+    /// Instruments, tempo and mood.
+    #[serde(default)]
+    pub music: String,
     /// In order.
     pub shots: Vec<Shot>,
 }
@@ -39,6 +47,9 @@ pub(crate) struct Shot {
     pub picture: String,
     /// What moves.
     pub motion: String,
+    /// What the narrator says.
+    #[serde(default)]
+    pub line: String,
 }
 
 /// Reads the model's answer, which may be wrapped in a code fence or a sentence.
@@ -47,9 +58,11 @@ fn parse(answer: &str, shots: u32) -> Option<Board> {
     let mut board: Board = serde_json::from_str(json).ok()?;
     let tidy = |s: &mut String| *s = s.trim().chars().take(1500).collect();
     tidy(&mut board.look);
+    tidy(&mut board.music);
     for shot in &mut board.shots {
         tidy(&mut shot.picture);
         tidy(&mut shot.motion);
+        tidy(&mut shot.line);
     }
     board.shots.retain(|s| !s.picture.is_empty());
     board.shots.truncate(shots as usize);
@@ -88,12 +101,17 @@ mod tests {
     #[test]
     fn answers_are_read_through_fences_and_extra_fields() {
         let answer = "Here you go:\n```json\n{\"title\":\"x\",\"look\":\" ink \",\"shots\":[\
-            {\"picture\":\" a door \",\"motion\":\"it opens\"},{\"picture\":\" \",\"motion\":\"\"},\
+            {\"picture\":\" a door \",\"motion\":\"it opens\",\"line\":\" Knock. \"},{\"picture\":\" \",\"motion\":\"\"},\
             {\"picture\":\"b\",\"motion\":\"\"},{\"picture\":\"c\",\"motion\":\"\"}]}\n```";
         let board = parse(answer, 2).unwrap();
         assert_eq!(board.look, "ink");
         assert_eq!(board.shots.len(), 2);
         assert_eq!(board.shots[0].picture, "a door");
+        assert_eq!(board.shots[0].line, "Knock.");
+        assert_eq!(
+            (board.shots[1].line.as_str(), board.music.as_str()),
+            ("", "")
+        );
     }
 
     #[test]

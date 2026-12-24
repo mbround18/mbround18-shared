@@ -1,7 +1,7 @@
 // Editing a pipeline: pure functions, so the page can't break a reference between steps.
 import type { Kind, Run, Step, StepKind, StepRun } from "./api.ts";
 
-export const MAX_STEPS = 64;
+export const MAX_STEPS = 96;
 
 export const KINDS: Readonly<Record<Kind, { label: string; hint: string }>> = {
   text: { label: "Words", hint: "Names, lore, rumours. Later steps can use them." },
@@ -10,7 +10,10 @@ export const KINDS: Readonly<Record<Kind, { label: string; hint: string }>> = {
   image: { label: "Picture", hint: "Painted from a description." },
   svg: { label: "Sticker", hint: "A vector picture with flat colours." },
   video: { label: "Clip", hint: "A few seconds of movement." },
-  film: { label: "Film", hint: "Clips cut together in order." },
+  music: { label: "Music", hint: "An instrumental tune." },
+  voice: { label: "Narrator", hint: "A line read aloud." },
+  sound: { label: "Your sound", hint: "A recording of your own." },
+  film: { label: "Film", hint: "Clips cut together in order, with sound." },
   card: { label: "Card", hint: "A printable PDF." },
 };
 
@@ -19,6 +22,8 @@ const PROMPTS = {
   image: "a baby dragon asleep in a teacup, storybook watercolour",
   svg: "a smiling mushroom wearing a wizard hat",
   video: "a campfire crackling outside a cosy tent at night, fireflies drifting",
+  music: "gentle fantasy tavern lute and wooden flute, warm, playful, slow",
+  voice: "Long ago, in a very small castle, there lived a very small dragon.",
 };
 
 /** The kinds to offer; a storyboard is planned from the idea box instead. */
@@ -33,7 +38,13 @@ export function blank(kind: Kind): StepKind {
     case "board":
       return { kind, idea: "A mouse knight guards the last cheese.", shots: 6 };
     case "film":
-      return { kind, clips: [] };
+      return { kind, clips: [], music: null, lines: [] };
+    case "sound":
+      return { kind, file: "", name: "" };
+    case "music":
+      return { kind, prompt: PROMPTS.music, seconds: 30, seed: null };
+    case "voice":
+      return { kind, line: PROMPTS.voice, voice: null };
     case "image":
       return { kind, prompt: PROMPTS.image, width: 1024, height: 1024, seed: null };
     case "svg":
@@ -50,6 +61,9 @@ const NAMES: Readonly<Record<Kind, string>> = {
   note: "note",
   board: "plan",
   film: "film",
+  sound: "sound",
+  music: "music",
+  voice: "line",
   image: "picture",
   svg: "sticker",
   video: "clip",
@@ -61,9 +75,16 @@ export function add(steps: readonly Step[], kind: Kind): Step[] {
   let id = NAMES[kind];
   for (let n = 2; taken.has(id); n++) id = `${NAMES[kind]}-${String(n)}`;
   const step: Step = { id, ...blank(kind) };
-  if (step.kind === "film") step.clips = clipSources(steps, steps.length);
+  if (step.kind === "film") {
+    step.clips = clipSources(steps, steps.length);
+    step.music = musicSources(steps, steps.length).at(-1) ?? null;
+  }
   return [...steps, step];
 }
+
+/** Steps saved in the browser before films had sound. */
+export const upgrade = (steps: readonly Step[]): Step[] =>
+  steps.map((s) => (s.kind === "film" ? { ...{ music: null, lines: [] }, ...s } : s));
 
 /** Turns what was typed into a name the server accepts. */
 export const cleanName = (typed: string): string =>
@@ -79,8 +100,11 @@ function mapText(step: Step, change: (text: string) => string): Step {
       return { ...step, title: change(step.title), body: change(step.body) };
     case "board":
       return { ...step, idea: change(step.idea) };
+    case "voice":
+      return { ...step, line: change(step.line) };
     case "note":
     case "film":
+    case "sound":
       return { ...step };
     default:
       return { ...step, prompt: change(step.prompt) };
@@ -95,7 +119,12 @@ export function rename(steps: readonly Step[], from: string, typed: string): Ste
     const renamed = mapText(step, (t) => t.replaceAll(`{{${from}}}`, `{{${to}}}`));
     if (renamed.id === from) renamed.id = to;
     if ("from" in renamed && renamed.from === from) renamed.from = to;
-    if (renamed.kind === "film") renamed.clips = renamed.clips.map((c) => (c === from ? to : c));
+    if (renamed.kind === "film") {
+      const now = (id: string): string => (id === from ? to : id);
+      renamed.clips = renamed.clips.map(now);
+      renamed.music = renamed.music === null ? null : now(renamed.music);
+      renamed.lines = renamed.lines.map((l) => ({ clip: now(l.clip), voice: now(l.voice) }));
+    }
     return renamed;
   });
 }
@@ -105,7 +134,16 @@ export function remove(steps: readonly Step[], id: string): Step[] {
   return steps
     .filter((s) => s.id !== id)
     .map((s) => ("from" in s && s.from === id ? { ...s, from: null } : s))
-    .map((s) => (s.kind === "film" ? { ...s, clips: s.clips.filter((c) => c !== id) } : s))
+    .map((s) =>
+      s.kind === "film"
+        ? {
+            ...s,
+            clips: s.clips.filter((c) => c !== id),
+            music: s.music === id ? null : s.music,
+            lines: s.lines.filter((l) => l.clip !== id && l.voice !== id),
+          }
+        : s,
+    )
     .map((s) => mapText(s, (t) => t.replaceAll(`{{${id}}}`, "")));
 }
 
@@ -116,12 +154,20 @@ export const wordSources = (steps: readonly Step[], index: number): string[] =>
     .filter((s) => s.kind === "text" || s.kind === "note")
     .map((s) => s.id);
 
+const earlier =
+  (...kinds: readonly Kind[]) =>
+  (steps: readonly Step[], index: number): string[] =>
+    steps
+      .slice(0, index)
+      .filter((s) => kinds.includes(s.kind))
+      .map((s) => s.id);
+
 /** Earlier clips. */
-export const clipSources = (steps: readonly Step[], index: number): string[] =>
-  steps
-    .slice(0, index)
-    .filter((s) => s.kind === "video")
-    .map((s) => s.id);
+export const clipSources = earlier("video");
+/** Earlier music and recordings. */
+export const musicSources = earlier("music", "sound");
+/** Earlier lines read aloud. */
+export const lineSources = earlier("voice");
 
 /** Earlier steps whose picture, or last frame, this one can start from. */
 export function pictureSources(steps: readonly Step[], index: number): string[] {
@@ -151,7 +197,10 @@ export const edited = (step: Step, result: StepRun): boolean => !same(step, plan
 /** The ids of every step this one uses. */
 export function uses(step: Step): string[] {
   const ids = "from" in step && step.from !== null ? [step.from] : [];
-  if (step.kind === "film") ids.push(...step.clips);
+  if (step.kind === "film") {
+    ids.push(...step.clips, ...step.lines.map((l) => l.voice));
+    if (step.music !== null) ids.push(step.music);
+  }
   mapText(step, (text) => {
     for (const [, id] of text.matchAll(/\{\{([a-z0-9-]+)\}\}/g)) if (id !== undefined) ids.push(id);
     return text;

@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import type { Run, Step } from "../src/api.ts";
 import { fromIdea, MAKES } from "../src/ideas.ts";
 import { current, needed, remove, rename, uses } from "../src/pipeline.ts";
+import { voiceChoices } from "../src/voices.ts";
 import {
-  addShot, changeShot, duplicateShot, fromPlan, fromRun, missing, moveShot, removeShot, toSteps, type Board,
+  addShot, changeShot, duplicateShot, fromPlan, fromRun, missing, missingMusic, moveShot, removeShot, toSteps, upgradeBoard,
+  type Board,
 } from "../src/storyboard.ts";
 
 const PLAN = JSON.stringify({
@@ -36,7 +38,7 @@ test("a storyboard comes back from its run", () => {
   expect(back && toSteps(back)).toEqual(toSteps(made));
   expect(fromRun(run([{ id: "look", kind: "note", words: "x" }]))).toBeNull();
   const own: Step = { id: "clip", kind: "video", prompt: "x", from: null, seconds: 1, looping: false, tier: "draft", seed: 1 };
-  expect(fromRun(run([own, { id: "film", kind: "film", clips: ["clip"] }]))).toBeNull();
+  expect(fromRun(run([own, { id: "film", kind: "film", clips: ["clip"], music: null, lines: [] }]))).toBeNull();
 });
 
 test("moving a shot keeps the results that still fit", () => {
@@ -82,4 +84,64 @@ test("every way to make an idea only uses earlier steps", () => {
       for (const [i, step] of steps.entries()) expect(ids.slice(0, i)).toEqual(expect.arrayContaining(uses(step)));
       expect(JSON.stringify(steps)).toContain("a shy mimic");
     }
+});
+
+const scored = (): Board => {
+  const made = changeShot(board(), "s2", { line: "In we go." });
+  return { ...made, voice: "bm_lewis", music: { ...made.music, source: "made", prompt: "a lute" } };
+};
+
+test("sound comes first and reaches the film", () => {
+  const steps = toSteps(scored());
+  expect(steps.slice(0, 3).map((s) => s.id)).toEqual(["look", "s2-voice", "music"]);
+  expect(steps[1]).toMatchObject({ line: "In we go.", voice: "bm_lewis" });
+  expect(steps[2]).toMatchObject({ kind: "music", prompt: "a lute", seconds: 30 });
+  expect(steps.at(-1)).toMatchObject({ music: "music", lines: [{ clip: "s2-clip", voice: "s2-voice" }] });
+  expect(uses(steps.at(-1) as Step)).toEqual(["s1-clip", "s2-clip", "s3-clip", "s2-voice", "music"]);
+  const back = fromRun(run(steps));
+  expect(back && toSteps(back)).toEqual(steps);
+});
+
+test("changing only the sound keeps every clip", () => {
+  const made = scored();
+  const result = run(toSteps(made));
+  const own: Board = { ...made, music: { ...made.music, source: "own", file: "x.mp3", name: "x" } };
+  const left = current(toSteps(changeShot(own, "s2", { line: "Shh." })), result);
+  expect([...left].sort()).toEqual(["look", "s1-clip", "s1-picture", "s2-clip", "s3-clip", "s3-picture"]);
+  expect(fromRun(run(toSteps(own)))?.music).toMatchObject({ source: "own", file: "x.mp3", name: "x" });
+});
+
+test("a plan brings its music and lines, and gaps in the music are pointed out", () => {
+  const shots = [{ picture: "a door", motion: "it opens", line: "Knock." }];
+  const made = fromPlan(JSON.stringify({ look: "ink", music: "a lute", shots }));
+  expect(made).toMatchObject({ music: { source: "made", prompt: "a lute" }, shots: [{ line: "Knock." }] });
+  expect(fromPlan(PLAN)?.music.source).toBe("none");
+  const music = board().music;
+  expect(missingMusic({ ...board(), music: { ...music, source: "made" } })).toMatch(/Describe the music/);
+  expect(missingMusic({ ...board(), music: { ...music, source: "own" } })).toMatch(/Choose a sound file/);
+  expect(missingMusic(board())).toBeNull();
+});
+
+test("a storyboard saved before there was sound still opens", () => {
+  const now = board();
+  const shots = now.shots.map(({ line: _, ...rest }) => rest);
+  const saved = JSON.parse(JSON.stringify({ look: now.look, tier: now.tier, shots })) as Board;
+  expect(toSteps(upgradeBoard(saved))).toEqual(toSteps(now));
+});
+
+test("renaming and removing sound follows into the film", () => {
+  const film = (steps: Step[]) => steps.at(-1);
+  const renamed = rename(rename(toSteps(scored()), "music", "tune"), "s2-voice", "said");
+  expect(film(renamed)).toMatchObject({ music: "tune", lines: [{ clip: "s2-clip", voice: "said" }] });
+  expect(film(remove(toSteps(scored()), "music"))).toMatchObject({ music: null });
+  for (const gone of ["s2-voice", "s2-clip"]) expect(film(remove(toSteps(scored()), gone))).toMatchObject({ lines: [] });
+});
+
+test("voices have readable names, and only those that read English", () => {
+  expect(voiceChoices(["ff_siwis", "bm_george", "am_v0adam", "af_heart", "af_jadzia_inno", "low"], null)).toEqual([
+    { id: "bm_george", label: "George (British man)" },
+    { id: "af_heart", label: "Heart (American woman)" },
+    { id: "low", label: "low" },
+  ]);
+  expect(voiceChoices([], "ff_siwis")).toEqual([{ id: "ff_siwis", label: "Siwis (other woman)" }]);
 });
