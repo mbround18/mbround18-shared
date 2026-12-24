@@ -6919,7 +6919,7 @@ dependencies = [
  "muxide",
  "rand_chacha 0.10.1",
  "rand_core 0.10.1",
- "rusty_h264-common",
+ "rusty_h264-common 0.19.0",
  "rusty_h264-decoder",
  "rusty_h264-encoder",
  "sha2 0.11.3",
@@ -9340,6 +9340,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0857dd1050b3b4509c9aaadfe5bb2c3d90c70a1a3b33a26af430d3754703d605"
 
 [[package]]
+name = "rusty_h264-accel"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf34ffd76db7b1e89d1544b5722e9d0bd060efc9aad48e25e3014a7e0b26c23a"
+
+[[package]]
 name = "rusty_h264-common"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9348,17 +9354,30 @@ dependencies = [
  "bytemuck",
  "once_cell",
  "portable-atomic",
- "rusty_h264-accel",
+ "rusty_h264-accel 0.19.0",
+ "wide",
+]
+
+[[package]]
+name = "rusty_h264-common"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ebddfa2476fec476ab121ca86f91ccef53b5468c87240334dba50fb9336d6f11"
+dependencies = [
+ "bytemuck",
+ "once_cell",
+ "portable-atomic",
+ "rusty_h264-accel 1.0.0",
  "wide",
 ]
 
 [[package]]
 name = "rusty_h264-decoder"
-version = "0.19.0"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10d67e0cd4aed1c74ff1e8709e551dd18b324e5ae749998d342c70d013625a30"
+checksum = "06cbe74e470565903843c02b80c414b659ce6cf2cf780a9f17989756d695684d"
 dependencies = [
- "rusty_h264-common",
+ "rusty_h264-common 1.0.0",
 ]
 
 [[package]]
@@ -9367,8 +9386,8 @@ version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eed4c6be4864f2810fb46cd2e05c562742d0a489fc63596c4b88dc395da5ef81"
 dependencies = [
- "rusty_h264-accel",
- "rusty_h264-common",
+ "rusty_h264-accel 0.19.0",
+ "rusty_h264-common 0.19.0",
 ]
 
 [[package]]
