@@ -25,3 +25,5 @@ packages/offline/wasm/
 packages/offline/wasm-node/
 packages/capture/wasm/
 packages/capture/wasm-node/
+/playground-runs
+apps/playground-web/dist

@@ -1,0 +1,100 @@
+//! The JSON API under `/api`.
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path, State};
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use mbr_errors::ApiError;
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::engines::Status;
+use crate::pipeline::Pipeline;
+use crate::runs::{Reuse, Run, Runs};
+
+#[derive(Deserialize)]
+struct Start {
+    #[serde(flatten)]
+    pipeline: Pipeline,
+    reuse: Option<Reuse>,
+}
+
+/// The routes.
+pub fn router(runs: Runs) -> Router {
+    Router::new()
+        .route("/api/status", get(status))
+        .route("/api/runs", get(recent).post(start))
+        .route("/api/runs/{id}", get(one))
+        .route("/api/runs/{id}/cancel", post(cancel))
+        .route("/api/runs/{id}/files/{name}", get(file))
+        .with_state(runs)
+}
+
+fn missing() -> ApiError {
+    ApiError::not_found("run_not_found", "no such run")
+}
+
+async fn status(State(runs): State<Runs>) -> Json<Status> {
+    Json(runs.engines().status().await)
+}
+
+async fn recent(State(runs): State<Runs>) -> Json<Vec<Run>> {
+    Json(runs.recent(50))
+}
+
+async fn start(
+    State(runs): State<Runs>,
+    body: Result<Json<Start>, JsonRejection>,
+) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let Json(body) = body?;
+    let run = runs.start(body.pipeline, body.reuse).await;
+    let run = run.map_err(|p| ApiError::unprocessable("invalid_pipeline", p.to_string()))?;
+    Ok((StatusCode::ACCEPTED, Json(run)))
+}
+
+async fn one(State(runs): State<Runs>, Path(id): Path<Uuid>) -> Result<Json<Run>, ApiError> {
+    runs.get(id).map(Json).ok_or_else(missing)
+}
+
+async fn cancel(State(runs): State<Runs>, Path(id): Path<Uuid>) -> Result<StatusCode, ApiError> {
+    if runs.cancel(id) {
+        Ok(StatusCode::ACCEPTED)
+    } else {
+        Err(ApiError::conflict("not_running", "this run has finished"))
+    }
+}
+
+async fn file(
+    State(runs): State<Runs>,
+    Path((id, name)): Path<(Uuid, String)>,
+) -> Result<impl IntoResponse, ApiError> {
+    let path = runs.file(id, &name).ok_or_else(missing)?;
+    let bytes = tokio::fs::read(&path).await.map_err(|_| missing())?;
+    let content_type = match path.extension().and_then(|e| e.to_str()) {
+        Some("png") => "image/png",
+        Some("svg") => "image/svg+xml",
+        Some("mp4") => "video/mp4",
+        Some("pdf") => "application/pdf",
+        _ => "text/plain; charset=utf-8",
+    };
+    // Opened on its own, a drawing is a document; keep it from running anything. A PDF viewer
+    // can't start inside a sandbox, so only drawings get one.
+    let policy = if content_type == "image/svg+xml" {
+        "sandbox"
+    } else {
+        "default-src 'self'"
+    };
+    let headers = [
+        (header::CONTENT_TYPE, content_type),
+        // A run's files never change.
+        (
+            header::CACHE_CONTROL,
+            "private, max-age=31536000, immutable",
+        ),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::CONTENT_SECURITY_POLICY, policy),
+    ];
+    Ok((headers, bytes))
+}

@@ -1,0 +1,215 @@
+//! The models behind the steps: real ones with the `gpu` feature, the crates' in-memory
+//! generators without it. The language model is a local server either way.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use mbr_imagegen::DynImageGenerator;
+use mbr_svggen::LanguageModel;
+use mbr_videogen::{DynVideoGenerator, MemVideoGenerator};
+use serde::Serialize;
+
+use crate::sample::SamplePainter;
+
+/// What the page shows about one kind of model.
+#[derive(Debug, Clone, Serialize)]
+pub struct EngineStatus {
+    /// The model's name.
+    pub model: String,
+    /// Whether results are real; `false` means a fixed sample.
+    pub real: bool,
+    /// Whether it can be used now.
+    pub ready: bool,
+}
+
+/// The status of every engine.
+#[derive(Debug, Clone, Serialize)]
+pub struct Status {
+    /// Text steps and drawn vectors.
+    pub text: EngineStatus,
+    /// Pictures and traced vectors.
+    pub image: EngineStatus,
+    /// Clips.
+    pub video: EngineStatus,
+}
+
+/// Every model the app can use.
+pub struct Engines {
+    text: Arc<dyn LanguageModel>,
+    pictures: Pictures,
+}
+
+enum Pictures {
+    Sample,
+    #[cfg(feature = "gpu")]
+    Local(gpu::Local),
+}
+
+impl Engines {
+    /// The in-memory picture and clip generators.
+    #[must_use]
+    pub fn sample(text: Arc<dyn LanguageModel>) -> Self {
+        Self {
+            text,
+            pictures: Pictures::Sample,
+        }
+    }
+
+    /// The models on this machine's GPU, loaded when a step first needs them.
+    #[cfg(feature = "gpu")]
+    #[must_use]
+    pub fn local(text: Arc<dyn LanguageModel>) -> Self {
+        Self {
+            text,
+            pictures: Pictures::Local(gpu::Local::new()),
+        }
+    }
+
+    /// What is available now.
+    pub async fn status(&self) -> Status {
+        let answer = tokio::time::timeout(Duration::from_secs(2), self.text.health()).await;
+        let (image, video, real) = match &self.pictures {
+            Pictures::Sample => ("sample picture", "sample clip", false),
+            #[cfg(feature = "gpu")]
+            Pictures::Local(_) => ("Z-Image-Turbo", "LTX-Video 0.9.8", true),
+        };
+        let engine = |model: &str| EngineStatus {
+            model: model.to_owned(),
+            real,
+            ready: true,
+        };
+        Status {
+            text: EngineStatus {
+                model: self.text.label(),
+                real: true,
+                ready: matches!(answer, Ok(Ok(()))),
+            },
+            image: engine(image),
+            video: engine(video),
+        }
+    }
+
+    /// The language model, with the GPU cleared for it.
+    ///
+    /// # Errors
+    /// The GPU could not be freed.
+    pub async fn text(&self) -> Result<Arc<dyn LanguageModel>, String> {
+        #[cfg(feature = "gpu")]
+        if let Pictures::Local(local) = &self.pictures {
+            local.release().await?;
+        }
+        // Without a GPU there is nothing to wait for.
+        std::future::ready(()).await;
+        Ok(Arc::clone(&self.text))
+    }
+
+    /// The picture generator.
+    ///
+    /// # Errors
+    /// The model could not be loaded.
+    pub async fn images(&self) -> Result<DynImageGenerator, String> {
+        match &self.pictures {
+            Pictures::Sample => {
+                std::future::ready(()).await;
+                Ok(DynImageGenerator::new(SamplePainter))
+            }
+            #[cfg(feature = "gpu")]
+            Pictures::Local(local) => local.images().await,
+        }
+    }
+
+    /// The clip generator.
+    ///
+    /// # Errors
+    /// The model could not be loaded.
+    pub async fn videos(&self) -> Result<DynVideoGenerator, String> {
+        match &self.pictures {
+            Pictures::Sample => {
+                std::future::ready(()).await;
+                Ok(DynVideoGenerator::new(MemVideoGenerator::new()))
+            }
+            #[cfg(feature = "gpu")]
+            Pictures::Local(local) => local.videos().await,
+        }
+    }
+}
+
+#[cfg(feature = "gpu")]
+mod gpu {
+    use std::time::Duration;
+
+    use mbr_imagegen::local::parts::{GpuLock, Residency};
+    use mbr_imagegen::{CancellationToken, DynImageGenerator, LocalGenerator};
+    use mbr_models::{Fetch, Store};
+    use mbr_videogen::{DynVideoGenerator, LocalVideoGenerator, VideoTier};
+    use tokio::sync::OnceCell;
+
+    use crate::pipeline::MAX_SECONDS;
+
+    /// Pictures and clips on one card, taking turns.
+    pub(super) struct Local {
+        lock: GpuLock,
+        images: OnceCell<LocalGenerator>,
+        videos: OnceCell<LocalVideoGenerator>,
+    }
+
+    fn store() -> Result<Store, String> {
+        Store::builder().finish().map_err(|e| e.to_string())
+    }
+
+    fn fetch() -> Fetch {
+        Fetch::default().progress(|p| {
+            tracing::debug!(entry = %p.entry, done = p.done, total = p.total, "download");
+        })
+    }
+
+    impl Local {
+        pub(super) fn new() -> Self {
+            Self {
+                lock: GpuLock::new(Residency::Exclusive).with_wait(Duration::from_secs(120)),
+                images: OnceCell::new(),
+                videos: OnceCell::new(),
+            }
+        }
+
+        pub(super) async fn images(&self) -> Result<DynImageGenerator, String> {
+            let build = async || {
+                LocalGenerator::from_store(&store()?, &fetch())
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .gpu_lock(self.lock.clone())
+                    .build(CancellationToken::new())
+                    .await
+                    .map_err(|e| e.to_string())
+            };
+            let images = self.images.get_or_try_init(build).await?;
+            Ok(DynImageGenerator::new(images.clone()))
+        }
+
+        pub(super) async fn videos(&self) -> Result<DynVideoGenerator, String> {
+            let build = async || {
+                let tiers = [VideoTier::Draft, VideoTier::Final];
+                LocalVideoGenerator::from_store(&store()?, &fetch(), &tiers)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .max_frames(MAX_SECONDS * 24 + 1)
+                    .gpu_lock(self.lock.clone())
+                    .build(CancellationToken::new())
+                    .await
+                    .map_err(|e| e.to_string())
+            };
+            let videos = self.videos.get_or_try_init(build).await?;
+            Ok(DynVideoGenerator::new(videos.clone()))
+        }
+
+        pub(super) async fn release(&self) -> Result<(), String> {
+            if let Some(images) = self.images.get() {
+                images.release().await.map_err(|e| e.to_string())?;
+            }
+            if let Some(videos) = self.videos.get() {
+                videos.release().await.map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+    }
+}

@@ -308,7 +308,7 @@ impl LocalGeneratorBuilder {
                 #[cfg(feature = "models")]
                 let _held = held;
                 let reload = Reload { settings, files };
-                match reload.load(&cancel) {
+                match reload.load(true, &cancel) {
                     Ok(models) => {
                         if loaded_tx.send(Ok(models.fingerprint.clone())).is_ok() {
                             work(Some(models), &reload, &rx);
@@ -345,7 +345,12 @@ struct Reload {
 }
 
 impl Reload {
-    fn load(&self, cancel: &CancellationToken) -> std::result::Result<Models, LoadError> {
+    /// Loads the models; `transformer` is false when the next job's first step will load it.
+    fn load(
+        &self,
+        transformer: bool,
+        cancel: &CancellationToken,
+    ) -> std::result::Result<Models, LoadError> {
         let span = tracing::info_span!(
             "imagegen.local.load",
             device = self.settings.device,
@@ -353,8 +358,14 @@ impl Reload {
             load_ms = tracing::field::Empty,
         );
         let started = Instant::now();
-        let models =
-            span.in_scope(|| Models::load(self.settings.clone(), self.files.clone(), cancel));
+        let models = span.in_scope(|| {
+            Models::load(
+                self.settings.clone(),
+                self.files.clone(),
+                transformer,
+                cancel,
+            )
+        });
         span.record(
             "load_ms",
             u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
@@ -413,7 +424,7 @@ fn with_models<T>(
     f: impl FnOnce(&mut Models) -> Result<T>,
 ) -> Result<T> {
     if models.is_none() {
-        *models = Some(reload.load(cancel).map_err(|e| reload_error(&e))?);
+        *models = Some(reload.load(false, cancel).map_err(|e| reload_error(&e))?);
     }
     let m = models.as_mut().ok_or(GenerateError::Unreachable)?;
     let result = f(m);
@@ -431,7 +442,7 @@ fn settle(models: &Models, error: Option<&GenerateError>) {
 fn generate(models: &mut Models, job: &GenerateJob) -> Result<Vec<u8>> {
     let mut run = || -> std::result::Result<Vec<u8>, Stop> {
         check(&job.cancel)?;
-        let cap = models.encode(&job.prompt)?;
+        let cap = models.encode(&job.prompt, &job.cancel)?;
         let latents = models.denoise(&cap, job.width, job.height, job.seed, &job.cancel)?;
         drop(cap);
         let rgb = models.decode(&latents, &job.cancel)?;

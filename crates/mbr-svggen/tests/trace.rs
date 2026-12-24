@@ -124,6 +124,17 @@ fn bad_inputs_are_invalid() {
             .code(),
         "invalid_request"
     );
+    // Nothing to trace; the tracer itself panics on this one.
+    let mut clear = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(8, 8)
+        .write_to(&mut clear, image::ImageFormat::Png)
+        .unwrap();
+    assert_eq!(
+        trace_picture(&clear.into_inner(), &TraceOptions::default())
+            .unwrap_err()
+            .code(),
+        "invalid_request"
+    );
     let picture = flat(32, 32);
     assert_eq!(
         trace_picture(&picture, &TraceOptions::default().palette(1))

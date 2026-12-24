@@ -73,7 +73,7 @@ Load the generator once at start-up and share it; the models stay on the GPU unt
 - **Cancelling**: cancelling the token, or dropping the future, returns `Cancelled` at once. The GPU stops at the next step, at most about a second later at 1024 px, and the generator is `Busy` until then.
 - **Seeds**: the same seed, size and description give the same picture.
 - **Guidance is off**: the model is distilled to work without it, so `negative_prompt` is ignored.
-- **The text encoder**: by default it is loaded for each new description and then freed, which leaves room for the image models on a 24 GB card. The last 32 descriptions' encodings are kept, so repeating one costs nothing. With more memory, `.text_encoder(TextEncoderMode::Resident)` keeps it loaded.
+- **The text encoder**: by default it is loaded for each new description and then freed, which leaves room for the image models on a 24 GB card. The last 32 descriptions' encodings are kept, so repeating one costs nothing. With more memory, `.text_encoder(TextEncoderMode::Resident)` keeps it loaded. With less free (a desktop with a few apps open can hold 3 GB), the generator notices the encoder doesn't fit and loads the two in turn from then on: the same pictures, but each new description also reloads the image model (about 20 s, or 8 s from the bf16 copy).
 
 ## 5. Expect these timings
 

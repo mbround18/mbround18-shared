@@ -296,7 +296,7 @@ pub(crate) fn run(models: &mut Models, job: &UpscaleJob) -> Result<Vec<u8>> {
                 ))
             })?
             .to_rgb8();
-        let cap = models.encode(&job.prompt)?;
+        let cap = models.encode(&job.prompt, &job.cancel)?;
         let sig = sigmas(models.settings.steps);
         for (stage, &(w, h)) in job.stages.iter().enumerate() {
             check(&job.cancel)?;
@@ -396,7 +396,7 @@ fn refine(
                 .narrow(3, tile.x, tile.w)?
                 .unsqueeze(2)?;
             let pred = models
-                .transformer
+                .transformer()?
                 .forward(&xt, &t, cap)?
                 .neg()?
                 .squeeze(2)?

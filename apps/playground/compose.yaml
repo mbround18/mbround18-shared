@@ -1,0 +1,24 @@
+# The local language model behind the playground's text steps and drawn SVGs.
+# `make playground-text` starts it and pulls the model once.
+name: mbr-playground
+services:
+  text:
+    image: ollama/ollama:latest
+    restart: ${RESTART_POLICY:-no}
+    ports:
+      - "127.0.0.1:${PLAYGROUND_TEXT_PORT:-11435}:11434"
+    environment:
+      # Unload after each answer: the picture and clip models need the whole card.
+      OLLAMA_KEEP_ALIVE: "0"
+      OLLAMA_CONTEXT_LENGTH: "8192"
+    volumes:
+      - text-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+volumes:
+  text-models:

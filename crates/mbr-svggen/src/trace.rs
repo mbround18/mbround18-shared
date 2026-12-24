@@ -121,7 +121,8 @@ fn config(detail: Detail, palette: u16) -> vtracer::Config {
 /// (recorded in the provenance), then fails.
 ///
 /// # Errors
-/// [`SvgError::Invalid`] for a bad palette or an undecodable picture;
+/// [`SvgError::Invalid`] for a bad palette, or a picture that can't be decoded or is fully
+/// transparent;
 /// [`SvgError::TooComplex`] over the limits; [`SvgError::Cancelled`].
 pub fn trace_picture(picture: &[u8], options: &TraceOptions) -> Result<VectorImage> {
     trace_with(picture, options, &vtracer::CancelToken::new())
@@ -145,6 +146,10 @@ fn trace_with(
     let rgba = image::load_from_memory(picture)
         .map_err(|_| SvgError::Invalid("picture"))?
         .to_rgba8();
+    // vtracer divides by zero when it has no visible pixel to work with.
+    if rgba.pixels().all(|p| p.0[3] == 0) {
+        return Err(SvgError::Invalid("picture"));
+    }
     let (width, height) = rgba.dimensions();
     let colors = vtracer::ColorImage {
         pixels: rgba.into_raw(),

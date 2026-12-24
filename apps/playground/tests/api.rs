@@ -1,0 +1,204 @@
+//! The whole API with a scripted language model and sample pictures and clips.
+#![allow(clippy::unwrap_used)]
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use http_body_util::BodyExt;
+use mbr_svggen::author::ModelFuture;
+use mbr_svggen::{CancellationToken, LanguageModel, Message, SvgError};
+use playground::engines::Engines;
+use playground::routes;
+use playground::runs::Runs;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+/// Repeats the prompt back; "wait" never answers and "down" is unreachable.
+struct Parrot;
+
+impl LanguageModel for Parrot {
+    fn complete(
+        &self,
+        messages: Vec<Message>,
+        _cancel: CancellationToken,
+    ) -> ModelFuture<'_, mbr_svggen::Result<String>> {
+        Box::pin(async move {
+            let prompt = messages.last().map_or_else(String::new, Message::text);
+            match prompt.as_str() {
+                "wait" => std::future::pending().await,
+                "down" => Err(SvgError::Unreachable),
+                _ => Ok(format!(" {prompt}! ")),
+            }
+        })
+    }
+
+    fn label(&self) -> String {
+        "parrot".into()
+    }
+}
+
+async fn app(dir: &Path) -> Router {
+    let engines = Engines::sample(Arc::new(Parrot));
+    routes::router(Runs::open(dir.to_owned(), engines).await.unwrap())
+}
+
+async fn send(app: &Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or_default())
+}
+
+async fn settled(app: &Router, id: &str) -> Value {
+    for _ in 0..1200 {
+        let (_, run) = send(app, "GET", &format!("/api/runs/{id}"), json!({})).await;
+        if !["waiting", "running"].contains(&run["state"].as_str().unwrap()) {
+            return run;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("the run never finished");
+}
+
+async fn run(app: &Router, body: Value) -> Value {
+    let (status, run) = send(app, "POST", "/api/runs", body).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{run}");
+    settled(app, run["id"].as_str().unwrap()).await
+}
+
+fn every_kind() -> Value {
+    json!([
+        { "id": "idea", "kind": "text", "prompt": "a sleepy owlbear" },
+        { "id": "art", "kind": "image", "prompt": "{{idea}}", "width": 512, "height": 512, "seed": 7 },
+        { "id": "sticker", "kind": "svg", "route": "trace", "from": "art", "palette": 6 },
+        { "id": "clip", "kind": "video", "prompt": "{{idea}}", "from": "art", "seconds": 1, "looping": false, "tier": "draft" },
+        { "id": "card", "kind": "card", "title": "Owlbear", "body": "{{idea}}", "from": "sticker" },
+    ])
+}
+
+#[tokio::test]
+async fn a_pipeline_of_every_kind_runs_and_survives_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let app1 = app(dir.path()).await;
+    let run = run(&app1, json!({ "steps": every_kind() })).await;
+    assert_eq!(run["state"], "done", "{run:#}");
+    assert_eq!(run["steps"][0]["text"], "a sleepy owlbear!");
+    assert_eq!(run["steps"][1]["seed_used"], 7);
+
+    let id = run["id"].as_str().unwrap();
+    for (name, content_type) in [
+        ("idea.txt", "text/plain; charset=utf-8"),
+        ("art.png", "image/png"),
+        ("sticker.svg", "image/svg+xml"),
+        ("clip.mp4", "video/mp4"),
+        ("card.pdf", "application/pdf"),
+        ("card.png", "image/png"),
+    ] {
+        let uri = format!("/api/runs/{id}/files/{name}");
+        let request = Request::get(uri).body(Body::empty()).unwrap();
+        let response = app1.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{name}");
+        assert_eq!(response.headers()[header::CONTENT_TYPE], content_type);
+        if content_type == "image/svg+xml" {
+            assert_eq!(
+                response.headers()[header::CONTENT_SECURITY_POLICY],
+                "sandbox"
+            );
+        }
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        assert!(!bytes.is_empty(), "{name}");
+    }
+    // Only listed files are served, not whatever else is in the folder.
+    for name in ["run.json", "..%2F..%2Fsecret"] {
+        let uri = format!("/api/runs/{id}/files/{name}");
+        assert_eq!(
+            send(&app1, "GET", &uri, json!({})).await.0,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    let app2 = app(dir.path()).await;
+    let (_, runs) = send(&app2, "GET", "/api/runs", json!({})).await;
+    assert_eq!(runs, json!([run]));
+}
+
+#[tokio::test]
+async fn running_from_a_step_keeps_the_results_before_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let first = run(&app, json!({ "steps": every_kind() })).await;
+    let mut steps = every_kind();
+    steps[4]["title"] = json!("Mabel");
+    let body = json!({ "steps": steps, "reuse": { "run": first["id"], "step": "card" } });
+    let second = run(&app, body).await;
+    assert_eq!(second["state"], "done", "{second:#}");
+    assert_eq!(second["steps"][1]["reused"], true);
+    assert_eq!(second["steps"][1]["ms"], first["steps"][1]["ms"]);
+    assert_eq!(second["steps"][4]["reused"], false);
+
+    // Results from a step that didn't exist then can't be reused.
+    steps[0]["id"] = json!("other");
+    steps[1]["prompt"] = json!("x");
+    steps[3]["prompt"] = json!("x");
+    steps[4]["body"] = json!("x");
+    let body = json!({ "steps": steps, "reuse": { "run": first["id"], "step": "card" } });
+    let (status, _) = send(&app, "POST", "/api/runs", body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn failures_and_cancelling_stop_the_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let steps = |first: &str| {
+        json!({ "steps": [
+            { "id": "a", "kind": "text", "prompt": first },
+            { "id": "b", "kind": "text", "prompt": "x" },
+        ] })
+    };
+    let down = run(&app, steps("down")).await;
+    assert_eq!(down["state"], "failed");
+    let error = down["steps"][0]["error"].as_str().unwrap();
+    assert!(error.contains("make playground-text"), "{error}");
+    assert_eq!(down["steps"][1]["state"], "waiting");
+
+    let (_, started) = send(&app, "POST", "/api/runs", steps("wait")).await;
+    let id = started["id"].as_str().unwrap();
+    let cancel = format!("/api/runs/{id}/cancel");
+    assert_eq!(
+        send(&app, "POST", &cancel, json!({})).await.0,
+        StatusCode::ACCEPTED
+    );
+    assert_eq!(settled(&app, id).await["state"], "cancelled");
+}
+
+#[tokio::test]
+async fn a_bad_pipeline_is_refused_with_a_reason() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let body = json!({ "steps": [{ "id": "a", "kind": "text", "prompt": "{{b}}" }] });
+    let (status, problem) = send(&app, "POST", "/api/runs", body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(problem.to_string().contains("no earlier step"), "{problem}");
+    let (status, _) = send(&app, "POST", "/api/runs", json!({ "steps": 3 })).await;
+    assert!(status.is_client_error());
+}
+
+#[tokio::test]
+async fn status_says_what_is_real() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let (_, status) = send(&app, "GET", "/api/status", json!({})).await;
+    assert_eq!(status["text"]["model"], "parrot");
+    assert_eq!(status["image"]["real"], false);
+}
