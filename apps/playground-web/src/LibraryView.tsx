@@ -331,7 +331,7 @@ export default function LibraryView(props: {
           Start it with <code>make playground-image</code>.
         </p>
       )}
-      <Words label="Look, shared with the storyboard" rows={2} value={look} placeholder="Storybook watercolour, soft colours, warm and gentle" onChange={onLook} />
+      <Words label="Look, shared with the storyboard" rows={2} value={look} placeholder="Anime film still, soft warm colours, glowing light" onChange={onLook} />
       <section aria-labelledby="cast">
         <div className="title">
           <h2 id="cast">Characters</h2>

@@ -21,7 +21,8 @@ const SYSTEM: &str = "You plan short animated films as storyboards. Answer with 
     changes, and going back somewhere is a new scene with the same place. \
     The painter and the animator see one shot at a time and remember nothing, so: \
     \"look\" is under 30 words and is added to every picture. It is only the art style, the \
-    colours and the mood; it never mentions a character, a place or a thing. \
+    colours and the mood; it never mentions a character, a place or a thing. Name a kind of \
+    film (\"anime film still\"), not paint or paper, which leaves ragged white edges. \
     \"light\" is under 15 words: the time of day, the light and the weather. \
     \"picture\" is under 80 words and describes the first frame of the shot: the framing, the \
     place, and only who is visible. Unless they are in the library, describe each visible \

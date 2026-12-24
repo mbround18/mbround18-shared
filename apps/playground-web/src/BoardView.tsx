@@ -175,7 +175,7 @@ export default function BoardView({ board, run, status, library, onChange, onRun
           <textarea
             rows={3}
             maxLength={1500}
-            placeholder="Storybook watercolour, soft colours, warm and gentle"
+            placeholder="Anime film still, soft warm colours, glowing light"
             value={board.look}
             onChange={(e) => { onChange({ ...board, look: e.target.value }); }}
           />

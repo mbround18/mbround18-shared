@@ -49,7 +49,8 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-  # FLUX.2 [klein] 4B. Its weights wait in ordinary memory between pictures.
+  # FLUX.2 [klein] 4B. Its weights wait outside the GPU between pictures. `--mmap` leaves them in
+  # the file cache, which the system can take back; without it they pin 10 GB of memory.
   image:
     image: ghcr.io/leejet/stable-diffusion.cpp@sha256:1651162bfcaae4d80114145500658ecd073666bb4c0da0f78a80f9261a27e720
     restart: ${RESTART_POLICY:-no}
@@ -66,6 +67,7 @@ services:
       - --listen-port
       - "8080"
       - --offload-to-cpu
+      - --mmap
       - --attn-type
       - off,diffusion=flash
     ports:
