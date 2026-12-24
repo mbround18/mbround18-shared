@@ -8246,6 +8246,7 @@ dependencies = [
  "http-body-util",
  "image",
  "jiff 1.1.1",
+ "mbr-audiogen",
  "mbr-config",
  "mbr-errors",
  "mbr-ffmpeg",

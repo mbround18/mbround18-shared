@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::engines::Engines;
 use crate::pipeline::{Pipeline, Problem, Step};
+use crate::sounds::Sounds;
 use crate::steps;
 
 /// Where a run or a step has got to.
@@ -81,6 +82,7 @@ pub struct Reuse {
 
 struct Shared {
     dir: PathBuf,
+    sounds: Sounds,
     engines: Engines,
     runs: Mutex<BTreeMap<Uuid, Run>>,
     cancels: Mutex<HashMap<Uuid, CancellationToken>>,
@@ -107,6 +109,7 @@ impl Runs {
         let runs = load(&dir).await?;
         let (queue, mut jobs) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
+            sounds: Sounds::new(dir.join("uploads")),
             dir,
             engines,
             runs: Mutex::new(runs),
@@ -125,6 +128,12 @@ impl Runs {
     #[must_use]
     pub fn engines(&self) -> &Engines {
         &self.shared.engines
+    }
+
+    /// The recordings people have added.
+    #[must_use]
+    pub fn sounds(&self) -> &Sounds {
+        &self.shared.sounds
     }
 
     /// Checks a pipeline and queues it.
@@ -373,9 +382,13 @@ impl Shared {
             self.update(run.id, |r| r.steps[i].state = State::Running)
                 .await;
             let started = Instant::now();
+            let place = steps::Place {
+                dir: &dir,
+                sounds: &self.sounds,
+            };
             // Dropping the step also stops the generators, so a slow model load can't hold on.
             let made = tokio::select! {
-                made = steps::run(&self.engines, step, &dir, &words, cancel.clone()) => made,
+                made = steps::run(&self.engines, step, place, &words, cancel.clone()) => made,
                 () = cancel.cancelled() => Err("Cancelled.".into()),
             };
             let made = match made {

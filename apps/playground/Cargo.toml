@@ -28,6 +28,7 @@ bytes = { workspace = true }
 clap = { workspace = true }
 image = { workspace = true }
 jiff = { workspace = true, features = ["serde"] }
+mbr-audiogen = { workspace = true, features = ["ace-step", "mem", "speech-api"] }
 mbr-config = { workspace = true, features = ["clap"] }
 mbr-errors = { workspace = true, features = ["axum"] }
 mbr-ffmpeg = { workspace = true }

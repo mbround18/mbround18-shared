@@ -1,9 +1,11 @@
 //! The models behind the steps: real ones with the `gpu` feature, the crates' in-memory
-//! generators without it. The language model is a local server either way.
+//! generators without it. The language model, the composer and the narrator are local servers.
 
 use std::sync::Arc;
 use std::time::Duration;
 
+use mbr_audiogen::{MemMusic, MemSpeech};
+use mbr_audiogen::{MusicGenerator, SpeechGenerator};
 use mbr_imagegen::DynImageGenerator;
 use mbr_svggen::LanguageModel;
 use mbr_videogen::{DynVideoGenerator, MemVideoGenerator};
@@ -31,12 +33,41 @@ pub struct Status {
     pub image: EngineStatus,
     /// Clips.
     pub video: EngineStatus,
+    /// The composer.
+    pub music: EngineStatus,
+    /// The narrator.
+    pub voice: EngineStatus,
+    /// The voices the narrator has; empty when it isn't answering or can't say.
+    pub voices: Vec<String>,
 }
 
 /// Every model the app can use.
 pub struct Engines {
     text: Arc<dyn LanguageModel>,
     pictures: Pictures,
+    sound: Sound,
+}
+
+struct Sound {
+    music: Arc<dyn MusicGenerator>,
+    voice: Arc<dyn SpeechGenerator>,
+    real: bool,
+}
+
+impl Sound {
+    fn sample() -> Self {
+        Self {
+            music: Arc::new(MemMusic::new()),
+            voice: Arc::new(MemSpeech::new()),
+            real: false,
+        }
+    }
+}
+
+/// The answer, unless it is an error or takes longer than a page should wait.
+async fn soon<T, E>(answer: impl Future<Output = Result<T, E>>) -> Option<T> {
+    let answer = tokio::time::timeout(Duration::from_secs(2), answer).await;
+    answer.ok()?.ok()
 }
 
 enum Pictures {
@@ -52,6 +83,7 @@ impl Engines {
         Self {
             text,
             pictures: Pictures::Sample,
+            sound: Sound::sample(),
         }
     }
 
@@ -62,12 +94,41 @@ impl Engines {
         Self {
             text,
             pictures: Pictures::Local(gpu::Local::new()),
+            sound: Sound::sample(),
         }
+    }
+
+    /// Real music and speech instead of tones and beeps.
+    #[must_use]
+    pub fn with_sound(
+        mut self,
+        music: Arc<dyn MusicGenerator>,
+        voice: Arc<dyn SpeechGenerator>,
+    ) -> Self {
+        self.sound = Sound {
+            music,
+            voice,
+            real: true,
+        };
+        self
     }
 
     /// What is available now.
     pub async fn status(&self) -> Status {
-        let answer = tokio::time::timeout(Duration::from_secs(2), self.text.health()).await;
+        let Sound { music, voice, real } = &self.sound;
+        let (text_ready, music_ready, voice_ready, voices) = tokio::join!(
+            soon(self.text.health()),
+            soon(music.health()),
+            soon(voice.health()),
+            soon(voice.voices()),
+        );
+        let sound = |model: String, ready: Option<()>| EngineStatus {
+            model,
+            real: *real,
+            ready: ready.is_some(),
+        };
+        let music = sound(music.label(), music_ready);
+        let voice = sound(voice.label(), voice_ready);
         let (image, video, real) = match &self.pictures {
             Pictures::Sample => ("sample picture", "sample clip", false),
             #[cfg(feature = "gpu")]
@@ -82,10 +143,13 @@ impl Engines {
             text: EngineStatus {
                 model: self.text.label(),
                 real: true,
-                ready: matches!(answer, Ok(Ok(()))),
+                ready: text_ready.is_some(),
             },
             image: engine(image),
             video: engine(video),
+            music,
+            voice,
+            voices: voices.unwrap_or_default(),
         }
     }
 
@@ -94,13 +158,33 @@ impl Engines {
     /// # Errors
     /// The GPU could not be freed.
     pub async fn text(&self) -> Result<Arc<dyn LanguageModel>, String> {
+        self.clear().await?;
+        Ok(Arc::clone(&self.text))
+    }
+
+    /// The composer, with the GPU cleared for it.
+    ///
+    /// # Errors
+    /// The GPU could not be freed.
+    pub async fn music(&self) -> Result<Arc<dyn MusicGenerator>, String> {
+        self.clear().await?;
+        Ok(Arc::clone(&self.sound.music))
+    }
+
+    /// The narrator, who works on the CPU.
+    #[must_use]
+    pub fn voice(&self) -> &dyn SpeechGenerator {
+        &*self.sound.voice
+    }
+
+    async fn clear(&self) -> Result<(), String> {
         #[cfg(feature = "gpu")]
         if let Pictures::Local(local) = &self.pictures {
             local.release().await?;
         }
         // Without a GPU there is nothing to wait for.
         std::future::ready(()).await;
-        Ok(Arc::clone(&self.text))
+        Ok(())
     }
 
     /// The picture generator.

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
+use mbr_audiogen::{AceStep, SpeechApi};
 use mbr_config::StartError;
 use mbr_config::args::StaticDirArgs;
 use mbr_health::HealthChecks;
@@ -43,7 +44,27 @@ struct Cli {
     /// Its model. Drawn vectors need one that can see pictures.
     #[arg(long, env = "PLAYGROUND_TEXT_MODEL", default_value = "gemma3:12b")]
     text_model: String,
-    /// Use sample pictures and clips even in a `gpu` build.
+    /// An `ace-server` from acestep.cpp, for music.
+    #[arg(
+        long,
+        env = "PLAYGROUND_MUSIC_URL",
+        default_value = "http://127.0.0.1:8085"
+    )]
+    music_url: String,
+    /// A server with the `OpenAI` speech API, for the narrator.
+    #[arg(
+        long,
+        env = "PLAYGROUND_VOICE_URL",
+        default_value = "http://127.0.0.1:8880/v1"
+    )]
+    voice_url: String,
+    /// The narrator's model.
+    #[arg(long, env = "PLAYGROUND_VOICE_MODEL", default_value = "kokoro")]
+    voice_model: String,
+    /// The narrator's usual voice.
+    #[arg(long, env = "PLAYGROUND_VOICE", default_value = "bm_george")]
+    voice: String,
+    /// Use sample pictures, clips and sounds even in a `gpu` build.
     #[arg(long, env = "PLAYGROUND_SAMPLE")]
     sample: bool,
 }
@@ -82,7 +103,17 @@ async fn run(cli: Cli, guard: mbr_telemetry::Guard) -> Result<(), StartError> {
         .timeout(Duration::from_secs(300))
         .finish()
         .map_err(|e| StartError::dependency("language model address", e))?;
-    let runs = Runs::open(cli.runs_dir.clone(), engines(Arc::new(text), cli.sample))
+    let mut engines = engines(Arc::new(text), cli.sample);
+    if !cli.sample {
+        let music = AceStep::builder(&cli.music_url)
+            .finish()
+            .map_err(|e| StartError::dependency("music server address", e))?;
+        let voice = SpeechApi::builder(&cli.voice_url, &cli.voice_model, &cli.voice)
+            .finish()
+            .map_err(|e| StartError::dependency("speech server address", e))?;
+        engines = engines.with_sound(Arc::new(music), Arc::new(voice));
+    }
+    let runs = Runs::open(cli.runs_dir.clone(), engines)
         .await
         .map_err(|e| StartError::dependency(format!("runs in {}", cli.runs_dir.display()), e))?;
 

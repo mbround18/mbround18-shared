@@ -4,13 +4,15 @@ use std::collections::HashMap;
 use std::fmt;
 use std::hash::BuildHasher;
 
+use mbr_audiogen::SECONDS_RANGE;
 use mbr_videogen::VideoTier;
 use serde::{Deserialize, Serialize};
 
 use crate::board::MAX_SHOTS;
+use crate::sounds;
 
-/// Most steps in one pipeline.
-pub const MAX_STEPS: usize = 64;
+/// Most steps in one pipeline: a picture, a clip and a line for every shot, and some over.
+pub const MAX_STEPS: usize = 96;
 /// Longest prompt or card text, in characters.
 pub const MAX_CHARS: usize = 4000;
 /// Longest clip, in seconds; a looping clip loses one of them to its cross-fade.
@@ -92,10 +94,40 @@ pub enum StepKind {
         /// `None` draws one.
         seed: Option<u64>,
     },
-    /// Clips cut together in order.
+    /// Clips cut together in order, with sound if there is any.
     Film {
         /// The clip steps.
         clips: Vec<String>,
+        /// The step whose music or recording plays under it.
+        #[serde(default)]
+        music: Option<String>,
+        /// What is said, and over which clips.
+        #[serde(default)]
+        lines: Vec<Spoken>,
+    },
+    /// A recording of the person's own.
+    Sound {
+        /// The name the server gave the upload.
+        file: String,
+        /// What the person called it.
+        #[serde(default)]
+        name: String,
+    },
+    /// Instrumental music.
+    Music {
+        /// Mood, instruments, tempo.
+        prompt: String,
+        /// Length.
+        seconds: u32,
+        /// `None` draws one.
+        seed: Option<u64>,
+    },
+    /// A line read aloud.
+    Voice {
+        /// What to say.
+        text: String,
+        /// Who says it; `None` is the narrator's usual voice.
+        voice: Option<String>,
     },
     /// A printable card (PDF).
     Card {
@@ -106,6 +138,15 @@ pub enum StepKind {
         /// The step whose picture goes on it.
         from: Option<String>,
     },
+}
+
+/// A line said over a clip of a film.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spoken {
+    /// The clip step.
+    pub clip: String,
+    /// The voice step.
+    pub voice: String,
 }
 
 /// How a vector picture is made.
@@ -153,6 +194,9 @@ impl StepKind {
             Self::Svg { .. } => "svg",
             Self::Video { .. } => "video",
             Self::Card { .. } => "card",
+            Self::Sound { .. } => "sound",
+            Self::Music { .. } => "music",
+            Self::Voice { .. } => "voice",
         }
     }
 
@@ -167,8 +211,14 @@ impl StepKind {
     /// The ids of every step this one uses.
     pub(crate) fn uses(&self) -> Vec<&str> {
         let mut ids: Vec<_> = self.source().into_iter().collect();
-        if let Self::Film { clips } = self {
-            ids.extend(clips.iter().map(String::as_str));
+        if let Self::Film {
+            clips,
+            music,
+            lines,
+        } = self
+        {
+            let lines = lines.iter().map(|l| &l.voice);
+            ids.extend(clips.iter().chain(music).chain(lines).map(String::as_str));
         }
         for template in self.templates() {
             ids.extend(pieces(template).into_iter().filter_map(|p| match p {
@@ -181,12 +231,14 @@ impl StepKind {
 
     fn templates(&self) -> Vec<&str> {
         match self {
-            Self::Note { .. } | Self::Film { .. } => Vec::new(),
+            Self::Note { .. } | Self::Film { .. } | Self::Sound { .. } => Vec::new(),
             Self::Board { idea, .. } => vec![idea],
             Self::Text { prompt }
             | Self::Image { prompt, .. }
             | Self::Svg { prompt, .. }
-            | Self::Video { prompt, .. } => vec![prompt],
+            | Self::Video { prompt, .. }
+            | Self::Music { prompt, .. } => vec![prompt],
+            Self::Voice { text, .. } => vec![text],
             Self::Card { title, body, .. } => vec![title, body],
         }
     }
@@ -200,7 +252,10 @@ impl StepKind {
             | Self::Note { .. }
             | Self::Board { .. }
             | Self::Film { .. }
-            | Self::Image { .. } => None,
+            | Self::Image { .. }
+            | Self::Sound { .. }
+            | Self::Music { .. }
+            | Self::Voice { .. } => None,
         }
     }
 }
@@ -324,15 +379,51 @@ impl Step {
                 None => return Err(format!("there is no earlier step called “{id}”.")),
             }
         }
-        if let StepKind::Film { clips } = &self.kind {
-            for id in clips {
-                if !matches!(find(id).map(|s| &s.kind), Some(StepKind::Video { .. })) {
-                    return Err(format!("there is no earlier clip called “{id}”."));
-                }
-            }
+        if let StepKind::Film {
+            clips,
+            music,
+            lines,
+        } = &self.kind
+        {
+            check_film(clips, music.as_deref(), lines, |id| {
+                find(id).map(|s| &s.kind)
+            })?;
         }
         self.kind.validate_options()
     }
+}
+
+fn check_film<'a>(
+    clips: &[String],
+    music: Option<&str>,
+    lines: &[Spoken],
+    find: impl Fn(&str) -> Option<&'a StepKind>,
+) -> Result<(), String> {
+    for id in clips {
+        if !matches!(find(id), Some(StepKind::Video { .. })) {
+            return Err(format!("there is no earlier clip called “{id}”."));
+        }
+    }
+    if let Some(id) = music
+        && !matches!(
+            find(id),
+            Some(StepKind::Music { .. } | StepKind::Sound { .. })
+        )
+    {
+        return Err(format!("there is no earlier music called “{id}”."));
+    }
+    for (i, Spoken { clip, voice }) in lines.iter().enumerate() {
+        if !clips.contains(clip) {
+            return Err(format!("“{clip}” has a line but isn't in the film."));
+        }
+        if lines[..i].iter().any(|l| l.clip == *clip) {
+            return Err(format!("“{clip}” can only have one line."));
+        }
+        if !matches!(find(voice), Some(StepKind::Voice { .. })) {
+            return Err(format!("there is no earlier line called “{voice}”."));
+        }
+    }
+    Ok(())
 }
 
 impl StepKind {
@@ -348,7 +439,7 @@ impl StepKind {
             Self::Board { shots, .. } if !(1..=MAX_SHOTS).contains(shots) => {
                 Err(format!("plan 1 to {MAX_SHOTS} shots."))
             }
-            Self::Film { clips } if clips.is_empty() => Err("choose at least one clip.".into()),
+            Self::Film { clips, .. } if clips.is_empty() => Err("choose at least one clip.".into()),
             Self::Image {
                 prompt,
                 width,
@@ -400,11 +491,24 @@ impl StepKind {
                 }
             }
             Self::Card { title, .. } if blank(title) => Err("give the card a title.".into()),
+            Self::Sound { file, .. } if !sounds::is_name(file) => {
+                Err("choose a sound file first.".into())
+            }
+            Self::Music { prompt, .. } if blank(prompt) => describe(),
+            Self::Music { seconds, .. } if !SECONDS_RANGE.contains(seconds) => Err(format!(
+                "music lasts {} to {} seconds.",
+                SECONDS_RANGE.start(),
+                SECONDS_RANGE.end()
+            )),
+            Self::Voice { text, .. } if blank(text) => Err("write what to say first.".into()),
             Self::Text { .. }
             | Self::Note { .. }
             | Self::Board { .. }
             | Self::Film { .. }
-            | Self::Card { .. } => Ok(()),
+            | Self::Card { .. }
+            | Self::Sound { .. }
+            | Self::Music { .. }
+            | Self::Voice { .. } => Ok(()),
         }
     }
 }
@@ -470,6 +574,36 @@ mod tests {
         let card =
             serde_json::json!({ "id": "c", "kind": "card", "title": "t", "body": "", "from": "a" });
         assert!(problem(&whole(card)).contains("doesn't make a picture"));
+    }
+
+    #[test]
+    fn a_films_sound_comes_from_earlier_steps() {
+        let film = |music: &str, clip: &str, voice: &str| {
+            serde_json::json!([
+                { "id": "a", "kind": "video", "prompt": "x", "seconds": 2, "looping": false, "tier": "draft" },
+                { "id": "tune", "kind": "music", "prompt": "lute", "seconds": 20 },
+                { "id": "said", "kind": "voice", "text": "Long ago." },
+                { "id": "film", "kind": "film", "clips": ["a"], "music": music,
+                  "lines": [{ "clip": clip, "voice": voice }] },
+            ])
+        };
+        let good = pipeline(&film("tune", "a", "said"));
+        assert_eq!(good.validate(), Ok(()));
+        assert_eq!(good.steps[3].kind.uses(), ["a", "tune", "said"]);
+        assert!(problem(&film("said", "a", "said")).contains("no earlier music"));
+        assert!(problem(&film("tune", "b", "said")).contains("isn't in the film"));
+        assert!(problem(&film("tune", "a", "tune")).contains("no earlier line"));
+        let mut twice = film("tune", "a", "said");
+        let line = twice[3]["lines"][0].clone();
+        twice[3]["lines"].as_array_mut().unwrap().push(line);
+        assert!(problem(&twice).contains("only have one line"));
+        let mut long = film("tune", "a", "said");
+        long[1]["seconds"] = 5.into();
+        assert!(problem(&long).contains("10 to 600"));
+        for file in ["", "../x.mp3", "tune.mp3"] {
+            let own = serde_json::json!([{ "id": "own", "kind": "sound", "file": file }]);
+            assert!(problem(&own).contains("choose a sound file"), "{file}");
+        }
     }
 
     #[test]
