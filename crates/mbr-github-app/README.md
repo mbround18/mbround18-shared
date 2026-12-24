@@ -4,7 +4,7 @@ Mint GitHub App JWTs and installation access tokens, cached until shortly before
 
 ```toml
 [dependencies]
-mbr-github-app = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
+mbr-github-app = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
 ```
 
 ## What is in the box

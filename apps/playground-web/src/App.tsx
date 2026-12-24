@@ -1,24 +1,24 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { cancelRun, getRuns, getStatus, isActive, startRun, type Kind, type Run, type Status, type Step } from "./api.ts";
-import { add, canRunFrom, edited, KINDS, MAX_STEPS, pictureSources, plan, remove, rename, wordSources } from "./pipeline.ts";
+import { cancelRun, getRuns, getStatus, isActive, startRun, type Run, type Status, type Step } from "./api.ts";
+import { Idea } from "./Idea.tsx";
+import { fromIdea } from "./ideas.ts";
+import { plan } from "./pipeline.ts";
+import { load, save } from "./saved.ts";
 import { STARTERS } from "./starters.ts";
-import { StepEditor } from "./StepEditor.tsx";
-import { StepResult } from "./StepResult.tsx";
+import { emptyBoard, fromPlan, fromRun, isBoard, toSteps, type Board } from "./storyboard.ts";
 import { useRun } from "./useRun.ts";
 
+const BoardView = lazy(() => import("./BoardView.tsx"));
+const StepsView = lazy(() => import("./StepsView.tsx"));
 const PastRuns = lazy(() => import("./PastRuns.tsx"));
-const DRAFT = "playground.steps";
 
-function savedSteps(): Step[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(DRAFT) ?? "null");
-    if (Array.isArray(saved) && saved.length > 0) return saved as Step[];
-  } catch {
-    // An unreadable draft is no loss.
-  }
-  return STARTERS[0]?.steps ?? [];
-}
-
+type View = "board" | "steps";
+const VIEWS: readonly { value: View; label: string }[] = [
+  { value: "board", label: "Storyboard" },
+  { value: "steps", label: "Steps" },
+];
+const isView = (v: unknown): v is View => v === "board" || v === "steps";
+const isSteps = (v: unknown): v is Step[] => Array.isArray(v) && v.length > 0;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function Notices({ status }: { readonly status: Status | null }) {
@@ -32,8 +32,8 @@ function Notices({ status }: { readonly status: Status | null }) {
       )}
       {!status.text.ready && (
         <p className="notice">
-          The language model ({status.text.model}) isn’t answering, so words and drawn stickers will fail. Start it with{" "}
-          <code>make playground-text</code>.
+          The language model ({status.text.model}) isn’t answering, so words, storyboard plans and drawn stickers will fail.
+          Start it with <code>make playground-text</code>.
         </p>
       )}
     </>
@@ -41,14 +41,33 @@ function Notices({ status }: { readonly status: Status | null }) {
 }
 
 export function App() {
-  const [steps, setSteps] = useState(savedSteps);
+  const [view, setView] = useState<View>(() => load("playground.view", isView) ?? "board");
+  const [steps, setSteps] = useState<Step[]>(() => load("playground.steps", isSteps) ?? STARTERS[0]?.steps ?? []);
+  const [board, setBoard] = useState<Board>(() => load("playground.board", isBoard) ?? emptyBoard());
+  const [replaced, setReplaced] = useState<{ board: Board; run: Run | null } | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [past, setPast] = useState<Run[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+
   const refresh = useCallback(() => {
     getRuns().then(setPast, (e: unknown) => { setProblem(message(e)); });
   }, []);
-  const [run, setRun, lost] = useRun(refresh);
+  const [stepsRun, setStepsRun, stepsLost] = useRun("playground.steps-run", refresh);
+  const [boardRun, setBoardRun, boardLost] = useRun("playground.board-run", refresh);
+  const [planned, setPlanned] = useState<Run | null>(null);
+  const [planRun, setPlanRun, planLost] = useRun("playground.plan-run", setPlanned);
+
+  // A finished plan becomes the storyboard, once.
+  if (planned !== null) {
+    setPlanned(null);
+    const made = fromPlan(planned.steps[0]?.text ?? "");
+    if (made !== null) {
+      if (board.shots.length > 0) setReplaced({ board, run: boardRun });
+      setBoard(made);
+      setBoardRun(null);
+      setPlanRun(null);
+    }
+  }
 
   useEffect(refresh, [refresh]);
   useEffect(() => {
@@ -57,52 +76,57 @@ export function App() {
     const timer = window.setInterval(check, 15_000);
     return () => { window.clearInterval(timer); };
   }, []);
-  useEffect(() => {
-    try {
-      localStorage.setItem(DRAFT, JSON.stringify(steps));
-    } catch {
-      // Private windows may refuse; the draft just isn't kept.
-    }
-  }, [steps]);
+  useEffect(() => { save("playground.steps", steps); }, [steps]);
+  useEffect(() => { save("playground.board", board); }, [board]);
+  useEffect(() => { save("playground.view", view); }, [view]);
 
-  const busy = isActive(run?.state);
-  const start = async (from?: string): Promise<void> => {
+  const attempt = async (work: () => Promise<void>): Promise<void> => {
     setProblem(null);
     try {
-      setRun(await startRun(steps, from !== undefined && run !== null ? { run: run.id, step: from } : undefined));
+      await work();
+    } catch (e) {
+      setProblem(message(e));
+    }
+  };
+  const stop = (id: string): void => void attempt(() => cancelRun(id));
+  const runSteps = (all: readonly Step[], from?: string): void =>
+    void attempt(async () => {
+      setStepsRun(await startRun(all, from !== undefined && stepsRun !== null ? { run: stepsRun.id, step: from } : undefined));
       refresh();
-    } catch (e) {
-      setProblem(message(e));
-    }
-  };
-  const stop = async (id: string): Promise<void> => {
-    try {
-      await cancelRun(id);
-    } catch (e) {
-      setProblem(message(e));
-    }
-  };
-  const load = (next: readonly Step[], result: Run | null): void => {
+    });
+  const open = (run: Run): void => {
     setProblem(null);
-    setSteps([...next]);
-    setRun(result);
+    const made = fromRun(run) ?? (run.steps.length === 1 && run.steps[0]?.kind === "board" ? fromPlan(run.steps[0].text ?? "") : null);
+    if (made === null) {
+      setSteps(run.steps.map(plan));
+      setStepsRun(run);
+      setView("steps");
+    } else {
+      if (board.shots.length > 0) setReplaced({ board, run: boardRun });
+      setBoard(made);
+      setBoardRun(run.steps.length === 1 ? null : run);
+      setView("board");
+    }
   };
-  const shown = problem ?? lost;
 
+  const run = view === "board" ? boardRun : stepsRun;
+  const shown = problem ?? stepsLost ?? boardLost ?? planLost;
   return (
     <>
       <header>
         <h1>Playground</h1>
-        <div className="actions">
-          {run !== null && busy && (
-            <button type="button" onClick={() => void stop(run.id)}>
-              Stop
+        <nav aria-label="Views">
+          {VIEWS.map((v) => (
+            <button type="button" key={v.value} aria-current={view === v.value ? "page" : undefined} onClick={() => { setView(v.value); }}>
+              {v.label}
             </button>
-          )}
-          <button type="button" className="primary" disabled={busy || steps.length === 0} onClick={() => void start()}>
-            {busy ? "Running…" : "Run everything"}
+          ))}
+        </nav>
+        {run !== null && isActive(run.state) && (
+          <button type="button" className="stop" onClick={() => { stop(run.id); }}>
+            Stop
           </button>
-        </div>
+        )}
       </header>
 
       <main>
@@ -111,92 +135,66 @@ export function App() {
           {shown}
         </p>
 
-        <section aria-labelledby="starters">
-          <h2 id="starters">Start from</h2>
-          <ul className="starters">
-            {STARTERS.map((s) => (
-              <li key={s.name}>
-                <button type="button" disabled={busy} onClick={() => { load(s.steps, null); }}>
-                  <strong>{s.name}</strong>
-                  <span>{s.about}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Idea
+          planning={planRun}
+          busy={isActive(stepsRun?.state)}
+          onPlan={(idea, shots) => {
+            setView("board");
+            void attempt(async () => { setPlanRun(await startRun([{ id: "plan", kind: "board", idea, shots }])); });
+          }}
+          onMake={(make, idea, detail) => {
+            const next = fromIdea(make, idea, detail);
+            setSteps(next);
+            setStepsRun(null);
+            setView("steps");
+            runSteps(next);
+          }}
+          onStop={stop}
+        />
 
-        <section aria-labelledby="steps">
-          <h2 id="steps">Steps</h2>
-          <ol className="steps">
-            {steps.map((step, i) => {
-              const result = run?.steps.find((r) => r.id === step.id && r.kind === step.kind);
-              const change = (next: Step): void => { setSteps((all) => all.map((s, at) => (at === i ? next : s))); };
-              return (
-                <li key={i} className={`step ${step.kind}`}>
-                  <div className="editor">
-                    <div className="heading">
-                      <h3>{KINDS[step.kind].label}</h3>
-                      <input
-                        key={step.id}
-                        aria-label="Step name"
-                        defaultValue={step.id}
-                        disabled={busy}
-                        onBlur={(e) => {
-                          const next = rename(steps, step.id, e.target.value);
-                          setSteps(next);
-                          e.target.value = next[i]?.id ?? step.id;
-                        }}
-                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                      />
-                      <button type="button" className="link" disabled={busy} onClick={() => { setSteps(remove(steps, step.id)); }}>
-                        Remove
-                      </button>
-                    </div>
-                    <StepEditor step={step} words={wordSources(steps, i)} pictures={pictureSources(steps, i)} onChange={change} />
-                    {canRunFrom(steps, i, run) && !busy && (
-                      <button type="button" onClick={() => void start(step.id)}>
-                        Run from here
-                      </button>
-                    )}
-                  </div>
-                  <div className="result" aria-live="polite">
-                    {run !== null && result !== undefined ? (
-                      <StepResult
-                        run={run.id}
-                        result={result}
-                        edited={!busy && edited(step, result)}
-                        onKeepSeed={"seed" in step && step.seed !== result.seed_used ? (seed) => { change({ ...step, seed }); } : undefined}
-                      />
-                    ) : (
-                      <p className="quiet">{KINDS[step.kind].hint}</p>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          {steps.length < MAX_STEPS && (
-            <div className="add">
-              <span>Add a step</span>
-              {(Object.keys(KINDS) as Kind[]).map((kind) => (
-                <button type="button" key={kind} className={kind} disabled={busy} onClick={() => { setSteps(add(steps, kind)); }}>
-                  {KINDS[kind].label}
-                </button>
-              ))}
-              {steps.length > 0 && (
-                <button type="button" className="link" disabled={busy} onClick={() => { load([], null); }}>
-                  Clear all
-                </button>
-              )}
-            </div>
+        <Suspense fallback={null}>
+          {view === "board" ? (
+            <BoardView
+              board={board}
+              run={boardRun}
+              onChange={setBoard}
+              onRun={(next, only) =>
+                void attempt(async () => {
+                  const reuse = boardRun === null ? undefined : { run: boardRun.id };
+                  setBoardRun(await startRun(toSteps(next), reuse, only));
+                  refresh();
+                })
+              }
+              onUndo={
+                replaced === null
+                  ? undefined
+                  : () => {
+                      setBoard(replaced.board);
+                      setBoardRun(replaced.run);
+                      setReplaced(null);
+                    }
+              }
+            />
+          ) : (
+            <StepsView
+              steps={steps}
+              run={stepsRun}
+              onChange={setSteps}
+              onLoad={(next) => {
+                setProblem(null);
+                setSteps([...next]);
+                setStepsRun(null);
+              }}
+              onRun={(from) => { runSteps(steps, from); }}
+            />
           )}
-        </section>
+        </Suspense>
 
         {past.length > 0 && (
           <section aria-labelledby="past">
             <h2 id="past">Earlier runs</h2>
             <Suspense fallback={null}>
-              <PastRuns runs={past} current={run?.id} onOpen={(r) => { load(r.steps.map(plan), r); }} />
+              <PastRuns runs={past} current={run?.id} onOpen={open} />
             </Suspense>
           </section>
         )}

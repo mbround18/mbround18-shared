@@ -4,7 +4,7 @@ NATS JetStream adapter for `mbr-events-core`: TLS-by-default `ConnectionManager`
 
 ```toml
 [dependencies]
-mbr-events-nats = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["clap", "mem"] }
+mbr-events-nats = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["clap", "mem"] }
 ```
 
 Guide: [`docs/guides/events.md`](../../docs/guides/events.md). Spec: [`specs/008-events`](../../specs/008-events/spec.md). Environment: [`contracts/nats-config.md`](../../specs/008-events/contracts/nats-config.md).

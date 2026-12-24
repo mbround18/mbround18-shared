@@ -17,7 +17,11 @@ use playground::runs::Runs;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-/// Repeats the prompt back; "wait" never answers and "down" is unreachable.
+const PLAN: &str = r#"```json
+{"look": "ink", "shots": [{"picture": "a door", "motion": "it opens"}]}
+```"#;
+
+/// Repeats the prompt back, plans one shot when asked for a storyboard; "wait" never answers and "down" is unreachable.
 struct Parrot;
 
 impl LanguageModel for Parrot {
@@ -31,6 +35,7 @@ impl LanguageModel for Parrot {
             match prompt.as_str() {
                 "wait" => std::future::pending().await,
                 "down" => Err(SvgError::Unreachable),
+                _ if prompt.starts_with("Plan exactly") => Ok(PLAN.into()),
                 _ => Ok(format!(" {prompt}! ")),
             }
         })
@@ -201,4 +206,114 @@ async fn status_says_what_is_real() {
     let (_, status) = send(&app, "GET", "/api/status", json!({})).await;
     assert_eq!(status["text"]["model"], "parrot");
     assert_eq!(status["image"]["real"], false);
+}
+
+/// Two shots, the second going on from the first, and the film.
+fn storyboard() -> Value {
+    json!([
+        { "id": "look", "kind": "note", "words": "ink" },
+        { "id": "a-picture", "kind": "image", "prompt": "a door\n{{look}}", "width": 768, "height": 512, "seed": 1 },
+        { "id": "a-clip", "kind": "video", "prompt": "it opens", "from": "a-picture", "seconds": 1, "looping": false, "tier": "draft", "seed": 1 },
+        { "id": "b-clip", "kind": "video", "prompt": "we go in", "from": "a-clip", "seconds": 1, "looping": false, "tier": "draft", "seed": 1 },
+        { "id": "film", "kind": "film", "clips": ["a-clip", "b-clip"] },
+    ])
+}
+
+fn states(run: &Value) -> Vec<(&str, bool)> {
+    let steps = run["steps"].as_array().unwrap().iter();
+    steps
+        .map(|s| {
+            (
+                s["state"].as_str().unwrap(),
+                s["reused"].as_bool().unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn an_idea_becomes_a_storyboard() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let steps = json!([{ "id": "plan", "kind": "board", "idea": "a door", "shots": 1 }]);
+    let run = run(&app, json!({ "steps": steps })).await;
+    assert_eq!(run["state"], "done", "{run:#}");
+    let board: Value = serde_json::from_str(run["steps"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(board["shots"][0]["motion"], "it opens");
+}
+
+#[tokio::test]
+async fn one_shot_at_a_time_and_only_what_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let steps = storyboard();
+
+    // Something it needs is neither made nor asked for.
+    let body = json!({ "steps": steps, "only": ["b-clip"] });
+    let (status, problem) = send(&app, "POST", "/api/runs", body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        problem.to_string().contains("hasn't been made"),
+        "{problem}"
+    );
+
+    let body = json!({ "steps": steps, "only": ["look", "a-picture", "a-clip"] });
+    let first = run(&app, body).await;
+    assert_eq!(first["state"], "done", "{first:#}");
+    let (made, kept, skipped) = (("done", false), ("done", true), ("skipped", false));
+    assert_eq!(states(&first), [made, made, made, skipped, skipped]);
+    let (_, after_restart) =
+        send(&self::app(dir.path()).await, "GET", "/api/runs", json!({})).await;
+    assert_eq!(after_restart, json!([first]));
+
+    // The next shot goes on from the last frame of a kept one.
+    let body = json!({ "steps": steps, "reuse": { "run": first["id"] }, "only": ["b-clip"] });
+    let second = run(&app, body).await;
+    assert_eq!(second["state"], "done", "{second:#}");
+    assert_eq!(states(&second), [kept, kept, kept, made, skipped]);
+
+    // A changed step takes everything that uses it along.
+    let mut steps = steps;
+    steps[2]["prompt"] = json!("it creaks open");
+    let body = json!({ "steps": steps, "reuse": { "run": second["id"] },
+        "only": ["a-clip", "b-clip"] });
+    let third = run(&app, body).await;
+    assert_eq!(states(&third), [kept, kept, made, made, skipped]);
+}
+
+#[tokio::test]
+async fn files_can_be_read_in_part() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let steps = json!([{ "id": "note", "kind": "note", "words": "0123456789" }]);
+    let made = run(&app, json!({ "steps": steps })).await;
+    let uri = format!("/api/runs/{}/files/note.txt", made["id"].as_str().unwrap());
+    let request = Request::get(uri).header(header::RANGE, "bytes=2-4");
+    let response = app.oneshot(request.body(Body::empty()).unwrap()).await;
+    let response = response.unwrap();
+    assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/plain; charset=utf-8"
+    );
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&bytes[..], b"234");
+}
+
+#[tokio::test]
+async fn shots_are_joined_into_a_film() {
+    if std::process::Command::new("ffmpeg")
+        .arg("-version")
+        .output()
+        .is_err()
+    {
+        eprintln!("skipped: no ffmpeg");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let run = run(&app, json!({ "steps": storyboard() })).await;
+    println!("{run:#}");
+    assert_eq!(run["state"], "done");
+    assert_eq!(run["steps"][4]["files"], json!(["film.mp4"]));
 }

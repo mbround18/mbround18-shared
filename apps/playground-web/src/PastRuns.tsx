@@ -13,6 +13,7 @@ const states: Readonly<Record<Run["state"], string>> = {
   done: "",
   failed: "failed",
   cancelled: "stopped",
+  skipped: "",
 };
 
 export default function PastRuns({ runs, current, onOpen }: Props) {
@@ -20,7 +21,8 @@ export default function PastRuns({ runs, current, onOpen }: Props) {
     <ul className="past">
       {runs.map((run) => {
         const thumb = run.steps.flatMap((s) => s.files.filter((f) => /\.(png|svg)$/.test(f))).at(-1);
-        const words = run.steps.find((s) => s.text !== null)?.text;
+        const planned = run.steps.find((s) => s.kind === "board");
+        const words = planned?.kind === "board" ? `Plan: ${planned.idea}` : run.steps.find((s) => s.text !== null)?.text;
         const kinds = run.steps.map((s) => s.id).join(", ");
         return (
           <li key={run.id}>

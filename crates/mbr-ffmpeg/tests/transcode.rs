@@ -12,7 +12,7 @@
 mod common;
 
 use common::*;
-use mbr_ffmpeg::{Limits, plan, probe};
+use mbr_ffmpeg::{Ffmpeg, Limits, plan, probe};
 
 /// What every successful run must guarantee, whatever the input.
 fn assert_outputs(p: &Processed, audio: bool) {
@@ -319,4 +319,22 @@ async fn profile_images_from_a_geotagged_iphone_jpeg() {
             assert_no_photo_metadata(path);
         }
     }
+}
+
+#[tokio::test]
+async fn clips_of_different_shapes_join_into_one_film() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("join");
+    let (wide, tall) = (s.path("wide.mp4"), s.path("tall.mp4"));
+    video(&wide, "320x180", 24, "1", true, &[]);
+    video(&tall, "180x320", 30, "2", false, &[]);
+    let film = s.path("film.mp4");
+    let ff = Ffmpeg::default();
+    let join = plan::join(plan::Size::new(320, 180), 24, &encoding());
+    ff.join(&join, &[wide, tall], &film).await.unwrap();
+    let made = ff.measure(&film).await.unwrap();
+    assert_eq!((made.width, made.height), (320, 180));
+    assert!((2900..=3100).contains(&made.duration_ms), "{made:?}");
+    assert_faststart(&film);
+    assert!(ff.join(&join, &[], &film).await.is_err());
 }

@@ -12,8 +12,8 @@ Axum and Tower are the only supported framework.
 
 ```toml
 [dependencies]
-mbr-auth-providers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["github", "passkeys"] }
-mbr-auth-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["providers", "macros", "passkeys"] }
+mbr-auth-providers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["github", "passkeys"] }
+mbr-auth-axum = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["providers", "macros", "passkeys"] }
 ```
 
 | Crate | Feature | Turns on |

@@ -7,8 +7,10 @@ use std::hash::BuildHasher;
 use mbr_videogen::VideoTier;
 use serde::{Deserialize, Serialize};
 
+use crate::board::MAX_SHOTS;
+
 /// Most steps in one pipeline.
-pub const MAX_STEPS: usize = 12;
+pub const MAX_STEPS: usize = 64;
 /// Longest prompt or card text, in characters.
 pub const MAX_CHARS: usize = 4000;
 /// Longest clip, in seconds; a looping clip loses one of them to its cross-fade.
@@ -40,6 +42,18 @@ pub enum StepKind {
         /// What to write.
         prompt: String,
     },
+    /// The person's own words, for several steps to share.
+    Note {
+        /// The words. Not `text`, which is where a step's result goes.
+        words: String,
+    },
+    /// A storyboard planned by the language model, as JSON.
+    Board {
+        /// What the film is about.
+        idea: String,
+        /// How many shots.
+        shots: u32,
+    },
     /// A picture.
     Image {
         /// What to paint.
@@ -67,7 +81,7 @@ pub enum StepKind {
     Video {
         /// What happens.
         prompt: String,
-        /// The step whose picture is the first frame.
+        /// The step whose picture, or whose clip's last frame, is the first frame.
         from: Option<String>,
         /// Length.
         seconds: u32,
@@ -77,6 +91,11 @@ pub enum StepKind {
         tier: Tier,
         /// `None` draws one.
         seed: Option<u64>,
+    },
+    /// Clips cut together in order.
+    Film {
+        /// The clip steps.
+        clips: Vec<String>,
     },
     /// A printable card (PDF).
     Card {
@@ -127,6 +146,9 @@ impl StepKind {
     pub const fn name(&self) -> &'static str {
         match self {
             Self::Text { .. } => "text",
+            Self::Note { .. } => "note",
+            Self::Board { .. } => "board",
+            Self::Film { .. } => "film",
             Self::Image { .. } => "image",
             Self::Svg { .. } => "svg",
             Self::Video { .. } => "video",
@@ -138,8 +160,29 @@ impl StepKind {
         matches!(self, Self::Image { .. } | Self::Svg { .. })
     }
 
+    const fn makes_words(&self) -> bool {
+        matches!(self, Self::Text { .. } | Self::Note { .. })
+    }
+
+    /// The ids of every step this one uses.
+    pub(crate) fn uses(&self) -> Vec<&str> {
+        let mut ids: Vec<_> = self.source().into_iter().collect();
+        if let Self::Film { clips } = self {
+            ids.extend(clips.iter().map(String::as_str));
+        }
+        for template in self.templates() {
+            ids.extend(pieces(template).into_iter().filter_map(|p| match p {
+                Piece::Quote(id) => Some(id),
+                Piece::Text(_) => None,
+            }));
+        }
+        ids
+    }
+
     fn templates(&self) -> Vec<&str> {
         match self {
+            Self::Note { .. } | Self::Film { .. } => Vec::new(),
+            Self::Board { idea, .. } => vec![idea],
             Self::Text { prompt }
             | Self::Image { prompt, .. }
             | Self::Svg { prompt, .. }
@@ -153,7 +196,11 @@ impl StepKind {
             Self::Svg { from, .. } | Self::Video { from, .. } | Self::Card { from, .. } => {
                 from.as_deref()
             }
-            Self::Text { .. } | Self::Image { .. } => None,
+            Self::Text { .. }
+            | Self::Note { .. }
+            | Self::Board { .. }
+            | Self::Film { .. }
+            | Self::Image { .. } => None,
         }
     }
 }
@@ -260,7 +307,7 @@ impl Step {
             for piece in pieces(template) {
                 let Piece::Quote(id) = piece else { continue };
                 match find(id) {
-                    Some(s) if matches!(s.kind, StepKind::Text { .. }) => {}
+                    Some(s) if s.kind.makes_words() => {}
                     Some(_) => return Err(format!("“{id}” doesn't write text to quote.")),
                     None => return Err(format!("there is no earlier step called “{id}”.")),
                 }
@@ -269,8 +316,19 @@ impl Step {
         if let Some(id) = self.kind.source() {
             match find(id) {
                 Some(s) if s.kind.makes_picture() => {}
+                Some(Self {
+                    kind: StepKind::Video { .. },
+                    ..
+                }) if matches!(self.kind, StepKind::Video { .. }) => {}
                 Some(_) => return Err(format!("“{id}” doesn't make a picture.")),
                 None => return Err(format!("there is no earlier step called “{id}”.")),
+            }
+        }
+        if let StepKind::Film { clips } = &self.kind {
+            for id in clips {
+                if !matches!(find(id).map(|s| &s.kind), Some(StepKind::Video { .. })) {
+                    return Err(format!("there is no earlier clip called “{id}”."));
+                }
             }
         }
         self.kind.validate_options()
@@ -283,6 +341,14 @@ impl StepKind {
         let describe = || Err("write a description first.".to_owned());
         match self {
             Self::Text { prompt } if blank(prompt) => describe(),
+            Self::Note { words } if words.chars().count() > MAX_CHARS => {
+                Err(format!("keep it under {MAX_CHARS} characters."))
+            }
+            Self::Board { idea, .. } if blank(idea) => describe(),
+            Self::Board { shots, .. } if !(1..=MAX_SHOTS).contains(shots) => {
+                Err(format!("plan 1 to {MAX_SHOTS} shots."))
+            }
+            Self::Film { clips } if clips.is_empty() => Err("choose at least one clip.".into()),
             Self::Image {
                 prompt,
                 width,
@@ -334,7 +400,11 @@ impl StepKind {
                 }
             }
             Self::Card { title, .. } if blank(title) => Err("give the card a title.".into()),
-            Self::Text { .. } | Self::Card { .. } => Ok(()),
+            Self::Text { .. }
+            | Self::Note { .. }
+            | Self::Board { .. }
+            | Self::Film { .. }
+            | Self::Card { .. } => Ok(()),
         }
     }
 }
@@ -378,6 +448,28 @@ mod tests {
         assert!(
             problem(&serde_json::json!([quoting("x"), card])).contains("doesn't make a picture")
         );
+    }
+
+    #[test]
+    fn a_film_needs_earlier_clips_and_a_clip_can_follow_a_clip() {
+        let clip = |id: &str, from: &str| {
+            serde_json::json!({ "id": id, "kind": "video", "prompt": "{{look}}", "from": from,
+                "seconds": 2, "looping": false, "tier": "draft" })
+        };
+        let film =
+            |clips: &[&str]| serde_json::json!({ "id": "film", "kind": "film", "clips": clips });
+        let look = serde_json::json!({ "id": "look", "kind": "note", "words": "ink" });
+        let art = serde_json::json!({ "id": "art", "kind": "image", "prompt": "x", "width": 512, "height": 512 });
+        let whole = |last| serde_json::json!([look, art, clip("a", "art"), clip("b", "a"), last]);
+        let good = pipeline(&whole(film(&["a", "b"])));
+        assert_eq!(good.validate(), Ok(()));
+        assert_eq!(good.steps[3].kind.uses(), ["a", "look"]);
+        assert_eq!(good.steps[4].kind.uses(), ["a", "b"]);
+        assert!(problem(&whole(film(&[]))).contains("at least one"));
+        assert!(problem(&whole(film(&["art"]))).contains("no earlier clip"));
+        let card =
+            serde_json::json!({ "id": "c", "kind": "card", "title": "t", "body": "", "from": "a" });
+        assert!(problem(&whole(card)).contains("doesn't make a picture"));
     }
 
     #[test]

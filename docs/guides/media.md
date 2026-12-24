@@ -60,6 +60,13 @@ clear reason rather than a stretched result.
 
 `Failure::detail` is for logs and staff only; it can quote ffmpeg's stderr.
 
+## Cutting clips together
+
+`plan::join(size, fps, &encoding)` with `Ffmpeg::join(&plan, &clips, output)` cuts finished
+clips together in order into one silent H.264 MP4. Clips of another shape or frame rate are
+fitted inside the film's. Give it clips you made or already transcoded, not raw uploads: it
+doesn't probe or refuse anything.
+
 ## Running it safely
 
 - No shell is ever involved: plans build argument vectors, and the only caller inputs are

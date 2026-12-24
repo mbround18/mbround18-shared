@@ -7,7 +7,7 @@ behind stable 1.99; Rust supports only the latest stable`.
 
 ```toml
 [dependencies]
-mbr-toolchain = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
+mbr-toolchain = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
 ```
 
 ## What is in the box

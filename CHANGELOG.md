@@ -5,6 +5,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-23
+
+### Added
+
+- `mbr-ffmpeg` (041): `plan::join` and `Ffmpeg::join` cut clips of any size and frame rate together into one film.
+- `make playground` (040, 041): a local page for trying the generation crates. Type an idea and get a storyboard to edit, paint and turn into a film, or chain words, pictures, stickers, clips and cards step by step.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added

@@ -2,6 +2,7 @@
 //! vectors, clips and cards. A development tool with no sign-in; it listens on this machine
 //! only unless told otherwise.
 
+pub mod board;
 mod card;
 pub mod engines;
 pub mod pipeline;

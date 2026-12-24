@@ -4,7 +4,7 @@ Resumable, out-of-order chunked uploads that survive reloads and device changes.
 
 ```toml
 [dependencies]
-mbr-resumable = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["axum", "blob"] }
+mbr-resumable = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["axum", "blob"] }
 ```
 
 ```rust

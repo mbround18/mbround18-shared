@@ -4,6 +4,9 @@ export type Tier = "draft" | "preview" | "final";
 
 export type StepKind =
   | { kind: "text"; prompt: string }
+  | { kind: "note"; words: string }
+  | { kind: "board"; idea: string; shots: number }
+  | { kind: "film"; clips: string[] }
   | { kind: "image"; prompt: string; width: number; height: number; seed: number | null }
   | { kind: "svg"; route: "trace" | "draw"; prompt: string; from: string | null; palette: number }
   | {
@@ -19,7 +22,7 @@ export type StepKind =
 
 export type Kind = StepKind["kind"];
 export type Step = { id: string } & StepKind;
-export type State = "waiting" | "running" | "done" | "failed" | "cancelled";
+export type State = "waiting" | "running" | "done" | "failed" | "cancelled" | "skipped";
 
 export type StepRun = Step & {
   state: State;
@@ -52,7 +55,8 @@ export interface Status {
 
 export interface Reuse {
   run: string;
-  step: string;
+  /** The first step to make again; without it, everything unchanged is kept. */
+  step?: string;
 }
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
@@ -73,11 +77,11 @@ export const getStatus = (): Promise<Status> => read("status");
 export const getRuns = (): Promise<Run[]> => read("runs");
 export const getRun = (id: string): Promise<Run> => read(`runs/${id}`);
 
-export const startRun = (steps: readonly Step[], reuse?: Reuse): Promise<Run> =>
+export const startRun = (steps: readonly Step[], reuse?: Reuse, only?: readonly string[]): Promise<Run> =>
   read("runs", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ steps, reuse }),
+    body: JSON.stringify({ steps, reuse, only }),
   });
 
 export async function cancelRun(id: string): Promise<void> {

@@ -6,7 +6,7 @@ prefixes and traversal-safe paths.
 
 ```toml
 [dependencies]
-mbr-spa = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["clap"] }
+mbr-spa = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["clap"] }
 ```
 
 ```rust

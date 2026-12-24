@@ -14,7 +14,7 @@ const took = (ms: number): string => {
   return s < 60 ? `${s.toFixed(0)} s` : `${String(Math.floor(s / 60))} min ${String(Math.round(s % 60))} s`;
 };
 
-function Elapsed() {
+export function Elapsed() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => { setSeconds((s) => s + 1); }, 1000);
@@ -23,10 +23,11 @@ function Elapsed() {
   return <span className="elapsed">{seconds} s</span>;
 }
 
-const labels: Readonly<Record<string, string>> = { png: "PNG", svg: "SVG", mp4: "MP4", pdf: "PDF", txt: "Text" };
+const labels: Readonly<Record<string, string>> = { png: "PNG", svg: "SVG", mp4: "MP4", pdf: "PDF", txt: "Text", json: "JSON" };
 
 export function StepResult({ run, result, edited, onKeepSeed }: Props) {
   if (result.state === "waiting") return <p className="quiet">Waiting its turn</p>;
+  if (result.state === "skipped") return <p className="quiet">Not made in this run</p>;
   if (result.state === "cancelled") return <p className="quiet">Stopped</p>;
   if (result.state === "failed") return <p className="failed" role="alert">{result.error}</p>;
   if (result.state === "running")
@@ -39,8 +40,9 @@ export function StepResult({ run, result, edited, onKeepSeed }: Props) {
 
   const extension = (name: string): string => name.slice(name.lastIndexOf(".") + 1);
   const file = (ext: string): string | undefined => result.files.find((f) => extension(f) === ext);
-  const picture = file("svg") ?? file("png");
   const clip = file("mp4");
+  // A clip's own picture is only its last frame.
+  const picture = clip === undefined ? (file("svg") ?? file("png")) : undefined;
   const seed = result.seed_used;
   return (
     <>
@@ -52,7 +54,7 @@ export function StepResult({ run, result, edited, onKeepSeed }: Props) {
       <p className="about">
         {result.files.map((f) => (
           <a key={f} href={fileUrl(run, f)} target="_blank" rel="noreferrer">
-            {labels[extension(f)] ?? f}
+            {f.endsWith(".last.png") ? "Last frame" : (labels[extension(f)] ?? f)}
           </a>
         ))}
         {result.ms !== null && <span>{result.reused ? "kept from an earlier run" : took(result.ms)}</span>}

@@ -6,7 +6,7 @@ real-port `spawn`, and `capture_logs` for asserting on `tracing` output. Re-expo
 
 ```toml
 [dev-dependencies]
-mbr-testkit-http = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1" }
+mbr-testkit-http = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
 ```
 
 ```rust

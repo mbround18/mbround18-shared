@@ -370,6 +370,99 @@ impl LadderPlan {
     }
 }
 
+/// Several clips cut together, one after another, into one silent MP4.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinPlan {
+    /// The film's size; a clip of another shape is fitted inside it on black.
+    pub size: Size,
+    /// The film's frame rate.
+    pub fps: u32,
+    /// Preset and threads.
+    pub encoding: Encoding,
+}
+
+/// A straight-cut film at `size` (sides rounded down to even) and `fps`. Sound is dropped.
+#[must_use]
+pub fn join(size: Size, fps: u32, encoding: &Encoding) -> JoinPlan {
+    JoinPlan {
+        size: Size::new((size.width & !1).max(2), (size.height & !1).max(2)),
+        fps: fps.max(1),
+        encoding: encoding.clone(),
+    }
+}
+
+impl JoinPlan {
+    /// The filter graph for `clips` inputs.
+    #[must_use]
+    pub fn filter_complex(&self, clips: usize) -> String {
+        let Size { width, height } = self.size;
+        let mut graph = String::new();
+        for i in 0..clips {
+            // Writing to a String can't fail.
+            let _ = write!(
+                graph,
+                "[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,\
+                 pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={},format=yuv420p,\
+                 setpts=PTS-STARTPTS[c{i}];",
+                self.fps
+            );
+        }
+        for i in 0..clips {
+            let _ = write!(graph, "[c{i}]");
+        }
+        let _ = write!(graph, "concat=n={clips}:v=1:a=0[film]");
+        graph
+    }
+
+    /// The whole ffmpeg argument vector, joining `clips` in order into `output`.
+    #[must_use]
+    pub fn args(&self, clips: &[PathBuf], output: &Path) -> Vec<OsString> {
+        let mut a: Vec<OsString> = os(&[
+            "-hide_banner",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-nostats",
+            "-progress",
+            "pipe:1",
+            "-y",
+        ])
+        .collect();
+        for clip in clips {
+            a.push("-i".into());
+            a.push(clip.as_os_str().to_owned());
+        }
+        a.extend(os(&[
+            "-filter_complex",
+            &self.filter_complex(clips.len()),
+            "-map",
+            "[film]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            &self.encoding.preset,
+            "-profile:v",
+            "high",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "18",
+        ]));
+        if let Some(t) = self.encoding.threads {
+            a.extend(os(&["-threads", &t.to_string()]));
+        }
+        a.extend(os(&[
+            "-an",
+            "-map_metadata",
+            "-1",
+            "-movflags",
+            "+faststart",
+        ]));
+        a.push(output.as_os_str().to_owned());
+        a
+    }
+}
+
 /// The poster: one frame, from the first seek point bright enough.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PosterPlan {

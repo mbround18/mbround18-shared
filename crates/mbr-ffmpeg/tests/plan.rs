@@ -9,7 +9,7 @@ use std::{ffi::OsString, path::Path};
 
 use mbr_ffmpeg::{
     Limits, Media, Video,
-    plan::{Crop, Encoding, ImageSpec, Rect, Size, fit, image, ladder, poster, seek_points},
+    plan::{Crop, Encoding, ImageSpec, Rect, Size, fit, image, join, ladder, poster, seek_points},
 };
 
 fn media(width: u32, height: u32) -> Media {
@@ -508,4 +508,24 @@ fn crop_validity() {
     ] {
         assert!(!bad.is_valid(), "{bad:?}");
     }
+}
+
+#[test]
+fn a_join_normalises_every_clip_and_keeps_their_order() {
+    let film = join(Size::new(769, 512), 24, &Encoding::default());
+    assert_eq!(film.size, Size::new(768, 512));
+    let graph = film.filter_complex(2);
+    assert!(graph.starts_with("[0:v:0]scale=768:512"), "{graph}");
+    assert!(
+        graph.ends_with("[c0][c1]concat=n=2:v=1:a=0[film]"),
+        "{graph}"
+    );
+    let args = film.args(&["a.mp4".into(), "-b.mp4".into()], Path::new("film.mp4"));
+    let inputs: Vec<_> = args
+        .windows(2)
+        .filter(|w| w[0] == "-i")
+        .map(|w| &w[1])
+        .collect();
+    assert_eq!(inputs, ["a.mp4", "-b.mp4"]);
+    assert_eq!(args.last().unwrap(), "film.mp4");
 }
