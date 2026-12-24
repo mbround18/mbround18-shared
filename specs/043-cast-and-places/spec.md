@@ -32,7 +32,7 @@
 
 ### Film (`mbr-ffmpeg`)
 
-- **FR-009** Each clip in a joined film can be slowed down, hit, held, titled, faded in from black or white, or dissolved into. Transitions never change when a later clip starts.
+- **FR-009** Each clip in a joined film can be slowed down, hit, held, titled, faded in from black, or dissolved into. Transitions never change when a later clip starts.
 - **FR-010** Hits come with a boom made by ffmpeg itself, so there is no sound file to license.
 
 ### Playground

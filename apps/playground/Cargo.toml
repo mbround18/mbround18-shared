@@ -33,10 +33,11 @@ mbr-config = { workspace = true, features = ["clap"] }
 mbr-errors = { workspace = true, features = ["axum"] }
 mbr-ffmpeg = { workspace = true }
 mbr-health = { workspace = true }
-mbr-imagegen = { workspace = true, features = ["mem"] }
+mbr-imagegen = { workspace = true, features = ["mem", "sd-server"] }
 mbr-models = { workspace = true, optional = true }
 mbr-server = { workspace = true, default-features = true }
 mbr-spa = { workspace = true, features = ["clap"] }
+mbr-storyboard = { workspace = true }
 mbr-svggen = { workspace = true, features = ["author-chat", "trace"] }
 mbr-telemetry = { workspace = true, default-features = true, features = ["axum"] }
 mbr-typst = { workspace = true }

@@ -8265,6 +8265,7 @@ dependencies = [
  "mbr-models",
  "mbr-server",
  "mbr-spa",
+ "mbr-storyboard",
  "mbr-svggen",
  "mbr-telemetry",
  "mbr-typst",

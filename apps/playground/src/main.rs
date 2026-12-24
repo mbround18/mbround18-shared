@@ -11,6 +11,7 @@ use mbr_audiogen::{AceStep, SpeechApi};
 use mbr_config::StartError;
 use mbr_config::args::StaticDirArgs;
 use mbr_health::HealthChecks;
+use mbr_imagegen::{DynImageGenerator, SdServer};
 use mbr_server::{HealthRoutes, ServeOptions, serve_with, shutdown_signal};
 use mbr_spa::StaticSite;
 use mbr_svggen::LanguageModel;
@@ -44,6 +45,20 @@ struct Cli {
     /// Its model. Drawn vectors need one that can see pictures.
     #[arg(long, env = "PLAYGROUND_TEXT_MODEL", default_value = "gemma3:12b")]
     text_model: String,
+    /// An `sd-server` from stable-diffusion.cpp, for pictures that keep a cast and places the same.
+    #[arg(
+        long,
+        env = "PLAYGROUND_IMAGE_URL",
+        default_value = "http://127.0.0.1:8086"
+    )]
+    image_url: String,
+    /// The model it runs, as the page names it.
+    #[arg(
+        long,
+        env = "PLAYGROUND_IMAGE_MODEL",
+        default_value = "FLUX.2 klein 4B"
+    )]
+    image_model: String,
     /// An `ace-server` from acestep.cpp, for music.
     #[arg(
         long,
@@ -111,7 +126,15 @@ async fn run(cli: Cli, guard: mbr_telemetry::Guard) -> Result<(), StartError> {
         let voice = SpeechApi::builder(&cli.voice_url, &cli.voice_model, &cli.voice)
             .finish()
             .map_err(|e| StartError::dependency("speech server address", e))?;
-        engines = engines.with_sound(Arc::new(music), Arc::new(voice));
+        let painter = cli
+            .image_url
+            .parse()
+            .map_err(|e| StartError::dependency("image server address", e))?;
+        let painter = SdServer::new(painter, &cli.image_model)
+            .map_err(|e| StartError::dependency("image server", e))?;
+        engines = engines
+            .with_sound(Arc::new(music), Arc::new(voice))
+            .with_painter(DynImageGenerator::new(painter));
     }
     let runs = Runs::open(cli.runs_dir.clone(), engines)
         .await

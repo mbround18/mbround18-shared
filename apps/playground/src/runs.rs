@@ -12,7 +12,8 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::engines::Engines;
-use crate::pipeline::{Pipeline, Problem, Step};
+use crate::library::Library;
+use crate::pipeline::{Pipeline, Problem, Step, StepKind};
 use crate::sounds::Sounds;
 use crate::steps;
 
@@ -66,6 +67,9 @@ pub struct Run {
     pub created: jiff::Timestamp,
     /// Progress.
     pub state: State,
+    /// Whether it drew something for the library, which isn't listed with the films.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub drawing: bool,
     /// Results, in step order.
     pub steps: Vec<StepRun>,
 }
@@ -83,6 +87,7 @@ pub struct Reuse {
 struct Shared {
     dir: PathBuf,
     sounds: Sounds,
+    library: Library,
     engines: Engines,
     runs: Mutex<BTreeMap<Uuid, Run>>,
     cancels: Mutex<HashMap<Uuid, CancellationToken>>,
@@ -110,6 +115,7 @@ impl Runs {
         let (queue, mut jobs) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
             sounds: Sounds::new(dir.join("uploads")),
+            library: Library::open(&dir.join("library")).await?,
             dir,
             engines,
             runs: Mutex::new(runs),
@@ -136,6 +142,12 @@ impl Runs {
         &self.shared.sounds
     }
 
+    /// The characters, places and pictures.
+    #[must_use]
+    pub fn library(&self) -> &Library {
+        &self.shared.library
+    }
+
     /// Checks a pipeline and queues it.
     ///
     /// # Errors
@@ -148,11 +160,39 @@ impl Runs {
         reuse: Option<Reuse>,
         only: Option<&[String]>,
     ) -> Result<Run, Problem> {
+        self.queue(pipeline, reuse, only, false).await
+    }
+
+    /// Queues one step that draws something for the library.
+    ///
+    /// # Errors
+    /// The step's [`Problem`].
+    pub async fn draw(&self, kind: StepKind) -> Result<Run, Problem> {
+        let id = kind.name().to_owned();
+        let steps = vec![Step { id, kind }];
+        self.queue(Pipeline { steps }, None, None, true).await
+    }
+
+    async fn queue(
+        &self,
+        pipeline: Pipeline,
+        reuse: Option<Reuse>,
+        only: Option<&[String]>,
+        drawing: bool,
+    ) -> Result<Run, Problem> {
         pipeline.validate()?;
+        for step in &pipeline.steps {
+            let there = self.shared.library.check(&step.kind).await;
+            there.map_err(|message| Problem {
+                step: Some(step.id.clone()),
+                message,
+            })?;
+        }
         let mut run = Run {
             id: Uuid::now_v7(),
             created: jiff::Timestamp::now(),
             state: State::Waiting,
+            drawing,
             steps: pipeline.steps.into_iter().map(StepRun::waiting).collect(),
         };
         let dir = self.shared.dir.join(run.id.to_string());
@@ -251,7 +291,12 @@ impl Runs {
     #[must_use]
     pub fn recent(&self, limit: usize) -> Vec<Run> {
         let runs = lock(&self.shared.runs);
-        runs.values().rev().take(limit).cloned().collect()
+        runs.values()
+            .rev()
+            .filter(|run| !run.drawing)
+            .take(limit)
+            .cloned()
+            .collect()
     }
 
     /// Stops a run, or takes it out of the queue. `false` when it isn't waiting or running.
@@ -382,13 +427,14 @@ impl Shared {
             self.update(run.id, |r| r.steps[i].state = State::Running)
                 .await;
             let started = Instant::now();
-            let place = steps::Place {
+            let from = steps::Files {
                 dir: &dir,
                 sounds: &self.sounds,
+                library: &self.library,
             };
             // Dropping the step also stops the generators, so a slow model load can't hold on.
             let made = tokio::select! {
-                made = steps::run(&self.engines, step, place, &words, cancel.clone()) => made,
+                made = steps::run(&self.engines, step, from, &words, cancel.clone()) => made,
                 () = cancel.cancelled() => Err("Cancelled.".into()),
             };
             let made = match made {
