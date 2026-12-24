@@ -1,6 +1,7 @@
 import { isActive, type Run, type Step } from "./api.ts";
 import {
-  add, ADDABLE, canRunFrom, clipSources, edited, KINDS, MAX_STEPS, pictureSources, remove, rename, wordSources,
+  add, ADDABLE, canRunFrom, clipSources, edited, KINDS, lineSources, MAX_STEPS, musicSources, pictureSources, remove,
+  rename, wordSources,
 } from "./pipeline.ts";
 import { STARTERS } from "./starters.ts";
 import { StepEditor } from "./StepEditor.tsx";
@@ -9,6 +10,8 @@ import { StepResult } from "./StepResult.tsx";
 interface Props {
   readonly steps: readonly Step[];
   readonly run: Run | null;
+  /** The voices the narrator has. */
+  readonly voices: readonly string[];
   readonly onChange: (steps: Step[]) => void;
   /** Replaces the steps and forgets their results. */
   readonly onLoad: (steps: readonly Step[]) => void;
@@ -16,7 +19,7 @@ interface Props {
   readonly onRun: (from?: string) => void;
 }
 
-export default function StepsView({ steps, run, onChange, onLoad, onRun }: Props) {
+export default function StepsView({ steps, run, voices, onChange, onLoad, onRun }: Props) {
   const busy = isActive(run?.state);
   return (
     <>
@@ -71,6 +74,9 @@ export default function StepsView({ steps, run, onChange, onLoad, onRun }: Props
                     words={wordSources(steps, i)}
                     pictures={pictureSources(steps, i)}
                     clips={clipSources(steps, i)}
+                    tunes={musicSources(steps, i)}
+                    lines={lineSources(steps, i)}
+                    voices={voices}
                     onChange={change}
                   />
                   {canRunFrom(steps, i, run) && !busy && (

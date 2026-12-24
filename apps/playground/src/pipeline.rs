@@ -124,8 +124,8 @@ pub enum StepKind {
     },
     /// A line read aloud.
     Voice {
-        /// What to say.
-        text: String,
+        /// What to say. Not `text`, which is what a step wrote.
+        line: String,
         /// Who says it; `None` is the narrator's usual voice.
         voice: Option<String>,
     },
@@ -238,7 +238,7 @@ impl StepKind {
             | Self::Svg { prompt, .. }
             | Self::Video { prompt, .. }
             | Self::Music { prompt, .. } => vec![prompt],
-            Self::Voice { text, .. } => vec![text],
+            Self::Voice { line, .. } => vec![line],
             Self::Card { title, body, .. } => vec![title, body],
         }
     }
@@ -500,7 +500,7 @@ impl StepKind {
                 SECONDS_RANGE.start(),
                 SECONDS_RANGE.end()
             )),
-            Self::Voice { text, .. } if blank(text) => Err("write what to say first.".into()),
+            Self::Voice { line, .. } if blank(line) => Err("write what to say first.".into()),
             Self::Text { .. }
             | Self::Note { .. }
             | Self::Board { .. }
@@ -582,7 +582,7 @@ mod tests {
             serde_json::json!([
                 { "id": "a", "kind": "video", "prompt": "x", "seconds": 2, "looping": false, "tier": "draft" },
                 { "id": "tune", "kind": "music", "prompt": "lute", "seconds": 20 },
-                { "id": "said", "kind": "voice", "text": "Long ago." },
+                { "id": "said", "kind": "voice", "line": "Long ago." },
                 { "id": "film", "kind": "film", "clips": ["a"], "music": music,
                   "lines": [{ "clip": clip, "voice": voice }] },
             ])

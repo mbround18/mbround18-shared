@@ -24,6 +24,8 @@ export function Elapsed() {
 }
 
 const labels: Readonly<Record<string, string>> = { png: "PNG", svg: "SVG", mp4: "MP4", pdf: "PDF", txt: "Text", json: "JSON" };
+/** Everything the server serves as sound. */
+const SOUNDS: readonly string[] = ["mp3", "wav", "flac", "ogg", "m4a", "aac", "aiff"];
 
 export function StepResult({ run, result, edited, onKeepSeed }: Props) {
   if (result.state === "waiting") return <p className="quiet">Waiting its turn</p>;
@@ -43,18 +45,22 @@ export function StepResult({ run, result, edited, onKeepSeed }: Props) {
   const clip = file("mp4");
   // A clip's own picture is only its last frame.
   const picture = clip === undefined ? (file("svg") ?? file("png")) : undefined;
+  const sound = result.files.find((f) => SOUNDS.includes(extension(f)));
   const seed = result.seed_used;
   return (
     <>
       {result.text !== null && <blockquote>{result.text}</blockquote>}
       {clip !== undefined && (
-        <video key={`${run}/${clip}`} src={fileUrl(run, clip)} controls autoPlay loop muted playsInline aria-label={`Clip from ${result.id}`} />
+        <video key={`${run}/${clip}`} src={fileUrl(run, clip)} controls autoPlay={result.kind !== "film"} loop={result.kind !== "film"} muted={result.kind !== "film"} playsInline aria-label={`Clip from ${result.id}`} />
       )}
       {picture !== undefined && <img src={fileUrl(run, picture)} alt={`Result of ${result.id}`} />}
+      {sound !== undefined && (
+        <audio key={`${run}/${sound}`} src={fileUrl(run, sound)} controls preload="metadata" aria-label={`Sound from ${result.id}`} />
+      )}
       <p className="about">
         {result.files.map((f) => (
           <a key={f} href={fileUrl(run, f)} target="_blank" rel="noreferrer">
-            {f.endsWith(".last.png") ? "Last frame" : (labels[extension(f)] ?? f)}
+            {f.endsWith(".last.png") ? "Last frame" : (labels[extension(f)] ?? extension(f).toUpperCase())}
           </a>
         ))}
         {result.ms !== null && <span>{result.reused ? "kept from an earlier run" : took(result.ms)}</span>}

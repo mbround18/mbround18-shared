@@ -348,7 +348,7 @@ fn with_sound(line: &str) -> Value {
     film["lines"] = json!([{ "clip": "a-clip", "voice": "a-voice" }]);
     all.extend([
         json!({ "id": "tune", "kind": "music", "prompt": "a slow lute", "seconds": 10 }),
-        json!({ "id": "a-voice", "kind": "voice", "text": line }),
+        json!({ "id": "a-voice", "kind": "voice", "line": line }),
         film,
     ]);
     steps
@@ -390,6 +390,12 @@ async fn a_film_has_sound_and_waits_for_its_lines() {
         "{long:#}"
     );
     assert!(fits(&long) > before + 1.0);
+
+    // What the steps were asked for survives a restart.
+    let again = self::app(dir.path()).await;
+    let (_, runs) = send(&again, "GET", "/api/runs", json!({})).await;
+    assert!(runs.as_array().unwrap().contains(&long));
+    assert_eq!(long["steps"][5]["line"], said);
 }
 
 async fn upload(app: &Router, name: &str, kind: &str, bytes: Vec<u8>) -> (StatusCode, Value) {

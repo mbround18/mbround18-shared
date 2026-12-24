@@ -106,8 +106,8 @@ pub(crate) async fn run(
             seconds,
             seed,
         } => compose(engines, expand(prompt, words), *seconds, *seed, cancel).await,
-        StepKind::Voice { text, voice } => {
-            speak(engines, expand(text, words), voice.as_deref(), cancel).await
+        StepKind::Voice { line, voice } => {
+            speak(engines, expand(line, words), voice.as_deref(), cancel).await
         }
         StepKind::Image {
             prompt,

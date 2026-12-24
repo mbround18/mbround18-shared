@@ -10,6 +10,8 @@ export interface Shot {
   id: string;
   picture: string;
   motion: string;
+  /** What the narrator says over it; empty for nothing. */
+  line: string;
   seconds: number;
   /** A picture of its own, or the last frame of the shot before. */
   start: "picture" | "previous";
@@ -17,22 +19,52 @@ export interface Shot {
   clipSeed: number;
 }
 
+/** What plays under the film. Both ways are kept, so trying one doesn't lose the other. */
+export interface Music {
+  source: "none" | "made" | "own";
+  prompt: string;
+  seed: number;
+  /** The server's name for the recording, empty until there is one, and the person's. */
+  file: string;
+  name: string;
+}
+
 export interface Board {
   /** Added to every picture, so the shots match. */
   look: string;
   tier: Tier;
+  music: Music;
+  /** The narrator's voice, or null for the usual one. */
+  voice: string | null;
   shots: Shot[];
 }
 
 export const seed = (): number => Math.floor(Math.random() * 2 ** 32);
-export const emptyBoard = (): Board => ({ look: "", tier: "final", shots: [] });
+const silence = (): Music => ({ source: "none", prompt: "", seed: seed(), file: "", name: "" });
+export const emptyBoard = (): Board => ({ look: "", tier: "final", music: silence(), voice: null, shots: [] });
 export const pictureId = (shot: Shot): string => `${shot.id}-picture`;
 export const clipId = (shot: Shot): string => `${shot.id}-clip`;
-export const length = (board: Board): number => board.shots.reduce((sum, s) => sum + s.seconds, 0);
+export const voiceId = (shot: Shot): string => `${shot.id}-voice`;
+export const speaks = (shot: Shot): boolean => shot.line.trim() !== "";
+
+/** About how long a line takes: narrators say some two and a half words a second. */
+const spoken = (line: string): number => (line.trim() === "" ? 0 : line.trim().split(/\s+/).length / 2.5 + 0.7);
+
+/** About how long the film is: a shot waits for its line to be over. */
+export const length = (board: Board): number =>
+  Math.round(board.shots.reduce((sum, s) => sum + Math.max(s.seconds, spoken(s.line)), 0));
+
+/** Enough music, in half minutes, so a small change to a shot doesn't ask for another tune. */
+const musicSeconds = (board: Board): number => Math.min(600, Math.max(1, Math.ceil(length(board) / 30)) * 30);
 
 export const isBoard = (value: unknown): value is Board =>
   typeof value === "object" && value !== null && "look" in value && "tier" in value &&
   "shots" in value && Array.isArray(value.shots);
+
+/** A storyboard saved in the browser before films had sound. */
+export const upgradeBoard = (saved: Board): Board => ({
+  ...emptyBoard(), ...saved, shots: saved.shots.map((s) => ({ ...{ line: "" }, ...s })),
+});
 
 /** Whether the shot at `index` goes on from the one before; the first can't. */
 export const continues = (board: Board, index: number): boolean =>
@@ -43,12 +75,12 @@ function freeId(shots: readonly Shot[]): string {
   return `s${String(Math.max(0, ...used) + 1)}`;
 }
 
-const shot = (id: string, picture: string, motion: string): Shot => ({
-  id, picture, motion, seconds: 4, start: "picture", pictureSeed: seed(), clipSeed: seed(),
+const shot = (id: string, picture: string, motion: string, line: string): Shot => ({
+  id, picture, motion, line, seconds: 4, start: "picture", pictureSeed: seed(), clipSeed: seed(),
 });
 
 export const addShot = (board: Board): Board => ({
-  ...board, shots: [...board.shots, shot(freeId(board.shots), "", "")],
+  ...board, shots: [...board.shots, shot(freeId(board.shots), "", "", "")],
 });
 
 export const changeShot = (board: Board, id: string, change: Partial<Shot>): Board => ({
@@ -77,9 +109,15 @@ export function moveShot(board: Board, id: string, by: -1 | 1): Board {
 /** The language model's plan, or null when it can't be read. */
 export function fromPlan(json: string): Board | null {
   try {
-    const made = JSON.parse(json) as { look: string; shots: { picture: string; motion: string }[] };
-    const shots = made.shots.map((s, i) => shot(`s${String(i + 1)}`, s.picture, s.motion));
-    return { ...emptyBoard(), look: made.look, shots };
+    const made = JSON.parse(json) as {
+      look: string;
+      music?: string;
+      shots: { picture: string; motion: string; line?: string }[];
+    };
+    const shots = made.shots.map((s, i) => shot(`s${String(i + 1)}`, s.picture, s.motion, s.line ?? ""));
+    const prompt = made.music ?? "";
+    const music: Music = { ...silence(), prompt, source: prompt === "" ? "none" : "made" };
+    return { ...emptyBoard(), look: made.look, music, shots };
   } catch {
     return null;
   }
@@ -96,12 +134,33 @@ export function missing(board: Board): string | null {
   return null;
 }
 
+/** What the music still needs. */
+export function missingMusic({ music }: Board): string | null {
+  if (music.source === "made" && music.prompt.trim() === "") return "Describe the music, or choose no music.";
+  if (music.source === "own" && music.file === "") return "Choose a sound file, or choose no music.";
+  return null;
+}
+
+/** The steps for the sound: quick ones, so a server that isn't running is noticed before the slow ones. */
+export const soundSteps = (board: Board): Step[] => [
+  ...board.shots.filter(speaks).map((s): Step => ({ id: voiceId(s), kind: "voice", line: s.line, voice: board.voice })),
+  ...musicSteps(board),
+];
+
+function musicSteps(board: Board): Step[] {
+  const { source, prompt, seed, file, name } = board.music;
+  if (source === "none") return [];
+  return source === "own"
+    ? [{ id: "music", kind: "sound", file, name }]
+    : [{ id: "music", kind: "music", prompt, seconds: musicSeconds(board), seed }];
+}
+
 const LOOK = "\n{{look}}";
 
 /** The animator sees neither the plan nor the other shots, so it is told what is on screen too. */
 const setting = (scene: string): string => `\n${scene}${LOOK}`;
 
-/** All pictures come before all clips, so each model is loaded once. */
+/** Sound, then all pictures, then all clips, so each model is loaded once. */
 export function toSteps(board: Board): Step[] {
   const pictures = board.shots.flatMap((s, i): Step[] =>
     continues(board, i)
@@ -125,9 +184,16 @@ export function toSteps(board: Board): Step[] {
   });
   return [
     { id: "look", kind: "note", words: board.look },
+    ...soundSteps(board),
     ...pictures,
     ...clips,
-    { id: "film", kind: "film", clips: board.shots.map(clipId) },
+    {
+      id: "film",
+      kind: "film",
+      clips: board.shots.map(clipId),
+      music: board.music.source === "none" ? null : "music",
+      lines: board.shots.filter(speaks).map((s) => ({ clip: clipId(s), voice: voiceId(s) })),
+    },
   ];
 }
 
@@ -138,9 +204,14 @@ export function fromRun(run: Run): Board | null {
   let scene = "";
   for (const step of steps) {
     if (step.kind === "note") board.look = step.words;
+    if (step.kind === "voice") board.voice = step.voice;
+    if (step.kind === "music")
+      board.music = { ...board.music, source: "made", prompt: step.prompt, seed: step.seed ?? seed() };
+    if (step.kind === "sound") board.music = { ...board.music, source: "own", file: step.file, name: step.name };
     if (step.kind !== "video") continue;
     const id = step.id.replace(/-clip$/, "");
     const art = steps.find((s) => s.id === `${id}-picture`);
+    const said = steps.find((s) => s.id === `${id}-voice`);
     const picture = art?.kind === "image" ? art.prompt.slice(0, -LOOK.length) : "";
     if (art !== undefined) scene = picture;
     const told = setting(scene);
@@ -149,6 +220,7 @@ export function fromRun(run: Run): Board | null {
       id,
       picture,
       motion: step.prompt.endsWith(told) ? step.prompt.slice(0, -told.length) : step.prompt,
+      line: said?.kind === "voice" ? said.line : "",
       seconds: step.seconds,
       start: art === undefined ? "previous" : "picture",
       pictureSeed: art?.kind === "image" ? (art.seed ?? seed()) : seed(),
