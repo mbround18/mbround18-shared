@@ -1,0 +1,47 @@
+[package]
+name = "mbr-audiogen"
+description = "Music and speech generation ports, with adapters for an ACE-Step server and OpenAI-compatible speech servers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["music", "speech", "audio", "text-to-speech", "port"]
+categories = ["multimedia::audio"]
+
+[features]
+default = []
+## `MemMusic` and `MemSpeech`: short tones for tests and local development.
+mem = []
+## `testkit`: the conformance suites any adapter can run.
+testkit = []
+## `AceStep`: music from an ACE-Step 1.5 server (`acestep.cpp`).
+ace-step = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:url"]
+## `SpeechApi`: speech from any server with the OpenAI speech API (Kokoro-FastAPI and others).
+speech-api = ["dep:reqwest", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:url"]
+
+[dependencies]
+bytes = { workspace = true }
+mbr-health = { workspace = true }
+reqwest = { workspace = true, optional = true, features = ["json"] }
+secrecy = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true, optional = true }
+
+[dev-dependencies]
+secrecy = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+wiremock = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

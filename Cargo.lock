@@ -5373,6 +5373,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-audiogen"
+version = "0.6.2"
+dependencies = [
+ "bytes",
+ "mbr-health",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "wiremock",
+]
+
+[[package]]
 name = "mbr-auth-axum"
 version = "0.6.2"
 dependencies = [

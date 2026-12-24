@@ -41,6 +41,57 @@ let privacy = Privacy::new().source(Arc::new(store.clone()));
 `MemAnnotationStore::default()`. `fixtures/tags.json` holds the tag cases shared by `tests/rules.rs` and `tests/wasm.rs`.
 
 
+## mbr-audiogen (0.6.2)
+
+### Purpose
+Music and speech generation ports. Both are object safe; hold `Arc<dyn MusicGenerator>` and `Arc<dyn SpeechGenerator>`.
+
+- `MusicGenerator`: `label()`, `health()`, `compose(MusicRequest, CancellationToken) -> Audio`. `MusicRequest::new(prompt, seconds).with_seed(u64)`: instrumental only, 10–600 seconds.
+- `SpeechGenerator`: `label()`, `health()`, `voices() -> Vec<String>` (default `Unsupported`), `speak(SpeechRequest, CancellationToken) -> Audio`. `SpeechRequest::new(text).with_voice(name)`: preset voices only; a name is 1–64 letters, digits, `_`, `-` or `.`.
+- Prompts and lines are 1–2000 characters. `validate()` names the first bad field.
+- `Audio { bytes, format: AudioFormat::{Wav, Mp3}, model, seed }`; `Audio::new` sniffs the format and refuses anything else. `AudioFormat::extension()`.
+- `MusicHealth(arc)` and `SpeechHealth(arc)` are `mbr_health::HealthCheck`s named `music` and `speech`, `Down` with the error code.
+
+`AudioError::code()` is one of `invalid_request`, `generator_unreachable`, `timeout`, `cancelled`, `bad_output` or `unsupported`. Errors never carry the prompt, the line or an address.
+
+Spans: `audiogen.music` and `audiogen.speech` (`audiogen.adapter`, `audiogen.bytes`, `outcome`). Prompts and lines are never recorded. The crate initialises no subscriber.
+
+### When not to use
+- Do not use it to clone a voice; there is no such request, on purpose.
+- Do not use it to mix sound or put it on a film; `mbr-ffmpeg`'s `plan::mix` does that.
+- Do not use it to queue jobs; one call makes one sound and the consumer queues.
+
+### Features
+- `mem`: `MemMusic::new()` (an arpeggio of the length asked for) and `MemSpeech::new()` (a beep per word, a third of a second each; voices `low` and `high`), both WAV, both with `set_unreachable(bool)`.
+- `testkit`: `run_music_suite(&dyn MusicGenerator)` and `run_speech_suite(&dyn SpeechGenerator)`.
+- `ace-step`: `AceStep::builder("http://localhost:8080").timeout(..).poll(..).finish()` speaks to `ace-server` from `acestep.cpp`. A piece is two queued jobs, `lm` then `synth`; a cancel, timeout or error cancels the job on the server. MP3 at 256 kbit/s. Default timeout 20 minutes. The planning job can't be seeded, so a seed gives a similar piece, not the same one.
+- `speech-api`: `SpeechApi::builder("http://localhost:8880/v1", "kokoro", "bm_george").api_key(SecretString).timeout(..).finish()` speaks the OpenAI speech API (`POST audio/speech`, WAV). `health()` reads `models`; `voices()` reads `audio/voices`, which Kokoro-FastAPI has and the API proper doesn't.
+
+Transport errors and 401/403/404/408/429/5xx are `generator_unreachable` (`timeout` on a timeout); other statuses and answers that aren't audio are `bad_output`.
+
+### Environment
+None. The consumer gives the server addresses.
+
+### Wiring example
+```rust,no_run
+use std::sync::Arc;
+use mbr_audiogen::{AceStep, AudioError, CancellationToken, MusicGenerator, MusicRequest, SpeechApi, SpeechGenerator, SpeechRequest};
+
+async fn demo() -> Result<(), AudioError> {
+    let music: Arc<dyn MusicGenerator> = Arc::new(AceStep::builder("http://localhost:8085").finish()?);
+    let voice: Arc<dyn SpeechGenerator> =
+        Arc::new(SpeechApi::builder("http://localhost:8880/v1", "kokoro", "bm_george").finish()?);
+    let tune = music.compose(MusicRequest::new("slow, warm lute and strings", 30), CancellationToken::new()).await?;
+    let line = voice.speak(SpeechRequest::new("Long ago, a kobold found an egg."), CancellationToken::new()).await?;
+    println!("{} and {}", tune.format.extension(), line.format.extension());
+    Ok(())
+}
+```
+
+### Test adapter
+`MemMusic` and `MemSpeech` (feature `mem`) need no model, GPU or network. For your own adapter, run the `testkit` suites.
+
+
 ## mbr-auth-axum (0.6.2)
 
 ### Purpose
@@ -1622,7 +1673,8 @@ Contained ffprobe and ffmpeg for untrusted uploads. Pure modules turn ffprobe JS
 - `types`: `Limits` (camelCase serde, `allowed_duration_ms`), `Probe` (camelCase facts out), `FailureCode` (snake_case, `#[non_exhaustive]`, `retryable`, `as_str`, `message`), `Failure { code, detail }` (thiserror), `Result<T>`.
 - `probe`: `args(path)`, `parse(json) -> Source`, `classify(Source, &Limits) -> Media` (refusals in order: unreadable container, no video stream, codec off `CODECS`, too long), `check_duration`. `Media::probe()` gives the `Probe`. Rotation comes from the display matrix or the `rotate` tag; quarter turns swap width and height.
 - `plan`: `ladder(&Media, &Limits, &Encoding) -> LadderPlan` (one ffmpeg run, `split` graph, rungs at or under the source, never upscaled, even sides, H.264 High with per-step CRF/maxrate, HDR tone-mapped once, fps capped at 30 above 31), `poster` (720 short side, JPEG, seek points 1 s, 25 %, 50 %), `image(&ImageSpec, Size, Crop, &Encoding) -> ImagePlan` (crop clamped and trimmed to the first rendition's aspect, WebP renditions), `fit`, `seek_points`. `ImageSpec { renditions: Vec<(String, Size)>, minimum }` with `avatar()` (512, 128; min 256x256), `banner()` (1500x500, 750x250; min 1200x400), `new`, `fits`.
-- `plan::join(Size, fps, &Encoding) -> JoinPlan` and `Ffmpeg::join(&plan, &clips, output)`: clips of any shape cut together in order into one silent H.264 MP4 (fitted on black, one frame rate).
+- `plan::join(Size, fps, &Encoding) -> JoinPlan` and `Ffmpeg::join(&plan, &clips, output)`: clips of any shape cut together in order into one silent H.264 MP4 (fitted on black, one frame rate). `.holding(vec![ms, ..])` holds each clip's last frame.
+- `plan::mix(length_ms) -> MixPlan` and `Ffmpeg::mix(&plan, film, &Soundtrack { music, lines: Vec<Line { path, at_ms }> }, output)`: music repeated or cut to length, evened to -20 LUFS and faded at both ends, lines at -16 LUFS on top with the music ducked under them; the picture is copied. `Ffmpeg::sound_length(path) -> ms` vets an uploaded recording: only `SOUND_CONTAINERS` are opened, never playlists.
 - `location`: `args`, `parse -> Recorded::{Nothing, Point { lat, lng }, Malformed}` and `iso6709` (decimal-degree ISO 6709 only). Nothing logs the point.
 - `run`: `Ffmpeg { ffmpeg, ffprobe, timeouts }` (`Default` = PATH names; `new`) with `version`, `probe`, `recorded_point`, `transcode`, `poster`, `still_size`, `image`, `measure`, `verify_outputs`; free `check_complete` and `parse_version`. Every run: argument vector (no shell), stdin closed, stdout and stderr drained concurrently into capped buffers (4 MiB / 64 KiB), killed on drop, killed past `Timeouts::ffmpeg` (10 min) or `ffprobe` (1 min) and, for the ladder, when `out_time` stalls for `stall` (60 s): `FailureCode::Timeout`. A binary that cannot be started is `ToolUnavailable`. Each run is a `tracing` span `ffmpeg.run` with `operation`, `program`, `outcome` (`ok`, `exit_nonzero` or a failure code) and `duration_ms`.
 
