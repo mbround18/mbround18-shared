@@ -4,10 +4,10 @@ One picture for a description at a size, behind one port: a ComfyUI adapter, an 
 
 ```toml
 [dependencies]
-mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["comfyui"] }
+mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["comfyui"] }
 
 [dev-dependencies]
-mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["mem", "testkit"] }
+mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["mem", "testkit"] }
 ```
 
 Guides: [`docs/guides/imagegen.md`](../../docs/guides/imagegen.md) (the port and ComfyUI) and [`docs/guides/imagegen-local.md`](../../docs/guides/imagegen-local.md) (your own GPU).

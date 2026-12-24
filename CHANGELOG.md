@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-23
+
 ### Added
 
 - `mbr-ffmpeg` (041): `plan::join` and `Ffmpeg::join` cut clips of any size and frame rate together into one film.

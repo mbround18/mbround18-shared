@@ -4,10 +4,10 @@ One short clip for a description, or for a picture and a description, behind one
 
 ```toml
 [dependencies]
-mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["local-flash-attn"] }
+mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["local-flash-attn"] }
 
 [dev-dependencies]
-mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.1", features = ["mem", "testkit"] }
+mbr-videogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["mem", "testkit"] }
 ```
 
 ## Purpose
