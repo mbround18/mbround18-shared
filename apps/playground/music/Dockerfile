@@ -1,5 +1,5 @@
 # The music server: acestep.cpp (MIT), built for NVIDIA cards. The models are mounted, not copied.
-FROM nvidia/cuda:12.8.1-devel-ubuntu24.04 AS builder
+FROM nvidia/cuda:12.9.2-devel-ubuntu24.04 AS builder
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates cmake git ninja-build \
     && rm -rf /var/lib/apt/lists/*
@@ -20,7 +20,7 @@ RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --target ace-server -j "$JOBS" \
     && install -D build/ace-server /out/ace-server
 
-FROM nvidia/cuda:12.8.1-runtime-ubuntu24.04
+FROM nvidia/cuda:12.9.2-runtime-ubuntu24.04
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
