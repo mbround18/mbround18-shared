@@ -14,7 +14,7 @@ use mbr_svggen::{
     VectorImage, trace_picture,
 };
 use mbr_typst::LogoFormat;
-use mbr_videogen::{GeneratedClip, VideoGenerator, VideoRequest};
+use mbr_videogen::{GeneratedClip, VideoError, VideoGenerator, VideoRequest};
 
 use crate::board;
 use crate::engines::Engines;
@@ -296,6 +296,11 @@ async fn storyboard(
 }
 
 /// A clip going on from a picture, or from the last frame of another clip.
+/// Even at rest the painter and the composer each keep some of the card.
+const NO_ROOM: &str = "There isn't enough free memory on the graphics card for a clip, which needs \
+    about 19 GB. Your pictures and sound are kept. Close other apps that use the card, or run \
+    “make playground-stop” now that the painting is done, then make the film again.";
+
 async fn clip_request(
     dir: &Path,
     from: Option<&str>,
@@ -332,7 +337,10 @@ async fn animate(
     cancel: CancellationToken,
 ) -> Result<Made, String> {
     let made = engines.videos().await?.generate(req, cancel).await;
-    let made = made.map_err(|e| e.to_string())?;
+    let made = made.map_err(|e| match e {
+        VideoError::OutOfMemory => NO_ROOM.to_owned(),
+        e => e.to_string(),
+    })?;
     let mut files = Made::one("mp4", made.bytes.clone(), Some(made.seed));
     let last = blocking(move || last_frame(&made)).await?;
     files.files.extend(last.map(|png| (LAST_FRAME, png)));
