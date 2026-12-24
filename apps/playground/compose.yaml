@@ -1,5 +1,6 @@
 # The playground's local model servers, each started on its own:
-# `make playground-text` (words), `make playground-voice` (narration), `make playground-music`.
+# `make playground-text` (words), `make playground-voice` (narration), `make playground-music`,
+# `make playground-image` (pictures that keep a cast and places the same).
 name: mbr-playground
 services:
   text:
@@ -41,6 +42,36 @@ services:
       - "127.0.0.1:${PLAYGROUND_MUSIC_PORT:-8085}:8080"
     volumes:
       - "${PLAYGROUND_MUSIC_DIR:-${HOME}/.cache/mbr-playground/music}:/models:ro"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  # FLUX.2 [klein] 4B. Its weights wait in ordinary memory between pictures.
+  image:
+    image: ghcr.io/leejet/stable-diffusion.cpp@sha256:1651162bfcaae4d80114145500658ecd073666bb4c0da0f78a80f9261a27e720
+    restart: ${RESTART_POLICY:-no}
+    entrypoint: ["/sd-server"]
+    command:
+      - --diffusion-model
+      - /models/flux-2-klein-4b-Q8_0.gguf
+      - --vae
+      - /models/flux2-klein-vae.safetensors
+      - --llm
+      - /models/Qwen3-4B-Q8_0.gguf
+      - --listen-ip
+      - 0.0.0.0
+      - --listen-port
+      - "8080"
+      - --offload-to-cpu
+      - --attn-type
+      - off,diffusion=flash
+    ports:
+      - "127.0.0.1:${PLAYGROUND_IMAGE_PORT:-8086}:8080"
+    volumes:
+      - "${PLAYGROUND_IMAGE_DIR:-${HOME}/.cache/mbr-playground/image}:/models:ro"
     deploy:
       resources:
         reservations:
