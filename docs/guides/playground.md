@@ -4,10 +4,11 @@ The playground is a web page for trying the generation crates: words, pictures, 
 
 ## Start it
 
-You need an NVIDIA GPU with 24 GB, the CUDA toolkit, Docker with GPU support, and the picture and clip models (see [pictures](imagegen-local.md) and [clips](videogen-local.md)). Missing models are downloaded on first use.
+You need an NVIDIA GPU with 24 GB, the CUDA toolkit, Docker with GPU support, and the clip model (see [clips](videogen-local.md)). Missing models are downloaded on first use.
 
 ```bash
 make playground-text   # the language model, in Docker; downloads about 8 GB the first time
+make playground-image  # the painter, in Docker; downloads about 9 GB the first time
 make playground-voice  # optional: the narrator, in Docker on the CPU; a 5 GB image the first time
 make playground-music  # optional: the composer, in Docker; 8 GB of models and a long build the first time
 make playground        # builds and serves http://127.0.0.1:8090
@@ -19,11 +20,38 @@ No GPU? `make playground PLAYGROUND_FEATURES= PLAYGROUND_ARGS=--sample` runs eve
 ## Make a film from an idea
 
 1. On **Storyboard**, type an idea, choose how many shots, and select **Plan the shots**.
-2. Read the shots and change anything. The look at the top is added to every picture, so keep it to the art style. Describe a character in full in every shot they appear in, with the same words: the picture model sees one shot at a time.
+2. Read the shots and change anything. The look at the top is added to every picture, so keep it to the art style. The painter sees one shot at a time, so for anyone who appears more than once, [keep them as a character](#keep-the-same-characters-and-places) instead of describing them again.
 3. Select **Paint the pictures**. Use **Another picture** on any you don't like.
 4. Select **Make the film**. Clips are made one by one and joined.
 
 Change a shot and make the film again: only that shot, and any that go on from it, is redone. **Starts from** lets a shot go on from the last frame of the one before, for a moment longer than one clip. A long chain drifts away from the first picture, so start from a new picture every few shots.
+
+### Keep the same characters and places
+
+**Cast and places** holds what should stay the same from shot to shot and from film to film.
+
+1. Set the **Look** at the top. Name a kind of film ("anime film still, soft warm colours"). Naming paint or paper, such as watercolour, leaves ragged white edges.
+2. Select **Add a character**. Say what they are in a few words ("small orange kobold") and what they look like. How they move, what they are like and which voice they speak with are optional, and go into every shot they are in.
+3. Select **Draw it**, or start from a picture of your own. You get them from the front, side and back. **Keep this one** makes it the picture every shot is painted from.
+4. **Add a place** works the same way, with one picture for each **view**: the hearth, the front door. The painter can't walk around a room, so add a view for every direction you want to film from, and say what is where in each.
+
+On **Storyboard**, a film is a list of scenes. A scene has one place and one light. Leave the house, fight in the forest and come home: that is three scenes, and the first and last use the same place with a different light. In each shot, choose who is in it and which view it is seen from, and call them by name. **Close-up** blurs the place behind them.
+
+If you change a character or a place, only the shots that use it are made again. If someone appears twice in a picture, use **Another picture**; it happens most in rooms with several empty chairs. Three characters is the most one shot can hold.
+
+### Impacts, titles and cuts
+
+Open **Effects** on a shot:
+
+- **Moment** makes a shot a hit (a flash, a shake and a boom) or slow motion.
+- **Comes in with** starts a shot with a plain cut, a dissolve from the last one, or a fade from black.
+- **Title over it** puts words on the shot.
+
+**Make an intro** on a character fills a four-shot storyboard, about 16 seconds: where they are, what they do, a hit with their name, and a close-up. Change it like any other.
+
+### Make it longer
+
+A film can have 160 shots, about ten minutes. Plan it a part at a time, up to 24 shots each: type what happens next and select **Add to the end of my storyboard**. Your cast and places are shared by all of it. Allow about 75 seconds of work for each shot.
 
 ### Give it sound
 
@@ -50,22 +78,22 @@ The same box also makes a single picture, clip, sticker, card or piece of writin
 | Step | Made by | Good to know |
 |---|---|---|
 | Words | a local language model | none of our crates write text; `mbr-svggen`'s chat client talks to Ollama |
-| Picture | `mbr-imagegen` | the same seed and description give the same picture |
+| Picture | `mbr-imagegen` | the same seed and description give the same picture; can be painted from up to four others |
 | Sticker | `mbr-svggen` | trace a picture into flat shapes, or have the language model draw one |
 | Clip | `mbr-videogen` | starts from a picture or a description |
 | Card | `mbr-typst` | a one-page PDF |
 | Music | `mbr-audiogen` | instrumental only; 10 seconds to 10 minutes |
 | Narrator | `mbr-audiogen` | one line, in a preset voice |
 | Your sound | nothing: it's your file | kept in `playground-runs/uploads` |
-| Film | `mbr-ffmpeg` | joins clips in order, with music and a line over each clip if you choose them |
+| Film | `mbr-ffmpeg` | joins clips in order, with hits, titles, transitions, music and lines if you choose them |
 
 Trace for anything you want to keep: drawings by a small language model like the default are rough shapes, and a stronger vision model (`PLAYGROUND_TEXT_MODEL`) is worth trying if you want to use that route. Flat, simple pictures trace best. A painterly one is shrunk before tracing, which loses fine detail.
 
-A picture takes about 40 to 75 seconds on a 24 GB card that also drives a desktop, mostly loading models: only one fits at a time.
+A picture takes about 3 to 10 seconds on a 24 GB card, and the first one after a start about 30.
 
 ## Results and settings
 
-Each run is a folder in `playground-runs/`, which git ignores. Delete a folder to delete the run (restart the playground to clear it from the page). Sound files you add are kept in `playground-runs/uploads`, because several runs can share one.
+Each run is a folder in `playground-runs/`, which git ignores. Delete a folder to delete the run (restart the playground to clear it from the page). Sound files you add are kept in `playground-runs/uploads`, because several runs can share one. Your characters and places are in `playground-runs/library`.
 
 | Flag | Variable | Default |
 |---|---|---|
@@ -73,6 +101,8 @@ Each run is a folder in `playground-runs/`, which git ignores. Delete a folder t
 | `--runs-dir` | `PLAYGROUND_DIR` | `playground-runs` |
 | `--text-url` | `PLAYGROUND_TEXT_URL` | `http://127.0.0.1:11435/v1` |
 | `--text-model` | `PLAYGROUND_TEXT_MODEL` | `gemma3:12b` |
+| `--image-url` | `PLAYGROUND_IMAGE_URL` | `http://127.0.0.1:8086` |
+| `--image-model` | `PLAYGROUND_IMAGE_MODEL` | `FLUX.2 klein 4B` |
 | `--music-url` | `PLAYGROUND_MUSIC_URL` | `http://127.0.0.1:8085` |
 | `--voice-url` | `PLAYGROUND_VOICE_URL` | `http://127.0.0.1:8880/v1` |
 | `--voice-model` | `PLAYGROUND_VOICE_MODEL` | `kokoro` |
