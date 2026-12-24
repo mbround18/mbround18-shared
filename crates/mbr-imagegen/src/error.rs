@@ -35,8 +35,8 @@ pub enum GenerateError {
     /// The generator answered in a way the adapter does not understand.
     #[error("the image generator answered unexpectedly: {0}")]
     Protocol(String),
-    /// The request is unusable; names the field (`width`, `height`, `max_bytes`, `size` or
-    /// `upscale target`).
+    /// The request is unusable; names the field (`width`, `height`, `max_bytes`, `references`,
+    /// `size` or `upscale target`).
     #[error("the request's {0} is not valid")]
     Invalid(&'static str),
 }

@@ -49,7 +49,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-graphql-axum](crates/mbr-graphql-axum/llms.md): async-graphql on axum with hardened defaults. Features: `axum`, `contract`, `flags`, `upload`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services. Features: `axum`.
 - [mbr-idempotency](crates/mbr-idempotency/llms.md): `Idempotency-Key` Tower layer for Axum. Features: `auth`, `integration`, `postgres`.
-- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image generation behind one port, with ComfyUI, local-GPU and in-memory adapters. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`, `upscale`.
+- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image generation behind one port, with ComfyUI, sd-server, local-GPU and in-memory adapters. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `sd-server`, `testkit`, `upscale`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod.
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
 - [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.

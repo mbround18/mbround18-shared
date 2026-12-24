@@ -1,6 +1,6 @@
 # mbr-imagegen
 
-One picture for a description at a size, behind one port: a ComfyUI adapter, an in-process Z-Image-Turbo generator for a local NVIDIA GPU with a 4K/8K upscaler, an API-format workflow loader and an in-memory generator for tests.
+One picture for a description at a size, behind one port: a ComfyUI adapter, a stable-diffusion.cpp `sd-server` adapter that draws from reference pictures, an in-process Z-Image-Turbo generator for a local NVIDIA GPU with a 4K/8K upscaler, an API-format workflow loader and an in-memory generator for tests.
 
 ```toml
 [dependencies]
@@ -18,9 +18,9 @@ Guides: [`docs/guides/imagegen.md`](../../docs/guides/imagegen.md) (the port and
 
 ## When not to use
 
-- Hosted image APIs or other models: ComfyUI and local Z-Image-Turbo are shipped. Implement `ImageGenerator` yourself and run `testkit` against it.
+- Hosted image APIs or other models: ComfyUI, `sd-server` and local Z-Image-Turbo are shipped. Implement `ImageGenerator` yourself and run `testkit` against it.
 - GPUs under 24 GB, or not NVIDIA, for `local`: use ComfyUI.
-- Batches or image editing: one request makes one picture; `Upscaler` is the only transformation.
+- Batches: one request makes one picture.
 - Job queues and worker loops: those belong to the consumer.
 
 ## Features
@@ -28,6 +28,7 @@ Guides: [`docs/guides/imagegen.md`](../../docs/guides/imagegen.md) (the port and
 | Feature | Adds |
 |---|---|
 | `comfyui` | `ComfyUi` and `ComfyUiBuilder` over reqwest with rustls (aws-lc-rs) |
+| `sd-server` | `SdServer`: a running `sd-server`, with reference pictures |
 | `mem` | `MemGenerator`: a fixed 1×1 PNG, with delay, failure, out-of-memory and unreachable switches |
 | `testkit` | `testkit`: the conformance checks every adapter must pass |
 | `local` | `LocalGenerator`: Z-Image-Turbo in-process (CPU build; tests only), `convert_to_bf16` |
@@ -61,6 +62,25 @@ async fn draw() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+## Reference pictures
+
+```rust,no_run
+use mbr_imagegen::{CancellationToken, GenerateRequest, ImageGenerator, SdServer};
+
+async fn same_kobold(kobold: Vec<u8>, house: Vec<u8>) -> Result<(), Box<dyn std::error::Error>> {
+    let server = SdServer::new("http://127.0.0.1:1234".parse()?, "FLUX.2 [klein] 4B")?;
+    let request = GenerateRequest::new(
+        "The kobold from image 1 drinks tea in the room from image 2.", 1152, 768, 16 << 20,
+    )
+    .with_references([kobold.into(), house.into()]);
+    let image = server.generate(request, CancellationToken::new()).await?;
+    std::fs::write("tea.png", &image.bytes)?;
+    Ok(())
+}
+```
+
+The model keeps the character, the room and the camera angle of its references. For another angle of a room, paint it from words.
 
 ## Local GPU
 

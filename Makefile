@@ -14,7 +14,7 @@ IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 # mbr-imagegen's local-cuda/local-flash-attn need the CUDA toolkit, so --all-features skips the
 # crate and it is built with every feature that runs on a CPU; `make test-gpu` covers the rest.
-IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
+IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,sd-server,mem,testkit,local,upscale
 # mbr-videogen (023) has the same CUDA features, so it gets the same treatment.
 VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local,compose
 # The playground's `gpu` feature turns the same ones on.
@@ -263,7 +263,7 @@ check-features: ## Compile the mbr-telemetry, mbr-imagegen and mbr-videogen (CPU
 	cargo check --locked -p mbr-imagegen --no-default-features
 	cargo check --locked -p mbr-imagegen --features local
 	cargo check --locked -p mbr-imagegen --features local,upscale
-	cargo check --locked -p mbr-imagegen --features comfyui,mem,testkit,local,upscale
+	cargo check --locked -p mbr-imagegen --features comfyui,sd-server,mem,testkit,local,upscale
 	cargo check --locked -p mbr-videogen --no-default-features
 	cargo check --locked -p mbr-videogen --features mem
 	cargo check --locked -p mbr-videogen --features testkit

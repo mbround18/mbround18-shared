@@ -6256,6 +6256,7 @@ name = "mbr-imagegen"
 version = "0.6.2"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "bytes",
  "candle-core",
  "candle-nn",

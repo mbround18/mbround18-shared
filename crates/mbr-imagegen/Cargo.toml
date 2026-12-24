@@ -14,6 +14,8 @@ categories = ["multimedia::images", "api-bindings"]
 default = []
 ## `ComfyUi`: drives a ComfyUI over its HTTP API (reqwest, rustls).
 comfyui = ["dep:reqwest", "dep:rustls", "dep:url"]
+## `SdServer`: a running `sd-server` (stable-diffusion.cpp), with reference pictures.
+sd-server = ["dep:base64", "dep:reqwest", "dep:rustls", "dep:url"]
 ## `MemGenerator`: a fixed PNG for tests and local development.
 mem = []
 ## `testkit`: the conformance suite any adapter can run.
@@ -41,6 +43,7 @@ models = ["local", "dep:mbr-models", "mbr-models/download"]
 upscale = ["local"]
 
 [dependencies]
+base64 = { workspace = true, optional = true }
 bytes = { workspace = true }
 candle-core = { workspace = true, optional = true }
 candle-nn = { workspace = true, optional = true }
@@ -66,6 +69,7 @@ tracing = { workspace = true }
 url = { workspace = true, optional = true }
 
 [dev-dependencies]
+base64 = { workspace = true }
 axum = { workspace = true }
 futures = { workspace = true }
 mbr-health = { workspace = true }

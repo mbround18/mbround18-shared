@@ -79,3 +79,12 @@ Messages are safe to log and to show. The prompt, the negative prompt and the Co
 Enable `mem` and `testkit` in `dev-dependencies`. `MemGenerator` returns a fixed PNG, and can be told to be slow, fail with a chosen error, run out of memory or be unreachable. With `#[tokio::test(start_paused = true)]`, a delay of minutes costs nothing.
 
 If you write your own adapter, run `testkit::run_happy_path`, `testkit::cancels_promptly` and `testkit::fails_with` against it.
+
+## Drawing from reference pictures
+
+The `sd-server` feature talks to the HTTP server of [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), with a model that reads reference pictures such as FLUX.2 [klein]. Give the pictures with `GenerateRequest::with_references` and name them in the prompt by position: "the kobold from image 1 in the room from image 2".
+
+- The subject, the room and the style carry over; so does the **camera angle**. For another angle, paint a new picture from words.
+- A border or a signature in a reference is copied too. Crop it first.
+- `comfyui` and `local` refuse a request that has references, so none is silently ignored.
+- `apps/playground` runs such a server with `make playground-image`.

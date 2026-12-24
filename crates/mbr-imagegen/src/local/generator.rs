@@ -481,6 +481,7 @@ impl ImageGenerator for LocalGenerator {
         async move {
             crate::traced(ADAPTER, &req, async {
                 req.validate()?;
+                req.refuse_references()?;
                 validate_size(req.width, req.height, inner.max_size)?;
                 let seed = req.seed.unwrap_or_else(crate::random_seed);
                 let png = inner

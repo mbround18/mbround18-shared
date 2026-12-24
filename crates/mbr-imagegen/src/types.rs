@@ -23,6 +23,9 @@ pub struct GenerateRequest {
     pub run_label: String,
     /// The most bytes the picture may be; enforced while it streams in. Greater than zero.
     pub max_bytes: u64,
+    /// Encoded pictures (PNG or JPEG) to draw from, in the order the prompt counts them.
+    /// Adapters that cannot use them refuse the request.
+    pub references: Vec<Bytes>,
 }
 
 impl GenerateRequest {
@@ -37,6 +40,27 @@ impl GenerateRequest {
             seed: None,
             run_label: String::new(),
             max_bytes,
+            references: Vec::new(),
+        }
+    }
+
+    /// Draw from these pictures; the prompt calls them "image 1", "image 2" and so on.
+    #[must_use]
+    pub fn with_references(mut self, references: impl IntoIterator<Item = Bytes>) -> Self {
+        self.references = references.into_iter().collect();
+        self
+    }
+
+    /// For adapters that cannot use reference pictures: refuses a request that has some, so
+    /// they are never silently ignored.
+    ///
+    /// # Errors
+    /// [`GenerateError::Invalid`] naming `references`.
+    pub const fn refuse_references(&self) -> Result<(), GenerateError> {
+        if self.references.is_empty() {
+            Ok(())
+        } else {
+            Err(GenerateError::Invalid("references"))
         }
     }
 
@@ -91,6 +115,7 @@ impl std::fmt::Debug for GenerateRequest {
             .field("seed", &self.seed)
             .field("run_label", &self.run_label)
             .field("max_bytes", &self.max_bytes)
+            .field("references", &self.references.len())
             .finish()
     }
 }
@@ -119,7 +144,7 @@ impl std::fmt::Debug for GeneratedImage {
 /// What a generator says about itself, for provenance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneratorInfo {
-    /// The adapter: `comfyui` or `mem` for the shipped ones.
+    /// The adapter: `comfyui`, `sd-server`, `local-zimage` or `mem` for the shipped ones.
     pub adapter: &'static str,
     /// What the person calls the model, e.g. `FLUX.1 [schnell] fp8`.
     pub model_label: String,

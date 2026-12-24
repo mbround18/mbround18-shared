@@ -267,3 +267,13 @@ async fn conformance() {
     testkit::fails_with(&dead, "generator_unreachable").await;
     testkit::health_is_down(&dead).await;
 }
+
+#[tokio::test]
+async fn reference_pictures_are_refused_not_ignored() {
+    let fake = Fake::start(Script::Ok).await;
+    let request = req().with_references([bytes::Bytes::from_static(b"x")]);
+    let result = comfy(&fake)
+        .generate(request, CancellationToken::new())
+        .await;
+    assert_eq!(result, Err(GenerateError::Invalid("references")));
+}

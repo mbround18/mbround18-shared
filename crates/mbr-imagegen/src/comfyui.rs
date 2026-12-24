@@ -383,6 +383,7 @@ impl ComfyUi {
 
     async fn run(&self, req: GenerateRequest, cancel: CancellationToken) -> Result<GeneratedImage> {
         req.validate()?;
+        req.refuse_references()?;
         if cancel.is_cancelled() {
             return Err(GenerateError::Cancelled);
         }
