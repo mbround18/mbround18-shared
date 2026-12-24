@@ -1,5 +1,5 @@
-# The local language model behind the playground's text steps and drawn SVGs.
-# `make playground-text` starts it and pulls the model once.
+# The playground's local model servers, each started on its own:
+# `make playground-text` (words), `make playground-voice` (narration), `make playground-music`.
 name: mbr-playground
 services:
   text:
@@ -13,6 +13,34 @@ services:
       OLLAMA_CONTEXT_LENGTH: "8192"
     volumes:
       - text-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  # Kokoro-82M on the CPU, so it never waits for the graphics card.
+  voice:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
+    restart: ${RESTART_POLICY:-no}
+    ports:
+      - "127.0.0.1:${PLAYGROUND_VOICE_PORT:-8880}:8880"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8880/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+  # ACE-Step 1.5. It loads the model for each piece and gives the card back afterwards.
+  music:
+    build: ./music
+    image: mbr-playground-music
+    restart: ${RESTART_POLICY:-no}
+    command: ["--device", "${PLAYGROUND_MUSIC_DEVICE:-CUDA0}"]
+    ports:
+      - "127.0.0.1:${PLAYGROUND_MUSIC_PORT:-8085}:8080"
+    volumes:
+      - "${PLAYGROUND_MUSIC_DIR:-${HOME}/.cache/mbr-playground/music}:/models:ro"
     deploy:
       resources:
         reservations:

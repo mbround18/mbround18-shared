@@ -56,7 +56,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: playground playground-text playground-text-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: playground playground-text playground-voice playground-music playground-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -93,10 +93,18 @@ playground: gc-incremental ## Generation playground on this machine's GPU (http:
 
 PLAYGROUND_TEXT_MODEL ?= gemma3:12b
 playground-text: ## Start the playground's language model (Ollama in Docker; ~8 GB download the first time)
-	$(PLAYGROUND_COMPOSE) up -d --wait
+	$(PLAYGROUND_COMPOSE) up -d --wait text
 	$(PLAYGROUND_COMPOSE) exec -T text ollama pull $(PLAYGROUND_TEXT_MODEL)
 
-playground-text-stop: ## Stop the playground's language model (the download is kept)
+playground-voice: ## Start the playground's narrator (Kokoro in Docker, on the CPU; ~5 GB image the first time)
+	$(PLAYGROUND_COMPOSE) up -d --wait voice
+
+PLAYGROUND_MUSIC_DIR ?= $(HOME)/.cache/mbr-playground/music
+playground-music: ## Start the playground's composer (ACE-Step 1.5 in Docker, on the GPU; ~8 GB of models and a CUDA build the first time)
+	apps/playground/music/fetch-models.sh "$(PLAYGROUND_MUSIC_DIR)"
+	PLAYGROUND_MUSIC_DIR="$(PLAYGROUND_MUSIC_DIR)" $(PLAYGROUND_COMPOSE) up -d --wait music
+
+playground-stop: ## Stop the playground's language model, narrator and composer (downloads are kept)
 	$(PLAYGROUND_COMPOSE) down
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
