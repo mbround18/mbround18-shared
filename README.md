@@ -27,6 +27,8 @@ Making vector pictures? `mbr-svggen` makes real SVG documents, never a raster in
 
 Making music or a narrator? `mbr-audiogen` has a port for each, with adapters for local ACE-Step and Kokoro servers, and `mbr-ffmpeg` puts the sound on a film; see [docs/guides/audiogen.md](docs/guides/audiogen.md).
 
+Making a film with the same people in every shot? `mbr-storyboard` keeps characters and places, and turns a storyboard into prompts and numbered reference pictures; see [docs/guides/storyboard.md](docs/guides/storyboard.md).
+
 Want to try them all? `make playground` opens a page on your own machine that chains words, pictures, stickers, clips and printable cards; see [docs/guides/playground.md](docs/guides/playground.md).
 
 Running models locally? `mbr-models` keeps model files in your Hugging Face cache, downloads what is missing with resume and checksums, and lets the image and video generators load a model by name; see [docs/guides/models.md](docs/guides/models.md).

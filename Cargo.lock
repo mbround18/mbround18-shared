@@ -6777,6 +6777,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-storyboard"
+version = "0.6.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "mbr-svggen"
 version = "0.6.2"
 dependencies = [

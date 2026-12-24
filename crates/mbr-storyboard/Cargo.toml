@@ -1,0 +1,24 @@
+[package]
+name = "mbr-storyboard"
+description = "Characters and places that stay the same from shot to shot: turns a storyboard into prompts and reference pictures; pure, builds for wasm32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["storyboard", "animation", "prompt", "character", "film"]
+categories = ["multimedia::video", "game-development"]
+
+[features]
+default = []
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

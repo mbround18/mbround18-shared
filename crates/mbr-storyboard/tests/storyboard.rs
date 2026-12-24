@@ -1,0 +1,226 @@
+//! From names to prompts and numbered pictures.
+#![allow(clippy::unwrap_used)]
+
+use mbr_storyboard::{
+    Character, Error, Kind, Library, MAX_VIEWS, Moment, Place, Scene, Shot, Storyboard, View, intro,
+};
+
+fn who(key: &str, name: &str, kind: &str) -> Character {
+    Character {
+        key: key.into(),
+        name: name.into(),
+        kind: kind.into(),
+        sheet: Some(format!("{key}.png")),
+        ..Character::default()
+    }
+}
+
+fn view(key: &str, picture: Option<&str>) -> View {
+    View {
+        key: key.into(),
+        name: key.into(),
+        words: format!("The {key} of the house"),
+        picture: picture.map(Into::into),
+    }
+}
+
+fn library() -> Library {
+    let mut pip = who("pip", "Pip", "orange kobold");
+    pip.moves = "quick hops".into();
+    pip.manner = "curious, brave".into();
+    Library {
+        characters: vec![
+            pip,
+            who("elder", "Pip the Elder", "grey kobold"),
+            who("moss", "Moss", "green dragon"),
+            who("wolf", "Wolf", "big wolf"),
+        ],
+        places: vec![Place {
+            key: "house".into(),
+            name: "Pip's house".into(),
+            looks: "Round doors, brown beams".into(),
+            views: vec![view("fire", Some("fire.png")), view("door", None)],
+        }],
+    }
+}
+
+fn shot(picture: &str, cast: &[&str]) -> Shot {
+    Shot {
+        picture: picture.into(),
+        cast: cast.iter().map(|&c| c.into()).collect(),
+        ..Shot::default()
+    }
+}
+
+fn home(light: &str) -> Scene {
+    Scene {
+        place: Some("house".into()),
+        light: light.into(),
+        shots: vec![],
+    }
+}
+
+#[test]
+fn names_become_numbered_pictures_with_the_place_last() {
+    let made = library()
+        .painting(
+            "Watercolour",
+            &home("night"),
+            &shot("Pip hugs Moss. Then Pip waves", &["pip", "moss"]),
+        )
+        .unwrap();
+    assert_eq!(made.references, ["pip.png", "moss.png", "fire.png"]);
+    assert_eq!(
+        made.prompt,
+        "The orange kobold from image 1 hugs the green dragon from image 2. Then the orange \
+         kobold waves. It happens in the place from image 3. Keep that place exactly the same: \
+         the same things in the same positions. The light: night. Watercolour."
+    );
+}
+
+#[test]
+fn the_same_house_is_used_before_and_after_the_forest() {
+    let library = library();
+    let paint = |scene: &Scene| {
+        library
+            .painting("", scene, &shot("Pip rests", &["pip"]))
+            .unwrap()
+    };
+    let (before, forest, after) = (
+        paint(&home("morning")),
+        paint(&Scene::default()),
+        paint(&home("night")),
+    );
+    assert_eq!(before.references, after.references);
+    assert_eq!(forest.references, ["pip.png"]);
+}
+
+#[test]
+fn only_whole_names_are_replaced_and_the_longest_wins() {
+    let made = library()
+        .painting(
+            "",
+            &Scene::default(),
+            &shot(
+                "Pip's pipe and Pippin meet Pip the Elder",
+                &["pip", "elder", "pip"],
+            ),
+        )
+        .unwrap();
+    assert_eq!(
+        made.prompt,
+        "The orange kobold's pipe and Pippin meet the grey kobold from image 2. \
+         The orange kobold is the one from image 1."
+    );
+    assert_eq!(made.references, ["pip.png", "elder.png"]);
+}
+
+#[test]
+fn a_close_up_blurs_the_place() {
+    let mut close = shot("Pip smiles", &["pip"]);
+    close.close = true;
+    let made = library().painting("", &home(""), &close).unwrap();
+    assert_eq!(
+        made.prompt,
+        "Close-up. The orange kobold from image 1 smiles. Behind, out of focus, is the place \
+         from image 2."
+    );
+}
+
+#[test]
+fn clips_carry_how_someone_moves() {
+    let mut moving = shot("", &["pip"]);
+    moving.motion = "Pip jumps".into();
+    assert_eq!(
+        library().clip(&moving).unwrap(),
+        "The orange kobold jumps. The orange kobold: quick hops; curious, brave."
+    );
+}
+
+#[test]
+fn what_is_missing_is_named() {
+    let library = library();
+    let fails = |scene: &Scene, shot: &Shot| library.painting("", scene, shot).unwrap_err();
+    let nobody = shot("x", &["nobody"]);
+    assert_eq!(
+        fails(&Scene::default(), &nobody),
+        Error::Unknown {
+            kind: Kind::Character,
+            key: "nobody".into()
+        }
+    );
+    let mut door = shot("x", &[]);
+    door.view = Some("door".into());
+    assert_eq!(
+        fails(&home(""), &door).to_string(),
+        "the view “Pip's house, door” has no picture yet"
+    );
+    door.view = Some("roof".into());
+    assert_eq!(
+        fails(&home(""), &door).to_string(),
+        "there is no view “roof”"
+    );
+    let crowd = shot("x", &["pip", "elder", "moss", "wolf"]);
+    assert_eq!(fails(&Scene::default(), &crowd), Error::Crowded(4));
+}
+
+#[test]
+fn only_what_can_be_drawn_is_kept() {
+    assert_eq!(who("a", "A", "cat").check(), Ok(()));
+    assert_eq!(
+        who("a", "A", " ").check().unwrap_err().to_string(),
+        "the character needs its kind"
+    );
+    let mut house = library().places.remove(0);
+    assert_eq!(house.check(), Ok(()));
+    house.views = vec![view("v", None); MAX_VIEWS + 1];
+    assert_eq!(house.check(), Err(Error::TooManyViews(MAX_VIEWS + 1)));
+}
+
+#[test]
+fn sheets_and_views_ask_for_a_clean_frame() {
+    let library = library();
+    let sheet = library.characters[0].sheet_prompt("Ink", true);
+    assert!(sheet.contains("the orange kobold from image 1"), "{sheet}");
+    assert!(sheet.contains("no border"), "{sheet}");
+    assert!(
+        !library.characters[0]
+            .sheet_prompt("", false)
+            .contains("image 1")
+    );
+    let house = &library.places[0];
+    let door = house.view_prompt(&house.views[1], "Ink");
+    assert!(
+        door.starts_with("The door of the house. Round doors, brown beams. Nobody is there. Ink."),
+        "{door}"
+    );
+}
+
+#[test]
+fn an_intro_can_be_painted_and_lands_one_hit_with_the_name() {
+    let library = library();
+    let board = intro(&library.characters[0], Some("house"), "Ink");
+    let scene = &board.scenes[0];
+    for shot in &scene.shots {
+        let made = library.painting(&board.look, scene, shot).unwrap();
+        assert_eq!(made.references, ["pip.png", "fire.png"]);
+        assert!(!made.prompt.contains("Pip"), "{}", made.prompt);
+        library.clip(shot).unwrap();
+    }
+    let hits: Vec<_> = scene
+        .shots
+        .iter()
+        .filter(|s| s.moment == Moment::Hit)
+        .map(|s| s.title.as_str())
+        .collect();
+    assert_eq!(hits, ["Pip"]);
+    let json = serde_json::to_string(&board).unwrap();
+    assert_eq!(serde_json::from_str::<Storyboard>(&json).unwrap(), board);
+}
+
+#[test]
+fn a_storyboard_reads_with_most_of_it_left_out() {
+    let board: Storyboard =
+        serde_json::from_str(r#"{"scenes":[{"shots":[{"picture":"a door"}]}]}"#).unwrap();
+    assert_eq!(board.scenes[0].shots[0], shot("a door", &[]));
+}

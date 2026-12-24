@@ -30,7 +30,7 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 # wasm-check also covers 010's contract module and the mbr-flags core.
 WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline \
                mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm \
-               mbr-textcheck mbr-event-feeds mbr-dice
+               mbr-textcheck mbr-event-feeds mbr-dice mbr-storyboard
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
