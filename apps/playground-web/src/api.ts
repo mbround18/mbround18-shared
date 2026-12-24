@@ -8,15 +8,42 @@ export interface Spoken {
   voice: string;
 }
 
+/** A character as they were at one revision. */
+export interface Pick {
+  id: string;
+  revision: number;
+}
+
+/** What a film does to a shot: a blow, or slow motion. */
+export type Moment = "none" | "hit" | "slow";
+/** How a shot takes over from the one before. */
+export type Entry = "cut" | "dissolve" | "black";
+
+export interface Cut {
+  clip: string;
+  moment: Moment;
+  entry: Entry;
+  title: string;
+}
+
+/** Who and what a picture is of; what isn't used is left out. */
+export interface PictureSet {
+  cast?: Pick[];
+  place?: Pick & { view: string };
+  light?: string;
+  close?: boolean;
+  like?: string;
+}
+
 export type StepKind =
   | { kind: "text"; prompt: string }
   | { kind: "note"; words: string }
   | { kind: "board"; idea: string; shots: number }
-  | { kind: "film"; clips: string[]; music: string | null; lines: Spoken[] }
+  | { kind: "film"; clips: string[]; music: string | null; lines: Spoken[]; cuts?: Cut[] }
   | { kind: "sound"; file: string; name: string }
   | { kind: "music"; prompt: string; seconds: number; seed: number | null }
-  | { kind: "voice"; line: string; voice: string | null }
-  | { kind: "image"; prompt: string; width: number; height: number; seed: number | null }
+  | { kind: "voice"; line: string; voice: string | null; speaker?: Pick }
+  | ({ kind: "image"; prompt: string; width: number; height: number; seed: number | null } & PictureSet)
   | { kind: "svg"; route: "trace" | "draw"; prompt: string; from: string | null; palette: number }
   | {
       kind: "video";
@@ -26,6 +53,7 @@ export type StepKind =
       looping: boolean;
       tier: Tier;
       seed: number | null;
+      cast?: Pick[];
     }
   | { kind: "card"; title: string; body: string; from: string | null };
 
@@ -64,6 +92,41 @@ export interface Status {
   voice: Engine;
   /** The voices the narrator has; empty when it isn't answering. */
   voices: string[];
+  /** Whether the painter that works from pictures is answering. */
+  references: boolean;
+}
+
+export interface Character {
+  name: string;
+  /** What they are, in a word or two. */
+  kind: string;
+  looks: string;
+  moves: string;
+  manner: string;
+  voice: string;
+  /** Their reference picture. */
+  sheet: string | null;
+}
+
+export interface PlaceView {
+  key: string;
+  name: string;
+  words: string;
+  picture: string | null;
+}
+
+export interface Place {
+  name: string;
+  looks: string;
+  views: PlaceView[];
+}
+
+/** Something kept, with the revision since which each part of it has been the same. */
+export type Kept<T> = T & { key: string; revision: number; since: Record<string, number> };
+
+export interface Library {
+  characters: Kept<Character>[];
+  places: Kept<Place>[];
 }
 
 export interface Reuse {
@@ -84,6 +147,10 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
   throw new Error(problem?.error ?? `The server answered ${String(response.status)}.`);
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+});
+
 const read = async <T>(path: string, init?: RequestInit): Promise<T> => (await call(path, init)).json() as Promise<T>;
 
 export const getStatus = (): Promise<Status> => read("status");
@@ -91,11 +158,7 @@ export const getRuns = (): Promise<Run[]> => read("runs");
 export const getRun = (id: string): Promise<Run> => read(`runs/${id}`);
 
 export const startRun = (steps: readonly Step[], reuse?: Reuse, only?: readonly string[]): Promise<Run> =>
-  read("runs", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ steps, reuse, only }),
-  });
+  read("runs", json("POST", { steps, reuse, only }));
 
 export async function cancelRun(id: string): Promise<void> {
   await call(`runs/${id}/cancel`, { method: "POST" });
@@ -109,6 +172,40 @@ export const addSound = (file: File): Promise<{ file: string; ms: number }> =>
     body: file,
   });
 
+/** Keeps a picture on the server, which answers with the name to use for it. */
+export const addPicture = async (picture: Blob): Promise<string> => {
+  const init = { method: "POST", headers: { "content-type": "application/octet-stream" }, body: picture };
+  return (await read<{ file: string }>("pictures", init)).file;
+};
+
+/** Keeps a picture a run made. */
+export const keepResult = async (run: string, name: string): Promise<string> =>
+  addPicture(await (await call(`runs/${run}/files/${name}`)).blob());
+
+export const getLibrary = (): Promise<Library> => read("library");
+
+const shelf = (path: string, id: string | null): string => `library/${path}${id === null ? "" : `/${id}`}`;
+
+/** Keeps a new character, or changes the one with `id`. */
+export const saveCharacter = (id: string | null, item: Character): Promise<Kept<Character>> =>
+  read(shelf("characters", id), json(id === null ? "POST" : "PUT", item));
+export const savePlace = (id: string | null, item: Place): Promise<Kept<Place>> =>
+  read(shelf("places", id), json(id === null ? "POST" : "PUT", item));
+export async function removeKept(path: "characters" | "places", id: string): Promise<void> {
+  await call(shelf(path, id), { method: "DELETE" });
+}
+
+/** Draws a character's reference picture, starting from the picture `like` if there is one. */
+export const drawCharacter = (id: string, look: string, like: string | null): Promise<Run> =>
+  read(`library/characters/${id}/draw`, json("POST", { look, like }));
+export const drawView = (id: string, view: string, look: string): Promise<Run> =>
+  read(`library/places/${id}/views/${view}/draw`, json("POST", { look }));
+
+/** The storyboard of a short film that introduces a character. */
+export const getIntro = async (id: string, look: string): Promise<string> =>
+  (await call(`library/characters/${id}/intro?${new URLSearchParams({ look }).toString()}`)).text();
+
+export const pictureUrl = (file: string): string => `/api/pictures/${file}`;
 export const soundUrl = (file: string): string => `/api/sounds/${file}`;
 export const fileUrl = (run: string, name: string): string => `/api/runs/${run}/files/${name}`;
 export const isActive = (state: State | undefined): boolean => state === "waiting" || state === "running";

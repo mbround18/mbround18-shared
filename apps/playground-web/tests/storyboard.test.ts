@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
-import type { Run, Step } from "../src/api.ts";
+import type { Library, Run, Step } from "../src/api.ts";
 import { fromIdea, MAKES } from "../src/ideas.ts";
 import { current, needed, remove, rename, uses } from "../src/pipeline.ts";
 import { voiceChoices } from "../src/voices.ts";
 import {
-  addShot, changeShot, duplicateShot, fromPlan, fromRun, missing, missingMusic, moveShot, removeShot, toSteps, upgradeBoard,
-  type Board,
+  addScene, addShot, append, changeScene, changeShot, duplicateShot, emptyLibrary, fromPlan, fromRun, isBoard, length, missing,
+  missingMusic, moveShot, removeShot, shotsOf, toSteps as stepsOf, upgradeBoard, type Board,
 } from "../src/storyboard.ts";
+
+const toSteps = (board: Board, library: Library = emptyLibrary): Step[] => stepsOf(board, library);
 
 const PLAN = JSON.stringify({
   look: "ink",
@@ -62,9 +64,9 @@ test("one shot brings what it needs", () => {
 });
 
 test("shots get their own names and gaps are pointed out", () => {
-  const more = addShot(duplicateShot(board(), "s1"));
-  expect(more.shots.map((s) => s.id)).toEqual(["s1", "s4", "s2", "s3", "s5"]);
-  expect(missing(more)).toBe("Shot 5 needs a picture description.");
+  const more = addShot(duplicateShot(board(), "s1"), "c1");
+  expect(shotsOf(more).map((s) => s.id)).toEqual(["s1", "s4", "s2", "s3", "s5"]);
+  expect(missing(more, emptyLibrary)).toBe("Shot 5 needs a picture description.");
   // A shot that went on from a removed one goes on from the one before, or starts afresh.
   expect(toSteps(removeShot(board(), "s1"))[1]).toMatchObject({ id: "s2-picture" });
 });
@@ -114,7 +116,7 @@ test("changing only the sound keeps every clip", () => {
 test("a plan brings its music and lines, and gaps in the music are pointed out", () => {
   const shots = [{ picture: "a door", motion: "it opens", line: "Knock." }];
   const made = fromPlan(JSON.stringify({ look: "ink", music: "a lute", shots }));
-  expect(made).toMatchObject({ music: { source: "made", prompt: "a lute" }, shots: [{ line: "Knock." }] });
+  expect(made).toMatchObject({ music: { source: "made", prompt: "a lute" }, scenes: [{ shots: [{ line: "Knock." }] }] });
   expect(fromPlan(PLAN)?.music.source).toBe("none");
   const music = board().music;
   expect(missingMusic({ ...board(), music: { ...music, source: "made" } })).toMatch(/Describe the music/);
@@ -124,8 +126,9 @@ test("a plan brings its music and lines, and gaps in the music are pointed out",
 
 test("a storyboard saved before there was sound still opens", () => {
   const now = board();
-  const shots = now.shots.map(({ line: _, ...rest }) => rest);
-  const saved = JSON.parse(JSON.stringify({ look: now.look, tier: now.tier, shots })) as Board;
+  const shots = shotsOf(now).map(({ line: _, ...rest }) => rest);
+  const saved = JSON.parse(JSON.stringify({ look: now.look, tier: now.tier, shots })) as unknown;
+  if (!isBoard(saved)) throw new Error("not a storyboard");
   expect(toSteps(upgradeBoard(saved))).toEqual(toSteps(now));
 });
 
@@ -144,4 +147,92 @@ test("voices have readable names, and only those that read English", () => {
     { id: "low", label: "low" },
   ]);
   expect(voiceChoices([], "ff_siwis")).toEqual([{ id: "ff_siwis", label: "Siwis (other woman)" }]);
+});
+
+const LIBRARY: Library = {
+  characters: [{
+    key: "ember", revision: 3, since: { look: 1, move: 2, voice: 3 }, name: "Ember", kind: "kobold", looks: "", moves: "",
+    manner: "", voice: "high", sheet: "e.png",
+  }],
+  places: [{
+    key: "house", revision: 2, since: { v1: 1, v2: 2 }, name: "House", looks: "round",
+    views: [{ key: "v1", name: "Door", words: "", picture: "d.png" }, { key: "v2", name: "Hearth", words: "", picture: "h.png" }],
+  }],
+};
+const EPISODE = JSON.stringify({
+  look: "ink", music: "", scenes: [
+    { place: "house", light: "dusk", shots: [
+      { picture: "Ember by the fire", motion: "Ember nods", line: "Off we go.", speaker: "ember", cast: ["ember"], view: "v2", close: false, moment: "none", entry: "black", title: "" },
+      { picture: "Ember at the door", motion: "", line: "", speaker: null, cast: ["ember"], view: null, close: true, moment: "none", entry: "cut", title: "" },
+    ] },
+    { place: null, light: "", shots: [{ picture: "a wood", motion: "wind", line: "", speaker: null, cast: [], view: null, close: false, moment: "slow", entry: "cut", title: "EMBER" }] },
+    { place: "house", light: "dusk", shots: [{ picture: "Ember home", motion: "", line: "", speaker: null, cast: ["ember"], view: "v2", close: false, moment: "none", entry: "cut", title: "" }] },
+  ],
+});
+const episode = (): Board => {
+  const made = fromPlan(EPISODE);
+  if (made === null) throw new Error("unreadable plan");
+  return made;
+};
+
+test("shots name who and what they show by the revision that matters to them", () => {
+  const steps = toSteps(episode(), LIBRARY);
+  const step = (id: string) => steps.find((s) => s.id === id);
+  expect(step("s1-picture")).toMatchObject({
+    cast: [{ id: "ember", revision: 1 }], place: { id: "house", revision: 2, view: "v2" }, light: "dusk",
+  });
+  expect(step("s2-picture")).toMatchObject({ place: { id: "house", revision: 1, view: "v1" }, close: true });
+  expect(step("s4-picture")).toMatchObject({ place: { id: "house", revision: 2, view: "v2" } });
+  expect(step("s1-clip")).toMatchObject({ cast: [{ id: "ember", revision: 2 }] });
+  expect(step("s1-voice")).toMatchObject({ speaker: { id: "ember", revision: 3 } });
+  expect(Object.keys(step("s3-picture") ?? {})).not.toContain("cast");
+  expect(step("film")).toMatchObject({ cuts: [
+    { clip: "s1-clip", moment: "none", entry: "black", title: "" },
+    { clip: "s3-clip", moment: "slow", entry: "cut", title: "EMBER" },
+  ] });
+  // Slow motion plays for twice as long.
+  expect(length(episode())).toBe(20);
+});
+
+test("scenes come back from their run", () => {
+  const steps = toSteps(episode(), LIBRARY);
+  const back = fromRun(run(steps));
+  expect(back?.scenes.map((c) => [c.place, c.light, c.shots.length])).toEqual([["house", "dusk", 2], [null, "", 1], ["house", "dusk", 1]]);
+  expect(back && toSteps(back, LIBRARY)).toEqual(steps);
+});
+
+test("a new voice leaves the pictures and clips alone", () => {
+  const board = episode();
+  const made = run(toSteps(board, LIBRARY));
+  const [ember] = LIBRARY.characters;
+  if (ember === undefined) throw new Error("nobody");
+  const louder = { ...LIBRARY, characters: [{ ...ember, revision: 4, since: { ...ember.since, voice: 4 } }] };
+  const left = current(toSteps(board, louder), made);
+  expect(toSteps(board, louder).map((s) => s.id).filter((id) => !left.has(id))).toEqual(["s1-voice", "film"]);
+});
+
+test("shots move between scenes, and only go on from one in their own", () => {
+  const moved = moveShot(episode(), "s2", 1);
+  expect(moved.scenes.map((c) => c.shots.map((s) => s.id))).toEqual([["s1"], ["s2", "s3"], ["s4"]]);
+  const away = moveShot(episode(), "s3", 1);
+  expect(away.scenes.map((c) => c.shots.map((s) => s.id))).toEqual([["s1", "s2"], ["s3", "s4"]]);
+  expect(moveShot(episode(), "s1", -1)).toMatchObject({ scenes: [{ shots: [{ id: "s1" }, { id: "s2" }] }, {}, {}] });
+  const alone = toSteps(changeShot(episode(), "s3", { start: "previous" }));
+  expect(alone.some((s) => s.id === "s3-picture")).toBe(true);
+});
+
+test("a film grows by adding a plan to its end", () => {
+  const board = episode();
+  const long = append(board, episode());
+  expect(shotsOf(long).map((s) => s.id)).toEqual(["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"]);
+  expect(new Set(long.scenes.map((c) => c.id)).size).toBe(6);
+  const left = current(toSteps(long, LIBRARY), run(toSteps(board, LIBRARY)));
+  expect(left.has("s4-clip")).toBe(true);
+  expect(changeScene(addScene(long), "c7", { light: "noon" }).scenes.at(-1)).toMatchObject({ light: "noon", shots: [{ id: "s9" }] });
+});
+
+test("a view without a picture is pointed out", () => {
+  expect(missing(episode(), LIBRARY)).toBeNull();
+  const bare = { ...LIBRARY, places: LIBRARY.places.map((p) => ({ ...p, views: p.views.map((v) => ({ ...v, picture: null })) })) };
+  expect(missing(episode(), bare)).toMatch(/^Shot 1 shows “House, Hearth”/);
 });

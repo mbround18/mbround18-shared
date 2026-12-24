@@ -108,7 +108,11 @@ impl Item for Character {
         BTreeMap::from([
             (
                 "look".into(),
-                since(revisions, |c| (&c.name, &c.kind, &c.sheet)),
+                // Words only matter to the painter until there is a picture.
+                since(revisions, |c| {
+                    let words = c.sheet.is_none().then_some(&c.looks);
+                    (&c.name, &c.kind, &c.sheet, words)
+                }),
             ),
             (
                 "move".into(),
@@ -153,8 +157,9 @@ impl Item for Place {
     fn since(revisions: &[Self]) -> BTreeMap<String, u32> {
         let views = revisions.last().map_or(&[][..], |place| &place.views);
         let picture = |place: &Self, key: &str| {
-            let view = place.views.iter().find(|v| v.key == key);
-            view.and_then(|v| v.picture.clone())
+            let view = place.views.iter().find(|v| v.key == key)?;
+            let words = || (place.looks.clone(), view.words.clone());
+            Some((view.picture.clone(), view.picture.is_none().then(words)))
         };
         views
             .iter()
