@@ -76,7 +76,8 @@ change that:
 | `hold_ms` | Keeps the last frame on screen a while longer |
 | `hit_ms` | A blow at that moment: a white flash and a dying shake |
 | `title` | A PNG with a transparent background, over the whole frame |
-| `entry` | `Cut`, `Dissolve` out of the clip before, or through `Black` |
+| `entry` | `Cut`, `Dissolve` out of the clip before, through `Black`, or a `Whip`-pan |
+| `camera` | A slow move over the whole clip: `PushIn`, `PullOut`, `PanLeft`, `PanRight`, `TiltUp`, `TiltDown` |
 
 An entry never moves anything: a dissolve uses the last frame of the clip before, so lines and
 hits keep their moments. `plan.starts_ms()` says when each clip starts and how long the film is.
@@ -84,7 +85,9 @@ hits keep their moments. `plan.starts_ms()` says when each clip starts and how l
 `Ffmpeg::mix(&plan::mix(film_ms), film, &soundtrack, output)` then adds sound without
 re-encoding the picture. `Soundtrack` is music, spoken lines with the moment each starts, and
 `hits`, each a deep boom made by ffmpeg itself. The music is repeated or cut to fit, faded at
-both ends and lowered under speech. `Ffmpeg::sound_length` measures a recording.
+both ends and lowered under speech. `ambience` lays rain, wind, a fire, an engine or a hum under part of the film, and
+`effects` puts a click, a whoosh, a rev, beeps or thunder at a moment. ffmpeg makes those too, so
+there is no recording to license. `Ffmpeg::sound_length` measures a recording.
 [Making music and speech](audiogen.md) covers
 where the sound can come from.
 

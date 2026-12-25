@@ -33,19 +33,25 @@ Change a shot and make the film again: only that shot, and any that go on from i
 1. Set the **Look** at the top. Name a kind of film ("anime film still, soft warm colours"). Naming paint or paper, such as watercolour, leaves ragged white edges.
 2. Select **Add a character**. Say what they are in a few words ("small orange kobold") and what they look like. How they move, what they are like and which voice they speak with are optional, and go into every shot they are in.
 3. Select **Draw it**, or start from a picture of your own. You get them from the front, side and back. **Keep this one** makes it the picture every shot is painted from.
-4. **Add a place** works the same way, with one picture for each **view**: the hearth, the front door. The painter can't walk around a room, so add a view for every direction you want to film from, and say what is where in each.
+4. **Draw it** again under the first picture for their face up close. Close-ups are painted from it, which keeps small details, such as a scar or a glowing eye, where they belong.
+5. For a van, a sword or anything else that comes back, tick **A thing, like a van or a sword**, and choose it in shots like a character.
+6. **Add a place** works the same way, with one picture for each **view**: the hearth, the front door. The painter can't walk around a room, so add a view for every direction you want to film from, and say what is where in each.
 
 On **Storyboard**, a film is a list of scenes. A scene has one place and one light. Leave the house, fight in the forest and come home: that is three scenes, and the first and last use the same place with a different light. In each shot, choose who is in it and which view it is seen from, and call them by name. **Close-up** blurs the place behind them.
 
 If you change a character or a place, only the shots that use it are made again. If someone appears twice in a picture, use **Another picture**; it happens most in rooms with several empty chairs. Three characters is the most one shot can hold.
 
-### Impacts, titles and cuts
+### Camera moves, impacts, titles and cuts
 
 Open **Effects** on a shot:
 
+- **Camera** pushes in, pulls out, pans or tilts through the shot. The animator mostly ignores camera directions, so choose them here.
+- **Sound as it starts** adds a click, a whoosh, an engine, beeps or thunder.
 - **Moment** makes a shot a hit (a flash, a shake and a boom) or slow motion.
-- **Comes in with** starts a shot with a plain cut, a dissolve from the last one, or a fade from black.
+- **Comes in with** starts a shot with a plain cut, a dissolve from the last one, a fade from black, or a whip-pan.
 - **Title over it** puts words on the shot.
+
+**Background sound** on a scene is heard all through it: rain, wind, a fire, an engine or a hum. Changing any of these only cuts the film again.
 
 **Make an intro** on a character fills a four-shot storyboard, about 16 seconds: where they are, what they do, a hit with their name, and a close-up. Change it like any other.
 

@@ -32,6 +32,12 @@ Paint the prompt, and put the picture you like in `sheet`: a file name, a URL, a
 can find it by. To start from a picture you already have, send it as the first reference and pass
 `true`.
 
+For close-ups, paint `pip.face_prompt(look, true)` from the sheet and put the result in `face`.
+Shots marked `close` are painted from it, so a scar or a glowing eye stays on its side.
+
+A van or a sword that comes back is a `Character` too, with `thing: true`: its sheet has no face
+or clothes in it, and it goes in a shot's `cast` like anyone else.
+
 ## 2. Describe a place
 
 A `Place` has looks that all of it shares and up to 12 views, one for each camera position a film
@@ -66,7 +72,8 @@ and carries themselves.
 `intro(&pip, Some("house"), look)` is a character intro of about 15 seconds: out of the dark, what
 they are like, one big hit with their name on it, and a last look. Edit it like any storyboard.
 
-`Moment`, `Entry` and `title` are instructions for whoever cuts the film. With `mbr-ffmpeg` they
-become `Cut::hit_ms`, `speed`, `entry` and `title` ([Cutting clips together](media.md#cutting-clips-together)).
+`Moment`, `Entry`, `Camera`, `Effect`, `Ambience` and `title` are instructions for whoever cuts the
+film. Animators mostly ignore what a prompt says about the camera, so move it in the cut. With
+`mbr-ffmpeg` they become fields of `Cut` and `Soundtrack` ([Cutting clips together](media.md#cutting-clips-together)).
 
 The [playground](playground.md) does all of this in a page.
