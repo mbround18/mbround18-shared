@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-24
+
 ### Added
 
 - `mbr-audiogen` (042): instrumental music from a description and lines read aloud, from models on your own machine (ACE-Step 1.5 and any OpenAI-style speech server, such as Kokoro).
@@ -18,6 +20,8 @@ All notable changes to this repository are recorded here. The format follows
 ### Changed
 
 - `make playground-text-stop` is now `make playground-stop`, and stops every server.
+- `mbr-ffmpeg`: **breaking.** `plan::join` takes the clips as a last argument, `Vec<Cut>` (`Cut::new(length_ms)` for a plain clip), and `JoinPlan::filter_complex` no longer takes a clip count.
+- `mbr-imagegen`: `GenerateRequest` has a new public field, `references`. Code that builds it with `GenerateRequest::new` needs no change; a struct literal does.
 
 ## [0.6.2] - 2026-12-23
 

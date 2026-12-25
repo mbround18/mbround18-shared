@@ -7,7 +7,7 @@ knob is an environment variable read through `mbr_config::Lookup`.
 
 ```toml
 [dependencies]
-mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
+mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3" }
 ```
 
 ```rust

@@ -5,7 +5,7 @@ flags for background syncs, and the standard `/healthz` + `/readyz` routes for K
 
 ```toml
 [dependencies]
-mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["axum"] }
+mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["axum"] }
 ```
 
 ```rust

@@ -8,7 +8,7 @@ series, so cardinality cannot grow by accident. `render()` produces the expositi
 
 ```toml
 [dependencies]
-mbr-metrics-text = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["axum"] }
+mbr-metrics-text = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["axum"] }
 ```
 
 ```rust

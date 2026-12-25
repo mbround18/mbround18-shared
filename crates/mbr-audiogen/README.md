@@ -4,10 +4,10 @@ Music from a description and lines read aloud, from models on your own machine. 
 
 ```toml
 [dependencies]
-mbr-audiogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["ace-step", "speech-api"] }
+mbr-audiogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["ace-step", "speech-api"] }
 
 [dev-dependencies]
-mbr-audiogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["mem", "testkit"] }
+mbr-audiogen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["mem", "testkit"] }
 ```
 
 Guide: [`docs/guides/audiogen.md`](../../docs/guides/audiogen.md).

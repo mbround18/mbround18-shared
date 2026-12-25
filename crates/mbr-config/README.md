@@ -6,7 +6,7 @@ database, TLS), a `check-config` subcommand body and stable startup exit codes.
 
 ```toml
 [dependencies]
-mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["clap", "figment"] }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["clap", "figment"] }
 ```
 
 ```rust
