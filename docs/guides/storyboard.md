@@ -20,7 +20,7 @@ let pip = Character {
     moves: "quick hops, tail always swishing".into(),
     manner: "curious, brave, easily startled".into(),
     voice: "bm_fable".into(),
-    sheet: None,
+    ..Character::default()
 };
 let prompt = pip.sheet_prompt("Storybook watercolour", false);
 ```
@@ -39,6 +39,11 @@ more than four pictures with the place.
 
 A van or a sword that comes back is a `Character` too, with `thing: true`: its sheet has no face
 or clothes in it, and it goes in a shot's `cast` like anyone else.
+
+`voice` is a preset of your narrator. To give someone a voice of their own, say how they sound in
+`sounds` and pass `pip.voice_prompt()` to a voice designer (see [audiogen](audiogen.md)); with
+`sounds` blank it suggests one from the kind, looks and manner. Put a name for the voice you keep
+in `voice_profile`. It says their lines instead of the preset.
 
 ## 2. Describe a place
 
