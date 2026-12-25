@@ -2,7 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use mbr_storyboard::{
-    Character, Error, Kind, Library, MAX_VIEWS, Moment, Place, Scene, Shot, Storyboard, View, intro,
+    Ambience, Camera, Character, Effect, Entry, Error, Kind, Library, MAX_VIEWS, Moment, Place,
+    Scene, Shot, Storyboard, View, intro,
 };
 
 fn who(key: &str, name: &str, kind: &str) -> Character {
@@ -56,7 +57,7 @@ fn home(light: &str) -> Scene {
     Scene {
         place: Some("house".into()),
         light: light.into(),
-        shots: vec![],
+        ..Scene::default()
     }
 }
 
@@ -238,4 +239,49 @@ fn a_storyboard_reads_with_most_of_it_left_out() {
     let board: Storyboard =
         serde_json::from_str(r#"{"scenes":[{"shots":[{"picture":"a door"}]}]}"#).unwrap();
     assert_eq!(board.scenes[0].shots[0], shot("a door", &[]));
+}
+
+#[test]
+fn a_close_up_is_made_from_the_face_when_there_is_one() {
+    let mut library = library();
+    library.characters[0].face = Some("pip-face.png".into());
+    let mut near = shot("Pip smiles", &["pip", "moss"]);
+    let paint = |shot: &Shot| {
+        let made = library.painting("", &Scene::default(), shot).unwrap();
+        made.references
+    };
+    assert_eq!(paint(&near), ["pip.png", "moss.png"]);
+    near.close = true;
+    assert_eq!(paint(&near), ["pip-face.png", "moss.png"]);
+}
+
+#[test]
+fn a_thing_gets_a_sheet_of_its_own_kind() {
+    let mut van = who("van", "The van", "armoured delivery van");
+    van.thing = true;
+    let sheet = van.sheet_prompt("Ink", false);
+    assert!(
+        sheet.starts_with("Reference sheet of one armoured delivery van"),
+        "{sheet}"
+    );
+    assert!(!sheet.contains("face"), "{sheet}");
+    assert!(!van.face_prompt("Ink", true).contains("shoulders"));
+    let face = who("a", "A", "cat").face_prompt("Ink", true);
+    assert!(
+        face.starts_with("Portrait of the cat from image 1, head and shoulders"),
+        "{face}"
+    );
+}
+
+#[test]
+fn camera_and_sounds_are_plain_words() {
+    let words =
+        r#"{"ambience":"rain","shots":[{"camera":"push-in","effect":"click","entry":"whip"}]}"#;
+    let scene: Scene = serde_json::from_str(words).unwrap();
+    let shot = &scene.shots[0];
+    assert_eq!(scene.ambience, Ambience::Rain);
+    assert_eq!(
+        (shot.camera, shot.effect, shot.entry),
+        (Camera::PushIn, Effect::Click, Entry::Whip)
+    );
 }

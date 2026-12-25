@@ -122,9 +122,12 @@ impl Library {
         let mut references = Vec::new();
         let mut stands = Vec::new();
         for who in self.everyone(shot)? {
-            references.push(who.sheet.clone().ok_or_else(|| Error::Undrawn {
-                kind: Kind::Character,
-                name: who.name.clone(),
+            let face = who.face.as_ref().filter(|_| shot.close);
+            references.push(face.or(who.sheet.as_ref()).cloned().ok_or_else(|| {
+                Error::Undrawn {
+                    kind: Kind::Character,
+                    name: who.name.clone(),
+                }
             })?);
             stands.push(Stand {
                 name: &who.name,
@@ -216,13 +219,55 @@ impl Character {
         } else {
             format!("one {}", self.kind.trim())
         };
+        let (sheet, same) = if self.thing {
+            (
+                format!(
+                    "Reference sheet of {who}: front view, side view and back view, side by side \
+                     on a plain pale background. Nobody is there."
+                ),
+                "The same shape, colours, markings and wear in all three views.",
+            )
+        } else {
+            (
+                format!(
+                    "Character reference sheet of {who}: full body standing front view, side \
+                     view and back view, side by side on a plain pale background."
+                ),
+                "The same face, build, colours and clothes in all three views.",
+            )
+        };
         paragraph(&[
-            format!(
-                "Character reference sheet of {who}: full body standing front view, side view \
-                 and back view, side by side on a plain pale background."
-            ),
+            sheet,
             sentence(&self.looks),
-            "The same face, build, colours and clothes in all three views.".into(),
+            same.into(),
+            sentence(look),
+            WHOLE.into(),
+        ])
+    }
+
+    /// The picture that close-ups are made from. `from_picture` when the painter is also given
+    /// the sheet, or another picture of them, as image 1.
+    #[must_use]
+    pub fn face_prompt(&self, look: &str, from_picture: bool) -> String {
+        let kind = self.kind.trim();
+        let who = if from_picture {
+            format!("the {kind} from image 1")
+        } else {
+            format!("one {kind}")
+        };
+        let framing = if self.thing {
+            "Close view of"
+        } else {
+            "Portrait of"
+        };
+        let pose = if self.thing {
+            "front view"
+        } else {
+            "head and shoulders, front view, looking straight into the camera, calm"
+        };
+        paragraph(&[
+            format!("{framing} {who}, {pose}, on a plain grey background, in even light."),
+            sentence(&self.looks),
             sentence(look),
             WHOLE.into(),
         ])

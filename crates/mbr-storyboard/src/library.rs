@@ -24,6 +24,11 @@ pub struct Character {
     pub voice: String,
     /// The reference sheet, once there is one.
     pub sheet: Option<String>,
+    /// A picture of the face alone, once there is one. Close-ups are made from it: on a sheet
+    /// the face is too small to keep its marks and which side they are on.
+    pub face: Option<String>,
+    /// Whether this is a thing, such as a van or a sword, instead of someone.
+    pub thing: bool,
 }
 
 /// Somewhere a film can come back to.
