@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make fmt-check
 
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make lint deps-check
         env:
@@ -99,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       # `bindings-check` compares against git and paws leaves `.git` out, so commit the checkout first.
       - run: >-
@@ -117,7 +117,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       - run: paws run --toolchain rust --setup "cargo install cargo-deny --locked" -- make deny
         env:
@@ -130,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       - run: paws run --toolchain rust -- make llms-check templates-check
         env:
@@ -171,7 +171,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       - run: paws run --toolchain rust --apt file -- make probe-build PROBE_TARGET=${{ matrix.target }}
         env:
@@ -184,7 +184,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       # `paws run --toolchain node` is not supported (paws builds that image), so name it.
       - run: paws run --image node:26-bookworm --setup "npm install -g corepack && corepack enable" -- make web-install web-check
@@ -244,7 +244,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: mbround18/paws/actions/paws-up@8d66c2775e3060e5ded3426ce6b41cfca1136f07 # v0.0.1-prerelease.58
+      - uses: mbround18/paws/actions/paws-up@c219e9fb10ceb891e3c6a085cfeeffe238e739e9 # v0.0.1-prerelease.62
         with: { version: action-ref }
       # Build only: `paws docker` publishes on a push to main, so this job runs on pull requests.
       - run: paws docker --dockerfile templates/Dockerfile --context . --image your-service --build-arg BIN=your-service
