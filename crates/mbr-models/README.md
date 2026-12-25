@@ -4,7 +4,7 @@ Model files in one place, checked before they are used. The store is the Hugging
 
 ```toml
 [dependencies]
-mbr-models = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["download"] }
+mbr-models = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["download"] }
 ```
 
 Guide: [`docs/guides/models.md`](../../docs/guides/models.md).

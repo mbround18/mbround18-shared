@@ -7,7 +7,7 @@ features (spec 009).
 
 ```toml
 [dependencies]
-mbr-kube = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
+mbr-kube = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3" }
 ```
 
 ## What is in the box

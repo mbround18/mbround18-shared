@@ -37,7 +37,7 @@ Edit the exported file and replace each value a request should set with a placeh
 ## 3. Wire the adapter
 
 ```toml
-mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2", features = ["comfyui"] }
+mbr-imagegen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3", features = ["comfyui"] }
 ```
 
 Build the generator once at start-up and keep the `DynImageGenerator` in your app state. The full example is in the crate README.

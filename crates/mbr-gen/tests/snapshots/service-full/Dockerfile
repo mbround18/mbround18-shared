@@ -22,7 +22,7 @@ RUN cargo build --release --locked -p roanoke \
 FROM chef AS probe
 RUN rustup target add "$(uname -m)-unknown-linux-musl"
 RUN cargo install --locked --target "$(uname -m)-unknown-linux-musl" --root /probe \
-        --git https://github.com/mbround18/mbround18-shared --tag v0.6.2 mbr-probe
+        --git https://github.com/mbround18/mbround18-shared --tag v0.6.3 mbr-probe
 
 # Front end, built with pnpm apart from the binary; served from STATIC_DIR at runtime.
 FROM node:26-slim AS web

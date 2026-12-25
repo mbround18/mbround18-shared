@@ -4,7 +4,7 @@ Deterministic `Clock` and `RandomSource` fakes. Test-only: add under `[dev-depen
 
 ```toml
 [dev-dependencies]
-mbr-testkit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.2" }
+mbr-testkit = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3" }
 ```
 
 ```rust
