@@ -5,29 +5,16 @@ import {
 } from "./api.ts";
 import { Field } from "./fields.tsx";
 import { Elapsed } from "./StepResult.tsx";
+import { useWork } from "./useWork.ts";
 import { useRun } from "./useRun.ts";
-import { voiceChoices } from "./voices.ts";
+import { VoiceEditor } from "./VoiceEditor.tsx";
 
 const MAX_VIEWS = 12;
-const nobody: Character = { name: "", kind: "", looks: "", moves: "", manner: "", voice: "", sheet: null, face: null, thing: false };
+const nobody: Character = { name: "", kind: "", looks: "", moves: "", manner: "", voice: "", sounds: "", voiceProfile: null, sheet: null, face: null, thing: false };
 const nowhere: Place = {
   name: "", looks: "", views: [{ key: "v1", name: "From the front", words: "", picture: null }],
 };
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-
-/** Says what went wrong with anything it is asked to do, and that it is busy meanwhile. */
-function useWork(): { busy: boolean; problem: string | null; attempt: (work: () => Promise<void>) => void } {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const attempt = (work: () => Promise<void>): void => {
-    setBusy(true);
-    setProblem(null);
-    work()
-      .catch((e: unknown) => { setProblem(e instanceof Error ? e.message : String(e)); })
-      .finally(() => { setBusy(false); });
-  };
-  return { busy, problem, attempt };
-}
 
 /** A reference picture: the one in use, or a new one to keep or draw again. */
 function Reference(props: {
@@ -168,18 +155,19 @@ interface CardProps<T> {
   readonly onClose: () => void;
 }
 
-function CharacterCard({ kept, look, voices, onChanged, onClose, onIntro }: CardProps<Character> & {
+function CharacterCard({ kept, look, voices, maker, onChanged, onClose, onIntro }: CardProps<Character> & {
   readonly voices: readonly string[];
+  readonly maker: boolean;
   readonly onIntro: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<Character | null>(null);
   const { busy, problem, attempt } = useWork();
   const was: Character = kept === null ? nobody : {
-    name: kept.name, kind: kept.kind, looks: kept.looks, moves: kept.moves, manner: kept.manner, voice: kept.voice, sheet: kept.sheet,
-    face: kept.face, thing: kept.thing,
+    name: kept.name, kind: kept.kind, looks: kept.looks, moves: kept.moves, manner: kept.manner, voice: kept.voice,
+    sounds: kept.sounds, voiceProfile: kept.voiceProfile, sheet: kept.sheet, face: kept.face, thing: kept.thing,
   };
-  // Pictures are kept as soon as they are chosen, so they never wait in the draft.
-  const now: Character = { ...(draft ?? was), sheet: was.sheet, face: was.face };
+  // Pictures and voices are kept as soon as they are chosen, so they never wait in the draft.
+  const now: Character = { ...(draft ?? was), sheet: was.sheet, face: was.face, voiceProfile: was.voiceProfile };
   const changed = !same(now, was);
   const change = (part: Partial<Character>): void => { setDraft({ ...now, ...part }); };
   const store = async (item: Character): Promise<void> => {
@@ -220,12 +208,10 @@ function CharacterCard({ kept, look, voices, onChanged, onClose, onIntro }: Card
         <Words label="Looks" rows={3} value={now.looks} placeholder="Small, orange scales, big amber eyes, a blue knitted scarf" onChange={(v) => { change({ looks: v }); }} />
         <Words label="How they move" rows={2} value={now.moves} placeholder="Quick little hops, tail always swishing" onChange={(v) => { change({ moves: v }); }} />
         <Words label="What they are like" rows={2} value={now.manner} placeholder="Curious, brave and a bit too proud" onChange={(v) => { change({ manner: v }); }} />
-        <Field label="Voice">
-          <select value={now.voice} onChange={(e) => { change({ voice: e.target.value }); }}>
-            <option value="">The narrator’s</option>
-            {voiceChoices(voices, now.voice === "" ? null : now.voice).map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-          </select>
-        </Field>
+        <VoiceEditor
+          id={kept?.key ?? null} name={name} who={now} voices={voices} maker={maker} ready={!changed} onChange={change}
+          onKeep={(voiceProfile) => store({ ...was, voiceProfile })}
+        />
         <Doings
           changed={changed} complete={now.name.trim() !== "" && now.kind.trim() !== ""} busy={busy} problem={problem} isNew={kept === null}
           onSave={() => {
@@ -329,13 +315,15 @@ export default function LibraryView(props: {
   /** The storyboard's look; pictures drawn here share it. */
   readonly look: string;
   readonly voices: readonly string[];
+  /** Whether voices can be made from words. */
+  readonly maker: boolean;
   /** Whether the painter that works from pictures is answering. */
   readonly references: boolean;
   readonly onLook: (look: string) => void;
   readonly onChanged: () => void;
   readonly onIntro: (id: string) => void;
 }) {
-  const { library, look, voices, references, onLook, onChanged, onIntro } = props;
+  const { library, look, voices, maker, references, onLook, onChanged, onIntro } = props;
   const [adding, setAdding] = useState<"character" | "place" | null>(null);
   const close = (): void => { setAdding(null); };
   return (
@@ -353,9 +341,9 @@ export default function LibraryView(props: {
           {adding !== "character" && <button type="button" onClick={() => { setAdding("character"); }}>Add a character</button>}
         </div>
         <ul className="keeps">
-          {adding === "character" && <CharacterCard kept={null} look={look} voices={voices} onChanged={onChanged} onClose={close} onIntro={onIntro} />}
+          {adding === "character" && <CharacterCard kept={null} look={look} voices={voices} maker={maker} onChanged={onChanged} onClose={close} onIntro={onIntro} />}
           {library.characters.map((c) => (
-            <CharacterCard key={c.key} kept={c} look={look} voices={voices} onChanged={onChanged} onClose={close} onIntro={onIntro} />
+            <CharacterCard key={c.key} kept={c} look={look} voices={voices} maker={maker} onChanged={onChanged} onClose={close} onIntro={onIntro} />
           ))}
         </ul>
         {library.characters.length === 0 && adding !== "character" && (

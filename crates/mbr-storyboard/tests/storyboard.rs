@@ -336,3 +336,28 @@ fn camera_and_sounds_are_plain_words() {
         (Camera::PushIn, Effect::Click, Entry::Whip)
     );
 }
+
+#[test]
+fn a_voice_is_described_or_suggested() {
+    let mut who = Character {
+        kind: "old dwarf ".into(),
+        looks: "Broad, scarred".into(),
+        manner: "gruff, dry".into(),
+        ..Character::default()
+    };
+    assert_eq!(
+        who.voice_prompt(),
+        "The voice of this old dwarf. Broad, scarred. gruff, dry. Their build, age and temper \
+         can be heard in it."
+    );
+    who.sounds = " Low and gravelly ".into();
+    assert_eq!(who.voice_prompt(), "Low and gravelly.");
+}
+
+#[test]
+fn a_character_saved_before_voices_could_be_made_still_opens() {
+    let old: Character =
+        serde_json::from_str(r#"{"key":"pip","name":"Pip","kind":"kobold","voice":"bm_fable"}"#)
+            .unwrap();
+    assert_eq!((old.voice.as_str(), old.voice_profile), ("bm_fable", None));
+}

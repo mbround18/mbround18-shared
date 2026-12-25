@@ -1,4 +1,4 @@
-//! What the two HTTP adapters share.
+//! What the HTTP adapters share.
 
 use std::time::Duration;
 
@@ -70,6 +70,7 @@ pub(crate) async fn body(mut response: reqwest::Response) -> Result<Bytes> {
 }
 
 /// The body as JSON.
+#[cfg(any(feature = "ace-step", feature = "speech-api"))]
 pub(crate) async fn json<T: serde::de::DeserializeOwned>(response: reqwest::Response) -> Result<T> {
     serde_json::from_slice(&body(response).await?)
         .map_err(|_| AudioError::BadOutput("the answer isn't the JSON expected".to_owned()))

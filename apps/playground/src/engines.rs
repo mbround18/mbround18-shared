@@ -1,14 +1,14 @@
 //! The models behind the steps.
 //!
 //! Pictures and clips are real with the `gpu` feature and the crates' in-memory generators
-//! without it. The language model, the composer, the narrator and the painter that draws from
-//! pictures are local servers.
+//! without it. The language model, the composer, the narrator, the voice maker and the painter
+//! that draws from pictures are local servers.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use mbr_audiogen::{MemMusic, MemSpeech};
-use mbr_audiogen::{MusicGenerator, SpeechGenerator};
+use mbr_audiogen::{MusicGenerator, SpeechGenerator, VoiceDesigner};
 use mbr_imagegen::{DynImageGenerator, ImageGenerator};
 use mbr_svggen::LanguageModel;
 use mbr_videogen::{DynVideoGenerator, MemVideoGenerator};
@@ -44,6 +44,8 @@ pub struct Status {
     pub voice: EngineStatus,
     /// The voices the narrator has; empty when it isn't answering or can't say.
     pub voices: Vec<String>,
+    /// Makes up voices from words, and reads in them.
+    pub voice_maker: EngineStatus,
 }
 
 /// Every model the app can use.
@@ -54,6 +56,34 @@ pub struct Engines {
     /// has one hand.
     painter: Option<DynImageGenerator>,
     sound: Sound,
+    maker: VoiceMaker,
+}
+
+struct VoiceMaker {
+    designer: Arc<dyn VoiceDesigner>,
+    reader: Arc<dyn SpeechGenerator>,
+    real: bool,
+}
+
+impl VoiceMaker {
+    fn sample() -> Self {
+        let mem = Arc::new(MemSpeech::new());
+        Self {
+            designer: mem.clone(),
+            reader: mem,
+            real: false,
+        }
+    }
+
+    /// Ready when it can both make a voice and read in it.
+    async fn status(&self) -> EngineStatus {
+        let ready = tokio::join!(soon(self.designer.health()), soon(self.reader.health()));
+        EngineStatus {
+            model: self.designer.label(),
+            real: self.real,
+            ready: ready == (Some(()), Some(())),
+        }
+    }
 }
 
 struct Sound {
@@ -93,6 +123,7 @@ impl Engines {
             pictures: Pictures::Sample,
             painter: None,
             sound: Sound::sample(),
+            maker: VoiceMaker::sample(),
         }
     }
 
@@ -105,6 +136,7 @@ impl Engines {
             pictures: Pictures::Local(gpu::Local::new()),
             painter: None,
             sound: Sound::sample(),
+            maker: VoiceMaker::sample(),
         }
     }
 
@@ -118,6 +150,21 @@ impl Engines {
         self.sound = Sound {
             music,
             voice,
+            real: true,
+        };
+        self
+    }
+
+    /// Real made-up voices: `designer` makes them and `reader` says lines in them.
+    #[must_use]
+    pub fn with_voices(
+        mut self,
+        designer: Arc<dyn VoiceDesigner>,
+        reader: Arc<dyn SpeechGenerator>,
+    ) -> Self {
+        self.maker = VoiceMaker {
+            designer,
+            reader,
             real: true,
         };
         self
@@ -139,11 +186,12 @@ impl Engines {
     /// What is available now.
     pub async fn status(&self) -> Status {
         let Sound { music, voice, real } = &self.sound;
-        let (text_ready, music_ready, voice_ready, voices, painter) = tokio::join!(
+        let (text_ready, music_ready, voice_ready, voices, voice_maker, painter) = tokio::join!(
             soon(self.text.health()),
             soon(music.health()),
             soon(voice.health()),
             soon(voice.voices()),
+            self.maker.status(),
             self.painter(),
         );
         let sound = |model: String, ready: Option<()>| EngineStatus {
@@ -184,6 +232,7 @@ impl Engines {
             music,
             voice,
             voices: voices.unwrap_or_default(),
+            voice_maker,
         }
     }
 
@@ -209,6 +258,18 @@ impl Engines {
     #[must_use]
     pub fn voice(&self) -> &dyn SpeechGenerator {
         &*self.sound.voice
+    }
+
+    /// Makes up voices, on the CPU.
+    #[must_use]
+    pub fn voice_designer(&self) -> &dyn VoiceDesigner {
+        &*self.maker.designer
+    }
+
+    /// Reads lines in made-up voices, on the CPU.
+    #[must_use]
+    pub fn voice_reader(&self) -> &dyn SpeechGenerator {
+        &*self.maker.reader
     }
 
     async fn clear(&self) -> Result<(), String> {

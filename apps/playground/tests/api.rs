@@ -208,6 +208,10 @@ async fn status_says_what_is_real() {
     assert_eq!(status["image"]["real"], false);
     assert_eq!(status["music"]["ready"], true);
     assert_eq!(status["voices"], json!(["low", "high"]));
+    assert_eq!(
+        status["voice_maker"],
+        json!({ "model": "mem", "real": false, "ready": true })
+    );
 }
 
 /// Two shots, the second going on from the first, and the film.
@@ -621,4 +625,89 @@ async fn a_film_with_a_cast_a_hit_and_a_title() {
     steps[1]["cast"][0]["id"] = json!("00000000-0000-4000-8000-000000000000");
     let (status, _) = send(&app, "POST", "/api/runs", json!({ "steps": steps })).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+async fn bytes(app: &Router, uri: &str) -> Vec<u8> {
+    let request = Request::get(uri).body(Body::empty()).unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "{uri}");
+    let body = response.into_body().collect().await.unwrap();
+    body.to_bytes().to_vec()
+}
+
+#[tokio::test]
+async fn a_voice_is_made_from_words_chosen_and_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let sheet = upload_picture(&app).await;
+    let mut ember = ember(&sheet);
+    ember["sounds"] = json!("low and gravelly");
+    let (_, kept) = send(&app, "POST", "/api/library/characters", ember.clone()).await;
+    let uri = format!("/api/library/characters/{}", kept["key"].as_str().unwrap());
+
+    let line = json!({ "line": "Strap in." });
+    let (status, made) = send(&app, "POST", &format!("{uri}/voices"), line.clone()).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{made}");
+    let made = settled(&app, made["id"].as_str().unwrap()).await;
+    assert_eq!(made["state"], "done", "{made:#}");
+    let step = &made["steps"][0];
+    assert_eq!(step["description"], "low and gravelly.");
+    assert_eq!(step["text"], json!(null));
+    let files = [
+        "voices.1.json",
+        "voices.1.wav",
+        "voices.2.json",
+        "voices.2.wav",
+        "voices.3.json",
+        "voices.3.wav",
+    ];
+    assert_eq!(step["files"], json!(files));
+    let folder = format!("/api/runs/{}/files", made["id"].as_str().unwrap());
+    let second = bytes(&app, &format!("{folder}/voices.2.wav")).await;
+    assert_ne!(second, bytes(&app, &format!("{folder}/voices.1.wav")).await);
+
+    // Only a voice that a run made can be kept.
+    let (unreadable, missing) = (StatusCode::UNPROCESSABLE_ENTITY, StatusCode::NOT_FOUND);
+    for (run, file, refusal) in [
+        (&made["id"], "voices.2.wav", unreadable),
+        (&made["id"], "run.json", missing),
+        (&kept["key"], "voices.2.json", missing),
+    ] {
+        let chosen = json!({ "run": run, "file": file });
+        let (status, _) = send(&app, "POST", "/api/library/voices", chosen).await;
+        assert_eq!(status, refusal, "{file}");
+    }
+    let chosen = json!({ "run": made["id"], "file": "voices.2.json" });
+    let (status, voice) = send(&app, "POST", "/api/library/voices", chosen).await;
+    assert_eq!(status, StatusCode::CREATED, "{voice}");
+    let name = voice["voice"].as_str().unwrap();
+    assert_eq!(
+        second,
+        bytes(&app, &format!("/api/library/voices/{name}")).await
+    );
+
+    ember["voiceProfile"] = json!("00000000-0000-4000-8000-000000000000");
+    let (status, _) = send(&app, "PUT", &uri, ember.clone()).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    ember["voiceProfile"] = json!(name);
+    let (_, changed) = send(&app, "PUT", &uri, ember).await;
+    assert_eq!(changed["since"]["look"], 1);
+    assert_eq!(changed["since"]["voice"], 2);
+
+    // They say a line in it now, and in the preset as they were before.
+    let (_, said) = send(&app, "POST", &format!("{uri}/say"), line).await;
+    let said = settled(&app, said["id"].as_str().unwrap()).await;
+    assert_eq!(said["state"], "done", "{said:#}");
+    assert!(said["steps"][0]["seed_used"].is_u64());
+    let before = json!([{ "id": "voice", "kind": "voice", "line": "Strap in.", "voice": null,
+        "speaker": { "id": kept["key"], "revision": 1 } }]);
+    let before = run(&app, json!({ "steps": before })).await;
+    assert_eq!(before["state"], "done", "{before:#}");
+    let heard = async |run: &Value| {
+        let id = run["id"].as_str().unwrap();
+        bytes(&app, &format!("/api/runs/{id}/files/voice.wav")).await
+    };
+    // The sample says the same words, and the in-memory voice hums each at its own pitch.
+    assert_eq!(heard(&said).await, second);
+    assert_ne!(heard(&before).await, second);
 }

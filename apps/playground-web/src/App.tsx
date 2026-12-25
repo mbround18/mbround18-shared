@@ -199,6 +199,7 @@ export function App() {
               library={library}
               look={board.look}
               voices={status?.voices ?? []}
+              maker={status?.voice_maker.ready ?? false}
               references={status?.references ?? false}
               onLook={(look) => { setBoard({ ...board, look }); }}
               onChanged={restock}

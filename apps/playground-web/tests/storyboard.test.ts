@@ -152,7 +152,7 @@ test("voices have readable names, and only those that read English", () => {
 const LIBRARY: Library = {
   characters: [{
     key: "ember", revision: 3, since: { look: 1, face: 1, move: 2, voice: 3 }, name: "Ember", kind: "kobold", looks: "", moves: "",
-    manner: "", voice: "high", sheet: "e.png", face: null, thing: false,
+    manner: "", voice: "high", sounds: "", voiceProfile: null, sheet: "e.png", face: null, thing: false,
   }],
   places: [{
     key: "house", revision: 2, since: { v1: 1, v2: 2 }, name: "House", looks: "round",
@@ -255,7 +255,7 @@ test("a new face makes their pictures again, and only the close-ups of a thing",
   const who = (face: number, thing: boolean) => ({
     characters: [{
       key: "k", revision: face, since: { look: 1, face, move: 1, voice: 1 }, name: "Ember", kind: "kobold", looks: "", moves: "",
-      manner: "", voice: "", sheet: "e.png", face: "f.png", thing,
+      manner: "", voice: "", sounds: "", voiceProfile: null, sheet: "e.png", face: "f.png", thing,
     }],
     places: [],
   });

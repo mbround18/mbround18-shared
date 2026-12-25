@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
 use image::{ImageDecoder, ImageFormat, ImageReader, Limits, imageops::FilterType};
+use mbr_audiogen::{Voice, VoiceProfile};
 use mbr_storyboard::{Character, Library as Cast, Painting, Place, Scene, Shot, Storyboard};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,7 @@ impl Item for Character {
             &self.moves,
             &self.manner,
             &self.voice,
+            &self.sounds,
         ])
     }
 
@@ -127,7 +129,14 @@ impl Item for Character {
                 "move".into(),
                 since(revisions, |c| (&c.name, &c.kind, &c.moves, &c.manner)),
             ),
-            ("voice".into(), since(revisions, |c| &c.voice)),
+            (
+                "voice".into(),
+                // The preset isn't heard once they have a voice of their own.
+                since(revisions, |c| {
+                    let preset = c.voice_profile.is_none().then_some(&c.voice);
+                    (preset, &c.voice_profile)
+                }),
+            ),
         ])
     }
 }
@@ -297,6 +306,11 @@ impl<T: Item> Shelf<T> {
         all.get(&id)?.revisions.last().cloned()
     }
 
+    async fn revision(&self, id: Uuid) -> Option<u32> {
+        let all = self.kept.lock().await;
+        all.get(&id)?.shown().map(|shown| shown.revision)
+    }
+
     async fn at(&self, id: Uuid, revision: u32) -> Result<T, String> {
         let at = usize::try_from(revision)
             .ok()
@@ -322,16 +336,20 @@ pub struct Library {
     characters: Shelf<Character>,
     places: Shelf<Place>,
     pictures: PathBuf,
+    voices: PathBuf,
 }
 
 impl Library {
     pub(crate) async fn open(dir: &Path) -> io::Result<Self> {
         let pictures = dir.join("pictures");
         tokio::fs::create_dir_all(&pictures).await?;
+        let voices = dir.join("voices");
+        tokio::fs::create_dir_all(&voices).await?;
         Ok(Self {
             characters: Shelf::open(dir).await?,
             places: Shelf::open(dir).await?,
             pictures,
+            voices,
         })
     }
 
@@ -371,6 +389,10 @@ impl Library {
         item: Character,
     ) -> Result<Option<Shown<Character>>, String> {
         self.has_pictures(&item)?;
+        let voice = item.voice_profile.as_deref();
+        if voice.is_some_and(|name| self.voice_sample(name).is_none_or(|path| !path.is_file())) {
+            return Err("Their voice isn't there. Make a new one.".into());
+        }
         self.characters.save(id, item).await
     }
 
@@ -422,6 +444,45 @@ impl Library {
         let saved = tokio::fs::write(self.pictures.join(&name), png).await;
         saved.map_err(|e| format!("The picture can't be saved: {e}"))?;
         Ok(name)
+    }
+
+    /// Where the sample of a voice is, if `name` is one this server gave out.
+    #[must_use]
+    pub fn voice_sample(&self, name: &str) -> Option<PathBuf> {
+        is_id(name).then(|| self.voices.join(format!("{name}.wav")))
+    }
+
+    /// Keeps a voice that a step made, and returns its name.
+    pub(crate) async fn add_voice(&self, profile: &Path) -> Result<String, String> {
+        let unsaved = |e: io::Error| format!("The voice can't be saved: {e}");
+        let json = tokio::fs::read(profile).await.map_err(unsaved)?;
+        let voice = VoiceProfile::from_json(&json).map_err(|e| e.to_string())?;
+        let name = Uuid::new_v4().to_string();
+        let saved = tokio::fs::write(self.voices.join(format!("{name}.json")), json).await;
+        saved.map_err(unsaved)?;
+        let sample = self.voices.join(format!("{name}.wav"));
+        let saved = tokio::fs::write(sample, voice.sample()).await;
+        saved.map_err(unsaved)?;
+        Ok(name)
+    }
+
+    /// The step that makes voices for a character to choose from.
+    pub(crate) async fn voices(&self, id: Uuid, line: String) -> Option<StepKind> {
+        let who = self.characters.newest(id).await?;
+        Some(StepKind::Voices {
+            description: who.voice_prompt(),
+            line,
+        })
+    }
+
+    /// The step that says a line as a character sounds now.
+    pub(crate) async fn say(&self, id: Uuid, line: String) -> Option<StepKind> {
+        let revision = self.characters.revision(id).await?;
+        Some(StepKind::Voice {
+            line,
+            voice: None,
+            speaker: Some(Pick { id, revision }),
+        })
     }
 
     /// The step that draws a character's reference sheet.
@@ -521,10 +582,18 @@ impl Library {
     }
 
     /// The voice of whoever says a line, if they have one.
-    pub(crate) async fn voice(&self, who: Option<&Pick>) -> Result<Option<String>, String> {
+    pub(crate) async fn voice(&self, who: Option<&Pick>) -> Result<Option<Voice>, String> {
         let Some(who) = who else { return Ok(None) };
         let who = self.characters.at(who.id, who.revision).await?;
-        Ok(Some(who.voice).filter(|voice| !voice.trim().is_empty()))
+        if let Some(name) = who.voice_profile {
+            let gone = || format!("The voice of {} isn't there any more.", who.name);
+            let path = self.voice_sample(&name).ok_or_else(gone)?;
+            let json = tokio::fs::read(path.with_extension("json")).await;
+            let profile = VoiceProfile::from_json(&json.map_err(|_| gone())?);
+            return profile.map(|p| Some(Voice::Profile(p))).map_err(|_| gone());
+        }
+        let preset = Some(who.voice).filter(|voice| !voice.trim().is_empty());
+        Ok(preset.map(Voice::Preset))
     }
 
     async fn cast(&self, picks: &[Pick]) -> Result<Cast, String> {
@@ -618,8 +687,11 @@ fn drawing(prompt: String, like: Option<String>) -> StepKind {
 
 /// Whether `name` is one this server could have given a picture.
 fn is_picture(name: &str) -> bool {
-    let id = name.strip_suffix(".png");
-    id.is_some_and(|id| Uuid::parse_str(id).is_ok_and(|uuid| uuid.to_string() == id))
+    name.strip_suffix(".png").is_some_and(is_id)
+}
+
+fn is_id(name: &str) -> bool {
+    Uuid::parse_str(name).is_ok_and(|uuid| uuid.to_string() == name)
 }
 
 /// The picture the right way up, on white where it was see-through, no larger than
@@ -680,6 +752,13 @@ mod tests {
         seen.face = Some("3".into());
         let since = Character::since(&[revisions.to_vec(), vec![seen]].concat());
         assert_eq!((since["look"], since["face"]), (2, 5));
+        // With a voice of their own, the preset can change without a line being read again.
+        let mut own = revisions[3].clone();
+        own.voice_profile = Some("v".into());
+        let mut preset = own.clone();
+        preset.voice = "c".into();
+        let since = Character::since(&[revisions.to_vec(), vec![own, preset]].concat());
+        assert_eq!((since["look"], since["voice"]), (2, 5));
     }
 
     #[test]

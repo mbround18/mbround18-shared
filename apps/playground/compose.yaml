@@ -1,6 +1,20 @@
 # The playground's local model servers, each started on its own:
 # `make playground-text` (words), `make playground-voice` (narration), `make playground-music`,
-# `make playground-image` (pictures that keep a cast and places the same).
+# `make playground-image` (pictures that keep a cast and places the same),
+# `make playground-voices` (voices made from a description).
+
+# Qwen3-TTS 1.7B on the CPU, so it takes no graphics memory. Each server holds one model.
+x-voices: &voices
+  image: ghcr.io/serveurpersocom/qwentts.cpp@sha256:fadc00d19f7473b48fb91a744eb4fd189fb8390f5d7aeb312d3809b55649d9d2
+  restart: ${RESTART_POLICY:-no}
+  volumes:
+    - "${PLAYGROUND_VOICES_DIR:-${HOME}/.cache/mbr-playground/voice}:/models:ro"
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 24
+
 name: mbr-playground
 services:
   text:
@@ -32,6 +46,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 24
+  # Makes a voice from a description.
+  voice-design:
+    <<: *voices
+    environment:
+      MODEL_PATH: /models/qwen-talker-1.7b-voicedesign-Q8_0.gguf
+      CODEC_PATH: /models/qwen-tokenizer-12hz-Q8_0.gguf
+      TTS_LANG: English
+    ports:
+      - "127.0.0.1:${PLAYGROUND_VOICE_DESIGN_PORT:-8087}:8080"
+  # Reads lines in a voice that was made.
+  voice-read:
+    <<: *voices
+    environment:
+      MODEL_PATH: /models/qwen-talker-1.7b-base-Q8_0.gguf
+      CODEC_PATH: /models/qwen-tokenizer-12hz-Q8_0.gguf
+      TTS_LANG: English
+    ports:
+      - "127.0.0.1:${PLAYGROUND_VOICE_READ_PORT:-8088}:8080"
   # ACE-Step 1.5. It loads the model for each piece and gives the card back afterwards.
   music:
     build: ./music

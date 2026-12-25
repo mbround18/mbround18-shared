@@ -170,6 +170,13 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pick input[type="file"] { padding: 0.375rem; }
 .pick input::file-selector-button { font: inherit; color: inherit; min-height: 2rem; margin-right: 0.75rem; padding: 0 0.875rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }
 .narrator { max-width: 22rem; }
+.voice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 0; padding: 0; border: 0; }
+.voice legend { padding: 0; font-weight: 600; }
+.voice audio { width: 100%; }
+.voice .run .field { flex: 1 1 12rem; }
+.samples { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.samples li { display: flex; align-items: center; gap: 0.75rem; }
+.samples audio { flex: 1; min-width: 0; }
 .run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
 .shot { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; overflow: clip; }
