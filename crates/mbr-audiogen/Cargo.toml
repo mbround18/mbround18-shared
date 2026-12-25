@@ -1,6 +1,6 @@
 [package]
 name = "mbr-audiogen"
-description = "Music and speech generation ports, with adapters for an ACE-Step server and OpenAI-compatible speech servers"
+description = "Music, speech and voice design ports, with adapters for ACE-Step, Qwen3-TTS and OpenAI-compatible speech servers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,22 +12,26 @@ categories = ["multimedia::audio"]
 
 [features]
 default = []
-## `MemMusic` and `MemSpeech`: short tones for tests and local development.
+## `MemMusic` and `MemSpeech`: short tones and made-up voices for tests and local development.
 mem = []
 ## `testkit`: the conformance suites any adapter can run.
 testkit = []
 ## `AceStep`: music from an ACE-Step 1.5 server (`acestep.cpp`).
-ace-step = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:url"]
+ace-step = ["dep:reqwest", "dep:url"]
 ## `SpeechApi`: speech from any server with the OpenAI speech API (Kokoro-FastAPI and others).
-speech-api = ["dep:reqwest", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:url"]
+speech-api = ["dep:reqwest", "dep:secrecy", "dep:url"]
+## `QwenTts`: voices made from a description, and lines read in them, by two `qwentts.cpp` servers.
+qwen-tts = ["dep:reqwest", "dep:sha2", "dep:url"]
 
 [dependencies]
+base64 = { workspace = true }
 bytes = { workspace = true }
 mbr-health = { workspace = true }
 reqwest = { workspace = true, optional = true, features = ["json"] }
 secrecy = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["time", "macros"] }
 tokio-util = { workspace = true }
@@ -36,7 +40,6 @@ url = { workspace = true, optional = true }
 
 [dev-dependencies]
 secrecy = { workspace = true }
-serde_json = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 wiremock = { workspace = true }
 

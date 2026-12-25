@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 
 use bytes::Bytes;
 
-use crate::{AudioError, Result};
+use crate::{AudioError, Result, VoiceProfile};
 
 /// The longest prompt or line, in characters.
 pub const MAX_CHARS: usize = 2000;
@@ -53,14 +53,27 @@ impl MusicRequest {
     }
 }
 
+/// Who reads a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Voice {
+    /// One of the generator's own, by name.
+    Preset(String),
+    /// One made from words.
+    Profile(VoiceProfile),
+}
+
 /// Something to read aloud.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SpeechRequest {
     /// The words.
     pub text: String,
-    /// One of the generator's preset voices; its default when `None`.
-    pub voice: Option<String>,
+    /// Who reads it; the generator's default when `None`. A generator that can't read in a
+    /// [`Voice::Profile`] answers [`AudioError::Unsupported`], never another voice.
+    pub voice: Option<Voice>,
+    /// For the same reading again, where the model allows it.
+    pub seed: Option<u64>,
 }
 
 impl SpeechRequest {
@@ -69,13 +82,28 @@ impl SpeechRequest {
         Self {
             text: text.into(),
             voice: None,
+            seed: None,
         }
     }
 
-    /// Read it in this voice.
+    /// Read it in this preset voice.
     #[must_use]
     pub fn with_voice(mut self, voice: impl Into<String>) -> Self {
-        self.voice = Some(voice.into());
+        self.voice = Some(Voice::Preset(voice.into()));
+        self
+    }
+
+    /// Read it in this made voice.
+    #[must_use]
+    pub fn with_profile(mut self, profile: VoiceProfile) -> Self {
+        self.voice = Some(Voice::Profile(profile));
+        self
+    }
+
+    /// Ask for the same reading again.
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
+        self.seed = Some(seed);
         self
     }
 
@@ -86,13 +114,13 @@ impl SpeechRequest {
     pub fn validate(&self) -> Result<()> {
         words(&self.text, "text")?;
         match &self.voice {
-            Some(voice) if !is_voice(voice) => Err(AudioError::Invalid("voice")),
+            Some(Voice::Preset(voice)) if !is_voice(voice) => Err(AudioError::Invalid("voice")),
             _ => Ok(()),
         }
     }
 }
 
-fn words(text: &str, field: &'static str) -> Result<()> {
+pub(crate) fn words(text: &str, field: &'static str) -> Result<()> {
     if text.trim().is_empty() || text.chars().count() > MAX_CHARS {
         return Err(AudioError::Invalid(field));
     }
