@@ -50,8 +50,8 @@ pub mod types;
 struct ReadmeDoctests;
 
 pub use plan::{
-    Crop, Cut, Encoding, Entry, ImagePlan, ImageSpec, JoinPlan, LadderPlan, Line, MixPlan,
-    PosterPlan, Rect, Rung, Size, Soundtrack,
+    Ambience, Bed, Camera, Crop, Cue, Cut, Effect, Encoding, Entry, ImagePlan, ImageSpec, JoinPlan,
+    LadderPlan, Line, MixPlan, PosterPlan, Rect, Rung, Size, Soundtrack,
 };
 pub use probe::{Media, Source, Video};
 pub use run::{Ffmpeg, Image, Ladder, Measured, Poster, Timeouts, check_complete};
