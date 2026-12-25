@@ -33,7 +33,7 @@ Change a shot and make the film again: only that shot, and any that go on from i
 1. Set the **Look** at the top. Name a kind of film ("anime film still, soft warm colours"). Naming paint or paper, such as watercolour, leaves ragged white edges.
 2. Select **Add a character**. Say what they are in a few words ("small orange kobold") and what they look like. How they move, what they are like and which voice they speak with are optional, and go into every shot they are in.
 3. Select **Draw it**, or start from a picture of your own. You get them from the front, side and back. **Keep this one** makes it the picture every shot is painted from.
-4. **Draw it** again under the first picture for their face up close. Close-ups are painted from it, which keeps small details, such as a scar or a glowing eye, where they belong.
+4. **Draw it** again under the first picture for their face up close. Close-ups are painted from it, and other shots from both pictures while there is room (four pictures at most, with the place). That keeps small details, such as a scar or a glowing eye, where they belong.
 5. For a van, a sword or anything else that comes back, tick **A thing, like a van or a sword**, and choose it in shots like a character.
 6. **Add a place** works the same way, with one picture for each **view**: the hearth, the front door. The painter can't walk around a room, so add a view for every direction you want to film from, and say what is where in each.
 

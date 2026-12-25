@@ -144,6 +144,57 @@ fn a_close_up_blurs_the_place() {
 }
 
 #[test]
+fn a_face_is_shown_beside_the_sheet_while_there_is_room() {
+    let mut library = library();
+    for who in &mut library.characters {
+        who.face = Some(format!("{}-face.png", who.key));
+    }
+    let made = library
+        .painting(
+            "",
+            &Scene::default(),
+            &shot("Pip meets Moss", &["pip", "moss"]),
+        )
+        .unwrap();
+    assert_eq!(
+        made.references,
+        ["pip.png", "pip-face.png", "moss.png", "moss-face.png"]
+    );
+    assert_eq!(
+        made.prompt,
+        "The orange kobold from image 1, with the face from image 2, meets the green dragon from \
+         image 3, with the face from image 4."
+    );
+
+    // Four pictures at most, and the sheets and the place come first.
+    let three = shot("They rest", &["pip", "moss", "wolf"]);
+    let made = library.painting("", &home(""), &three).unwrap();
+    assert_eq!(
+        made.references,
+        ["pip.png", "moss.png", "wolf.png", "fire.png"]
+    );
+    let two = shot("They rest", &["pip", "moss"]);
+    let made = library.painting("", &home(""), &two).unwrap();
+    assert_eq!(
+        made.references,
+        ["pip.png", "pip-face.png", "moss.png", "fire.png"]
+    );
+    assert!(made.prompt.contains("the place from image 4"));
+    assert!(
+        made.prompt
+            .contains("is the one from image 1, with the face from image 2.")
+    );
+
+    // A thing has no face, and a close-up is the face already.
+    library.characters[0].thing = true;
+    let paint = |shot: &Shot| library.painting("", &Scene::default(), shot).unwrap();
+    assert_eq!(paint(&shot("Pip", &["pip"])).references, ["pip.png"]);
+    let mut close = shot("Moss", &["moss"]);
+    close.close = true;
+    assert_eq!(paint(&close).references, ["moss-face.png"]);
+}
+
+#[test]
 fn clips_carry_how_someone_moves() {
     let mut moving = shot("", &["pip"]);
     moving.motion = "Pip jumps".into();
@@ -250,7 +301,7 @@ fn a_close_up_is_made_from_the_face_when_there_is_one() {
         let made = library.painting("", &Scene::default(), shot).unwrap();
         made.references
     };
-    assert_eq!(paint(&near), ["pip.png", "moss.png"]);
+    assert_eq!(paint(&near), ["pip.png", "pip-face.png", "moss.png"]);
     near.close = true;
     assert_eq!(paint(&near), ["pip-face.png", "moss.png"]);
 }

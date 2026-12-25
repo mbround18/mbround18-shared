@@ -251,15 +251,16 @@ test("camera, sounds and a recorded line reach the film and come back", () => {
   expect(steps.filter((s) => !current(steps, run(toSteps(made))).has(s.id)).map((s) => s.id)).toEqual(["film"]);
 });
 
-test("a new face only makes close-ups again", () => {
-  const who = (face: number) => ({
+test("a new face makes their pictures again, and only the close-ups of a thing", () => {
+  const who = (face: number, thing: boolean) => ({
     characters: [{
       key: "k", revision: face, since: { look: 1, face, move: 1, voice: 1 }, name: "Ember", kind: "kobold", looks: "", moves: "",
-      manner: "", voice: "", sheet: "e.png", face: "f.png", thing: false,
+      manner: "", voice: "", sheet: "e.png", face: "f.png", thing,
     }],
     places: [],
   });
   const all = changeShot(changeShot(board(), "s1", { cast: ["k"] }), "s3", { cast: ["k"], close: true });
-  const left = current(toSteps(all, who(2)), run(toSteps(all, who(1))));
-  expect([...left]).toEqual(["look", "s1-picture", "s1-clip", "s2-clip"]);
+  const left = (thing: boolean) => [...current(toSteps(all, who(2, thing)), run(toSteps(all, who(1, thing))))];
+  expect(left(false)).toEqual(["look"]);
+  expect(left(true)).toEqual(["look", "s1-picture", "s1-clip", "s2-clip"]);
 });

@@ -33,7 +33,9 @@ can find it by. To start from a picture you already have, send it as the first r
 `true`.
 
 For close-ups, paint `pip.face_prompt(look, true)` from the sheet and put the result in `face`.
-Shots marked `close` are painted from it, so a scar or a glowing eye stays on its side.
+Shots marked `close` are painted from it, so a scar or a glowing eye stays on its side. Other
+shots show the painter the sheet and the face, in the order of `cast`, as long as that makes no
+more than four pictures with the place.
 
 A van or a sword that comes back is a `Character` too, with `thing: true`: its sheet has no face
 or clothes in it, and it goes in a shot's `cast` like anyone else.
