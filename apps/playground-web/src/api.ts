@@ -98,6 +98,8 @@ export interface Status {
   video: Engine;
   music: Engine;
   voice: Engine;
+  /** Makes up voices from words, and reads in them. */
+  voice_maker: Engine;
   /** The voices the narrator has; empty when it isn't answering. */
   voices: string[];
   /** Whether the painter that works from pictures is answering. */
@@ -112,6 +114,10 @@ export interface Character {
   moves: string;
   manner: string;
   voice: string;
+  /** How their voice sounds, in words. */
+  sounds: string;
+  /** A voice made for them, used instead of `voice`. */
+  voiceProfile: string | null;
   /** Their reference picture. */
   sheet: string | null;
   /** Their face, for close-ups. */
@@ -213,11 +219,21 @@ export const drawCharacter = (id: string, look: string, like: string | null, fac
 export const drawView = (id: string, view: string, look: string): Promise<Run> =>
   read(`library/places/${id}/views/${view}/draw`, json("POST", { look }));
 
+/** Makes three voices from how a character sounds, to choose one from. */
+export const makeVoices = (id: string): Promise<Run> => read(`library/characters/${id}/voices`, json("POST", {}));
+/** Keeps one of them, and answers with the name to use for it. */
+export const keepVoice = async (run: string, file: string): Promise<string> =>
+  (await read<{ voice: string }>("library/voices", json("POST", { run, file }))).voice;
+/** Says a line in a character's voice. */
+export const sayLine = (id: string, line: string): Promise<Run> =>
+  read(`library/characters/${id}/say`, json("POST", { line }));
+
 /** The storyboard of a short film that introduces a character. */
 export const getIntro = async (id: string, look: string): Promise<string> =>
   (await call(`library/characters/${id}/intro?${new URLSearchParams({ look }).toString()}`)).text();
 
 export const pictureUrl = (file: string): string => `/api/pictures/${file}`;
 export const soundUrl = (file: string): string => `/api/sounds/${file}`;
+export const voiceUrl = (name: string): string => `/api/library/voices/${name}`;
 export const fileUrl = (run: string, name: string): string => `/api/runs/${run}/files/${name}`;
 export const isActive = (state: State | undefined): boolean => state === "waiting" || state === "running";
