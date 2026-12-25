@@ -5,6 +5,8 @@ use crate::{Character, Error, Kind, Library, Place, Scene, Shot, View};
 
 /// Most characters in one shot; with a place that makes four references.
 pub const MAX_CAST: usize = 3;
+/// Most pictures a painter is shown at once; with more it starts to mix them up.
+const MAX_REFERENCES: usize = 4;
 
 /// One picture to paint.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +24,8 @@ struct Stand<'a> {
     kind: &'a str,
     /// Which reference, when there are any.
     image: Option<usize>,
+    /// Which reference has their face up close, when that is another one.
+    face: Option<usize>,
 }
 
 /// `words` as sentences to put before others: trimmed, and closed.
@@ -82,6 +86,13 @@ fn cast(words: &str, stands: &[Stand<'_>]) -> String {
         {
             out.push_str(" from image ");
             out.push_str(&image.to_string());
+            if let Some(face) = stands[i].face {
+                out.push_str(", with the face from image ");
+                out.push_str(&face.to_string());
+                if rest.starts_with(' ') {
+                    out.push(',');
+                }
+            }
             told[i] = true;
         } else if stands[i].image.is_none() {
             told[i] = true;
@@ -92,7 +103,12 @@ fn cast(words: &str, stands: &[Stand<'_>]) -> String {
         let kind = stand.kind.trim();
         out.push(stand.image.map_or_else(
             || format!("The {kind} is there."),
-            |image| format!("The {kind} is the one from image {image}."),
+            |image| {
+                let face = stand.face.map_or_else(String::new, |face| {
+                    format!(", with the face from image {face}")
+                });
+                format!("The {kind} is the one from image {image}{face}.")
+            },
         ));
     }
     paragraph(&out)
@@ -121,7 +137,11 @@ impl Library {
     pub fn painting(&self, look: &str, scene: &Scene, shot: &Shot) -> Result<Painting, Error> {
         let mut references = Vec::new();
         let mut stands = Vec::new();
-        for who in self.everyone(shot)? {
+        let everyone = self.everyone(shot)?;
+        // On a sheet the face is small, so an eye or a scar is lost unless it is shown as well.
+        let mut spare =
+            MAX_REFERENCES.saturating_sub(everyone.len() + usize::from(scene.place.is_some()));
+        for who in everyone {
             let face = who.face.as_ref().filter(|_| shot.close);
             references.push(face.or(who.sheet.as_ref()).cloned().ok_or_else(|| {
                 Error::Undrawn {
@@ -129,10 +149,20 @@ impl Library {
                     name: who.name.clone(),
                 }
             })?);
+            let image = references.len();
+            let also = who
+                .face
+                .as_ref()
+                .filter(|_| spare > 0 && !shot.close && !who.thing);
+            if let Some(face) = also {
+                references.push(face.clone());
+                spare -= 1;
+            }
             stands.push(Stand {
                 name: &who.name,
                 kind: &who.kind,
-                image: Some(references.len()),
+                image: Some(image),
+                face: also.map(|_| image + 1),
             });
         }
         let mut parts = vec![cast(&shot.picture, &stands)];
@@ -186,6 +216,7 @@ impl Library {
                 name: &who.name,
                 kind: &who.kind,
                 image: None,
+                face: None,
             })
             .collect();
         let mut parts = vec![cast(&shot.motion, &stands)];

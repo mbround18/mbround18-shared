@@ -273,8 +273,14 @@ function pick(library: Library, id: string | null, part: "look" | "face" | "move
 }
 
 function pictureSet(library: Library, scene: Scene, shot: Shot): PictureSet {
-  // A close-up is painted from the face, so only then does a new one make it stale.
-  const cast = shot.cast.flatMap((id) => pick(library, id, shot.close ? "face" : "look"));
+  // A close-up is painted from the face, and any other shot from the sheet and the face, so a new
+  // one of either makes it stale.
+  const cast = shot.cast.flatMap((id): Pick[] => {
+    const [look, face] = [pick(library, id, "look")[0], pick(library, id, "face")[0]];
+    if (look === undefined || face === undefined) return [];
+    const thing = library.characters.some((c) => c.key === id && c.thing);
+    return [shot.close || (!thing && face.revision > look.revision) ? face : look];
+  });
   const place = library.places.find((p) => p.key === scene.place);
   const view = place?.views.find((v) => v.key === shot.view) ?? place?.views[0];
   return {

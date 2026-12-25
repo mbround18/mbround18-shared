@@ -385,15 +385,16 @@ impl Shared {
         tokio::fs::rename(dir.join("run.json.part"), dir.join("run.json")).await
     }
 
+    /// Changes a run, on disk first: what a client sees as done survives a restart.
+    /// Only the worker calls this, one run at a time, so no other change can be lost.
     async fn update(&self, id: Uuid, change: impl FnOnce(&mut Run) + Send) {
-        let changed = lock(&self.runs).get_mut(&id).map(|run| {
-            change(run);
-            run.clone()
-        });
-        let Some(run) = changed else { return };
+        let current = lock(&self.runs).get(&id).cloned();
+        let Some(mut run) = current else { return };
+        change(&mut run);
         if let Err(e) = self.save(&run).await {
             tracing::warn!(run = %id, error = %e, "run not saved");
         }
+        lock(&self.runs).insert(id, run);
     }
 
     async fn work(&self, id: Uuid) {

@@ -13,8 +13,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `mbr-storyboard`: a character with a `face` is painted from their sheet and their face in every shot with room for both, not only from the face in close-ups, so an eye or a scar holds in medium shots too. In the playground, a new face now remakes all of that character's pictures.
 - `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
 - `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
+
+### Fixed
+
+- The playground saves a run before showing it as done, so one that has just finished no longer comes back as cancelled after a restart.
 
 ## [0.6.3] - 2026-12-24
 
