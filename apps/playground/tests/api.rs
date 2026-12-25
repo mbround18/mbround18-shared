@@ -539,6 +539,14 @@ async fn characters_and_places_are_kept_and_changed() {
     assert_eq!(board["scenes"][0]["place"], burrow["key"]);
     assert_eq!(board["scenes"][0]["shots"][0]["cast"], json!([kept["key"]]));
 
+    // Their face is drawn from their sheet.
+    let draw = json!({ "look": "ink", "face": true });
+    let (status, face) = send(&app2, "POST", &format!("{uri}/draw"), draw).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{face}");
+    assert_eq!(face["steps"][0]["like"], json!(sheet));
+    let prompt = face["steps"][0]["prompt"].as_str().unwrap();
+    assert!(prompt.starts_with("Portrait"), "{prompt}");
+
     let gone = send(&app2, "DELETE", &uri, json!({})).await.0;
     assert_eq!(gone, StatusCode::NO_CONTENT);
     let (_, library) = send(&app2, "GET", "/api/library", json!({})).await;
@@ -586,7 +594,7 @@ async fn a_film_with_a_cast_a_hit_and_a_title() {
     all[5]["lines"] = json!([{ "clip": "a-clip", "voice": "line" }]);
     all[5]["cuts"] = json!([
         { "clip": "a-clip", "entry": "black", "title": "EMBER" },
-        { "clip": "b-clip", "moment": "slow", "entry": "dissolve" },
+        { "clip": "b-clip", "moment": "slow", "entry": "whip", "camera": "push-in", "effect": "click", "ambience": "rain" },
     ]);
     let made = run(&app, json!({ "steps": steps })).await;
     assert_eq!(made["state"], "done", "{made:#}");

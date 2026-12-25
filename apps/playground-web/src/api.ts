@@ -17,13 +17,21 @@ export interface Pick {
 /** What a film does to a shot: a blow, or slow motion. */
 export type Moment = "none" | "hit" | "slow";
 /** How a shot takes over from the one before. */
-export type Entry = "cut" | "dissolve" | "black";
+export type Entry = "cut" | "dissolve" | "black" | "whip";
+export type Camera = "still" | "push-in" | "pull-out" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
+/** What is heard as a shot starts. */
+export type Effect = "none" | "click" | "whoosh" | "engine" | "beep" | "thunder";
+/** What is heard all through a scene. */
+export type Ambience = "none" | "rain" | "wind" | "fire" | "engine" | "hum";
 
 export interface Cut {
   clip: string;
   moment: Moment;
   entry: Entry;
   title: string;
+  camera: Camera;
+  effect: Effect;
+  ambience: Ambience;
 }
 
 /** Who and what a picture is of; what isn't used is left out. */
@@ -106,6 +114,10 @@ export interface Character {
   voice: string;
   /** Their reference picture. */
   sheet: string | null;
+  /** Their face, for close-ups. */
+  face: string | null;
+  /** A van or a sword rather than someone. */
+  thing: boolean;
 }
 
 export interface PlaceView {
@@ -195,9 +207,9 @@ export async function removeKept(path: "characters" | "places", id: string): Pro
   await call(shelf(path, id), { method: "DELETE" });
 }
 
-/** Draws a character's reference picture, starting from the picture `like` if there is one. */
-export const drawCharacter = (id: string, look: string, like: string | null): Promise<Run> =>
-  read(`library/characters/${id}/draw`, json("POST", { look, like }));
+/** Draws a character's reference picture, or only their face, starting from the picture `like` if there is one. */
+export const drawCharacter = (id: string, look: string, like: string | null, face = false): Promise<Run> =>
+  read(`library/characters/${id}/draw`, json("POST", { look, like, face }));
 export const drawView = (id: string, view: string, look: string): Promise<Run> =>
   read(`library/places/${id}/views/${view}/draw`, json("POST", { look }));
 

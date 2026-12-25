@@ -169,7 +169,7 @@ export const clipSources = earlier("video");
 /** Earlier music and recordings. */
 export const musicSources = earlier("music", "sound");
 /** Earlier lines read aloud. */
-export const lineSources = earlier("voice");
+export const lineSources = earlier("voice", "sound");
 
 /** Earlier steps whose picture, or last frame, this one can start from. */
 export function pictureSources(steps: readonly Step[], index: number): string[] {

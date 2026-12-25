@@ -78,3 +78,21 @@ export function Quality({ value, onChange }: { readonly value: Tier; readonly on
     </Field>
   );
 }
+
+/** One of a few named things. */
+export function Choice<T extends string>(props: {
+  readonly label: string;
+  readonly value: T;
+  readonly choices: Readonly<Record<T, string>>;
+  readonly onChange: (value: T) => void;
+}) {
+  const { label, value, choices, onChange } = props;
+  const all = Object.keys(choices) as T[];
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(e) => { onChange(all.find((c) => c === e.target.value) ?? value); }}>
+        {all.map((c) => <option key={c} value={c}>{choices[c]}</option>)}
+      </select>
+    </Field>
+  );
+}

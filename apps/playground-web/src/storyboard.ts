@@ -1,5 +1,5 @@
 // A storyboard and the steps that make it: pure functions, both ways.
-import type { Cut, Entry, Library, Moment, Pick, PictureSet, Run, Step, Tier } from "./api.ts";
+import type { Ambience, Camera, Cut, Effect, Entry, Library, Moment, Pick, PictureSet, Run, Step, Tier } from "./api.ts";
 import { plan } from "./pipeline.ts";
 
 /** Most shots in a film; about ten minutes of them. */
@@ -17,6 +17,8 @@ export interface Shot {
   motion: string;
   /** What is said over it; empty for nothing. */
   line: string;
+  /** The server's name for a recording of the line, or empty to have it read. */
+  recording: string;
   /** The library's id of who says it, or null for the narrator. */
   speaker: string | null;
   /** The library's ids of everyone in it. */
@@ -32,6 +34,9 @@ export interface Shot {
   entry: Entry;
   /** Words over it. */
   title: string;
+  camera: Camera;
+  /** What is heard as it starts. */
+  effect: Effect;
   pictureSeed: number;
   clipSeed: number;
 }
@@ -42,6 +47,8 @@ export interface Scene {
   /** The library's id of the place, or null when the shots describe it. */
   place: string | null;
   light: string;
+  /** What is heard all through it. */
+  ambience: Ambience;
   shots: Shot[];
 }
 
@@ -94,17 +101,19 @@ export const isBoard = (value: unknown): value is Board | Flat =>
   (("shots" in value && Array.isArray(value.shots)) || ("scenes" in value && Array.isArray(value.scenes)));
 
 const blankShot = (id: string): Shot => ({
-  id, picture: "", motion: "", line: "", speaker: null, cast: [], view: null, close: false, seconds: 4, start: "picture",
-  moment: "none", entry: "cut", title: "", pictureSeed: seed(), clipSeed: seed(),
+  id, picture: "", motion: "", line: "", recording: "", speaker: null, cast: [], view: null, close: false, seconds: 4, start: "picture",
+  moment: "none", entry: "cut", title: "", camera: "still", effect: "none", pictureSeed: seed(), clipSeed: seed(),
 });
+
+const blankScene = (id: string): Scene => ({ id, place: null, light: "", ambience: "none", shots: [] });
 
 /** A storyboard saved in the browser before films had sound, or scenes. */
 export function upgradeBoard(saved: Board | Flat): Board {
   const { shots, ...rest } = { shots: [], ...saved };
-  const scenes = "scenes" in saved ? saved.scenes : [{ id: "c1", place: null, light: "", shots }];
+  const scenes = "scenes" in saved ? saved.scenes : [{ ...blankScene("c1"), shots }];
   return {
     ...emptyBoard(), ...rest,
-    scenes: scenes.map((c) => ({ ...c, shots: c.shots.map((s) => ({ ...blankShot(s.id), ...s })) })),
+    scenes: scenes.map((c) => ({ ...blankScene(c.id), ...c, shots: c.shots.map((s) => ({ ...blankShot(s.id), ...s })) })),
   };
 }
 
@@ -122,7 +131,7 @@ const eachScene = (board: Board, change: (scene: Scene) => Scene): Board => ({
 });
 
 export function addScene(board: Board): Board {
-  const scene: Scene = { id: freeScene(board), place: null, light: "", shots: [blankShot(freeShot(board))] };
+  const scene: Scene = { ...blankScene(freeScene(board)), shots: [blankShot(freeShot(board))] };
   return { ...board, scenes: [...board.scenes, scene] };
 }
 
@@ -179,7 +188,7 @@ type PlannedShot = Partial<Omit<Shot, "id">>;
 interface Planned {
   look: string;
   music?: string;
-  scenes?: { place?: string | null; light?: string; shots: PlannedShot[] }[];
+  scenes?: { place?: string | null; light?: string; ambience?: Ambience; shots: PlannedShot[] }[];
   shots?: PlannedShot[];
 }
 
@@ -198,6 +207,7 @@ export function fromPlan(json: string): Board | null {
         id: `c${String(i + 1)}`,
         place: c.place ?? null,
         light: c.light ?? "",
+        ambience: c.ambience ?? "none",
         shots: c.shots.map((s) => ({ ...blankShot(`s${String(++count)}`), ...s })),
       })),
     };
@@ -257,13 +267,14 @@ export function missingMusic({ music }: Board): string | null {
 }
 
 /** A character as a step names them: by the revision since which `part` of them is the same. */
-function pick(library: Library, id: string | null, part: "look" | "move" | "voice"): Pick[] {
+function pick(library: Library, id: string | null, part: "look" | "face" | "move" | "voice"): Pick[] {
   const who = library.characters.find((c) => c.key === id);
   return who === undefined ? [] : [{ id: who.key, revision: who.since[part] ?? who.revision }];
 }
 
 function pictureSet(library: Library, scene: Scene, shot: Shot): PictureSet {
-  const cast = shot.cast.flatMap((id) => pick(library, id, "look"));
+  // A close-up is painted from the face, so only then does a new one make it stale.
+  const cast = shot.cast.flatMap((id) => pick(library, id, shot.close ? "face" : "look"));
   const place = library.places.find((p) => p.key === scene.place);
   const view = place?.views.find((v) => v.key === shot.view) ?? place?.views[0];
   return {
@@ -277,6 +288,7 @@ function pictureSet(library: Library, scene: Scene, shot: Shot): PictureSet {
 }
 
 function voiceStep(board: Board, library: Library, s: Shot): Step {
+  if (s.recording !== "") return { id: voiceId(s), kind: "sound", file: s.recording, name: s.line };
   const [speaker] = pick(library, s.speaker, "voice");
   return { id: voiceId(s), kind: "voice", line: s.line, voice: board.voice, ...(speaker !== undefined && { speaker }) };
 }
@@ -325,11 +337,12 @@ export function toSteps(board: Board, library: Library): Step[] {
       });
     }
   }
-  const cuts = shots.flatMap((s): Cut[] => {
-    const { moment, entry, title } = s;
-    const plain = moment === "none" && entry === "cut" && title.trim() === "";
-    return plain ? [] : [{ clip: clipId(s), moment, entry, title }];
-  });
+  const cuts = board.scenes.flatMap(({ ambience, shots: its }) => its.flatMap((s): Cut[] => {
+    const { moment, entry, title, camera, effect } = s;
+    const plain = moment === "none" && entry === "cut" && title.trim() === "" && camera === "still" &&
+      effect === "none" && ambience === "none";
+    return plain ? [] : [{ clip: clipId(s), moment, entry, title, camera, effect, ambience }];
+  }));
   return [
     { id: "look", kind: "note", words: board.look },
     ...shots.filter(speaks).map((s) => voiceStep(board, library, s)),
@@ -358,7 +371,7 @@ export function fromRun(run: Run): Board | null {
     if (step.kind === "voice") board.voice = step.voice;
     if (step.kind === "music")
       board.music = { ...board.music, source: "made", prompt: step.prompt, seed: step.seed ?? seed() };
-    if (step.kind === "sound") board.music = { ...board.music, source: "own", file: step.file, name: step.name };
+    if (step.kind === "sound" && step.id === "music") board.music = { ...board.music, source: "own", file: step.file, name: step.name };
     if (step.kind !== "video") continue;
     const id = step.id.replace(/-clip$/, "");
     const found = steps.find((s) => s.id === `${id}-picture`);
@@ -373,21 +386,25 @@ export function fromRun(run: Run): Board | null {
       ...blankShot(id),
       picture,
       motion: step.prompt.endsWith(told) ? step.prompt.slice(0, -told.length) : step.prompt,
-      line: said?.kind === "voice" ? said.line : "",
+      line: said?.kind === "voice" ? said.line : said?.kind === "sound" ? said.name : "",
+      recording: said?.kind === "sound" ? said.file : "",
       speaker: said?.kind === "voice" ? (said.speaker?.id ?? null) : null,
       cast: (step.cast ?? []).map((c) => c.id),
       view: art?.place?.view ?? null,
       close: art?.close ?? false,
       seconds: step.seconds,
       start: art === undefined ? "previous" : "picture",
-      ...(cut !== undefined && { moment: cut.moment, entry: cut.entry, title: cut.title }),
+      ...(cut !== undefined && {
+        moment: cut.moment, entry: cut.entry, title: cut.title, camera: cut.camera, effect: cut.effect,
+      }),
       pictureSeed: art?.seed ?? seed(),
       clipSeed: step.seed ?? seed(),
     };
     const scene = board.scenes.at(-1);
-    const [place, light] = [art?.place?.id ?? null, art?.light ?? ""];
-    if (scene !== undefined && (art === undefined || (scene.place === place && scene.light === light))) scene.shots.push(shot);
-    else board.scenes.push({ id: `c${String(board.scenes.length + 1)}`, place, light, shots: [shot] });
+    const [place, light, ambience] = [art?.place?.id ?? null, art?.light ?? "", cut?.ambience ?? "none"];
+    const goesOn = scene?.place === place && scene.light === light && scene.ambience === ambience;
+    if (scene !== undefined && (art === undefined || goesOn)) scene.shots.push(shot);
+    else board.scenes.push({ id: `c${String(board.scenes.length + 1)}`, place, light, ambience, shots: [shot] });
   }
   const again = toSteps(board, emptyLibrary).map((s) => s.id);
   return board.scenes.length > 0 && again.join() === steps.map((s) => s.id).join() ? board : null;

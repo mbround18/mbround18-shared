@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
-use mbr_ffmpeg::plan::{self, Cut, Line, Size, Soundtrack};
+use mbr_ffmpeg::plan::{self, Cue, Cut, Line, Size, Soundtrack};
 use mbr_ffmpeg::{Encoding, Failure, FailureCode, Ffmpeg};
-use mbr_storyboard::{Entry, Moment};
+use mbr_storyboard::{Ambience, Camera, Effect, Entry, Moment};
 
 use crate::pipeline::{Edit, Spoken};
 use crate::sounds;
@@ -42,8 +42,61 @@ const fn shown(length_ms: u32, edit: Option<&Edit>) -> Cut {
         Entry::Cut => plan::Entry::Cut,
         Entry::Dissolve => plan::Entry::Dissolve,
         Entry::Black => plan::Entry::Black,
+        Entry::Whip => plan::Entry::Whip,
+    };
+    cut.camera = match edit.camera {
+        Camera::Still => plan::Camera::Still,
+        Camera::PushIn => plan::Camera::PushIn,
+        Camera::PullOut => plan::Camera::PullOut,
+        Camera::PanLeft => plan::Camera::PanLeft,
+        Camera::PanRight => plan::Camera::PanRight,
+        Camera::TiltUp => plan::Camera::TiltUp,
+        Camera::TiltDown => plan::Camera::TiltDown,
     };
     cut
+}
+
+/// The background sound of each scene, on without a break while it stays the same. `edits` has one
+/// for each clip, and `starts` the film's end after the last clip's start.
+fn beds(edits: &[Option<&Edit>], starts: &[u32]) -> Vec<plan::Ambience> {
+    let mut beds: Vec<plan::Ambience> = Vec::new();
+    for (edit, at) in edits.iter().zip(starts.windows(2)) {
+        let bed = match edit.map_or_default(|e| e.ambience) {
+            Ambience::None => continue,
+            Ambience::Rain => plan::Bed::Rain,
+            Ambience::Wind => plan::Bed::Wind,
+            Ambience::Fire => plan::Bed::Fire,
+            Ambience::Engine => plan::Bed::Engine,
+            Ambience::Hum => plan::Bed::Hum,
+        };
+        match beds.last_mut() {
+            Some(last) if last.bed == bed && last.to_ms == at[0] => last.to_ms = at[1],
+            _ => beds.push(plan::Ambience {
+                bed,
+                from_ms: at[0],
+                to_ms: at[1],
+            }),
+        }
+    }
+    beds
+}
+
+/// What is heard as each clip starts. A whip-pan can be heard even when nothing was chosen.
+fn cues(edits: &[Option<&Edit>], starts: &[u32]) -> Vec<Cue> {
+    let heard = edits.iter().zip(starts).filter_map(|(edit, &at_ms)| {
+        let edit = edit.as_ref()?;
+        let effect = match edit.effect {
+            Effect::None if edit.entry == Entry::Whip => plan::Effect::Whoosh,
+            Effect::None => return None,
+            Effect::Click => plan::Effect::Click,
+            Effect::Whoosh => plan::Effect::Whoosh,
+            Effect::Engine => plan::Effect::Engine,
+            Effect::Beep => plan::Effect::Beep,
+            Effect::Thunder => plan::Effect::Thunder,
+        };
+        Some(Cue { effect, at_ms })
+    });
+    heard.collect()
 }
 
 /// The title over a clip, drawn into the run's folder.
@@ -76,11 +129,15 @@ pub(crate) async fn film(
     let mut titles = Vec::new();
     let mut spoken = Vec::new();
     let mut size = None;
+    let edits: Vec<_> = clips
+        .iter()
+        .map(|clip| edits.iter().find(|e| e.clip == *clip))
+        .collect();
     for (i, clip) in clips.iter().enumerate() {
         let path = dir.join(format!("{clip}.mp4"));
         let clip_is = ffmpeg.measure(&path).await.map_err(|e| unjoined(&e))?;
         let size = *size.get_or_insert_with(|| Size::new(clip_is.width, clip_is.height));
-        let edit = edits.iter().find(|e| e.clip == *clip);
+        let edit = edits[i];
         let mut cut = shown(clip_is.duration_ms, edit);
         cut.title = words(edit, size, dir.join(format!("{id}.title{i}.png"))).await?;
         titles.extend(cut.title.clone());
@@ -113,6 +170,8 @@ pub(crate) async fn film(
         hits: hits
             .filter_map(|(cut, start)| Some(start + cut.hit_ms?))
             .collect(),
+        ambience: beds(&edits, &starts),
+        effects: cues(&edits, &starts),
     };
     let silent = dir.join(format!("{id}.silent.mp4"));
     let joined = ffmpeg.join(&join, &paths, &silent).await;
@@ -153,4 +212,48 @@ async fn recording(dir: &Path, id: &str) -> Result<PathBuf, String> {
         }
     }
     Err(format!("the sound from “{id}” is missing"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn edit(ambience: Ambience, entry: Entry, effect: Effect) -> Edit {
+        Edit {
+            clip: String::new(),
+            moment: Moment::None,
+            entry,
+            title: String::new(),
+            camera: Camera::PushIn,
+            effect,
+            ambience,
+        }
+    }
+
+    #[test]
+    fn a_scenes_sound_goes_on_across_its_cuts() {
+        let rain = edit(Ambience::Rain, Entry::Whip, Effect::None);
+        let hum = edit(Ambience::Hum, Entry::Whip, Effect::Click);
+        let edits = [Some(&rain), Some(&rain), None, Some(&rain), Some(&hum)];
+        let starts = [0, 10, 20, 30, 40, 50];
+        let beds: Vec<_> = beds(&edits, &starts)
+            .iter()
+            .map(|b| (b.bed, b.from_ms, b.to_ms))
+            .collect();
+        assert_eq!(
+            beds,
+            [
+                (plan::Bed::Rain, 0, 20),
+                (plan::Bed::Rain, 30, 40),
+                (plan::Bed::Hum, 40, 50)
+            ]
+        );
+        let cues: Vec<_> = cues(&edits, &starts)
+            .iter()
+            .map(|c| (c.effect, c.at_ms))
+            .collect();
+        assert_eq!(cues.len(), 4);
+        assert_eq!(cues[1], (plan::Effect::Whoosh, 10));
+        assert_eq!(cues[3], (plan::Effect::Click, 40));
+    }
 }

@@ -151,8 +151,8 @@ test("voices have readable names, and only those that read English", () => {
 
 const LIBRARY: Library = {
   characters: [{
-    key: "ember", revision: 3, since: { look: 1, move: 2, voice: 3 }, name: "Ember", kind: "kobold", looks: "", moves: "",
-    manner: "", voice: "high", sheet: "e.png",
+    key: "ember", revision: 3, since: { look: 1, face: 1, move: 2, voice: 3 }, name: "Ember", kind: "kobold", looks: "", moves: "",
+    manner: "", voice: "high", sheet: "e.png", face: null, thing: false,
   }],
   places: [{
     key: "house", revision: 2, since: { v1: 1, v2: 2 }, name: "House", looks: "round",
@@ -235,4 +235,31 @@ test("a view without a picture is pointed out", () => {
   expect(missing(episode(), LIBRARY)).toBeNull();
   const bare = { ...LIBRARY, places: LIBRARY.places.map((p) => ({ ...p, views: p.views.map((v) => ({ ...v, picture: null })) })) };
   expect(missing(episode(), bare)).toMatch(/^Shot 1 shows “House, Hearth”/);
+});
+
+test("camera, sounds and a recorded line reach the film and come back", () => {
+  const made = changeShot(scored(), "s2", { camera: "push-in", effect: "click", entry: "whip", recording: "x.wav" });
+  const wet = changeScene(made, "c1", { ambience: "rain" });
+  const steps = toSteps(wet);
+  expect(steps.find((s) => s.id === "s2-voice")).toEqual({ id: "s2-voice", kind: "sound", file: "x.wav", name: "In we go." });
+  expect(steps.at(-1)).toMatchObject({
+    cuts: [{ clip: "s1-clip", ambience: "rain" }, { camera: "push-in", effect: "click", entry: "whip" }, { clip: "s3-clip" }],
+  });
+  const back = fromRun(run(steps));
+  expect(back && toSteps(back)).toEqual(steps);
+  // Only the film is made again.
+  expect(steps.filter((s) => !current(steps, run(toSteps(made))).has(s.id)).map((s) => s.id)).toEqual(["film"]);
+});
+
+test("a new face only makes close-ups again", () => {
+  const who = (face: number) => ({
+    characters: [{
+      key: "k", revision: face, since: { look: 1, face, move: 1, voice: 1 }, name: "Ember", kind: "kobold", looks: "", moves: "",
+      manner: "", voice: "", sheet: "e.png", face: "f.png", thing: false,
+    }],
+    places: [],
+  });
+  const all = changeShot(changeShot(board(), "s1", { cast: ["k"] }), "s3", { cast: ["k"], close: true });
+  const left = current(toSteps(all, who(2)), run(toSteps(all, who(1))));
+  expect([...left]).toEqual(["look", "s1-picture", "s1-clip", "s2-clip"]);
 });
