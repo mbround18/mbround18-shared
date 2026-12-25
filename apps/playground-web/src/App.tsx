@@ -1,23 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { cancelRun, getRuns, getStatus, isActive, startRun, type Run, type Status, type Step } from "./api.ts";
+import { cancelRun, getIntro, getLibrary, getRuns, getStatus, isActive, startRun, type Library, type Run, type Status, type Step } from "./api.ts";
 import { Idea } from "./Idea.tsx";
 import { fromIdea } from "./ideas.ts";
 import { plan, upgrade } from "./pipeline.ts";
 import { load, save } from "./saved.ts";
 import { STARTERS } from "./starters.ts";
-import { emptyBoard, fromPlan, fromRun, isBoard, toSteps, upgradeBoard, type Board } from "./storyboard.ts";
+import { append, emptyBoard, emptyLibrary, fromPlan, fromRun, goingOn, isBoard, MAX_PLAN, MAX_SHOTS, shotsOf, toSteps, upgradeBoard, type Board } from "./storyboard.ts";
 import { useRun } from "./useRun.ts";
 
 const BoardView = lazy(() => import("./BoardView.tsx"));
+const LibraryView = lazy(() => import("./LibraryView.tsx"));
 const StepsView = lazy(() => import("./StepsView.tsx"));
 const PastRuns = lazy(() => import("./PastRuns.tsx"));
 
-type View = "board" | "steps";
+type View = "board" | "library" | "steps";
 const VIEWS: readonly { value: View; label: string }[] = [
   { value: "board", label: "Storyboard" },
+  { value: "library", label: "Cast and places" },
   { value: "steps", label: "Steps" },
 ];
-const isView = (v: unknown): v is View => v === "board" || v === "steps";
+const isView = (v: unknown): v is View => VIEWS.some((view) => view.value === v);
 const isSteps = (v: unknown): v is Step[] => Array.isArray(v) && v.length > 0;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -44,6 +46,8 @@ export function App() {
   const [view, setView] = useState<View>(() => load("playground.view", isView) ?? "board");
   const [steps, setSteps] = useState<Step[]>(() => upgrade(load("playground.steps", isSteps) ?? STARTERS[0]?.steps ?? []));
   const [board, setBoard] = useState<Board>(() => upgradeBoard(load("playground.board", isBoard) ?? emptyBoard()));
+  const [library, setLibrary] = useState<Library>(emptyLibrary);
+  const [adding, setAdding] = useState(() => load("playground.adding", (v): v is boolean => typeof v === "boolean") ?? false);
   const [replaced, setReplaced] = useState<{ board: Board; run: Run | null } | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [past, setPast] = useState<Run[]>([]);
@@ -62,14 +66,18 @@ export function App() {
     setPlanned(null);
     const made = fromPlan(planned.steps[0]?.text ?? "");
     if (made !== null) {
-      if (board.shots.length > 0) setReplaced({ board, run: boardRun });
-      setBoard(made);
-      setBoardRun(null);
+      if (shotsOf(board).length > 0) setReplaced({ board, run: boardRun });
+      setBoard(adding ? append(board, made) : made);
+      if (!adding) setBoardRun(null);
       setPlanRun(null);
     }
   }
 
   useEffect(refresh, [refresh]);
+  const restock = useCallback(() => {
+    getLibrary().then(setLibrary, (e: unknown) => { setProblem(message(e)); });
+  }, []);
+  useEffect(restock, [restock]);
   useEffect(() => {
     const check = (): void => { getStatus().then(setStatus, () => { setStatus(null); }); };
     check();
@@ -78,6 +86,7 @@ export function App() {
   }, []);
   useEffect(() => { save("playground.steps", steps); }, [steps]);
   useEffect(() => { save("playground.board", board); }, [board]);
+  useEffect(() => { save("playground.adding", adding); }, [adding]);
   useEffect(() => { save("playground.view", view); }, [view]);
 
   const attempt = async (work: () => Promise<void>): Promise<void> => {
@@ -94,6 +103,12 @@ export function App() {
       setStepsRun(await startRun(all, from !== undefined && stepsRun !== null ? { run: stepsRun.id, step: from } : undefined));
       refresh();
     });
+  const show = (made: Board, run: Run | null): void => {
+    if (shotsOf(board).length > 0) setReplaced({ board, run: boardRun });
+    setBoard(made);
+    setBoardRun(run);
+    setView("board");
+  };
   const open = (run: Run): void => {
     setProblem(null);
     const made = fromRun(run) ?? (run.steps.length === 1 && run.steps[0]?.kind === "board" ? fromPlan(run.steps[0].text ?? "") : null);
@@ -102,14 +117,11 @@ export function App() {
       setStepsRun(run);
       setView("steps");
     } else {
-      if (board.shots.length > 0) setReplaced({ board, run: boardRun });
-      setBoard(made);
-      setBoardRun(run.steps.length === 1 ? null : run);
-      setView("board");
+      show(made, run.steps.length === 1 ? null : run);
     }
   };
 
-  const run = view === "board" ? boardRun : stepsRun;
+  const run = view === "steps" ? stepsRun : boardRun;
   const shown = problem ?? stepsLost ?? boardLost ?? planLost;
   return (
     <>
@@ -138,9 +150,14 @@ export function App() {
         <Idea
           planning={planRun}
           busy={isActive(stepsRun?.state)}
-          onPlan={(idea, shots) => {
+          started={shotsOf(board).length > 0}
+          onPlan={(idea, wanted, more) => {
             setView("board");
-            void attempt(async () => { setPlanRun(await startRun([{ id: "plan", kind: "board", idea, shots }])); });
+            setAdding(more);
+            const shots = more ? Math.min(wanted, MAX_SHOTS - shotsOf(board).length, MAX_PLAN) : wanted;
+            if (shots < 1) { setProblem(`A film can have up to ${String(MAX_SHOTS)} shots.`); return; }
+            const step: Step = { id: "plan", kind: "board", idea: more ? goingOn(board, idea) : idea, shots };
+            void attempt(async () => { setPlanRun(await startRun([step])); });
           }}
           onMake={(make, idea, detail) => {
             const next = fromIdea(make, idea, detail);
@@ -158,11 +175,12 @@ export function App() {
               board={board}
               run={boardRun}
               status={status}
+              library={library}
               onChange={setBoard}
               onRun={(next, only) =>
                 void attempt(async () => {
                   const reuse = boardRun === null ? undefined : { run: boardRun.id };
-                  setBoardRun(await startRun(toSteps(next), reuse, only));
+                  setBoardRun(await startRun(toSteps(next, library), reuse, only));
                   refresh();
                 })
               }
@@ -174,6 +192,21 @@ export function App() {
                       setBoardRun(replaced.run);
                       setReplaced(null);
                     }
+              }
+            />
+          ) : view === "library" ? (
+            <LibraryView
+              library={library}
+              look={board.look}
+              voices={status?.voices ?? []}
+              references={status?.references ?? false}
+              onLook={(look) => { setBoard({ ...board, look }); }}
+              onChanged={restock}
+              onIntro={(who) =>
+                void attempt(async () => {
+                  const made = fromPlan(await getIntro(who, board.look));
+                  if (made !== null) show({ ...made, tier: board.tier, voice: board.voice }, null);
+                })
               }
             />
           ) : (

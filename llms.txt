@@ -49,7 +49,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-graphql-axum](crates/mbr-graphql-axum/llms.md): async-graphql on axum with hardened defaults. Features: `axum`, `contract`, `flags`, `upload`.
 - [mbr-health](crates/mbr-health/llms.md): Health checks for services. Features: `axum`.
 - [mbr-idempotency](crates/mbr-idempotency/llms.md): `Idempotency-Key` Tower layer for Axum. Features: `auth`, `integration`, `postgres`.
-- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image generation behind one port, with ComfyUI, local-GPU and in-memory adapters. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `testkit`, `upscale`.
+- [mbr-imagegen](crates/mbr-imagegen/llms.md): Image generation behind one port, with ComfyUI, sd-server, local-GPU and in-memory adapters. Features: `comfyui`, `local`, `local-cuda`, `local-flash-attn`, `mem`, `models`, `sd-server`, `testkit`, `upscale`.
 - [mbr-k8s-auth](crates/mbr-k8s-auth/llms.md): Kubernetes-side credentials for services that run in a pod.
 - [mbr-kube](crates/mbr-kube/llms.md): Kubernetes glue for mbr services. Features: `client`, `controller`, `crd`, `events`, `flux`, `integration`, `leader`, `testkit`.
 - [mbr-mail](crates/mbr-mail/llms.md): Outbound email port with SMTP, Resend and in-memory adapters chosen at runtime. Features: `mem`, `resend`, `smtp`.
@@ -73,6 +73,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-store-mongo](crates/mbr-store-mongo/llms.md): MongoDB adapter for the 007 storage ports. Features: `clap`, `integration`, `mem`.
 - [mbr-store-postgres](crates/mbr-store-postgres/llms.md): sqlx 0.9 Postgres adapter built from `mbr_config::types::DatabaseConfig`. Features: `integration`, `postgres`, `sqlite`, `testkit`.
 - [mbr-store-testkit](crates/mbr-store-testkit/llms.md): One conformance suite per storage port, so every adapter is tested against the same contract. Features: `integration`.
+- [mbr-storyboard](crates/mbr-storyboard/llms.md): Keeps characters and places the same across the shots of a film, whoever paints it (spec 043).
 - [mbr-svggen](crates/mbr-svggen/llms.md): Vector-image generation port. Features: `author`, `author-chat`, `mem`, `render`, `testkit`, `trace`.
 - [mbr-telemetry](crates/mbr-telemetry/llms.md): Tracing, OTLP export and HTTP request instrumentation for mbround18 services with hardened, environment-driven defaults. Features: `axum`, `config-clap`, `fmt`, `json`, `metrics-text`, `otlp`, `otlp-grpc`, `otlp-http`, `testing`.
 - [mbr-tenancy](crates/mbr-tenancy/llms.md): Tenancy, roles and privacy for the encounter-capture crates (spec 015), plus the shared reference vocabulary. Features: `integration`, `postgres`, `ts`, `wasm`.

@@ -2,26 +2,26 @@
 
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use bytes::Bytes;
 use image::{ImageFormat, imageops::FilterType};
 use mbr_audiogen::{AudioError, MusicRequest, SpeechRequest};
-use mbr_ffmpeg::plan::{Line, Soundtrack};
-use mbr_ffmpeg::{Encoding, Failure, FailureCode, Ffmpeg, plan};
 use mbr_imagegen::{CancellationToken, GenerateRequest, ImageGenerator};
 use mbr_svggen::{
     AuthorGenerator, Message, SvgError, SvgGenerator, SvgRequest, TraceGenerator, TraceOptions,
     VectorImage, trace_picture,
 };
 use mbr_typst::LogoFormat;
-use mbr_videogen::{GeneratedClip, VideoGenerator, VideoRequest};
+use mbr_videogen::{GeneratedClip, VideoError, VideoGenerator, VideoRequest};
 
 use crate::board;
 use crate::engines::Engines;
-use crate::pipeline::{Spoken, Step, StepKind, SvgRoute, expand};
-use crate::sounds::{self, Sounds};
+use crate::film::film;
+use crate::library::Library;
+use crate::pipeline::{Step, StepKind, SvgRoute, expand};
+use crate::sounds::Sounds;
 
 const SYSTEM: &str = "You write for a tabletop fantasy game: warm, vivid and specific. Answer \
     with only the text asked for, in plain sentences. No headings, no markdown, no preamble.";
@@ -29,9 +29,6 @@ const MAX_IMAGE_BYTES: u64 = 32 << 20;
 /// The extension of a clip's last frame.
 const LAST_FRAME: &str = "last.png";
 const MAX_CLIP_BYTES: u64 = 64 << 20;
-/// How long a shot runs before its line starts, and after it ends.
-const LEAD_MS: u32 = 300;
-const TAIL_MS: u32 = 400;
 
 /// What a step made: files named `<step id>.<extension>`.
 #[derive(Debug, Default)]
@@ -43,7 +40,7 @@ pub(crate) struct Made {
 }
 
 impl Made {
-    fn one(extension: &'static str, bytes: Bytes, seed: Option<u64>) -> Self {
+    pub(crate) fn one(extension: &'static str, bytes: Bytes, seed: Option<u64>) -> Self {
         Self {
             files: vec![(extension, bytes)],
             seed,
@@ -60,11 +57,13 @@ impl Made {
 
 /// Where a step finds files.
 #[derive(Clone, Copy)]
-pub(crate) struct Place<'a> {
+pub(crate) struct Files<'a> {
     /// The run's folder.
     pub dir: &'a Path,
     /// The recordings people have added.
     pub sounds: &'a Sounds,
+    /// The characters and places.
+    pub library: &'a Library,
 }
 
 /// Runs `step` in the run's folder; `words` holds the text steps' answers so far.
@@ -74,7 +73,11 @@ pub(crate) struct Place<'a> {
 pub(crate) async fn run(
     engines: &Engines,
     step: &Step,
-    Place { dir, sounds }: Place<'_>,
+    Files {
+        dir,
+        sounds,
+        library,
+    }: Files<'_>,
     words: &HashMap<String, String>,
     cancel: CancellationToken,
 ) -> Result<Made, String> {
@@ -90,13 +93,17 @@ pub(crate) async fn run(
         }
         StepKind::Note { words } => Ok(Made::one("txt", words.clone().into(), None)),
         StepKind::Board { idea, shots } => {
-            storyboard(engines, &expand(idea, words), *shots, cancel).await
+            storyboard(engines, library, &expand(idea, words), *shots, cancel).await
         }
         StepKind::Film {
             clips,
             music,
             lines,
-        } => film(&step.id, clips, music.as_deref(), lines, dir).await,
+            cuts,
+        } => {
+            let sound = (music.as_deref(), &lines[..]);
+            film(&step.id, clips, sound, cuts, dir).await
+        }
         StepKind::Sound { file, .. } => {
             let (extension, bytes) = sounds.read(file).await?;
             Ok(Made::one(extension, bytes, None))
@@ -106,21 +113,26 @@ pub(crate) async fn run(
             seconds,
             seed,
         } => compose(engines, expand(prompt, words), *seconds, *seed, cancel).await,
-        StepKind::Voice { line, voice } => {
-            speak(engines, expand(line, words), voice.as_deref(), cancel).await
+        StepKind::Voice {
+            line,
+            voice,
+            speaker,
+        } => {
+            let theirs = library.voice(speaker.as_ref()).await?;
+            let voice = theirs.as_deref().or(voice.as_deref());
+            speak(engines, expand(line, words), voice, cancel).await
         }
         StepKind::Image {
             prompt,
             width,
             height,
             seed,
+            set,
         } => {
-            let mut req =
-                GenerateRequest::new(expand(prompt, words), *width, *height, MAX_IMAGE_BYTES);
-            req.seed = *seed;
-            let made = engines.images().await?.generate(req, cancel).await;
-            let made = made.map_err(|e| e.to_string())?;
-            Ok(Made::one("png", made.bytes, made.seed_used))
+            let (prompt, references) = library.painting(expand(prompt, words), set).await?;
+            let req = GenerateRequest::new(prompt, *width, *height, MAX_IMAGE_BYTES)
+                .with_references(references);
+            paint(engines, req, *seed, cancel).await
         }
         StepKind::Svg {
             route,
@@ -147,16 +159,11 @@ pub(crate) async fn run(
             looping,
             tier,
             seed,
+            cast,
         } => {
-            let prompt = expand(prompt, words);
-            let mut req = clip_request(dir, from.as_deref(), prompt).await?;
-            req = req
-                .with_duration(Duration::from_secs(u64::from(*seconds)))
-                .with_tier((*tier).into())
-                .with_raw_frames();
-            if *looping {
-                req = req.with_loop(Duration::from_secs(1));
-            }
+            let prompt = library.motion(expand(prompt, words), cast).await?;
+            let req = clip_request(dir, from.as_deref(), prompt).await?;
+            let mut req = lasting(req, *seconds, *looping).with_tier((*tier).into());
             req.seed = *seed;
             animate(engines, req, cancel).await
         }
@@ -170,6 +177,19 @@ pub(crate) async fn run(
             .await
         }
     }
+}
+
+async fn paint(
+    engines: &Engines,
+    mut req: GenerateRequest,
+    seed: Option<u64>,
+    cancel: CancellationToken,
+) -> Result<Made, String> {
+    req.seed = seed;
+    let painter = engines.images(!req.references.is_empty()).await?;
+    let made = painter.generate(req, cancel).await;
+    let made = made.map_err(|e| e.to_string())?;
+    Ok(Made::one("png", made.bytes, made.seed_used))
 }
 
 async fn card(title: String, body: String, from: Option<&str>, dir: &Path) -> Result<Made, String> {
@@ -206,7 +226,7 @@ async fn vector(
         }
         (SvgRoute::Trace, None) => {
             let req = SvgRequest::new(prompt, 1024, 1024).with_palette(palette);
-            let tracer = TraceGenerator::builder(engines.images().await?).finish();
+            let tracer = TraceGenerator::builder(engines.images(false).await?).finish();
             tracer.generate(req, cancel).await
         }
         (SvgRoute::Draw, None) => {
@@ -261,12 +281,13 @@ fn audio(error: &AudioError, who: &str, target: &str) -> String {
 
 async fn storyboard(
     engines: &Engines,
+    library: &Library,
     idea: &str,
     shots: u32,
     cancel: CancellationToken,
 ) -> Result<Made, String> {
     let model = engines.text().await?;
-    let made = board::plan(&*model, idea, shots, cancel).await;
+    let made = board::plan(&*model, idea, shots, &library.everything().await, cancel).await;
     let board = made.map_err(|e| language(&e))?.ok_or(
         "The language model didn't answer with a storyboard. Try again, or ask for fewer shots.",
     )?;
@@ -275,6 +296,11 @@ async fn storyboard(
 }
 
 /// A clip going on from a picture, or from the last frame of another clip.
+/// Even at rest the painter and the composer each keep some of the card.
+const NO_ROOM: &str = "There isn't enough free memory on the graphics card for a clip, which needs \
+    about 19 GB. Your pictures and sound are kept. Close other apps that use the card, or run \
+    “make playground-stop” now that the painting is done, then make the film again.";
+
 async fn clip_request(
     dir: &Path,
     from: Option<&str>,
@@ -294,13 +320,27 @@ async fn clip_request(
     ))
 }
 
+fn lasting(req: VideoRequest, seconds: u32, looping: bool) -> VideoRequest {
+    let req = req
+        .with_duration(Duration::from_secs(u64::from(seconds)))
+        .with_raw_frames();
+    if looping {
+        req.with_loop(Duration::from_secs(1))
+    } else {
+        req
+    }
+}
+
 async fn animate(
     engines: &Engines,
     req: VideoRequest,
     cancel: CancellationToken,
 ) -> Result<Made, String> {
     let made = engines.videos().await?.generate(req, cancel).await;
-    let made = made.map_err(|e| e.to_string())?;
+    let made = made.map_err(|e| match e {
+        VideoError::OutOfMemory => NO_ROOM.to_owned(),
+        e => e.to_string(),
+    })?;
     let mut files = Made::one("mp4", made.bytes.clone(), Some(made.seed));
     let last = blocking(move || last_frame(&made)).await?;
     files.files.extend(last.map(|png| (LAST_FRAME, png)));
@@ -314,101 +354,6 @@ fn last_frame(clip: &GeneratedClip) -> Option<Bytes> {
     let mut png = Cursor::new(Vec::new());
     frame.write_to(&mut png, ImageFormat::Png).ok()?;
     Some(png.into_inner().into())
-}
-
-fn unjoined(e: &Failure) -> String {
-    if e.code == FailureCode::ToolUnavailable {
-        "Joining clips needs ffmpeg. Install it (`sudo apt install ffmpeg`) and run this again."
-            .to_owned()
-    } else {
-        format!("The film can't be put together: {}", e.detail)
-    }
-}
-
-/// Cuts the clips together at the first one's size, and puts the sound on. A clip shorter than
-/// its line holds its last frame until the line is over.
-async fn film(
-    id: &str,
-    clips: &[String],
-    music: Option<&str>,
-    lines: &[Spoken],
-    dir: &Path,
-) -> Result<Made, String> {
-    let ffmpeg = Ffmpeg::default();
-    let mut paths = Vec::new();
-    let mut holds = Vec::new();
-    let mut size = None;
-    let mut starts_ms = 0;
-    let mut sound = Soundtrack {
-        music: match music {
-            Some(id) => Some(recording(dir, id).await?),
-            None => None,
-        },
-        lines: Vec::new(),
-    };
-    for clip in clips {
-        let path = dir.join(format!("{clip}.mp4"));
-        let clip_is = ffmpeg.measure(&path).await.map_err(|e| unjoined(&e))?;
-        size.get_or_insert_with(|| plan::Size::new(clip_is.width, clip_is.height));
-        let mut hold = 0;
-        if let Some(line) = lines.iter().find(|l| l.clip == *clip) {
-            let said = recording(dir, &line.voice).await?;
-            let needs =
-                LEAD_MS + TAIL_MS + ffmpeg.sound_length(&said).await.map_err(|e| unjoined(&e))?;
-            hold = needs.saturating_sub(clip_is.duration_ms);
-            sound.lines.push(Line {
-                path: said,
-                at_ms: starts_ms + LEAD_MS,
-            });
-        }
-        starts_ms += clip_is.duration_ms + hold;
-        holds.push(hold);
-        paths.push(path);
-    }
-    let join = plan::join(
-        size.ok_or("choose at least one clip")?,
-        24,
-        &Encoding::default(),
-    )
-    .holding(holds);
-    let silent = dir.join(format!("{id}.silent.mp4"));
-    ffmpeg
-        .join(&join, &paths, &silent)
-        .await
-        .map_err(|e| unjoined(&e))?;
-    if sound.is_empty() {
-        return Ok(Made::one("mp4", take(&silent).await?, None));
-    }
-    let length = ffmpeg
-        .measure(&silent)
-        .await
-        .map_err(|e| unjoined(&e))?
-        .duration_ms;
-    let whole = dir.join(format!("{id}.part.mp4"));
-    let mixed = ffmpeg
-        .mix(&plan::mix(length), &silent, &sound, &whole)
-        .await;
-    let _ = tokio::fs::remove_file(&silent).await;
-    mixed.map_err(|e| unjoined(&e))?;
-    Ok(Made::one("mp4", take(&whole).await?, None))
-}
-
-/// Reads a file that is written again under its own name; one left over does no harm.
-async fn take(path: &Path) -> Result<Bytes, String> {
-    let bytes = tokio::fs::read(path).await.map_err(|e| e.to_string())?;
-    let _ = tokio::fs::remove_file(path).await;
-    Ok(bytes.into())
-}
-
-/// The music or speech the step `id` made.
-async fn recording(dir: &Path, id: &str) -> Result<PathBuf, String> {
-    for extension in sounds::extensions() {
-        let path = dir.join(format!("{id}.{extension}"));
-        if tokio::fs::try_exists(&path).await.unwrap_or(false) {
-            return Ok(path);
-        }
-    }
-    Err(format!("the sound from “{id}” is missing"))
 }
 
 async fn read(dir: &Path, id: &str, extension: &str) -> Result<Bytes, String> {
@@ -441,7 +386,7 @@ fn trace_boldly(png: &[u8], options: &TraceOptions) -> Result<VectorImage, SvgEr
     made
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(work)

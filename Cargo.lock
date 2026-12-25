@@ -6256,6 +6256,7 @@ name = "mbr-imagegen"
 version = "0.6.2"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "bytes",
  "candle-core",
  "candle-nn",
@@ -6773,6 +6774,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "mbr-storyboard"
+version = "0.6.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -8255,6 +8265,7 @@ dependencies = [
  "mbr-models",
  "mbr-server",
  "mbr-spa",
+ "mbr-storyboard",
  "mbr-svggen",
  "mbr-telemetry",
  "mbr-typst",

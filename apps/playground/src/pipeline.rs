@@ -5,16 +5,21 @@ use std::fmt;
 use std::hash::BuildHasher;
 
 use mbr_audiogen::SECONDS_RANGE;
+use mbr_storyboard::{Entry, Moment};
 use mbr_videogen::VideoTier;
 use serde::{Deserialize, Serialize};
 
 use crate::board::MAX_SHOTS;
+use crate::library::{Pick, Set};
 use crate::sounds;
 
-/// Most steps in one pipeline: a picture, a clip and a line for every shot, and some over.
-pub const MAX_STEPS: usize = 96;
+/// Most steps in one pipeline: a picture, a clip and a line for each of 160 shots, which is over
+/// ten minutes, and some over.
+pub const MAX_STEPS: usize = 640;
 /// Longest prompt or card text, in characters.
 pub const MAX_CHARS: usize = 4000;
+/// Longest title over a clip, in characters.
+pub(crate) const MAX_TITLE: usize = 80;
 /// Longest clip, in seconds; a looping clip loses one of them to its cross-fade.
 pub const MAX_SECONDS: u32 = 5;
 
@@ -66,6 +71,9 @@ pub enum StepKind {
         height: u32,
         /// `None` draws one.
         seed: Option<u64>,
+        /// Who and where, from the library.
+        #[serde(flatten)]
+        set: Set,
     },
     /// A vector picture.
     Svg {
@@ -93,6 +101,9 @@ pub enum StepKind {
         tier: Tier,
         /// `None` draws one.
         seed: Option<u64>,
+        /// Whose way of moving to add.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cast: Vec<Pick>,
     },
     /// Clips cut together in order, with sound if there is any.
     Film {
@@ -104,6 +115,9 @@ pub enum StepKind {
         /// What is said, and over which clips.
         #[serde(default)]
         lines: Vec<Spoken>,
+        /// The clips that don't just play after a plain cut.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cuts: Vec<Edit>,
     },
     /// A recording of the person's own.
     Sound {
@@ -128,6 +142,9 @@ pub enum StepKind {
         line: String,
         /// Who says it; `None` is the narrator's usual voice.
         voice: Option<String>,
+        /// The character who says it, in their own voice if they have one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        speaker: Option<Pick>,
     },
     /// A printable card (PDF).
     Card {
@@ -147,6 +164,22 @@ pub struct Spoken {
     pub clip: String,
     /// The voice step.
     pub voice: String,
+}
+
+/// What a film does to one of its clips.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Edit {
+    /// The clip step.
+    pub clip: String,
+    /// A blow, or slow motion.
+    #[serde(default)]
+    pub moment: Moment,
+    /// How it takes over from the clip before.
+    #[serde(default)]
+    pub entry: Entry,
+    /// Words over it.
+    #[serde(default)]
+    pub title: String,
 }
 
 /// How a vector picture is made.
@@ -215,6 +248,7 @@ impl StepKind {
             clips,
             music,
             lines,
+            ..
         } = self
         {
             let lines = lines.iter().map(|l| &l.voice);
@@ -383,11 +417,13 @@ impl Step {
             clips,
             music,
             lines,
+            cuts,
         } = &self.kind
         {
             check_film(clips, music.as_deref(), lines, |id| {
                 find(id).map(|s| &s.kind)
             })?;
+            check_cuts(clips, cuts)?;
         }
         self.kind.validate_options()
     }
@@ -426,6 +462,18 @@ fn check_film<'a>(
     Ok(())
 }
 
+fn check_cuts(clips: &[String], cuts: &[Edit]) -> Result<(), String> {
+    for (i, cut) in cuts.iter().enumerate() {
+        if !clips.contains(&cut.clip) || cuts[..i].iter().any(|c| c.clip == cut.clip) {
+            return Err(format!("“{}” is cut twice or isn't in the film.", cut.clip));
+        }
+        if cut.title.chars().count() > MAX_TITLE {
+            return Err(format!("keep titles under {MAX_TITLE} characters."));
+        }
+    }
+    Ok(())
+}
+
 impl StepKind {
     fn validate_options(&self) -> Result<(), String> {
         let blank = |s: &str| s.trim().is_empty();
@@ -444,8 +492,10 @@ impl StepKind {
                 prompt,
                 width,
                 height,
+                set,
                 ..
             } => {
+                set.validate()?;
                 if blank(prompt) {
                     return describe();
                 }

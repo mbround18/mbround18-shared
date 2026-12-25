@@ -10,10 +10,14 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-audiogen` (042): instrumental music from a description and lines read aloud, from models on your own machine (ACE-Step 1.5 and any OpenAI-style speech server, such as Kokoro).
 - `mbr-ffmpeg` (042): `Ffmpeg::mix` puts music and spoken lines on a film, `JoinPlan::holding` holds a clip's last frame, and `Ffmpeg::sound_length` measures a recording.
 - The playground (042) makes films with music, your own recordings and a narrator. `make playground-voice` and `make playground-music` start the servers.
+- `mbr-storyboard` (043): characters and places that stay the same across shots, scenes and films. It turns a storyboard into prompts and the reference pictures each one needs, and has a character intro template.
+- `mbr-imagegen` (043): `references` on a request paints from other pictures, and a new adapter talks to stable-diffusion.cpp's server.
+- `mbr-ffmpeg` (043): joined films can have hits, slow motion, titles, dissolves and fades from black.
+- The playground (043) has **Cast and places**, storyboards made of scenes, impacts and titles, one-click character intros, and films of up to 160 shots. `make playground-image` starts the painter.
 
 ### Changed
 
-- `make playground-text-stop` is now `make playground-stop`, and stops all three servers.
+- `make playground-text-stop` is now `make playground-stop`, and stops every server.
 
 ## [0.6.2] - 2026-12-23
 

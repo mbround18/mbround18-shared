@@ -62,16 +62,30 @@ clear reason rather than a stretched result.
 
 ## Cutting clips together
 
-`plan::join(size, fps, &encoding)` with `Ffmpeg::join(&plan, &clips, output)` cuts finished
-clips together in order into one silent H.264 MP4. Clips of another shape or frame rate are
-fitted inside the film's. Give it clips you made or already transcoded, not raw uploads: it
-doesn't probe or refuse anything. `.holding(vec![ms, ..])` keeps each clip's last frame on screen
-a while longer.
+`plan::join(size, fps, &encoding, cuts)` with `Ffmpeg::join(&plan, &clips, output)` cuts
+finished clips together in order into one silent H.264 MP4. Clips of another shape or frame
+rate are fitted inside the film's. Give it clips you made or already transcoded, not raw
+uploads: it doesn't probe or refuse anything.
+
+There is one `Cut` for each clip. `Cut::new(length_ms)` shows the clip as it is, and its fields
+change that:
+
+| Field | What it does |
+|---|---|
+| `speed` | Slow motion: 50 is half speed. The missing frames are worked out from their neighbours |
+| `hold_ms` | Keeps the last frame on screen a while longer |
+| `hit_ms` | A blow at that moment: a white flash and a dying shake |
+| `title` | A PNG with a transparent background, over the whole frame |
+| `entry` | `Cut`, `Dissolve` out of the clip before, or through `Black` |
+
+An entry never moves anything: a dissolve uses the last frame of the clip before, so lines and
+hits keep their moments. `plan.starts_ms()` says when each clip starts and how long the film is.
 
 `Ffmpeg::mix(&plan::mix(film_ms), film, &soundtrack, output)` then adds sound without
-re-encoding the picture. `Soundtrack` is music, spoken lines with the moment each starts, or
-both: the music is repeated or cut to fit, faded at both ends and lowered under speech.
-`Ffmpeg::sound_length` measures a recording. [Making music and speech](audiogen.md) covers
+re-encoding the picture. `Soundtrack` is music, spoken lines with the moment each starts, and
+`hits`, each a deep boom made by ffmpeg itself. The music is repeated or cut to fit, faded at
+both ends and lowered under speech. `Ffmpeg::sound_length` measures a recording.
+[Making music and speech](audiogen.md) covers
 where the sound can come from.
 
 ## Running it safely

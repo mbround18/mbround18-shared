@@ -6,6 +6,8 @@
 //!
 //! - `comfyui`: [`ComfyUi`] drives a `ComfyUI` over its HTTP API. Cancelling stops only its own
 //!   run: it is interrupted if it is executing and removed from the queue if it is waiting.
+//! - `sd-server`: [`SdServer`] asks a running `sd-server` (`stable-diffusion.cpp`), and can
+//!   draw from reference pictures ([`GenerateRequest::with_references`]).
 //! - `mem`: [`MemGenerator`] returns one fixed PNG, with switches to be slow, fail, run out of
 //!   memory or be unreachable, for tests and local development.
 //! - `testkit`: [`testkit`] is the conformance suite any adapter, yours included, can run.
@@ -52,6 +54,7 @@
 #[cfg(all(
     doctest,
     feature = "comfyui",
+    feature = "sd-server",
     feature = "mem",
     feature = "local",
     feature = "upscale"
@@ -77,6 +80,8 @@ mod comfyui;
 pub mod local;
 #[cfg(feature = "mem")]
 mod mem;
+#[cfg(feature = "sd-server")]
+mod sd_server;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 #[cfg(feature = "upscale")]
@@ -92,6 +97,8 @@ pub use local::{
 };
 #[cfg(feature = "mem")]
 pub use mem::MemGenerator;
+#[cfg(feature = "sd-server")]
+pub use sd_server::{SdServer, SdServerBuilder};
 pub use tokio_util::sync::CancellationToken;
 pub use types::{GenerateRequest, GeneratedImage, GeneratorInfo};
 #[cfg(feature = "upscale")]
@@ -215,7 +222,10 @@ pub fn sha256_fingerprint(bytes: &[u8]) -> String {
 }
 
 /// A seed when none was asked for: 32 random bits, as `ComfyUI`'s samplers take.
-#[cfg_attr(not(any(feature = "comfyui", feature = "local")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "comfyui", feature = "sd-server", feature = "local")),
+    allow(dead_code)
+)]
 pub(crate) fn random_seed() -> u64 {
     getrandom::u32().map_or_else(
         |_| {
@@ -230,7 +240,12 @@ pub(crate) fn random_seed() -> u64 {
 
 /// Runs `health` inside the `imagegen.health` span.
 #[cfg_attr(
-    not(any(feature = "comfyui", feature = "mem", feature = "local")),
+    not(any(
+        feature = "comfyui",
+        feature = "sd-server",
+        feature = "mem",
+        feature = "local"
+    )),
     allow(dead_code)
 )]
 pub(crate) async fn traced_health<F>(adapter: &'static str, health: F) -> Result<()>
@@ -249,7 +264,12 @@ where
 
 /// Runs `generate` inside the `imagegen.generate` span and records its outcome.
 #[cfg_attr(
-    not(any(feature = "comfyui", feature = "mem", feature = "local")),
+    not(any(
+        feature = "comfyui",
+        feature = "sd-server",
+        feature = "mem",
+        feature = "local"
+    )),
     allow(dead_code)
 )]
 pub(crate) async fn traced<F>(

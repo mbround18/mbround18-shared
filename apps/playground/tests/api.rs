@@ -241,7 +241,7 @@ async fn an_idea_becomes_a_storyboard() {
     let run = run(&app, json!({ "steps": steps })).await;
     assert_eq!(run["state"], "done", "{run:#}");
     let board: Value = serde_json::from_str(run["steps"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(board["shots"][0]["motion"], "it opens");
+    assert_eq!(board["scenes"][0]["shots"][0]["motion"], "it opens");
 }
 
 #[tokio::test]
@@ -470,4 +470,129 @@ async fn a_film_made_before_there_was_sound_still_opens() {
     let app2 = app(dir.path()).await;
     let (_, runs) = send(&app2, "GET", "/api/runs", json!({})).await;
     assert_eq!(runs, json!([made]));
+}
+
+async fn upload_picture(app: &Router) -> String {
+    let mut png = std::io::Cursor::new(Vec::new());
+    let picture = image::RgbImage::from_pixel(64, 64, image::Rgb([200, 90, 20]));
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let request = Request::post("/api/pictures")
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .body(Body::from(png.into_inner()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: Value = serde_json::from_slice(&bytes).unwrap();
+    answer["file"].as_str().unwrap().to_owned()
+}
+
+fn ember(sheet: &str) -> Value {
+    json!({ "name": "Ember", "kind": "kobold", "looks": "orange, blue scarf", "moves": "hops",
+        "voice": "high", "sheet": sheet })
+}
+
+#[tokio::test]
+async fn characters_and_places_are_kept_and_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let app1 = app(dir.path()).await;
+    let sheet = upload_picture(&app1).await;
+    let served = format!("/api/pictures/{sheet}");
+    assert_eq!(
+        send(&app1, "GET", &served, json!({})).await.0,
+        StatusCode::OK
+    );
+    let (status, _) = send(&app1, "GET", "/api/pictures/..%2Frun.json", json!({})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    // A form can't send one from another site.
+    let (status, _) = send(&app1, "POST", "/api/pictures", json!({})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, kept) = send(&app1, "POST", "/api/library/characters", ember(&sheet)).await;
+    assert_eq!(status, StatusCode::OK, "{kept}");
+    let place = json!({ "name": "Burrow", "looks": "round and warm", "views": [{ "key": "hearth", "name": "Hearth", "words": "a fire" }] });
+    let (status, burrow) = send(&app1, "POST", "/api/library/places", place).await;
+    assert_eq!(status, StatusCode::OK, "{burrow}");
+    let missing = ember("00000000-0000-4000-8000-000000000000.png");
+    let (status, _) = send(&app1, "POST", "/api/library/characters", missing).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let uri = format!("/api/library/characters/{}", kept["key"].as_str().unwrap());
+    let mut louder = ember(&sheet);
+    louder["voice"] = json!("low");
+    let (_, changed) = send(&app1, "PUT", &uri, louder).await;
+    // Only what uses the voice has to be made again.
+    assert_eq!(changed["since"]["look"], kept["since"]["look"]);
+    assert_ne!(changed["since"]["voice"], kept["since"]["voice"]);
+
+    let app2 = app(dir.path()).await;
+    let (_, library) = send(&app2, "GET", "/api/library", json!({})).await;
+    assert_eq!(
+        library,
+        json!({ "characters": [changed], "places": [burrow] })
+    );
+    let intro = format!(
+        "{uri}/intro?place={}&look=ink",
+        burrow["key"].as_str().unwrap()
+    );
+    let (_, board) = send(&app2, "GET", &intro, json!({})).await;
+    assert_eq!(board["scenes"][0]["place"], burrow["key"]);
+    assert_eq!(board["scenes"][0]["shots"][0]["cast"], json!([kept["key"]]));
+
+    let gone = send(&app2, "DELETE", &uri, json!({})).await.0;
+    assert_eq!(gone, StatusCode::NO_CONTENT);
+    let (_, library) = send(&app2, "GET", "/api/library", json!({})).await;
+    assert_eq!(library["characters"], json!([]));
+    assert_eq!(
+        send(&app2, "DELETE", &uri, json!({})).await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn a_drawing_for_the_library_isnt_a_film() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let sheet = upload_picture(&app).await;
+    let (_, kept) = send(&app, "POST", "/api/library/characters", ember(&sheet)).await;
+    let uri = format!(
+        "/api/library/characters/{}/draw",
+        kept["key"].as_str().unwrap()
+    );
+    let (status, run) = send(&app, "POST", &uri, json!({ "look": "ink", "like": sheet })).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{run}");
+    let run = settled(&app, run["id"].as_str().unwrap()).await;
+    assert_eq!(run["state"], "done", "{run:#}");
+    let (_, runs) = send(&app, "GET", "/api/runs", json!({})).await;
+    assert_eq!(runs, json!([]));
+}
+
+#[tokio::test]
+async fn a_film_with_a_cast_a_hit_and_a_title() {
+    if no_ffmpeg() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let sheet = upload_picture(&app).await;
+    let (_, kept) = send(&app, "POST", "/api/library/characters", ember(&sheet)).await;
+    let who = |part: &str| json!({ "id": kept["key"], "revision": kept["since"][part] });
+    let mut steps = storyboard();
+    steps[1]["cast"] = json!([who("look")]);
+    steps[2]["cast"] = json!([who("move")]);
+    let all = steps.as_array_mut().unwrap();
+    let line = json!({ "id": "line", "kind": "voice", "line": "Hello.", "speaker": who("voice") });
+    all.insert(4, line);
+    all[5]["lines"] = json!([{ "clip": "a-clip", "voice": "line" }]);
+    all[5]["cuts"] = json!([
+        { "clip": "a-clip", "entry": "black", "title": "EMBER" },
+        { "clip": "b-clip", "moment": "slow", "entry": "dissolve" },
+    ]);
+    let made = run(&app, json!({ "steps": steps })).await;
+    assert_eq!(made["state"], "done", "{made:#}");
+
+    // Someone who was never kept is refused before anything is made.
+    steps[1]["cast"][0]["id"] = json!("00000000-0000-4000-8000-000000000000");
+    let (status, _) = send(&app, "POST", "/api/runs", json!({ "steps": steps })).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }

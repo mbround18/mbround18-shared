@@ -1,17 +1,18 @@
-import { fileUrl, isActive, type Run, type Status, type StepRun } from "./api.ts";
-import { Amount, Field, Quality } from "./fields.tsx";
+import { fileUrl, isActive, type Library, type Run, type Status, type StepRun } from "./api.ts";
+import { Field, Quality } from "./fields.tsx";
 import { current, needed } from "./pipeline.ts";
 import { Heard, Narrator, SoundFile } from "./sound.tsx";
-import { Elapsed } from "./StepResult.tsx";
+import { ShotCard } from "./ShotCard.tsx";
 import {
-  addShot, changeShot, clipId, continues, duplicateShot, length, MAX_SECONDS, MAX_SHOTS, missing, missingMusic, moveShot,
-  pictureId, removeShot, seed, speaks, toSteps, voiceId, type Board, type Music, type Shot,
+  addScene, addShot, changeScene, length, MAX_SHOTS, missing, missingMusic, removeScene, seed, shotsOf, speaks, toSteps,
+  type Board, type Music, type Scene,
 } from "./storyboard.ts";
 
 interface Props {
   readonly board: Board;
   readonly run: Run | null;
   readonly status: Status | null;
+  readonly library: Library;
   readonly onChange: (board: Board) => void;
   /** Makes the steps named, and whatever they need; everything unchanged is kept. */
   readonly onRun: (board: Board, only?: readonly string[]) => void;
@@ -21,41 +22,6 @@ interface Props {
 
 const clock = (seconds: number): string =>
   `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
-
-function Frame(props: {
-  readonly run: Run | null;
-  readonly picture: StepRun | undefined;
-  readonly clip: StepRun | undefined;
-  readonly stale: boolean;
-  readonly name: string;
-}) {
-  const { run, picture, clip, stale, name } = props;
-  const working = [picture, clip].find((s) => s?.state === "running");
-  const failed = [picture, clip].find((s) => s?.state === "failed");
-  const film = clip?.state === "done" ? `${clip.id}.mp4` : undefined;
-  const art = picture?.state === "done" ? `${picture.id}.png` : undefined;
-  return (
-    <div className="frame">
-      {run !== null && film !== undefined ? (
-        <video key={`${run.id}/${film}`} src={fileUrl(run.id, film)} poster={art === undefined ? undefined : fileUrl(run.id, art)} controls loop muted playsInline preload="metadata" aria-label={`${name}, clip`} />
-      ) : run !== null && art !== undefined ? (
-        <img src={fileUrl(run.id, art)} alt={`${name}, first frame`} />
-      ) : (
-        working === undefined && failed === undefined && (
-          <p className="quiet">{isActive(picture?.state ?? clip?.state) ? "Waiting its turn" : "Not made yet"}</p>
-        )
-      )}
-      {working !== undefined && (
-        <p className="working badge">
-          <span className="spinner" aria-hidden="true" />
-          {working === picture ? "Painting" : "Animating"} <Elapsed key={working.id} />
-        </p>
-      )}
-      {failed !== undefined && <p className="failed" role="alert">{failed.error}</p>}
-      {stale && working === undefined && <p className="badge">Changed since</p>}
-    </div>
-  );
-}
 
 const SOURCES: readonly { value: Music["source"]; label: string }[] = [
   { value: "none", label: "No music" },
@@ -77,7 +43,7 @@ function Sound(props: {
   const { music } = board;
   const change = (part: Partial<Music>): Board => ({ ...board, music: { ...music, ...part } });
   const made = run?.steps.find((s) => s.id === "music" && s.kind === "music");
-  const narrated = board.shots.some(speaks);
+  const narrated = shotsOf(board).some(speaks);
   return (
     <section className="sound" aria-labelledby="sound">
       <h3 id="sound">Sound</h3>
@@ -127,99 +93,55 @@ function Sound(props: {
   );
 }
 
-export default function BoardView({ board, run, status, onChange, onRun, onUndo }: Props) {
+/** Where a scene happens, and in what light. */
+function SceneHead({ name, scene, library, busy, onChange, onRemove }: {
+  readonly name: string;
+  readonly scene: Scene;
+  readonly library: Library;
+  readonly busy: boolean;
+  readonly onChange: (part: Partial<Scene>) => void;
+  readonly onRemove: () => void;
+}) {
+  const place = library.places.find((p) => p.key === scene.place);
+  return (
+    <div className="scene-head">
+      <h3>{name}</h3>
+      {library.places.length > 0 && (
+        <Field label="Place">
+          <select
+            value={place?.key ?? ""}
+            onChange={(e) => {
+              const shots = scene.shots.map((s) => ({ ...s, view: null }));
+              onChange({ place: e.target.value === "" ? null : e.target.value, shots });
+            }}
+          >
+            <option value="">Described in each shot</option>
+            {library.places.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Light and weather">
+        <input type="text" maxLength={300} placeholder="Late at night, only the fire glows" value={scene.light} onChange={(e) => { onChange({ light: e.target.value }); }} />
+      </Field>
+      <button type="button" className="link" disabled={busy} onClick={onRemove}>Remove scene</button>
+    </div>
+  );
+}
+
+export default function BoardView({ board, run, status, library, onChange, onRun, onUndo }: Props) {
   const busy = isActive(run?.state);
-  const steps = toSteps(board);
+  const steps = toSteps(board, library);
   const ready = current(steps, run);
   const result = (id: string): StepRun | undefined => run?.steps.find((s) => s.id === id);
-  const problem = missing(board);
+  const problem = missing(board, library);
   const unscored = missingMusic(board);
   const film = result("film");
+  const total = shotsOf(board).length;
   const pictures = steps.filter((s) => s.kind === "image").map((s) => s.id);
   const toPaint = pictures.filter((id) => !ready.has(id)).length;
   const make = (next: Board, ids: readonly string[]): void => {
     onChange(next);
-    onRun(next, needed(toSteps(next), ids));
-  };
-
-  const card = (shot: Shot, i: number) => {
-    const name = `Shot ${String(i + 1)}`;
-    const follows = continues(board, i);
-    const change = (part: Partial<Shot>): void => { onChange(changeShot(board, shot.id, part)); };
-    const picture = follows ? undefined : result(pictureId(shot));
-    const clip = result(clipId(shot));
-    const newest = clip?.state === "done" ? clip : picture?.state === "done" ? picture : undefined;
-    const written = follows ? shot.motion.trim() !== "" : shot.picture.trim() !== "";
-    const voice = result(voiceId(shot));
-    const again = (id: string, part: Partial<Shot>): void => {
-      make(ready.has(id) ? changeShot(board, shot.id, part) : board, [id]);
-    };
-    return (
-      <li key={shot.id} className="shot video">
-        <Frame run={run} picture={picture} clip={clip} stale={newest !== undefined && !ready.has(newest.id)} name={name} />
-        <div className="editor">
-          <div className="heading">
-            <h3>{name}</h3>
-            <span className="moves">
-              <button type="button" aria-label={`Move ${name} earlier`} title="Move earlier" disabled={busy || i === 0} onClick={() => { onChange(moveShot(board, shot.id, -1)); }}>
-                ←
-              </button>
-              <button type="button" aria-label={`Move ${name} later`} title="Move later" disabled={busy || i === board.shots.length - 1} onClick={() => { onChange(moveShot(board, shot.id, 1)); }}>
-                →
-              </button>
-            </span>
-          </div>
-          {i > 0 && (
-            <Field label="Starts from">
-              <select value={shot.start} onChange={(e) => { change({ start: e.target.value === "previous" ? "previous" : "picture" }); }}>
-                <option value="picture">A new picture</option>
-                <option value="previous">Where the last shot ended</option>
-              </select>
-            </Field>
-          )}
-          {!follows && (
-            <Field label="Picture">
-              <textarea rows={3} maxLength={1500} value={shot.picture} onChange={(e) => { change({ picture: e.target.value }); }} />
-            </Field>
-          )}
-          <Field label="What happens">
-            <textarea rows={2} maxLength={1500} value={shot.motion} onChange={(e) => { change({ motion: e.target.value }); }} />
-          </Field>
-          <Field label="Narrator says">
-            <textarea rows={2} maxLength={500} placeholder="Nothing" value={shot.line} onChange={(e) => { change({ line: e.target.value }); }} />
-          </Field>
-          {speaks(shot) && (
-            <div className="buttons">
-              {!ready.has(voiceId(shot)) && (
-                <button type="button" disabled={busy} onClick={() => { make(board, [voiceId(shot)]); }}>
-                  Hear the line
-                </button>
-              )}
-              <Heard run={run} result={voice} stale={!ready.has(voiceId(shot))} label={`${name}, line`} working="Reading" />
-            </div>
-          )}
-          <Amount label="Seconds" min={1} max={MAX_SECONDS} value={shot.seconds} onChange={(seconds) => { change({ seconds }); }} />
-          <div className="buttons">
-            {!follows && (
-              <button type="button" disabled={busy || !written} onClick={() => { again(pictureId(shot), { pictureSeed: seed() }); }}>
-                {ready.has(pictureId(shot)) ? "Another picture" : "Paint"}
-              </button>
-            )}
-            <button type="button" disabled={busy || !written} onClick={() => { again(clipId(shot), { clipSeed: seed() }); }}>
-              {ready.has(clipId(shot)) ? "Another take" : "Animate"}
-            </button>
-          </div>
-          <div className="buttons">
-            <button type="button" className="link" disabled={busy || board.shots.length >= MAX_SHOTS} onClick={() => { onChange(duplicateShot(board, shot.id)); }}>
-              Duplicate
-            </button>
-            <button type="button" className="link" disabled={busy} onClick={() => { onChange(removeShot(board, shot.id)); }}>
-              Remove
-            </button>
-          </div>
-        </div>
-      </li>
-    );
+    onRun(next, needed(toSteps(next, library), ids));
   };
 
   return (
@@ -227,7 +149,7 @@ export default function BoardView({ board, run, status, onChange, onRun, onUndo 
       <div className="title">
         <h2 id="board">Storyboard</h2>
         <span className="quiet">
-          {board.shots.length} {board.shots.length === 1 ? "shot" : "shots"}, about {clock(length(board))}
+          {total} {total === 1 ? "shot" : "shots"}, about {clock(length(board))}
         </span>
         {onUndo !== undefined && !busy && (
           <button type="button" className="link" onClick={onUndo}>
@@ -253,7 +175,7 @@ export default function BoardView({ board, run, status, onChange, onRun, onUndo 
           <textarea
             rows={3}
             maxLength={1500}
-            placeholder="Storybook watercolour, soft colours, warm and gentle"
+            placeholder="Anime film still, soft warm colours, glowing light"
             value={board.look}
             onChange={(e) => { onChange({ ...board, look: e.target.value }); }}
           />
@@ -271,10 +193,34 @@ export default function BoardView({ board, run, status, onChange, onRun, onUndo 
         {(problem ?? unscored) !== null && <p className="hint">{problem ?? unscored}</p>}
       </div>
 
-      <ol className="shots">{board.shots.map(card)}</ol>
-      {board.shots.length < MAX_SHOTS && (
-        <button type="button" className="more" disabled={busy} onClick={() => { onChange(addShot(board)); }}>
-          Add a shot
+      {board.scenes.map((scene, at) => {
+        const first = shotsOf({ ...board, scenes: board.scenes.slice(0, at) }).length + 1;
+        return (
+          <section key={scene.id} className="scene" aria-label={`Scene ${String(at + 1)}`}>
+            <SceneHead
+              name={`Scene ${String(at + 1)}`} scene={scene} library={library} busy={busy}
+              onChange={(part) => { onChange(changeScene(board, scene.id, part)); }}
+              onRemove={() => { onChange(removeScene(board, scene.id)); }}
+            />
+            <ol className="shots">
+              {scene.shots.map((shot, i) => (
+                <ShotCard
+                  key={shot.id} board={board} scene={scene} shot={shot} index={i} number={first + i} total={total}
+                  library={library} run={run} ready={ready} busy={busy} onChange={onChange} onMake={make}
+                />
+              ))}
+            </ol>
+            {total < MAX_SHOTS && (
+              <button type="button" disabled={busy} onClick={() => { onChange(addShot(board, scene.id)); }}>
+                Add a shot
+              </button>
+            )}
+          </section>
+        );
+      })}
+      {total < MAX_SHOTS && (
+        <button type="button" className="more" disabled={busy} onClick={() => { onChange(addScene(board)); }}>
+          {total === 0 ? "Write it shot by shot" : "Add a scene"}
         </button>
       )}
     </section>

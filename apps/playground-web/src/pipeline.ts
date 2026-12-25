@@ -1,7 +1,7 @@
 // Editing a pipeline: pure functions, so the page can't break a reference between steps.
 import type { Kind, Run, Step, StepKind, StepRun } from "./api.ts";
 
-export const MAX_STEPS = 96;
+export const MAX_STEPS = 640;
 
 export const KINDS: Readonly<Record<Kind, { label: string; hint: string }>> = {
   text: { label: "Words", hint: "Names, lore, rumours. Later steps can use them." },
@@ -124,6 +124,7 @@ export function rename(steps: readonly Step[], from: string, typed: string): Ste
       renamed.clips = renamed.clips.map(now);
       renamed.music = renamed.music === null ? null : now(renamed.music);
       renamed.lines = renamed.lines.map((l) => ({ clip: now(l.clip), voice: now(l.voice) }));
+      if (renamed.cuts !== undefined) renamed.cuts = renamed.cuts.map((c) => ({ ...c, clip: now(c.clip) }));
     }
     return renamed;
   });
@@ -141,6 +142,7 @@ export function remove(steps: readonly Step[], id: string): Step[] {
             clips: s.clips.filter((c) => c !== id),
             music: s.music === id ? null : s.music,
             lines: s.lines.filter((l) => l.clip !== id && l.voice !== id),
+            ...(s.cuts?.some((c) => c.clip === id) === true && { cuts: s.cuts.filter((c) => c.clip !== id) }),
           }
         : s,
     )

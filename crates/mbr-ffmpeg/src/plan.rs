@@ -370,6 +370,71 @@ impl LadderPlan {
     }
 }
 
+/// How long a [`Entry::Dissolve`] or either half of a [`Entry::Black`] takes, at most.
+const ENTRY_MS: u32 = 500;
+/// How long a title takes to come and go.
+const TITLE_FADE_MS: u32 = 400;
+
+/// How a clip takes over from the one before. None of these change when anything starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Entry {
+    /// At once.
+    #[default]
+    Cut,
+    /// Out of the last frame of the clip before; the first clip of a film fades in instead.
+    Dissolve,
+    /// Through black: the clip before fades out, and this one in.
+    Black,
+}
+
+/// How one clip is shown in a joined film.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cut {
+    /// The clip's own length, before it is slowed or held.
+    pub length_ms: u32,
+    /// Speed as a percentage of the clip's own, 25 to 100. The frames missing from slow motion
+    /// are worked out from their neighbours.
+    pub speed: u32,
+    /// How long the last frame is held.
+    pub hold_ms: u32,
+    /// A blow this long into the clip as it is shown: one white flash and a dying shake. Give
+    /// [`Soundtrack::hits`] the same moment to hear it.
+    pub hit_ms: Option<u32>,
+    /// A picture with a transparent background, laid over the whole frame. It fades in, or
+    /// lands with the blow if there is one, and fades out before the clip ends.
+    pub title: Option<PathBuf>,
+    /// How the clip takes over from the one before.
+    pub entry: Entry,
+}
+
+impl Cut {
+    /// A clip of `length_ms`, shown as it is.
+    #[must_use]
+    pub const fn new(length_ms: u32) -> Self {
+        Self {
+            length_ms,
+            speed: 100,
+            hold_ms: 0,
+            hit_ms: None,
+            title: None,
+            entry: Entry::Cut,
+        }
+    }
+
+    /// How long the clip is on screen.
+    #[must_use]
+    pub fn shown_ms(&self) -> u32 {
+        let slowed = u64::from(self.length_ms) * 100 / u64::from(self.speed());
+        u32::try_from(slowed)
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.hold_ms)
+    }
+
+    fn speed(&self) -> u32 {
+        self.speed.clamp(25, 100)
+    }
+}
+
 /// Several clips cut together, one after another, into one silent MP4.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinPlan {
@@ -379,61 +444,169 @@ pub struct JoinPlan {
     pub fps: u32,
     /// Preset and threads.
     pub encoding: Encoding,
-    /// How long each clip's last frame is held, in order; clips past the end aren't held.
-    pub holds_ms: Vec<u32>,
+    /// How each clip is shown, in order.
+    pub cuts: Vec<Cut>,
 }
 
-/// A straight-cut film at `size` (sides rounded down to even) and `fps`. Sound is dropped;
+/// A film of `cuts` at `size` (sides rounded down to even) and `fps`. Sound is dropped;
 /// [`mix`] puts some on.
 #[must_use]
-pub fn join(size: Size, fps: u32, encoding: &Encoding) -> JoinPlan {
+pub fn join(size: Size, fps: u32, encoding: &Encoding, cuts: Vec<Cut>) -> JoinPlan {
     JoinPlan {
         size: Size::new((size.width & !1).max(2), (size.height & !1).max(2)),
         fps: fps.max(1),
         encoding: encoding.clone(),
-        holds_ms: Vec::new(),
+        cuts,
     }
 }
 
 impl JoinPlan {
-    /// Hold the last frame of each clip this long, in the clips' order.
-    #[must_use]
-    pub fn holding(mut self, holds_ms: Vec<u32>) -> Self {
-        self.holds_ms = holds_ms;
-        self
+    /// The clip's length in the film's frames, at least one.
+    fn frames(&self, cut: &Cut) -> u64 {
+        ((u64::from(cut.shown_ms()) * u64::from(self.fps) + 500) / 1000).max(1)
     }
 
-    /// The filter graph for `clips` inputs.
+    fn frames_ms(&self, frames: u64) -> u32 {
+        u32::try_from(frames * 1000 / u64::from(self.fps)).unwrap_or(u32::MAX)
+    }
+
+    /// When each clip starts in the film, and last, when the film ends. Clips are whole numbers
+    /// of frames, so use this rather than adding up [`Cut::shown_ms`].
     #[must_use]
-    pub fn filter_complex(&self, clips: usize) -> String {
+    pub fn starts_ms(&self) -> Vec<u32> {
+        let mut at = 0;
+        let mut starts = vec![0];
+        for cut in &self.cuts {
+            at += self.frames(cut);
+            starts.push(self.frames_ms(at));
+        }
+        starts
+    }
+
+    /// How many frames clip `i` takes to come in, when it doesn't just cut.
+    fn entry_frames(&self, i: usize) -> u64 {
+        let half = |cut: &Cut| self.frames(cut) / 2;
+        let before = i.checked_sub(1).map_or(u64::MAX, |b| half(&self.cuts[b]));
+        (u64::from(ENTRY_MS) * u64::from(self.fps) / 1000)
+            .min(half(&self.cuts[i]))
+            .min(before)
+            .max(1)
+    }
+
+    /// Clip `i` on its own, up to its label `[c{i}]`; a title is input `title`.
+    fn clip(&self, i: usize, title: usize) -> String {
         let Size { width, height } = self.size;
-        let mut graph = String::new();
-        for i in 0..clips {
-            // Writing to a String can't fail.
+        let (cut, fps) = (&self.cuts[i], self.fps);
+        let shown = self.frames(cut);
+        let mut graph = format!(
+            "[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,\
+             pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS"
+        );
+        // Writing to a String can't fail.
+        if cut.speed() < 100 {
             let _ = write!(
                 graph,
-                "[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,\
-                 pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={},format=yuv420p,\
-                 setpts=PTS-STARTPTS",
-                self.fps
+                ",setpts=PTS*100/{},minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+                cut.speed()
             );
-            if let Some(&hold) = self.holds_ms.get(i).filter(|&&hold| hold > 0) {
-                let _ = write!(
-                    graph,
-                    ",tpad=stop_mode=clone:stop_duration={}",
-                    seconds(hold)
-                );
-            }
-            let _ = write!(graph, "[c{i}];");
         }
-        for i in 0..clips {
-            let _ = write!(graph, "[c{i}]");
+        let _ = write!(
+            graph,
+            ",fps={fps},format=yuv420p,tpad=stop=-1:stop_mode=clone"
+        );
+        if let Some(hit) = cut.hit_ms {
+            // A little larger than the frame, so there is something to shake into view.
+            let (wide, high) = ((width + width / 16) & !1, (height + height / 16) & !1);
+            let at = seconds(hit);
+            let _ = write!(
+                graph,
+                ",scale={wide}:{high},crop={width}:{height}:\
+                 x='(iw-ow)/2*(1+gte(t,{at})*exp(-5*(t-{at}))*sin(71*(t-{at})))':\
+                 y='(ih-oh)/2*(1+gte(t,{at})*exp(-5*(t-{at}))*cos(89*(t-{at})))',setsar=1,\
+                 eq=eval=frame:brightness='if(gte(t,{at}),0.85*exp(-9*(t-{at})),0)'"
+            );
         }
-        let _ = write!(graph, "concat=n={clips}:v=1:a=0[film]");
+        if cut.title.is_some() {
+            let end = self.frames_ms(shown);
+            let (start, come) = cut
+                .hit_ms
+                .map_or((TITLE_FADE_MS, TITLE_FADE_MS), |hit| (hit, 80));
+            let _ = write!(
+                graph,
+                "[b{i}];[{title}:v:0]scale={width}:{height},format=rgba,\
+                 fade=t=in:st={}:d={}:alpha=1,fade=t=out:st={}:d={}:alpha=1[t{i}];\
+                 [b{i}][t{i}]overlay=eof_action=pass,format=yuv420p",
+                seconds(start.min(end / 3)),
+                seconds(come),
+                seconds(end.saturating_sub(TITLE_FADE_MS * 3 / 2)),
+                seconds(TITLE_FADE_MS),
+            );
+        }
+        let next = self.cuts.get(i + 1).map(|next| next.entry);
+        // The next clip dissolves out of this one's last frame, which goes on underneath.
+        let tail = if next == Some(Entry::Dissolve) {
+            self.entry_frames(i + 1)
+        } else {
+            0
+        };
+        let _ = write!(graph, ",trim=end_frame={}", shown + tail);
+        if cut.entry == Entry::Black || (i == 0 && cut.entry == Entry::Dissolve) {
+            let _ = write!(graph, ",fade=t=in:s=0:n={}", self.entry_frames(i));
+        }
+        if next == Some(Entry::Black) {
+            let frames = self.entry_frames(i + 1);
+            let _ = write!(graph, ",fade=t=out:s={}:n={frames}", shown - frames);
+        }
+        let _ = write!(graph, "[c{i}];");
         graph
     }
 
-    /// The whole ffmpeg argument vector, joining `clips` in order into `output`.
+    /// The filter graph: the clips are the first inputs, then the titles in the clips' order.
+    #[must_use]
+    pub fn filter_complex(&self) -> String {
+        let clips = self.cuts.len();
+        let mut graph = String::new();
+        let mut title = clips;
+        for (i, cut) in self.cuts.iter().enumerate() {
+            graph.push_str(&self.clip(i, title));
+            title += usize::from(cut.title.is_some());
+        }
+        // Clips that dissolve into each other become one part; the parts are cut together.
+        let mut parts: Vec<String> = Vec::new();
+        let mut so_far = 0;
+        for (i, cut) in self.cuts.iter().enumerate() {
+            match parts.last_mut() {
+                Some(part) if cut.entry == Entry::Dissolve => {
+                    let _ = write!(
+                        graph,
+                        "[{part}][c{i}]xfade=transition=fade:duration={}:offset={}[x{i}];",
+                        self.frames_s(self.entry_frames(i)),
+                        self.frames_s(so_far),
+                    );
+                    *part = format!("x{i}");
+                }
+                _ => {
+                    parts.push(format!("c{i}"));
+                    so_far = 0;
+                }
+            }
+            so_far += self.frames(cut);
+        }
+        for part in &parts {
+            let _ = write!(graph, "[{part}]");
+        }
+        let _ = write!(graph, "concat=n={}:v=1:a=0[film]", parts.len());
+        graph
+    }
+
+    /// Frames as seconds, finely enough to land on the frame.
+    fn frames_s(&self, frames: u64) -> String {
+        let micros = frames * 1_000_000 / u64::from(self.fps);
+        format!("{}.{:06}", micros / 1_000_000, micros % 1_000_000)
+    }
+
+    /// The whole ffmpeg argument vector, joining `clips` in order into `output`. There must be
+    /// a clip for every cut.
     #[must_use]
     pub fn args(&self, clips: &[PathBuf], output: &Path) -> Vec<OsString> {
         let mut a: Vec<OsString> = os(&[
@@ -448,12 +621,32 @@ impl JoinPlan {
         ])
         .collect();
         for clip in clips {
-            a.push("-i".into());
+            // One decoder thread for each clip: by default every one starts a thread and keeps
+            // a picture for each core, and a film can have a hundred clips.
+            a.extend(os(&["-threads", "1", "-i"]));
             a.push(clip.as_os_str().to_owned());
+        }
+        for cut in &self.cuts {
+            let Some(title) = &cut.title else { continue };
+            // A still, repeated for as long as its clip and a dissolve out of it can last.
+            a.extend(os(&[
+                "-f",
+                "image2",
+                "-pattern_type",
+                "none",
+                "-loop",
+                "1",
+                "-framerate",
+                &self.fps.to_string(),
+                "-t",
+                &seconds(cut.shown_ms().saturating_add(2 * ENTRY_MS)),
+                "-i",
+            ]));
+            a.push(title.as_os_str().to_owned());
         }
         a.extend(os(&[
             "-filter_complex",
-            &self.filter_complex(clips.len()),
+            &self.filter_complex(),
             "-map",
             "[film]",
             "-c:v",
@@ -502,13 +695,15 @@ pub struct Soundtrack {
     pub music: Option<PathBuf>,
     /// Spoken over the music, which dips underneath.
     pub lines: Vec<Line>,
+    /// When a blow lands: a deep boom with a crack at the front, made by ffmpeg.
+    pub hits: Vec<u32>,
 }
 
 impl Soundtrack {
     /// Whether there is nothing to hear.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.music.is_none() && self.lines.is_empty()
+        self.music.is_none() && self.lines.is_empty() && self.hits.is_empty()
     }
 }
 
@@ -541,6 +736,11 @@ impl MixPlan {
         // loudnorm's own timestamps would undo adelay, so they are counted again.
         const SHAPE: &str =
             "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
+        // A tone falling from 160 Hz to 40 with its octave for small speakers, and noise.
+        const BOOM: &str = "aevalsrc=d=2:s=48000:exprs='\
+            0.75*exp(-3*t)*sin(2*PI*(40*t+13*(1-exp(-9*t))))\
+            +0.3*exp(-6*t)*sin(4*PI*(40*t+13*(1-exp(-9*t))))\
+            +0.4*exp(-30*t)*(2*random(0)-1)'";
         let length = seconds(self.length_ms);
         let mut graph = String::new();
         // Writing to a String can't fail.
@@ -574,15 +774,32 @@ impl MixPlan {
                 sound.lines.len()
             );
         }
-        graph.push_str(match (sound.music.is_some(), sound.lines.is_empty()) {
+        for (i, at) in sound.hits.iter().enumerate() {
+            let _ = write!(
+                graph,
+                "{BOOM},{SHAPE},adelay=delays={at}:all=1,asetpts=N/SR/TB[h{i}];"
+            );
+        }
+        let mut heard: Vec<String> = Vec::new();
+        match (sound.music.is_some(), sound.lines.is_empty()) {
             (true, false) => {
-                "[voice]asplit[say][key];\
-                 [music][key]sidechaincompress=threshold=0.02:ratio=8:attack=80:release=600[under];\
-                 [under][say]amix=inputs=2:normalize=0:duration=longest"
+                graph.push_str(
+                    "[voice]asplit[say][key];\
+                     [music][key]sidechaincompress=threshold=0.02:ratio=8:attack=80:release=600[under];",
+                );
+                heard.extend(["[under]".into(), "[say]".into()]);
             }
-            (true, true) => "[music]anull",
-            (false, _) => "[voice]anull",
-        });
+            (true, true) => heard.push("[music]".into()),
+            (false, false) => heard.push("[voice]".into()),
+            (false, true) => {}
+        }
+        heard.extend((0..sound.hits.len()).map(|i| format!("[h{i}]")));
+        let _ = write!(
+            graph,
+            "{}amix=inputs={}:normalize=0:duration=longest",
+            heard.concat(),
+            heard.len()
+        );
         // The end is padded, so music that couldn't be repeated doesn't leave the track short.
         let _ = write!(
             graph,

@@ -1,22 +1,48 @@
 // A storyboard and the steps that make it: pure functions, both ways.
-import type { Run, Step, Tier } from "./api.ts";
+import type { Cut, Entry, Library, Moment, Pick, PictureSet, Run, Step, Tier } from "./api.ts";
 import { plan } from "./pipeline.ts";
 
-export const MAX_SHOTS = 24;
+/** Most shots in a film; about ten minutes of them. */
+export const MAX_SHOTS = 160;
+/** Most shots planned at once. */
+export const MAX_PLAN = 24;
 export const MAX_SECONDS = 5;
+/** Most characters in one picture. */
+export const MAX_CAST = 3;
 
 export interface Shot {
   /** Stays the same when shots move, so their results are kept. */
   id: string;
   picture: string;
   motion: string;
-  /** What the narrator says over it; empty for nothing. */
+  /** What is said over it; empty for nothing. */
   line: string;
+  /** The library's id of who says it, or null for the narrator. */
+  speaker: string | null;
+  /** The library's ids of everyone in it. */
+  cast: string[];
+  /** The view of the scene's place, or null for its first. */
+  view: string | null;
+  /** Whether a face fills the frame. */
+  close: boolean;
   seconds: number;
-  /** A picture of its own, or the last frame of the shot before. */
+  /** A picture of its own, or the last frame of the shot before in the scene. */
   start: "picture" | "previous";
+  moment: Moment;
+  entry: Entry;
+  /** Words over it. */
+  title: string;
   pictureSeed: number;
   clipSeed: number;
+}
+
+/** Shots in one place, in one light. */
+export interface Scene {
+  id: string;
+  /** The library's id of the place, or null when the shots describe it. */
+  place: string | null;
+  light: string;
+  shots: Shot[];
 }
 
 /** What plays under the film. Both ways are kept, so trying one doesn't lose the other. */
@@ -36,102 +62,191 @@ export interface Board {
   music: Music;
   /** The narrator's voice, or null for the usual one. */
   voice: string | null;
-  shots: Shot[];
+  scenes: Scene[];
 }
 
 export const seed = (): number => Math.floor(Math.random() * 2 ** 32);
 const silence = (): Music => ({ source: "none", prompt: "", seed: seed(), file: "", name: "" });
-export const emptyBoard = (): Board => ({ look: "", tier: "final", music: silence(), voice: null, shots: [] });
+export const emptyBoard = (): Board => ({ look: "", tier: "final", music: silence(), voice: null, scenes: [] });
+export const emptyLibrary: Library = { characters: [], places: [] };
 export const pictureId = (shot: Shot): string => `${shot.id}-picture`;
 export const clipId = (shot: Shot): string => `${shot.id}-clip`;
 export const voiceId = (shot: Shot): string => `${shot.id}-voice`;
 export const speaks = (shot: Shot): boolean => shot.line.trim() !== "";
+export const shotsOf = (board: Board): Shot[] => board.scenes.flatMap((s) => s.shots);
 
 /** About how long a line takes: narrators say some two and a half words a second. */
 const spoken = (line: string): number => (line.trim() === "" ? 0 : line.trim().split(/\s+/).length / 2.5 + 0.7);
+/** Slow motion plays at half speed. */
+const playing = (s: Shot): number => (s.moment === "slow" ? s.seconds * 2 : s.seconds);
 
 /** About how long the film is: a shot waits for its line to be over. */
 export const length = (board: Board): number =>
-  Math.round(board.shots.reduce((sum, s) => sum + Math.max(s.seconds, spoken(s.line)), 0));
+  Math.round(shotsOf(board).reduce((sum, s) => sum + Math.max(playing(s), spoken(s.line)), 0));
 
 /** Enough music, in half minutes, so a small change to a shot doesn't ask for another tune. */
 const musicSeconds = (board: Board): number => Math.min(600, Math.max(1, Math.ceil(length(board) / 30)) * 30);
 
-export const isBoard = (value: unknown): value is Board =>
-  typeof value === "object" && value !== null && "look" in value && "tier" in value &&
-  "shots" in value && Array.isArray(value.shots);
+type Flat = Omit<Board, "scenes"> & { shots: Shot[] };
 
-/** A storyboard saved in the browser before films had sound. */
-export const upgradeBoard = (saved: Board): Board => ({
-  ...emptyBoard(), ...saved, shots: saved.shots.map((s) => ({ ...{ line: "" }, ...s })),
+export const isBoard = (value: unknown): value is Board | Flat =>
+  typeof value === "object" && value !== null && "look" in value && "tier" in value &&
+  (("shots" in value && Array.isArray(value.shots)) || ("scenes" in value && Array.isArray(value.scenes)));
+
+const blankShot = (id: string): Shot => ({
+  id, picture: "", motion: "", line: "", speaker: null, cast: [], view: null, close: false, seconds: 4, start: "picture",
+  moment: "none", entry: "cut", title: "", pictureSeed: seed(), clipSeed: seed(),
 });
 
-/** Whether the shot at `index` goes on from the one before; the first can't. */
-export const continues = (board: Board, index: number): boolean =>
-  index > 0 && board.shots[index]?.start === "previous";
-
-function freeId(shots: readonly Shot[]): string {
-  const used = shots.map((s) => Number(s.id.slice(1))).filter(Number.isInteger);
-  return `s${String(Math.max(0, ...used) + 1)}`;
+/** A storyboard saved in the browser before films had sound, or scenes. */
+export function upgradeBoard(saved: Board | Flat): Board {
+  const { shots, ...rest } = { shots: [], ...saved };
+  const scenes = "scenes" in saved ? saved.scenes : [{ id: "c1", place: null, light: "", shots }];
+  return {
+    ...emptyBoard(), ...rest,
+    scenes: scenes.map((c) => ({ ...c, shots: c.shots.map((s) => ({ ...blankShot(s.id), ...s })) })),
+  };
 }
 
-const shot = (id: string, picture: string, motion: string, line: string): Shot => ({
-  id, picture, motion, line, seconds: 4, start: "picture", pictureSeed: seed(), clipSeed: seed(),
+/** Whether the shot at `index` goes on from the one before; the first in a scene can't. */
+export const continues = (scene: Scene, index: number): boolean =>
+  index > 0 && scene.shots[index]?.start === "previous";
+
+const next = (ids: readonly string[]): number =>
+  Math.max(0, ...ids.map((id) => Number(id.slice(1))).filter(Number.isInteger)) + 1;
+const freeShot = (board: Board): string => `s${String(next(shotsOf(board).map((s) => s.id)))}`;
+const freeScene = (board: Board): string => `c${String(next(board.scenes.map((s) => s.id)))}`;
+
+const eachScene = (board: Board, change: (scene: Scene) => Scene): Board => ({
+  ...board, scenes: board.scenes.map(change),
 });
 
-export const addShot = (board: Board): Board => ({
-  ...board, shots: [...board.shots, shot(freeId(board.shots), "", "", "")],
+export function addScene(board: Board): Board {
+  const scene: Scene = { id: freeScene(board), place: null, light: "", shots: [blankShot(freeShot(board))] };
+  return { ...board, scenes: [...board.scenes, scene] };
+}
+
+export const changeScene = (board: Board, id: string, change: Partial<Scene>): Board =>
+  eachScene(board, (c) => (c.id === id ? { ...c, ...change } : c));
+
+export const removeScene = (board: Board, id: string): Board => ({
+  ...board, scenes: board.scenes.filter((c) => c.id !== id),
 });
 
-export const changeShot = (board: Board, id: string, change: Partial<Shot>): Board => ({
-  ...board, shots: board.shots.map((s) => (s.id === id ? { ...s, ...change } : s)),
-});
+/** Adds a shot to a scene, with the people of the one before. */
+export const addShot = (board: Board, scene: string): Board =>
+  eachScene(board, (c) => {
+    if (c.id !== scene) return c;
+    const last = c.shots.at(-1);
+    const shot = { ...blankShot(freeShot(board)), cast: last?.cast ?? [], view: last?.view ?? null };
+    return { ...c, shots: [...c.shots, shot] };
+  });
 
-export const removeShot = (board: Board, id: string): Board => ({
-  ...board, shots: board.shots.filter((s) => s.id !== id),
-});
+export const changeShot = (board: Board, id: string, change: Partial<Shot>): Board =>
+  eachScene(board, (c) => ({ ...c, shots: c.shots.map((s) => (s.id === id ? { ...s, ...change } : s)) }));
+
+/** Removes a shot, and its scene when it was the only one. */
+export function removeShot(board: Board, id: string): Board {
+  const without = eachScene(board, (c) => ({ ...c, shots: c.shots.filter((s) => s.id !== id) }));
+  return { ...without, scenes: without.scenes.filter((c) => c.shots.length > 0) };
+}
 
 export function duplicateShot(board: Board, id: string): Board {
-  const copy = (s: Shot): Shot[] => [s, { ...s, id: freeId(board.shots) }];
-  return { ...board, shots: board.shots.flatMap((s) => (s.id === id ? copy(s) : [s])) };
+  const copy = (s: Shot): Shot[] => [s, { ...s, id: freeShot(board) }];
+  return eachScene(board, (c) => ({ ...c, shots: c.shots.flatMap((s) => (s.id === id ? copy(s) : [s])) }));
 }
 
+/** Moves a shot one place; at the edge of its scene, into the one beside it. */
 export function moveShot(board: Board, id: string, by: -1 | 1): Board {
-  const shots = [...board.shots];
-  const from = shots.findIndex((s) => s.id === id);
-  const [a, b] = [shots[from], shots[from + by]];
-  if (a === undefined || b === undefined) return board;
-  shots[from] = b;
-  shots[from + by] = a;
-  return { ...board, shots };
+  const at = board.scenes.findIndex((c) => c.shots.some((s) => s.id === id));
+  const from = board.scenes[at];
+  const index = from?.shots.findIndex((s) => s.id === id) ?? -1;
+  const shot = from?.shots[index];
+  if (from === undefined || shot === undefined) return board;
+  const rest = from.shots.filter((s) => s.id !== id);
+  const inside = index + by >= 0 && index + by < from.shots.length;
+  const beside = board.scenes[at + by];
+  if (inside) return changeScene(board, from.id, { shots: rest.toSpliced(index + by, 0, shot) });
+  if (beside === undefined) return board;
+  // Another place has views of its own.
+  const moved = { ...shot, view: from.place === beside.place ? shot.view : null };
+  const joined = changeScene(board, beside.id, { shots: by === 1 ? [moved, ...beside.shots] : [...beside.shots, moved] });
+  const left = changeScene(joined, from.id, { shots: rest });
+  return { ...left, scenes: left.scenes.filter((c) => c.shots.length > 0) };
 }
 
-/** The language model's plan, or null when it can't be read. */
+type PlannedShot = Partial<Omit<Shot, "id">>;
+interface Planned {
+  look: string;
+  music?: string;
+  scenes?: { place?: string | null; light?: string; shots: PlannedShot[] }[];
+  shots?: PlannedShot[];
+}
+
+/** A plan by the language model or the server, or null when it can't be read. */
 export function fromPlan(json: string): Board | null {
   try {
-    const made = JSON.parse(json) as {
-      look: string;
-      music?: string;
-      shots: { picture: string; motion: string; line?: string }[];
-    };
-    const shots = made.shots.map((s, i) => shot(`s${String(i + 1)}`, s.picture, s.motion, s.line ?? ""));
+    const made = JSON.parse(json) as Planned;
+    const scenes = made.scenes ?? (made.shots === undefined ? [] : [{ shots: made.shots }]);
+    let count = 0;
     const prompt = made.music ?? "";
-    const music: Music = { ...silence(), prompt, source: prompt === "" ? "none" : "made" };
-    return { ...emptyBoard(), look: made.look, music, shots };
+    const board: Board = {
+      ...emptyBoard(),
+      look: made.look,
+      music: { ...silence(), prompt, source: prompt === "" ? "none" : "made" },
+      scenes: scenes.map((c, i) => ({
+        id: `c${String(i + 1)}`,
+        place: c.place ?? null,
+        light: c.light ?? "",
+        shots: c.shots.map((s) => ({ ...blankShot(`s${String(++count)}`), ...s })),
+      })),
+    };
+    return count === 0 ? null : board;
   } catch {
     return null;
   }
 }
 
-/** What still has to be written before it can run. */
-export function missing(board: Board): string | null {
-  if (board.shots.length === 0) return "Add a shot first.";
-  for (const [i, s] of board.shots.entries()) {
-    const name = `Shot ${String(i + 1)}`;
-    if (continues(board, i) ? s.motion.trim() === "" : s.picture.trim() === "")
-      return continues(board, i) ? `${name} needs to say what happens.` : `${name} needs a picture description.`;
-  }
-  return null;
+/** `board` with the scenes of `more` after its own. */
+export function append(board: Board, more: Board): Board {
+  let shot = next(shotsOf(board).map((s) => s.id));
+  let scene = next(board.scenes.map((s) => s.id));
+  const scenes = more.scenes.map((c) => ({
+    ...c, id: `c${String(scene++)}`, shots: c.shots.map((s) => ({ ...s, id: `s${String(shot++)}` })),
+  }));
+  return { ...board, scenes: [...board.scenes, ...scenes] };
+}
+
+/** An idea for what comes next, with the end of the story so far for the planner. */
+export function goingOn(board: Board, idea: string): string {
+  const told = shotsOf(board).slice(-8).map((s) => `- ${(speaks(s) ? s.line : s.picture).trim().slice(0, 120)}`);
+  return `${idea}\n\nThis goes on from a film that is already made. Don't repeat it. It ended like this:\n${told.join("\n")}`;
+}
+
+/** A picture from the library that a shot is painted from but nobody has made yet. */
+function undrawn(library: Library, scene: Scene, shot: Shot): string | null {
+  const who = library.characters.find((c) => shot.cast.includes(c.key) && c.sheet === null);
+  if (who !== undefined) return who.name;
+  const place = library.places.find((p) => p.key === scene.place);
+  const view = place?.views.find((v) => v.key === shot.view) ?? place?.views[0];
+  return place === undefined || view === undefined || view.picture !== null ? null : `${place.name}, ${view.name}`;
+}
+
+/** What still has to be written or drawn before it can run. */
+export function missing(board: Board, library: Library): string | null {
+  let count = 0;
+  for (const scene of board.scenes)
+    for (const [i, s] of scene.shots.entries()) {
+      const name = `Shot ${String(++count)}`;
+      if (continues(scene, i)) {
+        if (s.motion.trim() === "") return `${name} needs to say what happens.`;
+        continue;
+      }
+      if (s.picture.trim() === "") return `${name} needs a picture description.`;
+      const wanted = undrawn(library, scene, s);
+      if (wanted !== null) return `${name} shows “${wanted}”, which has no picture yet. Draw it under Cast and places.`;
+    }
+  return count === 0 ? "Add a shot first." : null;
 }
 
 /** What the music still needs. */
@@ -141,11 +256,30 @@ export function missingMusic({ music }: Board): string | null {
   return null;
 }
 
-/** The steps for the sound: quick ones, so a server that isn't running is noticed before the slow ones. */
-export const soundSteps = (board: Board): Step[] => [
-  ...board.shots.filter(speaks).map((s): Step => ({ id: voiceId(s), kind: "voice", line: s.line, voice: board.voice })),
-  ...musicSteps(board),
-];
+/** A character as a step names them: by the revision since which `part` of them is the same. */
+function pick(library: Library, id: string | null, part: "look" | "move" | "voice"): Pick[] {
+  const who = library.characters.find((c) => c.key === id);
+  return who === undefined ? [] : [{ id: who.key, revision: who.since[part] ?? who.revision }];
+}
+
+function pictureSet(library: Library, scene: Scene, shot: Shot): PictureSet {
+  const cast = shot.cast.flatMap((id) => pick(library, id, "look"));
+  const place = library.places.find((p) => p.key === scene.place);
+  const view = place?.views.find((v) => v.key === shot.view) ?? place?.views[0];
+  return {
+    ...(cast.length > 0 && { cast }),
+    ...(place !== undefined && view !== undefined && {
+      place: { id: place.key, revision: place.since[view.key] ?? place.revision, view: view.key },
+    }),
+    ...(scene.light.trim() !== "" && { light: scene.light }),
+    ...(shot.close && cast.length > 0 && { close: true }),
+  };
+}
+
+function voiceStep(board: Board, library: Library, s: Shot): Step {
+  const [speaker] = pick(library, s.speaker, "voice");
+  return { id: voiceId(s), kind: "voice", line: s.line, voice: board.voice, ...(speaker !== undefined && { speaker }) };
+}
 
 function musicSteps(board: Board): Step[] {
   const { source, prompt, seed, file, name } = board.music;
@@ -158,41 +292,57 @@ function musicSteps(board: Board): Step[] {
 const LOOK = "\n{{look}}";
 
 /** The animator sees neither the plan nor the other shots, so it is told what is on screen too. */
-const setting = (scene: string): string => `\n${scene}${LOOK}`;
+const setting = (picture: string): string => `\n${picture}${LOOK}`;
 
-/** Sound, then all pictures, then all clips, so each model is loaded once. */
-export function toSteps(board: Board): Step[] {
-  const pictures = board.shots.flatMap((s, i): Step[] =>
-    continues(board, i)
-      ? []
-      : [{ id: pictureId(s), kind: "image", prompt: s.picture + LOOK, width: 1152, height: 768, seed: s.pictureSeed }],
-  );
-  let scene = "";
-  const clips = board.shots.map((s, i): Step => {
-    const before = continues(board, i) ? board.shots[i - 1] : undefined;
-    if (before === undefined) scene = s.picture;
-    return {
-      id: clipId(s),
-      kind: "video",
-      prompt: s.motion + setting(scene),
-      from: before === undefined ? pictureId(s) : clipId(before),
-      seconds: s.seconds,
-      looping: false,
-      tier: board.tier,
-      seed: s.clipSeed,
-    };
+/** Sound first: it is quick, so a server that isn't running is noticed before the slow steps.
+ * Then all pictures, then all clips, so each model is loaded once. */
+export function toSteps(board: Board, library: Library): Step[] {
+  const shots = shotsOf(board);
+  const pictures: Step[] = [];
+  const clips: Step[] = [];
+  for (const scene of board.scenes) {
+    let seen = "";
+    for (const [i, s] of scene.shots.entries()) {
+      const before = continues(scene, i) ? scene.shots[i - 1] : undefined;
+      if (before === undefined) {
+        seen = s.picture;
+        pictures.push({
+          id: pictureId(s), kind: "image", prompt: s.picture + LOOK, width: 1152, height: 768, seed: s.pictureSeed,
+          ...pictureSet(library, scene, s),
+        });
+      }
+      const cast = s.cast.flatMap((id) => pick(library, id, "move"));
+      clips.push({
+        id: clipId(s),
+        kind: "video",
+        prompt: s.motion + setting(seen),
+        from: before === undefined ? pictureId(s) : clipId(before),
+        seconds: s.seconds,
+        looping: false,
+        tier: board.tier,
+        seed: s.clipSeed,
+        ...(cast.length > 0 && { cast }),
+      });
+    }
+  }
+  const cuts = shots.flatMap((s): Cut[] => {
+    const { moment, entry, title } = s;
+    const plain = moment === "none" && entry === "cut" && title.trim() === "";
+    return plain ? [] : [{ clip: clipId(s), moment, entry, title }];
   });
   return [
     { id: "look", kind: "note", words: board.look },
-    ...soundSteps(board),
+    ...shots.filter(speaks).map((s) => voiceStep(board, library, s)),
+    ...musicSteps(board),
     ...pictures,
     ...clips,
     {
       id: "film",
       kind: "film",
-      clips: board.shots.map(clipId),
+      clips: shots.map(clipId),
       music: board.music.source === "none" ? null : "music",
-      lines: board.shots.filter(speaks).map((s) => ({ clip: clipId(s), voice: voiceId(s) })),
+      lines: shots.filter(speaks).map((s) => ({ clip: clipId(s), voice: voiceId(s) })),
+      ...(cuts.length > 0 && { cuts }),
     },
   ];
 }
@@ -201,7 +351,8 @@ export function toSteps(board: Board): Step[] {
 export function fromRun(run: Run): Board | null {
   const steps = run.steps.map(plan);
   const board = emptyBoard();
-  let scene = "";
+  const film = steps.find((s) => s.kind === "film");
+  let seen = "";
   for (const step of steps) {
     if (step.kind === "note") board.look = step.words;
     if (step.kind === "voice") board.voice = step.voice;
@@ -210,23 +361,34 @@ export function fromRun(run: Run): Board | null {
     if (step.kind === "sound") board.music = { ...board.music, source: "own", file: step.file, name: step.name };
     if (step.kind !== "video") continue;
     const id = step.id.replace(/-clip$/, "");
-    const art = steps.find((s) => s.id === `${id}-picture`);
+    const found = steps.find((s) => s.id === `${id}-picture`);
+    const art = found?.kind === "image" ? found : undefined;
     const said = steps.find((s) => s.id === `${id}-voice`);
-    const picture = art?.kind === "image" ? art.prompt.slice(0, -LOOK.length) : "";
-    if (art !== undefined) scene = picture;
-    const told = setting(scene);
+    const cut = film?.kind === "film" ? film.cuts?.find((c) => c.clip === step.id) : undefined;
+    const picture = art?.prompt.slice(0, -LOOK.length) ?? "";
+    if (art !== undefined) seen = picture;
+    const told = setting(seen);
     board.tier = step.tier;
-    board.shots.push({
-      id,
+    const shot: Shot = {
+      ...blankShot(id),
       picture,
       motion: step.prompt.endsWith(told) ? step.prompt.slice(0, -told.length) : step.prompt,
       line: said?.kind === "voice" ? said.line : "",
+      speaker: said?.kind === "voice" ? (said.speaker?.id ?? null) : null,
+      cast: (step.cast ?? []).map((c) => c.id),
+      view: art?.place?.view ?? null,
+      close: art?.close ?? false,
       seconds: step.seconds,
       start: art === undefined ? "previous" : "picture",
-      pictureSeed: art?.kind === "image" ? (art.seed ?? seed()) : seed(),
+      ...(cut !== undefined && { moment: cut.moment, entry: cut.entry, title: cut.title }),
+      pictureSeed: art?.seed ?? seed(),
       clipSeed: step.seed ?? seed(),
-    });
+    };
+    const scene = board.scenes.at(-1);
+    const [place, light] = [art?.place?.id ?? null, art?.light ?? ""];
+    if (scene !== undefined && (art === undefined || (scene.place === place && scene.light === light))) scene.shots.push(shot);
+    else board.scenes.push({ id: `c${String(board.scenes.length + 1)}`, place, light, shots: [shot] });
   }
-  const again = toSteps(board).map((s) => s.id);
-  return board.shots.length > 0 && again.join() === steps.map((s) => s.id).join() ? board : null;
+  const again = toSteps(board, emptyLibrary).map((s) => s.id);
+  return board.scenes.length > 0 && again.join() === steps.map((s) => s.id).join() ? board : null;
 }

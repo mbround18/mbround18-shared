@@ -10,7 +10,8 @@ use std::{ffi::OsString, path::Path};
 use mbr_ffmpeg::{
     Limits, Media, Video,
     plan::{
-        Crop, Encoding, ImageSpec, Rect, Size, fit, image, join, ladder, mix, poster, seek_points,
+        Crop, Cut, Encoding, Entry, ImageSpec, Rect, Size, fit, image, join, ladder, mix, poster,
+        seek_points,
     },
 };
 
@@ -512,11 +513,20 @@ fn crop_validity() {
     }
 }
 
+fn film(cuts: Vec<Cut>) -> mbr_ffmpeg::JoinPlan {
+    join(Size::new(768, 512), 24, &Encoding::default(), cuts)
+}
+
 #[test]
 fn a_join_normalises_every_clip_and_keeps_their_order() {
-    let film = join(Size::new(769, 512), 24, &Encoding::default());
+    let film = join(
+        Size::new(769, 512),
+        24,
+        &Encoding::default(),
+        vec![Cut::new(4_000), Cut::new(4_000)],
+    );
     assert_eq!(film.size, Size::new(768, 512));
-    let graph = film.filter_complex(2);
+    let graph = film.filter_complex();
     assert!(graph.starts_with("[0:v:0]scale=768:512"), "{graph}");
     assert!(
         graph.ends_with("[c0][c1]concat=n=2:v=1:a=0[film]"),
@@ -533,14 +543,61 @@ fn a_join_normalises_every_clip_and_keeps_their_order() {
 }
 
 #[test]
-fn a_held_clip_keeps_its_last_frame() {
-    let film = join(Size::new(768, 512), 24, &Encoding::default()).holding(vec![0, 1_250]);
-    let graph = film.filter_complex(3);
+fn a_long_film_keeps_time_to_the_frame() {
+    // 97 frames at 24 a second is 4041.67 ms; a hundred of them must not drift.
+    let starts = film(vec![Cut::new(4_042); 100]).starts_ms();
+    assert_eq!(
+        (starts.len(), starts[1], starts[100]),
+        (101, 4_041, 404_166)
+    );
+}
+
+#[test]
+fn slow_motion_and_holds_lengthen_a_clip_and_entries_do_not() {
+    let mut slow = Cut::new(2_000);
+    slow.speed = 50;
+    slow.hold_ms = 1_000;
+    assert_eq!(slow.shown_ms(), 5_000);
+    let mut dissolve = Cut::new(2_000);
+    dissolve.entry = Entry::Dissolve;
+    let mut black = Cut::new(2_000);
+    black.entry = Entry::Black;
+    let film = film(vec![slow, dissolve, black]);
+    assert_eq!(film.starts_ms(), [0, 5_000, 7_000, 9_000]);
+    let graph = film.filter_complex();
+    for part in [
+        "setpts=PTS*100/50,minterpolate",
+        // Goes on under the dissolve.
+        "trim=end_frame=132[c0]",
+        "[c0][c1]xfade=transition=fade:duration=0.500000:offset=5.000000[x1]",
+        "trim=end_frame=48,fade=t=out:s=36:n=12[c1]",
+        "trim=end_frame=48,fade=t=in:s=0:n=12[c2]",
+        "[x1][c2]concat=n=2",
+    ] {
+        assert!(graph.contains(part), "{part}: {graph}");
+    }
+}
+
+#[test]
+fn titles_are_inputs_after_the_clips() {
+    let mut titled = Cut::new(3_000);
+    titled.title = Some("t%d.png".into());
+    titled.hit_ms = Some(500);
+    let film = film(vec![Cut::new(1_000), titled]);
+    let graph = film.filter_complex();
     assert!(
-        graph.contains("setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1.250[c1]"),
+        graph.contains("[2:v:0]scale=768:512,format=rgba,fade=t=in:st=0.500"),
         "{graph}"
     );
-    assert_eq!(graph.matches("tpad").count(), 1, "{graph}");
+    assert!(graph.contains("brightness='if(gte(t,0.500)"), "{graph}");
+    let args = film.args(&["a.mp4".into(), "b.mp4".into()], Path::new("film.mp4"));
+    let at = args.iter().position(|a| a == "t%d.png").unwrap();
+    // A percent sign is part of the name, never a numbered sequence.
+    assert!(
+        args[..at]
+            .windows(2)
+            .any(|w| w[0] == "-pattern_type" && w[1] == "none")
+    );
 }
 
 #[test]
@@ -552,6 +609,7 @@ fn a_mix_numbers_its_inputs_and_only_ducks_when_someone_speaks() {
     let mut sound = mbr_ffmpeg::Soundtrack {
         music: Some("tune.mp3".into()),
         lines: vec![line("one.wav", 0), line("two.wav", 5_300)],
+        hits: vec![],
     };
     let plan = mix(20_000);
     assert_eq!((plan.fade_in_ms, plan.fade_out_ms), (1_000, 2_500));
@@ -577,5 +635,11 @@ fn a_mix_numbers_its_inputs_and_only_ducks_when_someone_speaks() {
     assert!(sound.is_empty());
     sound.lines.push(line("one.wav", 0));
     assert!(plan.filter_complex(&sound).starts_with("[1:a:0]"));
+    sound.lines.clear();
+    sound.hits = vec![250, 9_000];
+    assert!(!sound.is_empty());
+    let graph = plan.filter_complex(&sound);
+    assert!(graph.contains("adelay=delays=9000:all=1"), "{graph}");
+    assert!(graph.contains("[h0][h1]amix=inputs=2"), "{graph}");
     assert_eq!(mix(2_000).fade_out_ms, 500);
 }

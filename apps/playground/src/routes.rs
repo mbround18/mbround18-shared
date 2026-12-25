@@ -6,16 +6,18 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use mbr_errors::ApiError;
-use serde::Deserialize;
+use mbr_storyboard::{Character, Place, Storyboard};
+use serde::{Deserialize, Serialize};
 use tower::ServiceExt as _;
 use tower_http::services::ServeFile;
 use uuid::Uuid;
 
 use crate::engines::Status;
-use crate::pipeline::Pipeline;
+use crate::library::{Listing, MAX_PICTURE_BYTES, Shown};
+use crate::pipeline::{Pipeline, StepKind};
 use crate::runs::{Reuse, Run, Runs};
 use crate::sounds::{self, MAX_BYTES, Upload};
 
@@ -41,6 +43,28 @@ pub fn router(runs: Runs) -> Router {
             post(add_sound).layer(DefaultBodyLimit::max(MAX_BYTES)),
         )
         .route("/api/sounds/{file}", get(sound))
+        .route(
+            "/api/pictures",
+            post(add_picture).layer(DefaultBodyLimit::max(MAX_PICTURE_BYTES)),
+        )
+        .route("/api/pictures/{file}", get(picture))
+        .route("/api/library", get(library))
+        .route("/api/library/characters", post(add_character))
+        .route(
+            "/api/library/characters/{id}",
+            put(change_character).delete(remove_character),
+        )
+        .route("/api/library/characters/{id}/draw", post(draw_character))
+        .route("/api/library/characters/{id}/intro", get(intro))
+        .route("/api/library/places", post(add_place))
+        .route(
+            "/api/library/places/{id}",
+            put(change_place).delete(remove_place),
+        )
+        .route(
+            "/api/library/places/{id}/views/{view}/draw",
+            post(draw_view),
+        )
         .with_state(runs)
 }
 
@@ -73,19 +97,24 @@ struct Named {
     name: String,
 }
 
-/// Takes the file itself as the body. Asking for `application/octet-stream` means another
-/// site can't send one without the browser asking first.
+/// Files are sent as the body itself. Asking for `application/octet-stream` means another site
+/// can't send one without the browser asking first.
+fn octets(headers: &HeaderMap, code: &'static str) -> Result<(), ApiError> {
+    let kind = headers.get(header::CONTENT_TYPE);
+    if kind.is_none_or(|k| k != "application/octet-stream") {
+        let message = "send the file as application/octet-stream";
+        return Err(ApiError::unprocessable(code, message));
+    }
+    Ok(())
+}
+
 async fn add_sound(
     State(runs): State<Runs>,
     Query(Named { name }): Query<Named>,
     headers: HeaderMap,
     body: Result<Bytes, BytesRejection>,
 ) -> Result<(StatusCode, Json<Upload>), ApiError> {
-    let kind = headers.get(header::CONTENT_TYPE);
-    if kind.is_none_or(|k| k != "application/octet-stream") {
-        let message = "send the file as application/octet-stream";
-        return Err(ApiError::unprocessable("invalid_sound", message));
-    }
+    octets(&headers, "invalid_sound")?;
     let bytes = body.map_err(|_| {
         ApiError::unprocessable("invalid_sound", "Sound files can be up to 100 MB.")
     })?;
@@ -101,6 +130,152 @@ async fn sound(
 ) -> Result<Response, ApiError> {
     let path = runs.sounds().path(&file).ok_or_else(missing)?;
     serve(&path, request).await
+}
+
+#[derive(Serialize)]
+struct Picture {
+    file: String,
+}
+
+async fn add_picture(
+    State(runs): State<Runs>,
+    headers: HeaderMap,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<(StatusCode, Json<Picture>), ApiError> {
+    let refused = |message: String| ApiError::unprocessable("invalid_picture", message);
+    octets(&headers, "invalid_picture")?;
+    let bytes = body.map_err(|_| refused("Pictures can be up to 32 MB.".into()))?;
+    let file = runs.library().add_picture(bytes).await.map_err(refused)?;
+    Ok((StatusCode::CREATED, Json(Picture { file })))
+}
+
+async fn picture(
+    State(runs): State<Runs>,
+    Path(file): Path<String>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let path = runs.library().picture(&file).ok_or_else(missing)?;
+    serve(&path, request).await
+}
+
+async fn library(State(runs): State<Runs>) -> Json<Listing> {
+    Json(runs.library().list().await)
+}
+
+fn off_the_shelf() -> ApiError {
+    ApiError::not_found("not_in_library", "that isn't in the library any more")
+}
+
+/// A saved item, with the refusal a person should read.
+fn saved<T>(answer: Result<Option<Shown<T>>, String>) -> Result<Json<Shown<T>>, ApiError> {
+    let item = answer.map_err(|message| ApiError::unprocessable("invalid_item", message))?;
+    item.map(Json).ok_or_else(off_the_shelf)
+}
+
+fn removed(answer: std::io::Result<bool>) -> Result<StatusCode, ApiError> {
+    match answer {
+        Ok(true) => Ok(StatusCode::NO_CONTENT),
+        Ok(false) => Err(off_the_shelf()),
+        Err(e) => Err(ApiError::unprocessable(
+            "not_removed",
+            format!("It can't be removed: {e}"),
+        )),
+    }
+}
+
+async fn add_character(
+    State(runs): State<Runs>,
+    item: Result<Json<Character>, JsonRejection>,
+) -> Result<Json<Shown<Character>>, ApiError> {
+    saved(runs.library().save_character(None, item?.0).await)
+}
+
+async fn change_character(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    item: Result<Json<Character>, JsonRejection>,
+) -> Result<Json<Shown<Character>>, ApiError> {
+    saved(runs.library().save_character(Some(id), item?.0).await)
+}
+
+async fn remove_character(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    removed(runs.library().hide_character(id).await)
+}
+
+async fn add_place(
+    State(runs): State<Runs>,
+    item: Result<Json<Place>, JsonRejection>,
+) -> Result<Json<Shown<Place>>, ApiError> {
+    saved(runs.library().save_place(None, item?.0).await)
+}
+
+async fn change_place(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    item: Result<Json<Place>, JsonRejection>,
+) -> Result<Json<Shown<Place>>, ApiError> {
+    saved(runs.library().save_place(Some(id), item?.0).await)
+}
+
+async fn remove_place(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    removed(runs.library().hide_place(id).await)
+}
+
+/// How to draw something for the library.
+#[derive(Deserialize)]
+struct Draw {
+    /// The look the films share.
+    #[serde(default)]
+    look: String,
+    /// A picture of them to start from.
+    like: Option<String>,
+}
+
+async fn draw(runs: &Runs, step: Option<StepKind>) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let run = runs.draw(step.ok_or_else(off_the_shelf)?).await;
+    let run = run.map_err(|p| ApiError::unprocessable("invalid_drawing", p.message))?;
+    Ok((StatusCode::ACCEPTED, Json(run)))
+}
+
+async fn draw_character(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    how: Result<Json<Draw>, JsonRejection>,
+) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let Json(Draw { look, like }) = how?;
+    let step = runs.library().sheet(id, &look, like).await;
+    draw(&runs, step).await
+}
+
+async fn draw_view(
+    State(runs): State<Runs>,
+    Path((id, view)): Path<(Uuid, String)>,
+    how: Result<Json<Draw>, JsonRejection>,
+) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let step = runs.library().view(id, &view, &how?.0.look).await;
+    draw(&runs, step).await
+}
+
+#[derive(Deserialize)]
+struct Intro {
+    place: Option<Uuid>,
+    #[serde(default)]
+    look: String,
+}
+
+async fn intro(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    Query(Intro { place, look }): Query<Intro>,
+) -> Result<Json<Storyboard>, ApiError> {
+    let board = runs.library().intro(id, place, &look).await;
+    board.map(Json).ok_or_else(off_the_shelf)
 }
 
 async fn one(State(runs): State<Runs>, Path(id): Path<Uuid>) -> Result<Json<Run>, ApiError> {

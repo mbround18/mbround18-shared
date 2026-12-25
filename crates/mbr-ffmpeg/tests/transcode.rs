@@ -330,13 +330,117 @@ async fn clips_of_different_shapes_join_into_one_film() {
     video(&tall, "180x320", 30, "2", false, &[]);
     let film = s.path("film.mp4");
     let ff = Ffmpeg::default();
-    let join = plan::join(plan::Size::new(320, 180), 24, &encoding());
+    let join = small(vec![plan::Cut::new(1_000), plan::Cut::new(2_000)]);
     ff.join(&join, &[wide, tall], &film).await.unwrap();
     let made = ff.measure(&film).await.unwrap();
     assert_eq!((made.width, made.height), (320, 180));
     assert!((2900..=3100).contains(&made.duration_ms), "{made:?}");
     assert_faststart(&film);
     assert!(ff.join(&join, &[], &film).await.is_err());
+}
+
+fn small(cuts: Vec<plan::Cut>) -> plan::JoinPlan {
+    plan::join(plan::Size::new(320, 180), 24, &encoding(), cuts)
+}
+
+fn lavfi(source: &str, path: &std::path::Path) {
+    let made = std::process::Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", source])
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(made.success());
+}
+
+/// The average brightness of the frame at a moment, 0 to 255.
+fn brightness(film: &std::path::Path, at: &str) -> f64 {
+    let out = std::process::Command::new("ffmpeg")
+        .args(["-v", "error", "-ss", at, "-i"])
+        .arg(film)
+        .args(["-frames:v", "1", "-vf", "scale=1:1:flags=area,format=rgb24"])
+        .args(["-f", "rawvideo", "-"])
+        .output()
+        .unwrap();
+    f64::from(out.stdout[0])
+}
+
+#[tokio::test]
+async fn a_film_with_every_effect_shows_them_when_the_plan_says() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("effects");
+    let (dim, light, title, film) = (
+        s.path("dim.mp4"),
+        s.path("light.mp4"),
+        // A name with a percent sign, which ffmpeg would take for a numbered sequence.
+        s.path("title%d.png"),
+        s.path("film.mp4"),
+    );
+    lavfi("color=0x404040:s=320x180:r=24:d=1", &dim);
+    lavfi("color=0xc0c0c0:s=320x180:r=24:d=2", &light);
+    let plain = s.path("title.png");
+    lavfi("color=white:s=320x180:d=0.04,format=rgba", &plain);
+    std::fs::rename(&plain, &title).unwrap();
+    let mut slow = plan::Cut::new(1_000);
+    slow.speed = 50;
+    slow.hold_ms = 500;
+    slow.entry = plan::Entry::Black;
+    let mut hit = plan::Cut::new(2_000);
+    hit.hit_ms = Some(1_000);
+    let mut dissolve = plan::Cut::new(1_000);
+    dissolve.entry = plan::Entry::Dissolve;
+    let mut black = plan::Cut::new(2_000);
+    black.entry = plan::Entry::Black;
+    let mut titled = plan::Cut::new(1_000);
+    titled.title = Some(title);
+    titled.length_ms = 2_000;
+    let join = small(vec![slow, hit, dissolve, black, titled]);
+    assert_eq!(join.starts_ms(), [0, 2_500, 4_500, 5_500, 7_500, 9_500]);
+    let ff = Ffmpeg::default();
+    let clips = [dim.clone(), light.clone(), dim.clone(), light, dim];
+    ff.join(&join, &clips, &film).await.unwrap();
+    let made = ff.measure(&film).await.unwrap();
+    assert!((9_450..=9_550).contains(&made.duration_ms), "{made:?}");
+
+    let at = |t: &str| brightness(&film, t);
+    let near = |t: &str, want: f64| {
+        let seen = at(t);
+        assert!((seen - want).abs() < 14.0, "at {t}: {seen}, not {want}");
+    };
+    near("0", 0.0); // out of black
+    near("2", 64.0); // slowed, then held
+    near("3", 192.0);
+    assert!(at("3.5") > 235.0, "no flash");
+    near("4.3", 192.0); // over again
+    near("4.75", 128.0); // half way through the dissolve
+    near("5.3", 25.0); // going down to black
+    near("5.5", 0.0);
+    near("6.5", 192.0);
+    near("8.5", 255.0); // the title
+    near("9.45", 64.0); // which has gone before the end
+
+    assert!(ff.join(&join, &clips[..2], &film).await.is_err());
+}
+
+#[tokio::test]
+async fn a_hit_can_be_heard() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("boom");
+    let (clip, film) = (s.path("clip.mp4"), s.path("film.mp4"));
+    video(&clip, "320x180", 24, "4", false, &[]);
+    let sound = mbr_ffmpeg::Soundtrack {
+        hits: vec![2_000],
+        ..Default::default()
+    };
+    let ff = Ffmpeg::default();
+    ff.mix(&plan::mix(4_000), &clip, &sound, &film)
+        .await
+        .unwrap();
+    let before = loudness(&film, 60, "0.5", "1.8");
+    let boom = loudness(&film, 60, "2.05", "2.5");
+    assert!(
+        boom > -30.0 && boom > before + 30.0,
+        "{before}, then {boom}"
+    );
 }
 
 /// One tone, `secs` long.
@@ -387,7 +491,9 @@ async fn a_film_gets_music_that_dips_under_a_line() {
     tone(&music, 300, "3");
     tone(&line, 2000, "2");
     let ff = Ffmpeg::default();
-    let join = plan::join(plan::Size::new(320, 180), 24, &encoding()).holding(vec![0, 4_000]);
+    let mut held = plan::Cut::new(2_000);
+    held.hold_ms = 4_000;
+    let join = small(vec![plan::Cut::new(2_000), held]);
     ff.join(&join, &[clip.clone(), clip], &silent)
         .await
         .unwrap();
@@ -400,6 +506,7 @@ async fn a_film_gets_music_that_dips_under_a_line() {
             path: line,
             at_ms: 3_000,
         }],
+        hits: Vec::new(),
     };
     ff.mix(&plan::mix(length), &silent, &sound, &film)
         .await

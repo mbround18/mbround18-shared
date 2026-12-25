@@ -1,12 +1,15 @@
-//! The models behind the steps: real ones with the `gpu` feature, the crates' in-memory
-//! generators without it. The language model, the composer and the narrator are local servers.
+//! The models behind the steps.
+//!
+//! Pictures and clips are real with the `gpu` feature and the crates' in-memory generators
+//! without it. The language model, the composer, the narrator and the painter that draws from
+//! pictures are local servers.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use mbr_audiogen::{MemMusic, MemSpeech};
 use mbr_audiogen::{MusicGenerator, SpeechGenerator};
-use mbr_imagegen::DynImageGenerator;
+use mbr_imagegen::{DynImageGenerator, ImageGenerator};
 use mbr_svggen::LanguageModel;
 use mbr_videogen::{DynVideoGenerator, MemVideoGenerator};
 use serde::Serialize;
@@ -31,6 +34,8 @@ pub struct Status {
     pub text: EngineStatus,
     /// Pictures and traced vectors.
     pub image: EngineStatus,
+    /// Whether pictures can be drawn from other pictures, which keeps a cast the same.
+    pub references: bool,
     /// Clips.
     pub video: EngineStatus,
     /// The composer.
@@ -45,6 +50,9 @@ pub struct Status {
 pub struct Engines {
     text: Arc<dyn LanguageModel>,
     pictures: Pictures,
+    /// A painter that can be shown pictures. While it answers, it paints everything, so a film
+    /// has one hand.
+    painter: Option<DynImageGenerator>,
     sound: Sound,
 }
 
@@ -83,6 +91,7 @@ impl Engines {
         Self {
             text,
             pictures: Pictures::Sample,
+            painter: None,
             sound: Sound::sample(),
         }
     }
@@ -94,6 +103,7 @@ impl Engines {
         Self {
             text,
             pictures: Pictures::Local(gpu::Local::new()),
+            painter: None,
             sound: Sound::sample(),
         }
     }
@@ -113,14 +123,28 @@ impl Engines {
         self
     }
 
+    /// A painter that can be shown pictures of the cast and places.
+    #[must_use]
+    pub fn with_painter(mut self, painter: DynImageGenerator) -> Self {
+        self.painter = Some(painter);
+        self
+    }
+
+    /// The painter, if it is answering.
+    async fn painter(&self) -> Option<&DynImageGenerator> {
+        let painter = self.painter.as_ref()?;
+        soon(painter.health()).await.map(|()| painter)
+    }
+
     /// What is available now.
     pub async fn status(&self) -> Status {
         let Sound { music, voice, real } = &self.sound;
-        let (text_ready, music_ready, voice_ready, voices) = tokio::join!(
+        let (text_ready, music_ready, voice_ready, voices, painter) = tokio::join!(
             soon(self.text.health()),
             soon(music.health()),
             soon(voice.health()),
             soon(voice.voices()),
+            self.painter(),
         );
         let sound = |model: String, ready: Option<()>| EngineStatus {
             model,
@@ -139,13 +163,23 @@ impl Engines {
             real,
             ready: true,
         };
+        let image = painter.map_or_else(
+            || engine(image),
+            |painter| EngineStatus {
+                model: painter.describe().model_label,
+                real: true,
+                ready: true,
+            },
+        );
+        let sample = matches!(self.pictures, Pictures::Sample) && self.painter.is_none();
         Status {
             text: EngineStatus {
                 model: self.text.label(),
                 real: true,
                 ready: text_ready.is_some(),
             },
-            image: engine(image),
+            image,
+            references: painter.is_some() || sample,
             video: engine(video),
             music,
             voice,
@@ -187,16 +221,24 @@ impl Engines {
         Ok(())
     }
 
-    /// The picture generator.
+    /// The picture generator; one that can be shown pictures when `references` is set.
     ///
     /// # Errors
-    /// The model could not be loaded.
-    pub async fn images(&self) -> Result<DynImageGenerator, String> {
+    /// The model could not be loaded, or the painter is needed and isn't answering.
+    pub async fn images(&self, references: bool) -> Result<DynImageGenerator, String> {
+        if let Some(painter) = self.painter().await {
+            self.clear().await?;
+            return Ok(painter.clone());
+        }
+        if references && self.painter.is_some() {
+            return Err(
+                "The painter that draws from pictures isn't answering. Start it with \
+                 `make playground-image`."
+                    .to_owned(),
+            );
+        }
         match &self.pictures {
-            Pictures::Sample => {
-                std::future::ready(()).await;
-                Ok(DynImageGenerator::new(SamplePainter))
-            }
+            Pictures::Sample => Ok(DynImageGenerator::new(SamplePainter)),
             #[cfg(feature = "gpu")]
             Pictures::Local(local) => local.images().await,
         }

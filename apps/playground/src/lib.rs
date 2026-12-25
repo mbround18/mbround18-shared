@@ -5,9 +5,12 @@
 pub mod board;
 mod card;
 pub mod engines;
+mod film;
+pub mod library;
 pub mod pipeline;
 pub mod routes;
 pub mod runs;
 mod sample;
 mod sounds;
 mod steps;
+mod title;

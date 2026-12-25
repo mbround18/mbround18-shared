@@ -14,7 +14,7 @@ IMAGE          ?= $(BIN):dev
 CARGO_FLAGS    ?= --workspace --locked
 # mbr-imagegen's local-cuda/local-flash-attn need the CUDA toolkit, so --all-features skips the
 # crate and it is built with every feature that runs on a CPU; `make test-gpu` covers the rest.
-IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,mem,testkit,local,upscale
+IMAGEGEN_CPU  := -p mbr-imagegen --locked --features comfyui,sd-server,mem,testkit,local,upscale
 # mbr-videogen (023) has the same CUDA features, so it gets the same treatment.
 VIDEOGEN_CPU  := -p mbr-videogen --locked --features mem,testkit,local,compose
 # The playground's `gpu` feature turns the same ones on.
@@ -30,7 +30,7 @@ CLEAN_HOUSE ?= ./scripts/clean-house.sh
 # wasm-check also covers 010's contract module and the mbr-flags core.
 WASM_CRATES := mbr-contract-kit example-contracts mbr-graphql-axum mbr-flags mbr-offline \
                mbr-codes mbr-people mbr-encounters mbr-gatherings mbr-annotations mbr-export mbr-capture-wasm \
-               mbr-textcheck mbr-event-feeds mbr-dice
+               mbr-textcheck mbr-event-feeds mbr-dice mbr-storyboard
 WASM_FEATURES_mbr-contract-kit  := wasm
 WASM_FEATURES_example-contracts := wasm
 WASM_FEATURES_mbr-graphql-axum  := contract
@@ -56,7 +56,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: playground playground-text playground-voice playground-music playground-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: playground playground-text playground-voice playground-music playground-image playground-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -104,7 +104,14 @@ playground-music: ## Start the playground's composer (ACE-Step 1.5 in Docker, on
 	apps/playground/music/fetch-models.sh "$(PLAYGROUND_MUSIC_DIR)"
 	PLAYGROUND_MUSIC_DIR="$(PLAYGROUND_MUSIC_DIR)" $(PLAYGROUND_COMPOSE) up -d --wait music
 
-playground-stop: ## Stop the playground's language model, narrator and composer (downloads are kept)
+PLAYGROUND_IMAGE_DIR ?= $(HOME)/.cache/mbr-playground/image
+playground-image: ## Start the playground's painter, which keeps characters and places the same (FLUX.2 klein in Docker, on the GPU; ~9 GB of models the first time)
+	apps/playground/image/fetch-models.sh "$(PLAYGROUND_IMAGE_DIR)"
+	PLAYGROUND_IMAGE_DIR="$(PLAYGROUND_IMAGE_DIR)" $(PLAYGROUND_COMPOSE) up -d --wait image
+	@curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1:$${PLAYGROUND_IMAGE_PORT:-8086}/sdcpp/v1/capabilities" 2>/dev/null \
+		|| { echo "The painter didn't start: $(PLAYGROUND_COMPOSE) logs image"; exit 1; }
+
+playground-stop: ## Stop the playground's language model, narrator, composer and painter (downloads are kept)
 	$(PLAYGROUND_COMPOSE) down
 
 integration: ## Postgres store tests (auth, idempotency, the 015 capture crates and example-service migrations) against Docker
@@ -263,7 +270,7 @@ check-features: ## Compile the mbr-telemetry, mbr-imagegen and mbr-videogen (CPU
 	cargo check --locked -p mbr-imagegen --no-default-features
 	cargo check --locked -p mbr-imagegen --features local
 	cargo check --locked -p mbr-imagegen --features local,upscale
-	cargo check --locked -p mbr-imagegen --features comfyui,mem,testkit,local,upscale
+	cargo check --locked -p mbr-imagegen --features comfyui,sd-server,mem,testkit,local,upscale
 	cargo check --locked -p mbr-videogen --no-default-features
 	cargo check --locked -p mbr-videogen --features mem
 	cargo check --locked -p mbr-videogen --features testkit
