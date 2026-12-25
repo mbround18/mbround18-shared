@@ -5,6 +5,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mbr-ffmpeg` (044): `Cut::camera` pushes in, pulls out, pans and tilts, `Entry::Whip` is a whip-pan, and `Soundtrack` has `ambience` (rain, wind, fire, engine, hum) and `effects` (click, whoosh, engine, beep, thunder), all made by ffmpeg.
+- `mbr-storyboard` (044): `Character::face` for close-ups, `Character::thing` for a van or a sword, `Shot::camera`, `Shot::effect` and `Scene::ambience`.
+- The playground (044) has all of these in the storyboard and in **Cast and places**, and a line can be your own recording instead of the narrator.
+
+### Changed
+
+- `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
+- `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
+
 ## [0.6.3] - 2026-12-24
 
 ### Added

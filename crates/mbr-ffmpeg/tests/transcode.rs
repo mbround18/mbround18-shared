@@ -422,6 +422,88 @@ async fn a_film_with_every_effect_shows_them_when_the_plan_says() {
 }
 
 #[tokio::test]
+async fn a_camera_moves_and_a_whip_brings_in_the_next_clip() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("camera");
+    let (halves, light, film) = (
+        s.path("halves.mp4"),
+        s.path("light.mp4"),
+        s.path("film.mp4"),
+    );
+    // Black, with a white band at the right that a pan to the right brings in.
+    lavfi(
+        "color=black:s=320x180:r=24:d=2,drawbox=x=280:w=40:h=180:color=white:t=fill",
+        &halves,
+    );
+    lavfi("color=white:s=320x180:r=24:d=1", &light);
+    let mut pan = plan::Cut::new(2_000);
+    pan.camera = plan::Camera::PanRight;
+    let mut whip = plan::Cut::new(1_000);
+    whip.entry = plan::Entry::Whip;
+    let ff = Ffmpeg::default();
+    ff.join(&small(vec![pan, whip]), &[halves, light], &film)
+        .await
+        .unwrap();
+    let made = ff.measure(&film).await.unwrap();
+    assert_eq!((made.width, made.height), (320, 180));
+    assert!((2_950..=3_050).contains(&made.duration_ms), "{made:?}");
+    let (start, end) = (brightness(&film, "0"), brightness(&film, "1.9"));
+    // The one-pixel average is rough on an uneven picture, but nothing is white at the start.
+    assert!(start < 2.0 && end > 12.0, "{start}, then {end}");
+    let (during, after) = (brightness(&film, "2.12"), brightness(&film, "2.5"));
+    assert!(
+        (60.0..245.0).contains(&during) && after > 250.0,
+        "{during}, then {after}"
+    );
+}
+
+#[tokio::test]
+async fn every_made_sound_can_be_heard_when_the_plan_says() {
+    use plan::{Ambience, Bed, Cue, Effect};
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("sounds");
+    let (clip, film) = (s.path("clip.mp4"), s.path("film.mp4"));
+    video(&clip, "320x180", 24, "4", false, &[]);
+    let ff = Ffmpeg::default();
+    let beds = [Bed::Rain, Bed::Wind, Bed::Fire, Bed::Engine, Bed::Hum];
+    let effects = [
+        Effect::Click,
+        Effect::Whoosh,
+        Effect::Engine,
+        Effect::Beep,
+        Effect::Thunder,
+    ];
+    let sounds = beds
+        .map(|bed| mbr_ffmpeg::Soundtrack {
+            ambience: vec![Ambience {
+                bed,
+                from_ms: 1_500,
+                to_ms: 3_500,
+            }],
+            ..Default::default()
+        })
+        .into_iter()
+        .chain(effects.map(|effect| mbr_ffmpeg::Soundtrack {
+            effects: vec![Cue {
+                effect,
+                at_ms: 1_500,
+            }],
+            ..Default::default()
+        }));
+    for sound in sounds {
+        ff.mix(&plan::mix(4_000), &clip, &sound, &film)
+            .await
+            .unwrap();
+        let before = volume(&film, "0.2", "1.4", "anull");
+        let during = volume(&film, "1.5", "2.5", "anull");
+        assert!(
+            during > -50.0 && during < -10.0 && during > before + 20.0,
+            "{sound:?}: {before}, then {during}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_hit_can_be_heard() {
     let Some(_guard) = serial().await else { return };
     let s = Scratch::new("boom");
@@ -456,13 +538,17 @@ fn tone(path: &std::path::Path, hz: u32, secs: &str) {
 
 /// The mean volume around `hz` between two moments, in dB.
 fn loudness(path: &std::path::Path, hz: u32, from: &str, to: &str) -> f64 {
+    let band = format!("bandpass=f={hz}:width_type=h:w=60");
+    volume(path, from, to, &format!("{band},{band}"))
+}
+
+/// The mean volume of what `filter` leaves between two moments, in dB.
+fn volume(path: &std::path::Path, from: &str, to: &str, filter: &str) -> f64 {
     let out = std::process::Command::new("ffmpeg")
         .args(["-hide_banner", "-nostats", "-i"])
         .arg(path)
         .arg("-af")
-        .arg(format!(
-            "atrim={from}:{to},bandpass=f={hz}:width_type=h:w=60,bandpass=f={hz}:width_type=h:w=60,volumedetect"
-        ))
+        .arg(format!("atrim={from}:{to},{filter},volumedetect"))
         .args(["-vn", "-f", "null", "-"])
         .output()
         .unwrap();
@@ -506,7 +592,7 @@ async fn a_film_gets_music_that_dips_under_a_line() {
             path: line,
             at_ms: 3_000,
         }],
-        hits: Vec::new(),
+        ..Default::default()
     };
     ff.mix(&plan::mix(length), &silent, &sound, &film)
         .await

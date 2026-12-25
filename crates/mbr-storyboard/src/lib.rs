@@ -39,6 +39,8 @@ pub struct Scene {
     pub place: Option<String>,
     /// The time of day, the light and the weather, such as "late at night, only the fire glows".
     pub light: String,
+    /// What is heard all through it.
+    pub ambience: Ambience,
     /// In order.
     pub shots: Vec<Shot>,
 }
@@ -65,6 +67,11 @@ pub struct Shot {
     pub moment: Moment,
     /// How it takes over from the shot before.
     pub entry: Entry,
+    /// What the camera does. The film adds this to the finished clip, because animators mostly
+    /// ignore camera directions.
+    pub camera: Camera,
+    /// One sound as it starts.
+    pub effect: Effect,
     /// Words over the picture.
     pub title: String,
 }
@@ -93,6 +100,67 @@ pub enum Entry {
     Dissolve,
     /// Through black.
     Black,
+    /// The camera whips round to it.
+    Whip,
+}
+
+/// What the camera does during a shot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Camera {
+    /// Nothing.
+    #[default]
+    Still,
+    /// Closer.
+    PushIn,
+    /// Further away.
+    PullOut,
+    /// Across, from right to left.
+    PanLeft,
+    /// Across, from left to right.
+    PanRight,
+    /// From the bottom to the top.
+    TiltUp,
+    /// From the top to the bottom.
+    TiltDown,
+}
+
+/// What is heard all through a scene, quietly.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Ambience {
+    /// Nothing.
+    #[default]
+    None,
+    /// Steady rain.
+    Rain,
+    /// Gusts of wind.
+    Wind,
+    /// A crackling fire.
+    Fire,
+    /// An engine idling.
+    Engine,
+    /// The hum of neon and machines.
+    Hum,
+}
+
+/// A sound at the start of a shot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Effect {
+    /// Nothing.
+    #[default]
+    None,
+    /// A switch or a latch.
+    Click,
+    /// Something quick going past.
+    Whoosh,
+    /// An engine revving up.
+    Engine,
+    /// Two electronic beeps.
+    Beep,
+    /// Thunder.
+    Thunder,
 }
 
 #[cfg(doctest)]

@@ -1,5 +1,5 @@
-import { fileUrl, isActive, type Library, type Run, type Status, type StepRun } from "./api.ts";
-import { Field, Quality } from "./fields.tsx";
+import { fileUrl, isActive, type Ambience, type Library, type Run, type Status, type StepRun } from "./api.ts";
+import { Choice, Field, Quality } from "./fields.tsx";
 import { current, needed } from "./pipeline.ts";
 import { Heard, Narrator, SoundFile } from "./sound.tsx";
 import { ShotCard } from "./ShotCard.tsx";
@@ -94,6 +94,10 @@ function Sound(props: {
 }
 
 /** Where a scene happens, and in what light. */
+const AMBIENCES: Readonly<Record<Ambience, string>> = {
+  none: "None", rain: "Rain", wind: "Wind", fire: "A fire", engine: "An engine", hum: "A machine hum",
+};
+
 function SceneHead({ name, scene, library, busy, onChange, onRemove }: {
   readonly name: string;
   readonly scene: Scene;
@@ -123,6 +127,7 @@ function SceneHead({ name, scene, library, busy, onChange, onRemove }: {
       <Field label="Light and weather">
         <input type="text" maxLength={300} placeholder="Late at night, only the fire glows" value={scene.light} onChange={(e) => { onChange({ light: e.target.value }); }} />
       </Field>
+      <Choice label="Background sound" value={scene.ambience} choices={AMBIENCES} onChange={(ambience) => { onChange({ ambience }); }} />
       <button type="button" className="link" disabled={busy} onClick={onRemove}>Remove scene</button>
     </div>
   );

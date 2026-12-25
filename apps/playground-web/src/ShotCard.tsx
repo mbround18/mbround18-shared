@@ -1,6 +1,6 @@
-import { fileUrl, isActive, type Entry, type Library, type Moment, type Run, type StepRun } from "./api.ts";
-import { Amount, Field } from "./fields.tsx";
-import { Heard } from "./sound.tsx";
+import { fileUrl, isActive, type Camera, type Effect, type Entry, type Library, type Moment, type Run, type StepRun } from "./api.ts";
+import { Amount, Choice, Field } from "./fields.tsx";
+import { Heard, SoundFile } from "./sound.tsx";
 import { Elapsed } from "./StepResult.tsx";
 import {
   changeShot, clipId, continues, duplicateShot, MAX_CAST, MAX_SECONDS, MAX_SHOTS, moveShot, pictureId, removeShot, seed,
@@ -78,11 +78,34 @@ function Cast({ library, shot, onChange }: {
 }
 
 const MOMENTS: Readonly<Record<Moment, string>> = { none: "Nothing", hit: "A big hit", slow: "Slow motion" };
-const ENTRIES: Readonly<Record<Entry, string>> = { cut: "A cut", dissolve: "A dissolve", black: "Fade from black" };
+const ENTRIES: Readonly<Record<Entry, string>> = {
+  cut: "A cut", dissolve: "A dissolve", black: "Fade from black", whip: "A whip-pan",
+};
+const CAMERAS: Readonly<Record<Camera, string>> = {
+  still: "Stays still", "push-in": "Pushes in", "pull-out": "Pulls out", "pan-left": "Pans left", "pan-right": "Pans right",
+  "tilt-up": "Tilts up", "tilt-down": "Tilts down",
+};
+const EFFECTS: Readonly<Record<Effect, string>> = {
+  none: "Nothing", click: "A click", whoosh: "A whoosh", engine: "An engine revs", beep: "Beeps", thunder: "Thunder",
+};
+
+/** A line read by the person instead of the narrator. The words stay, to say what is in it. */
+function Recording({ shot, onChange }: { readonly shot: Shot; readonly onChange: (part: Partial<Shot>) => void }) {
+  return (
+    <details>
+      <summary>My own recording{shot.recording !== "" && ": in use"}</summary>
+      <SoundFile file={shot.recording} name="your recording" onChange={(recording) => { onChange({ recording }); }} />
+      {shot.recording !== "" && (
+        <button type="button" className="link" onClick={() => { onChange({ recording: "" }); }}>Have it read instead</button>
+      )}
+    </details>
+  );
+}
 
 /** What the film does to the shot, folded away until it does something. */
 function Effects({ shot, onChange }: { readonly shot: Shot; readonly onChange: (part: Partial<Shot>) => void }) {
   const used = [
+    shot.camera === "still" ? "" : CAMERAS[shot.camera], shot.effect === "none" ? "" : EFFECTS[shot.effect],
     shot.moment === "none" ? "" : MOMENTS[shot.moment], shot.entry === "cut" ? "" : ENTRIES[shot.entry],
     shot.title.trim() === "" ? "" : `“${shot.title.trim()}”`,
   ].filter((part) => part !== "");
@@ -90,16 +113,10 @@ function Effects({ shot, onChange }: { readonly shot: Shot; readonly onChange: (
     <details>
       <summary>Effects{used.length > 0 && `: ${used.join(", ")}`}</summary>
       <div className="options">
-        <Field label="Moment">
-          <select value={shot.moment} onChange={(e) => { onChange({ moment: e.target.value as Moment }); }}>
-            {Object.entries(MOMENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </Field>
-        <Field label="Comes in with">
-          <select value={shot.entry} onChange={(e) => { onChange({ entry: e.target.value as Entry }); }}>
-            {Object.entries(ENTRIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </Field>
+        <Choice label="Camera" value={shot.camera} choices={CAMERAS} onChange={(camera) => { onChange({ camera }); }} />
+        <Choice label="Sound as it starts" value={shot.effect} choices={EFFECTS} onChange={(effect) => { onChange({ effect }); }} />
+        <Choice label="Moment" value={shot.moment} choices={MOMENTS} onChange={(moment) => { onChange({ moment }); }} />
+        <Choice label="Comes in with" value={shot.entry} choices={ENTRIES} onChange={(entry) => { onChange({ entry }); }} />
       </div>
       <Field label="Title over it">
         <input type="text" maxLength={80} placeholder="None" value={shot.title} onChange={(e) => { onChange({ title: e.target.value }); }} />
@@ -180,7 +197,7 @@ export function ShotCard(props: {
         <Field label={speaker === undefined ? "Narrator says" : `${speaker.name} says`}>
           <textarea rows={2} maxLength={500} placeholder="Nothing" value={shot.line} onChange={(e) => { change({ line: e.target.value }); }} />
         </Field>
-        {speaks(shot) && library.characters.length > 0 && (
+        {speaks(shot) && shot.recording === "" && library.characters.length > 0 && (
           <Field label="Said by">
             <select value={speaker?.key ?? ""} onChange={(e) => { change({ speaker: e.target.value === "" ? null : e.target.value }); }}>
               <option value="">The narrator</option>
@@ -188,7 +205,8 @@ export function ShotCard(props: {
             </select>
           </Field>
         )}
-        {speaks(shot) && (
+        {speaks(shot) && <Recording shot={shot} onChange={change} />}
+        {speaks(shot) && shot.recording === "" && (
           <div className="buttons">
             {!ready.has(voiceId(shot)) && (
               <button type="button" disabled={busy} onClick={() => { make(board, [voiceId(shot)]); }}>

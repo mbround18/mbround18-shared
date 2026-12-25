@@ -5,7 +5,7 @@ use std::fmt;
 use std::hash::BuildHasher;
 
 use mbr_audiogen::SECONDS_RANGE;
-use mbr_storyboard::{Entry, Moment};
+use mbr_storyboard::{Ambience, Camera, Effect, Entry, Moment};
 use mbr_videogen::VideoTier;
 use serde::{Deserialize, Serialize};
 
@@ -162,7 +162,7 @@ pub enum StepKind {
 pub struct Spoken {
     /// The clip step.
     pub clip: String,
-    /// The voice step.
+    /// The voice step, or a recording of the line.
     pub voice: String,
 }
 
@@ -180,6 +180,15 @@ pub struct Edit {
     /// Words over it.
     #[serde(default)]
     pub title: String,
+    /// How the camera moves over it.
+    #[serde(default)]
+    pub camera: Camera,
+    /// What is heard as it starts.
+    #[serde(default)]
+    pub effect: Effect,
+    /// What is heard all through it.
+    #[serde(default)]
+    pub ambience: Ambience,
 }
 
 /// How a vector picture is made.
@@ -455,7 +464,10 @@ fn check_film<'a>(
         if lines[..i].iter().any(|l| l.clip == *clip) {
             return Err(format!("“{clip}” can only have one line."));
         }
-        if !matches!(find(voice), Some(StepKind::Voice { .. })) {
+        if !matches!(
+            find(voice),
+            Some(StepKind::Voice { .. } | StepKind::Sound { .. })
+        ) {
             return Err(format!("there is no earlier line called “{voice}”."));
         }
     }

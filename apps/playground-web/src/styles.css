@@ -219,7 +219,8 @@ details .field + .field, details .options + .field { margin-top: 0.875rem; }
 .views > li > * { width: 100%; }
 .views > li > .link { width: auto; }
 .reference { display: grid; gap: 0.75rem; }
-.keep > .reference > :not(.frame) { margin-inline: 1.25rem; }
+.references { display: grid; gap: 1.25rem; }
+.keep .reference > :not(.frame) { margin-inline: 1.25rem; }
 .views .frame { border-radius: 0.75rem; }
 .file { position: relative; display: inline-grid; align-items: center; min-height: 2.75rem; padding: 0.375rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; }
 .file input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }

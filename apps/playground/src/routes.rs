@@ -235,6 +235,9 @@ struct Draw {
     look: String,
     /// A picture of them to start from.
     like: Option<String>,
+    /// Only the face, for close-ups.
+    #[serde(default)]
+    face: bool,
 }
 
 async fn draw(runs: &Runs, step: Option<StepKind>) -> Result<(StatusCode, Json<Run>), ApiError> {
@@ -248,8 +251,12 @@ async fn draw_character(
     Path(id): Path<Uuid>,
     how: Result<Json<Draw>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Run>), ApiError> {
-    let Json(Draw { look, like }) = how?;
-    let step = runs.library().sheet(id, &look, like).await;
+    let Json(Draw { look, like, face }) = how?;
+    let step = if face {
+        runs.library().face(id, &look, like).await
+    } else {
+        runs.library().sheet(id, &look, like).await
+    };
     draw(&runs, step).await
 }
 

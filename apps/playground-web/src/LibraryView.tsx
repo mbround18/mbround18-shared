@@ -9,7 +9,7 @@ import { useRun } from "./useRun.ts";
 import { voiceChoices } from "./voices.ts";
 
 const MAX_VIEWS = 12;
-const nobody: Character = { name: "", kind: "", looks: "", moves: "", manner: "", voice: "", sheet: null };
+const nobody: Character = { name: "", kind: "", looks: "", moves: "", manner: "", voice: "", sheet: null, face: null, thing: false };
 const nowhere: Place = {
   name: "", looks: "", views: [{ key: "v1", name: "From the front", words: "", picture: null }],
 };
@@ -176,9 +176,10 @@ function CharacterCard({ kept, look, voices, onChanged, onClose, onIntro }: Card
   const { busy, problem, attempt } = useWork();
   const was: Character = kept === null ? nobody : {
     name: kept.name, kind: kept.kind, looks: kept.looks, moves: kept.moves, manner: kept.manner, voice: kept.voice, sheet: kept.sheet,
+    face: kept.face, thing: kept.thing,
   };
   // Pictures are kept as soon as they are chosen, so they never wait in the draft.
-  const now: Character = { ...(draft ?? was), sheet: was.sheet };
+  const now: Character = { ...(draft ?? was), sheet: was.sheet, face: was.face };
   const changed = !same(now, was);
   const change = (part: Partial<Character>): void => { setDraft({ ...now, ...part }); };
   const store = async (item: Character): Promise<void> => {
@@ -189,12 +190,22 @@ function CharacterCard({ kept, look, voices, onChanged, onClose, onIntro }: Card
   return (
     <li className="keep image">
       {kept !== null && (
-        <Reference
-          slot={kept.key} name={name} picture={kept.sheet} ready={!changed} redraws
-          hint="Every shot they are in is painted from this picture. A plain background and the whole body work best."
-          draw={(like) => drawCharacter(kept.key, look, like)}
-          onKeep={(sheet) => store({ ...was, sheet })}
-        />
+        <div className="references">
+          <Reference
+            slot={kept.key} name={name} picture={kept.sheet} ready={!changed} redraws
+            hint="Every shot they are in is painted from this picture. A plain background and the whole body work best."
+            draw={(like) => drawCharacter(kept.key, look, like)}
+            onKeep={(sheet) => store({ ...was, sheet })}
+          />
+          {kept.sheet !== null && (
+            <Reference
+              slot={`${kept.key}-face`} name={`${name}, ${now.thing ? "up close" : "face"}`} picture={kept.face} ready={!changed} redraws
+              hint="Close-ups are painted from this one, so small details stay where they are."
+              draw={(like) => drawCharacter(kept.key, look, like, true)}
+              onKeep={(face) => store({ ...was, face })}
+            />
+          )}
+        </div>
       )}
       <div className="editor">
         <h3>{name}</h3>
@@ -202,6 +213,10 @@ function CharacterCard({ kept, look, voices, onChanged, onClose, onIntro }: Card
           <Words label="Name" value={now.name} placeholder="Ember" onChange={(v) => { change({ name: v }); }} />
           <Words label="What they are" value={now.kind} placeholder="kobold" onChange={(v) => { change({ kind: v }); }} />
         </div>
+        <label className="check">
+          <input type="checkbox" checked={now.thing} onChange={(e) => { change({ thing: e.target.checked }); }} />
+          A thing, like a van or a sword
+        </label>
         <Words label="Looks" rows={3} value={now.looks} placeholder="Small, orange scales, big amber eyes, a blue knitted scarf" onChange={(v) => { change({ looks: v }); }} />
         <Words label="How they move" rows={2} value={now.moves} placeholder="Quick little hops, tail always swishing" onChange={(v) => { change({ moves: v }); }} />
         <Words label="What they are like" rows={2} value={now.manner} placeholder="Curious, brave and a bit too proud" onChange={(v) => { change({ manner: v }); }} />

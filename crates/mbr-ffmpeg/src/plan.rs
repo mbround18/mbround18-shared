@@ -372,6 +372,8 @@ impl LadderPlan {
 
 /// How long a [`Entry::Dissolve`] or either half of a [`Entry::Black`] takes, at most.
 const ENTRY_MS: u32 = 500;
+/// How long an [`Entry::Whip`] takes, at most.
+const WHIP_MS: u32 = 300;
 /// How long a title takes to come and go.
 const TITLE_FADE_MS: u32 = 400;
 
@@ -385,6 +387,70 @@ pub enum Entry {
     Dissolve,
     /// Through black: the clip before fades out, and this one in.
     Black,
+    /// The camera whips round to it: the clip before is pushed out to the left in a blur. The
+    /// first clip of a film just starts.
+    Whip,
+}
+
+impl Entry {
+    /// Whether the clip before goes on underneath while this one comes in.
+    const fn overlaps(self) -> bool {
+        matches!(self, Self::Dissolve | Self::Whip)
+    }
+}
+
+/// A camera move made from the finished clip, by showing a changing part of it. The edges are
+/// lost, up to a sixth of the picture.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Camera {
+    /// None: the whole picture.
+    #[default]
+    Still,
+    /// Steadily closer.
+    PushIn,
+    /// Steadily further away.
+    PullOut,
+    /// Across, from right to left.
+    PanLeft,
+    /// Across, from left to right.
+    PanRight,
+    /// From the bottom to the top.
+    TiltUp,
+    /// From the top to the bottom.
+    TiltDown,
+}
+
+impl Camera {
+    /// The filter for a clip of `frames`, with a comma in front.
+    fn filter(self, frames: u64) -> String {
+        // What is left out on one side at the closest, as a part of the frame.
+        const PUSH: &str = "0.08";
+        const PAN: &str = "0.14";
+        let along = format!("min(on/{frames},1)");
+        let back = format!("(1-{along})");
+        // The part left out at the left, top, right and bottom.
+        let [left, top, right, bottom] = match self {
+            Self::Still => return String::new(),
+            Self::PushIn => [(); 4].map(|()| format!("{PUSH}*{along}")),
+            Self::PullOut => [(); 4].map(|()| format!("{PUSH}*{back}")),
+            Self::PanLeft | Self::PanRight | Self::TiltUp | Self::TiltDown => {
+                let (grows, shrinks) = (format!("{PAN}*{along}"), format!("{PAN}*{back}"));
+                let half = || format!("{PAN}/2");
+                match self {
+                    Self::PanLeft => [shrinks, half(), grows, half()],
+                    Self::PanRight => [grows, half(), shrinks, half()],
+                    Self::TiltUp => [half(), shrinks, half(), grows],
+                    _ => [half(), grows, half(), shrinks],
+                }
+            }
+        };
+        // Unlike zoompan and crop, this lands between pixels, so a slow move doesn't tremble.
+        format!(
+            ",perspective=eval=frame:interpolation=cubic:sense=source:\
+             x0='W*{left}':y0='H*{top}':x1='W*(1-{right})':y1='H*{top}':\
+             x2='W*{left}':y2='H*(1-{bottom})':x3='W*(1-{right})':y3='H*(1-{bottom})'"
+        )
+    }
 }
 
 /// How one clip is shown in a joined film.
@@ -405,6 +471,8 @@ pub struct Cut {
     pub title: Option<PathBuf>,
     /// How the clip takes over from the one before.
     pub entry: Entry,
+    /// A camera move over the whole clip, holds included.
+    pub camera: Camera,
 }
 
 impl Cut {
@@ -418,6 +486,7 @@ impl Cut {
             hit_ms: None,
             title: None,
             entry: Entry::Cut,
+            camera: Camera::Still,
         }
     }
 
@@ -487,7 +556,12 @@ impl JoinPlan {
     fn entry_frames(&self, i: usize) -> u64 {
         let half = |cut: &Cut| self.frames(cut) / 2;
         let before = i.checked_sub(1).map_or(u64::MAX, |b| half(&self.cuts[b]));
-        (u64::from(ENTRY_MS) * u64::from(self.fps) / 1000)
+        let longest = if self.cuts[i].entry == Entry::Whip {
+            WHIP_MS
+        } else {
+            ENTRY_MS
+        };
+        (u64::from(longest) * u64::from(self.fps) / 1000)
             .min(half(&self.cuts[i]))
             .min(before)
             .max(1)
@@ -498,6 +572,13 @@ impl JoinPlan {
         let Size { width, height } = self.size;
         let (cut, fps) = (&self.cuts[i], self.fps);
         let shown = self.frames(cut);
+        let next = self.cuts.get(i + 1).map(|next| next.entry);
+        // The next clip comes in over this one's last frame, which goes on underneath.
+        let tail = if next.is_some_and(Entry::overlaps) {
+            self.entry_frames(i + 1)
+        } else {
+            0
+        };
         let mut graph = format!(
             "[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,\
              pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS"
@@ -514,6 +595,7 @@ impl JoinPlan {
             graph,
             ",fps={fps},format=yuv420p,tpad=stop=-1:stop_mode=clone"
         );
+        graph.push_str(&cut.camera.filter(shown + tail));
         if let Some(hit) = cut.hit_ms {
             // A little larger than the frame, so there is something to shake into view.
             let (wide, high) = ((width + width / 16) & !1, (height + height / 16) & !1);
@@ -542,13 +624,6 @@ impl JoinPlan {
                 seconds(TITLE_FADE_MS),
             );
         }
-        let next = self.cuts.get(i + 1).map(|next| next.entry);
-        // The next clip dissolves out of this one's last frame, which goes on underneath.
-        let tail = if next == Some(Entry::Dissolve) {
-            self.entry_frames(i + 1)
-        } else {
-            0
-        };
         let _ = write!(graph, ",trim=end_frame={}", shown + tail);
         if cut.entry == Entry::Black || (i == 0 && cut.entry == Entry::Dissolve) {
             let _ = write!(graph, ",fade=t=in:s=0:n={}", self.entry_frames(i));
@@ -571,16 +646,28 @@ impl JoinPlan {
             graph.push_str(&self.clip(i, title));
             title += usize::from(cut.title.is_some());
         }
-        // Clips that dissolve into each other become one part; the parts are cut together.
+        // Clips that overlap become one part; the parts are cut together.
         let mut parts: Vec<String> = Vec::new();
         let mut so_far = 0;
         for (i, cut) in self.cuts.iter().enumerate() {
             match parts.last_mut() {
-                Some(part) if cut.entry == Entry::Dissolve => {
+                Some(part) if cut.entry.overlaps() => {
+                    let frames = self.entry_frames(i);
+                    let (slide, blur) = if cut.entry == Entry::Whip {
+                        let blur = format!(
+                            ",gblur=sigma={}:sigmaV=0.1:enable='between(t,{},{})'",
+                            (self.size.width / 24).max(1),
+                            self.frames_s(so_far),
+                            self.frames_s(so_far + frames),
+                        );
+                        ("slideleft", blur)
+                    } else {
+                        ("fade", String::new())
+                    };
                     let _ = write!(
                         graph,
-                        "[{part}][c{i}]xfade=transition=fade:duration={}:offset={}[x{i}];",
-                        self.frames_s(self.entry_frames(i)),
+                        "[{part}][c{i}]xfade=transition={slide}:duration={}:offset={}{blur}[x{i}];",
+                        self.frames_s(frames),
                         self.frames_s(so_far),
                     );
                     *part = format!("x{i}");
@@ -688,6 +775,115 @@ pub struct Line {
     pub at_ms: u32,
 }
 
+/// A sound that goes on in the background, made by ffmpeg, so there is no file to license.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bed {
+    /// Steady rain.
+    Rain,
+    /// Gusts of wind.
+    Wind,
+    /// A crackling fire.
+    Fire,
+    /// An engine idling.
+    Engine,
+    /// The hum of neon and machines.
+    Hum,
+}
+
+impl Bed {
+    /// The source and its filters, without a length. All come out about equally loud.
+    const fn source(self) -> &'static str {
+        match self {
+            Self::Rain => {
+                "anoisesrc=c=pink:r=48000:a=0.5:seed=7,highpass=f=500,lowpass=f=9000,volume=-5dB"
+            }
+            Self::Wind => {
+                "anoisesrc=c=brown:r=48000:a=0.8:seed=11,highpass=f=120,lowpass=f=700,\
+                 tremolo=f=0.17:d=0.8,volume=-4dB"
+            }
+            Self::Fire => {
+                "aevalsrc=s=48000:exprs='0.04*(2*random(0)-1)\
+                 +0.9*gt(random(1),0.9998)*(2*random(2)-1)',lowpass=f=5000,volume=6dB"
+            }
+            // Four cylinders firing a little unevenly.
+            Self::Engine => {
+                "aevalsrc=s=48000:exprs='(0.75+0.25*sin(2*PI*7.1*t))*(0.5*sin(2*PI*28*t)\
+                 +0.5*sin(2*PI*56*t+0.4*sin(2*PI*14*t))+0.35*sin(2*PI*84*t)\
+                 +0.25*sin(2*PI*140*t))+0.12*(2*random(0)-1)',lowpass=f=600,volume=-17dB"
+            }
+            Self::Hum => {
+                "aevalsrc=s=48000:exprs='0.4*sin(2*PI*60*t)+0.4*sin(2*PI*120.3*t)\
+                 +0.2*sin(2*PI*180*t)+0.1*sin(2*PI*359.6*t)',volume=-21dB"
+            }
+        }
+    }
+}
+
+/// A [`Bed`] under a part of a film.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ambience {
+    /// What is heard.
+    pub bed: Bed,
+    /// When it comes in.
+    pub from_ms: u32,
+    /// When it has gone.
+    pub to_ms: u32,
+}
+
+/// One short sound, made by ffmpeg.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    /// A switch or a latch.
+    Click,
+    /// Something quick going past.
+    Whoosh,
+    /// An engine revving up.
+    Engine,
+    /// Two electronic beeps.
+    Beep,
+    /// Thunder.
+    Thunder,
+}
+
+impl Effect {
+    const fn source(self) -> &'static str {
+        match self {
+            Self::Click => {
+                "aevalsrc=d=0.2:s=48000:exprs='(2*random(0)-1)*(0.7*exp(-350*t)\
+                 +0.9*gte(t,0.07)*exp(-250*(t-0.07)))+0.3*sin(2*PI*2100*t)*exp(-120*t)',\
+                 highpass=f=700"
+            }
+            Self::Whoosh => {
+                "anoisesrc=d=0.7:c=pink:r=48000:a=1:seed=5,highpass=f=250,lowpass=f=3500,\
+                 afade=t=in:d=0.18,afade=t=out:st=0.2:d=0.5,volume=7dB"
+            }
+            // From 30 Hz to 95 and half way back.
+            Self::Engine => {
+                "aevalsrc=d=2.4:s=48000:exprs='st(0,2*PI*(62*t-15*sin(2.2*t)));\
+                 (0.35*sin(ld(0))+0.35*sin(2*ld(0))+0.25*sin(3*ld(0))+0.2*sin(5*ld(0))\
+                 +0.1*(2*random(1)-1))',lowpass=f=1200,afade=t=in:d=0.1,afade=t=out:st=1.4:d=1,volume=-6dB"
+            }
+            Self::Beep => {
+                "aevalsrc=d=0.4:s=48000:exprs='0.35*sin(2*PI*1320*t)\
+                 *(between(t,0,0.09)+between(t,0.17,0.26))',lowpass=f=5000,volume=-6dB"
+            }
+            Self::Thunder => {
+                "anoisesrc=d=4:c=brown:r=48000:a=1:seed=3,lowpass=f=260,volume=8dB,\
+                 tremolo=f=2.3:d=0.5,afade=t=in:d=0.05,afade=t=out:st=0.4:d=3.6:curve=qsin,volume=-3dB"
+            }
+        }
+    }
+}
+
+/// An [`Effect`] at a moment in a film.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cue {
+    /// What is heard.
+    pub effect: Effect,
+    /// When it starts.
+    pub at_ms: u32,
+}
+
 /// What a film sounds like.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Soundtrack {
@@ -697,13 +893,21 @@ pub struct Soundtrack {
     pub lines: Vec<Line>,
     /// When a blow lands: a deep boom with a crack at the front, made by ffmpeg.
     pub hits: Vec<u32>,
+    /// Under everything; it dips under the lines as the music does.
+    pub ambience: Vec<Ambience>,
+    /// Over everything.
+    pub effects: Vec<Cue>,
 }
 
 impl Soundtrack {
     /// Whether there is nothing to hear.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.music.is_none() && self.lines.is_empty() && self.hits.is_empty()
+        self.music.is_none()
+            && self.lines.is_empty()
+            && self.hits.is_empty()
+            && self.ambience.is_empty()
+            && self.effects.is_empty()
     }
 }
 
@@ -729,13 +933,42 @@ pub fn mix(length_ms: u32) -> MixPlan {
     }
 }
 
+/// loudnorm's own timestamps would undo adelay, so they are counted again.
+const SHAPE: &str =
+    "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
+
+/// The beds as `[a0]`, `[a1]`…, each fading in and out where it starts and ends.
+fn beds(ambience: &[Ambience]) -> String {
+    let mut graph = String::new();
+    for (
+        i,
+        Ambience {
+            bed,
+            from_ms,
+            to_ms,
+        },
+    ) in ambience.iter().enumerate()
+    {
+        let length = to_ms.saturating_sub(*from_ms).max(1);
+        let fade = (length / 4).min(600);
+        // Writing to a String can't fail.
+        let _ = write!(
+            graph,
+            "{},atrim=0:{},{SHAPE},afade=t=in:d={fade},afade=t=out:st={}:d={fade},\
+             adelay=delays={from_ms}:all=1,asetpts=N/SR/TB[a{i}];",
+            bed.source(),
+            seconds(length),
+            seconds(length - fade),
+            fade = seconds(fade),
+        );
+    }
+    graph
+}
+
 impl MixPlan {
     /// The filter graph: the film is input 0, then the music if there is any, then the lines.
     #[must_use]
     pub fn filter_complex(&self, sound: &Soundtrack) -> String {
-        // loudnorm's own timestamps would undo adelay, so they are counted again.
-        const SHAPE: &str =
-            "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
         // A tone falling from 160 Hz to 40 with its octave for small speakers, and noise.
         const BOOM: &str = "aevalsrc=d=2:s=48000:exprs='\
             0.75*exp(-3*t)*sin(2*PI*(40*t+13*(1-exp(-9*t))))\
@@ -780,20 +1013,39 @@ impl MixPlan {
                 "{BOOM},{SHAPE},adelay=delays={at}:all=1,asetpts=N/SR/TB[h{i}];"
             );
         }
-        let mut heard: Vec<String> = Vec::new();
-        match (sound.music.is_some(), sound.lines.is_empty()) {
-            (true, false) => {
-                graph.push_str(
-                    "[voice]asplit[say][key];\
-                     [music][key]sidechaincompress=threshold=0.02:ratio=8:attack=80:release=600[under];",
-                );
-                heard.extend(["[under]".into(), "[say]".into()]);
-            }
-            (true, true) => heard.push("[music]".into()),
-            (false, false) => heard.push("[voice]".into()),
-            (false, true) => {}
+        for (i, Cue { effect, at_ms }) in sound.effects.iter().enumerate() {
+            let _ = write!(
+                graph,
+                "{},{SHAPE},adelay=delays={at_ms}:all=1,asetpts=N/SR/TB[e{i}];",
+                effect.source()
+            );
         }
+        graph.push_str(&beds(&sound.ambience));
+        let mut under: Vec<String> = Vec::new();
+        under.extend(sound.music.is_some().then(|| "[music]".into()));
+        under.extend((0..sound.ambience.len()).map(|i| format!("[a{i}]")));
+        let mut heard = match (under.len(), sound.lines.is_empty()) {
+            (0, false) => vec!["[voice]".into()],
+            (_, true) => under,
+            (count, false) => {
+                let mut back = under.concat();
+                if count > 1 {
+                    let _ = write!(
+                        graph,
+                        "{back}amix=inputs={count}:normalize=0:duration=longest,apad,atrim=0:{length}[back];"
+                    );
+                    back = "[back]".into();
+                }
+                let _ = write!(
+                    graph,
+                    "[voice]asplit[say][key];\
+                     {back}[key]sidechaincompress=threshold=0.02:ratio=8:attack=80:release=600[under];"
+                );
+                vec!["[under]".into(), "[say]".into()]
+            }
+        };
         heard.extend((0..sound.hits.len()).map(|i| format!("[h{i}]")));
+        heard.extend((0..sound.effects.len()).map(|i| format!("[e{i}]")));
         let _ = write!(
             graph,
             "{}amix=inputs={}:normalize=0:duration=longest",

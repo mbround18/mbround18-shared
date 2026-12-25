@@ -10,8 +10,8 @@ use std::{ffi::OsString, path::Path};
 use mbr_ffmpeg::{
     Limits, Media, Video,
     plan::{
-        Crop, Cut, Encoding, Entry, ImageSpec, Rect, Size, fit, image, join, ladder, mix, poster,
-        seek_points,
+        Ambience, Bed, Camera, Crop, Cue, Cut, Effect, Encoding, Entry, ImageSpec, Rect, Size, fit,
+        image, join, ladder, mix, poster, seek_points,
     },
 };
 
@@ -609,7 +609,7 @@ fn a_mix_numbers_its_inputs_and_only_ducks_when_someone_speaks() {
     let mut sound = mbr_ffmpeg::Soundtrack {
         music: Some("tune.mp3".into()),
         lines: vec![line("one.wav", 0), line("two.wav", 5_300)],
-        hits: vec![],
+        ..Default::default()
     };
     let plan = mix(20_000);
     assert_eq!((plan.fade_in_ms, plan.fade_out_ms), (1_000, 2_500));
@@ -642,4 +642,64 @@ fn a_mix_numbers_its_inputs_and_only_ducks_when_someone_speaks() {
     assert!(graph.contains("adelay=delays=9000:all=1"), "{graph}");
     assert!(graph.contains("[h0][h1]amix=inputs=2"), "{graph}");
     assert_eq!(mix(2_000).fade_out_ms, 500);
+}
+
+#[test]
+fn a_camera_moves_over_the_whole_clip_and_a_whip_keeps_time() {
+    let mut push = Cut::new(2_000);
+    push.camera = Camera::PushIn;
+    push.hold_ms = 1_000;
+    let mut whip = Cut::new(2_000);
+    whip.entry = Entry::Whip;
+    let film = film(vec![push, whip]);
+    assert_eq!(film.starts_ms(), [0, 3_000, 5_000]);
+    let graph = film.filter_complex();
+    for part in [
+        // The hold, and the frames under the whip.
+        "perspective=eval=frame",
+        "x0='W*0.08*min(on/79,1)'",
+        "trim=end_frame=79[c0]",
+        "[c0][c1]xfade=transition=slideleft:duration=0.291666:offset=3.000000,\
+         gblur=sigma=32:sigmaV=0.1:enable='between(t,3.000000,3.291666)'[x1]",
+        "[x1]concat=n=1",
+    ] {
+        assert!(graph.contains(part), "{part}: {graph}");
+    }
+    assert_eq!(graph.matches("perspective").count(), 1);
+}
+
+#[test]
+fn ambience_goes_under_the_lines_and_effects_over_them() {
+    let rain = Ambience {
+        bed: Bed::Rain,
+        from_ms: 1_000,
+        to_ms: 9_000,
+    };
+    let mut sound = mbr_ffmpeg::Soundtrack {
+        ambience: vec![rain],
+        ..Default::default()
+    };
+    assert!(!sound.is_empty());
+    let plan = mix(10_000);
+    let graph = plan.filter_complex(&sound);
+    assert!(graph.contains("atrim=0:8.000"), "{graph}");
+    assert!(graph.contains("adelay=delays=1000:all=1"), "{graph}");
+    assert!(graph.contains("[a0]amix=inputs=1"), "{graph}");
+    sound.music = Some("tune.mp3".into());
+    sound.effects = vec![Cue {
+        effect: Effect::Click,
+        at_ms: 500,
+    }];
+    sound.lines = vec![mbr_ffmpeg::Line {
+        path: "one.wav".into(),
+        at_ms: 0,
+    }];
+    let graph = plan.filter_complex(&sound);
+    for part in [
+        "[music][a0]amix=inputs=2",
+        "[back][key]sidechaincompress",
+        "[under][say][e0]amix=inputs=3",
+    ] {
+        assert!(graph.contains(part), "{part}: {graph}");
+    }
 }

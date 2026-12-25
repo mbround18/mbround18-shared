@@ -101,7 +101,8 @@ impl Item for Character {
     }
 
     fn pictures(&self) -> Vec<&str> {
-        self.sheet.as_deref().into_iter().collect()
+        let pictures = [&self.sheet, &self.face];
+        pictures.into_iter().filter_map(Option::as_deref).collect()
     }
 
     fn since(revisions: &[Self]) -> BTreeMap<String, u32> {
@@ -112,6 +113,14 @@ impl Item for Character {
                 since(revisions, |c| {
                     let words = c.sheet.is_none().then_some(&c.looks);
                     (&c.name, &c.kind, &c.sheet, words)
+                }),
+            ),
+            (
+                // Close-ups are painted from the face.
+                "face".into(),
+                since(revisions, |c| {
+                    let words = c.sheet.is_none().then_some(&c.looks);
+                    (&c.name, &c.kind, &c.sheet, &c.face, words)
                 }),
             ),
             (
@@ -426,6 +435,18 @@ impl Library {
         Some(drawing(who.sheet_prompt(look, like.is_some()), like))
     }
 
+    /// The step that draws a character's face, from their sheet unless `like` is something better.
+    pub(crate) async fn face(
+        &self,
+        id: Uuid,
+        look: &str,
+        like: Option<String>,
+    ) -> Option<StepKind> {
+        let who = self.characters.newest(id).await?;
+        let like = like.or_else(|| who.sheet.clone());
+        Some(drawing(who.face_prompt(look, like.is_some()), like))
+    }
+
     /// The step that draws one view of a place.
     pub(crate) async fn view(&self, id: Uuid, view: &str, look: &str) -> Option<StepKind> {
         let place = self.places.newest(id).await?;
@@ -467,7 +488,7 @@ impl Library {
             let scene = Scene {
                 place: set.place.as_ref().map(|spot| spot.id.to_string()),
                 light: set.light.clone(),
-                shots: Vec::new(),
+                ..Scene::default()
             };
             let shot = Shot {
                 view: set.place.as_ref().map(|spot| spot.view.clone()),
@@ -655,6 +676,10 @@ mod tests {
         ];
         let since = Character::since(&revisions);
         assert_eq!((since["look"], since["move"], since["voice"]), (2, 1, 4));
+        let mut seen = revisions[3].clone();
+        seen.face = Some("3".into());
+        let since = Character::since(&[revisions.to_vec(), vec![seen]].concat());
+        assert_eq!((since["look"], since["face"]), (2, 5));
     }
 
     #[test]

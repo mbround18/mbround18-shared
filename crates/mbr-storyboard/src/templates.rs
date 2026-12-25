@@ -1,4 +1,4 @@
-use crate::{Character, Entry, Moment, Scene, Shot, Storyboard};
+use crate::{Ambience, Camera, Character, Entry, Moment, Scene, Shot, Storyboard};
 
 /// A character intro of four shots, about 15 seconds: out of the dark, what they are like, one
 /// big hit with their name on it, and a last look. A start to edit, not a finished film.
@@ -21,12 +21,14 @@ pub fn intro(who: &Character, place: Option<&str>, look: &str) -> Storyboard {
         scenes: vec![Scene {
             place: place.map(Into::into),
             light: "dim, with one warm shaft of light".into(),
+            ambience: Ambience::None,
             shots: vec![
                 Shot {
                     entry: Entry::Black,
+                    camera: Camera::PushIn,
                     ..shot(
                         format!("Wide shot. {name} stands small in the middle, facing the camera."),
-                        format!("{name} slowly looks up. The camera moves in a little."),
+                        format!("{name} slowly looks up. The camera stays still."),
                         "Some heroes are born to greatness.".into(),
                     )
                 },
@@ -54,6 +56,7 @@ pub fn intro(who: &Character, place: Option<&str>, look: &str) -> Storyboard {
                 Shot {
                     close: true,
                     entry: Entry::Dissolve,
+                    camera: Camera::PushIn,
                     ..shot(
                         format!("{name} looks straight at the camera with a sly smile."),
                         format!("{name} blinks and smiles. The camera stays still."),
