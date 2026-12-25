@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use image::{ImageFormat, imageops::FilterType};
-use mbr_audiogen::{AudioError, MusicRequest, SpeechRequest};
+use mbr_audiogen::{AudioError, MusicRequest, SpeechRequest, Voice, VoiceProfile, VoiceRequest};
 use mbr_imagegen::{CancellationToken, GenerateRequest, ImageGenerator};
 use mbr_svggen::{
     AuthorGenerator, Message, SvgError, SvgGenerator, SvgRequest, TraceGenerator, TraceOptions,
@@ -119,8 +119,11 @@ pub(crate) async fn run(
             speaker,
         } => {
             let theirs = library.voice(speaker.as_ref()).await?;
-            let voice = theirs.as_deref().or(voice.as_deref());
+            let voice = theirs.or_else(|| voice.clone().map(Voice::Preset));
             speak(engines, expand(line, words), voice, cancel).await
+        }
+        StepKind::Voices { description, line } => {
+            make_voices(engines, description, line, cancel).await
         }
         StepKind::Image {
             prompt,
@@ -168,13 +171,8 @@ pub(crate) async fn run(
             animate(engines, req, cancel).await
         }
         StepKind::Card { title, body, from } => {
-            card(
-                expand(title, words),
-                expand(body, words),
-                from.as_deref(),
-                dir,
-            )
-            .await
+            let (title, body) = (expand(title, words), expand(body, words));
+            card(title, body, from.as_deref(), dir).await
         }
     }
 }
@@ -259,16 +257,49 @@ async fn compose(
 async fn speak(
     engines: &Engines,
     text: String,
-    voice: Option<&str>,
+    voice: Option<Voice>,
     cancel: CancellationToken,
 ) -> Result<Made, String> {
     let mut req = SpeechRequest::new(text);
-    if let Some(voice) = voice {
-        req = req.with_voice(voice);
+    let made = if matches!(voice, Some(Voice::Profile(_))) {
+        // Another take of a line should be another take.
+        req.seed = Some(any_seed());
+        req.voice = voice;
+        let made = engines.voice_reader().speak(req, cancel).await;
+        made.map_err(|e| audio(&e, "voice maker", "playground-voices"))?
+    } else {
+        req.voice = voice;
+        let made = engines.voice().speak(req, cancel).await;
+        made.map_err(|e| audio(&e, "narrator", "playground-voice"))?
+    };
+    Ok(Made::one(made.format.extension(), made.bytes, made.seed))
+}
+
+/// Small enough for a page's numbers.
+fn any_seed() -> u64 {
+    uuid::Uuid::new_v4().as_u64_pair().0 >> 33
+}
+
+/// Each voice is a profile to keep and its sample to listen to.
+async fn make_voices(
+    engines: &Engines,
+    description: &str,
+    line: &str,
+    cancel: CancellationToken,
+) -> Result<Made, String> {
+    let mut files = Vec::new();
+    for (profile, sample) in [
+        ("1.json", "1.wav"),
+        ("2.json", "2.wav"),
+        ("3.json", "3.wav"),
+    ] {
+        let request = VoiceRequest::new(description, line, any_seed());
+        let made = VoiceProfile::design(engines.voice_designer(), request, cancel.clone()).await;
+        let made = made.map_err(|e| audio(&e, "voice maker", "playground-voices"))?;
+        files.push((profile, made.to_json().into()));
+        files.push((sample, made.sample().clone()));
     }
-    let made = engines.voice().speak(req, cancel).await;
-    let made = made.map_err(|e| audio(&e, "narrator", "playground-voice"))?;
-    Ok(Made::one(made.format.extension(), made.bytes, None))
+    Ok(Made { files, seed: None })
 }
 
 fn audio(error: &AudioError, who: &str, target: &str) -> String {
