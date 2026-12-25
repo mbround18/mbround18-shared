@@ -284,6 +284,24 @@ async fn one_shot_at_a_time_and_only_what_changed() {
 }
 
 #[tokio::test]
+async fn a_run_is_saved_before_it_is_shown_as_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path()).await;
+    let steps = json!([{ "id": "note", "kind": "note", "words": "ink" }]);
+    for _ in 0..50 {
+        let (_, run) = send(&app, "POST", "/api/runs", json!({ "steps": steps })).await;
+        let id = run["id"].as_str().unwrap();
+        let uri = format!("/api/runs/{id}");
+        while send(&app, "GET", &uri, json!({})).await.1["state"] != "done" {
+            tokio::task::yield_now().await;
+        }
+        let saved = std::fs::read(dir.path().join(id).join("run.json")).unwrap();
+        let saved: Value = serde_json::from_slice(&saved).unwrap();
+        assert_eq!(saved["state"], "done");
+    }
+}
+
+#[tokio::test]
 async fn files_can_be_read_in_part() {
     let dir = tempfile::tempdir().unwrap();
     let app = app(dir.path()).await;

@@ -17,6 +17,10 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
 - `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
 
+### Fixed
+
+- The playground saves a run before showing it as done, so one that has just finished no longer comes back as cancelled after a restart.
+
 ## [0.6.3] - 2026-12-24
 
 ### Added
