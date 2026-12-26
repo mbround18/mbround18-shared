@@ -89,7 +89,7 @@ anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 tracing = "0.1.45"
 secrecy = { version = "0.10.3", features = ["serde"] }
@@ -102,7 +102,7 @@ humantime = "2.4.0"
 tempfile = "3.27.0"
 tracing-subscriber = { version = "0.3.24", features = ["fmt", "env-filter", "registry"] }
 # MCP (011): rmcp >=3.5 so the ops family (3.5.1) and newer resolve to one version.
-rmcp = { version = ">=3.16.0, <4", default-features = false }
+rmcp = { version = ">=3.17.0, <4", default-features = false }
 # HTTP stack (003+). axum/tower pins are shared by every server-side crate.
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
 tower = { version = "0.5.3", features = ["util"] }
@@ -157,7 +157,7 @@ mime_guess = "2.0.5"
 percent-encoding = "2.3.2"
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 url = "2.5.9"
-uuid = { version = "1.29.3", features = ["v4", "v7", "serde"] }
+uuid = { version = "1.30.0", features = ["v4", "v7", "serde"] }
 insta = "1.49.0"
 # Auth (006). mbr-auth-oidc and mbr-auth-oauth speak OIDC/OAuth by hand over the workspace reqwest.
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"] }
@@ -178,8 +178,8 @@ testcontainers-modules = { version = "0.16", default-features = false, features 
 # 016: proc-macro crate (mbr-auth-macros) and its startup-audit registry.
 syn = { version = "3.0.10", features = ["full"] }
 quote = "1.0.47"
-proc-macro2 = "1.0.107"
-inventory = "0.3.27"
+proc-macro2 = "1.0.109"
+inventory = "0.3.29"
 trybuild = "1.0.128"
 
 # 007 storage
@@ -203,7 +203,7 @@ zeroize = { version = "1.9.2", features = ["derive"] }
 blake3 = "1.8.9"
 hex = "0.4.3"
 fs4 = "1.1.1"
-aws-sigv4 = "1.7.1"
+aws-sigv4 = "1.7.2"
 aws-credential-types = "1.4.0"
 quick-xml = "0.43"
 # 008 events. async-nats pulls rustls; openssl stays banned in deny.toml.
@@ -219,7 +219,7 @@ kube = { version = "5.3.0", default-features = false, features = ["client", "rus
 k8s-openapi = { version = "0.29", default-features = false, features = ["std"] }
 schemars = "1.2.3"
 # serde_yaml is deprecated; serde-saphyr is maintained and already in kube's tree.
-serde-saphyr = "3.1.0"
+serde-saphyr = "3.2.0"
 assert_cmd = "2.2.2"
 # xtask only
 cargo_metadata = "0.23.1"
@@ -228,7 +228,7 @@ similar = "3.3.0"
 # 012 contract kit: ts-rs (`ts`), tsify + wasm-bindgen (`wasm`).
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
-wasm-bindgen = "0.2.130"
+wasm-bindgen = "0.2.131"
 serde-wasm-bindgen = "0.6.5"
 # 013 generator. minijinja 3 (the plan named 2.24; 3.0 is current). Templates are embedded with
 # include_dir; toml_edit keeps user formatting when `mbr add`/`upgrade` edit Cargo.toml.
@@ -238,7 +238,7 @@ toml_edit = "0.25.22"
 etcetera = "0.11"
 # 014 offline sync: CRC-32 for chunk checks; wasm-bindgen-test for the policy core on wasm32.
 crc32fast = "1.5.6"
-wasm-bindgen-test = "0.3.80"
+wasm-bindgen-test = "0.3.81"
 # 017 slam harvest. lettre on rustls only (deny bans native-tls); icalendar parser only.
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "webpki-roots", "aws-lc-rs"] }
 icalendar = { version = "0.17.18", default-features = false, features = ["parser"] }
@@ -258,7 +258,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 roxmltree = "0.21.3"
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 usvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "writer"] }
-vtracer = { version = "1.0", default-features = false }
+vtracer = { version = "1.1.0", default-features = false }
 half = "2.7"
 
 [workspace.lints.rust]
