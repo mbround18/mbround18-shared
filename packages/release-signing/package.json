@@ -1,0 +1,25 @@
+{
+  "name": "@mbround18/release-signing",
+  "version": "0.6.4",
+  "private": false,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Checks that a release was signed by its developer: ssh-keygen signatures (Ed25519) over a list of file digests. Uses only node:crypto.",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

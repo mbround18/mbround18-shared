@@ -65,6 +65,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-models](crates/mbr-models/llms.md): Model files in the Hugging Face hub cache layout, with pinned manifests and verified use. Features: `download`.
 - [mbr-offline](crates/mbr-offline/llms.md): The pure offline-sync policy core, shared by the server crates and, compiled to WASM, by `@mbround18/offline` in the browser. Features: `ts`, `wasm`.
 - [mbr-people](crates/mbr-people/llms.md): People met at encounters (spec 015, C2), with provenance on every field. Features: `integration`, `postgres`, `ts`, `wasm`.
+- [mbr-release-signing](crates/mbr-release-signing/llms.md): Check that a release was signed by its developer before installing it.
 - [mbr-resumable](crates/mbr-resumable/llms.md): Server half of the resumable upload protocol (spec 014, `contracts/resumable-http.md`). Features: `axum`, `blob`, `mem`.
 - [mbr-seal](crates/mbr-seal/llms.md): Envelope encryption for column values at rest. Features: `legacy`, `unbound-aad`.
 - [mbr-server](crates/mbr-server/llms.md): Boot an axum `Router` in one call. Features: `health`, `telemetry`, `tls`.
@@ -94,6 +95,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [@mbround18/k8s-sops-check](packages/k8s-sops-check/llms.md): A plaintext guard for a Kubernetes tree, as a CLI (`k8s-sops-check`) and a library.
 - [@mbround18/offline](packages/offline/llms.md): Browser offline sync for React apps.
 - [@mbround18/playwright-config](packages/playwright-config/llms.md): Playwright suites split by feature area, from one call.
+- [@mbround18/release-signing](packages/release-signing/llms.md): Check that a release was signed by its developer before installing it.
 - [@mbround18/vite-config](packages/vite-config/llms.md): The shared Vite 8 (Rolldown) config for mbround18 React apps.
 - [@mbround18/wasm-loader](packages/wasm-loader/llms.md): Lazy loading for wasm-pack (`--target web`) packages, plus a Vite plugin that keeps the app building before the WASM exists.
 - [@mbround18/web-telemetry](packages/web-telemetry/llms.md): Visitor telemetry for websites without cookies or personal data.

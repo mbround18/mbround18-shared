@@ -1,0 +1,498 @@
+{
+  "about": "Made with OpenSSH's ssh-keygen and throwaway keys whose private halves were deleted. Read by the Rust and TypeScript tests; both must agree on every case.",
+  "signatures": [
+    {
+      "name": "first key",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "second key",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgFOTftqW0CJwbPuRZI6OsohV7HK\n/9f2qSPbwHajrsnQwAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAJv+4D3VqPTHB0LqsTkn92fc9ZxEccDLyq6Q8Cjaa8XbLdY\nTAcl8+axkvJ2p2LcPdbAKif6Jrq3qU51zSj1MZBA==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "empty data",
+      "data": "",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAyJsfkkmhT2GEsFqaJ9tkcFfFTOR2guj7g6+x8XB3DwY95x\nBO3ZwgeO+n7g7xXt8dY/xyJJIo2XlfeUWvu/BWBA==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "text beyond ASCII",
+      "data": "caf\u00e9 \u2603\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAQXs6EXqALSISZZkYj+OKH04brBOSENAh69V2XzuQXWzTCr\nhZm2Gph2L4TY2LJjhYQ/aUOlhWuAxIoNgpAQnzCA==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "another purpose, asked for",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAAEZmlsZQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAEDxZo+j17CaE+F87aJVz5AZRbUoRB3fbm53kulBva/aEFuYfUUF22vFM2TLo26pME\nsST5cwbSD7ThslFLaA5o8G\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "file",
+      "signed": true
+    },
+    {
+      "name": "Windows line endings in the armor",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\r\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\r\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\r\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\r\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\r\n-----END SSH SIGNATURE-----\r\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "a key with no comment",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "a damaged key before a good one",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "",
+        "ssh-ed25519",
+        "ssh-ed25519 !!!!",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main"
+      ],
+      "namespace": "release@mbround18",
+      "signed": true
+    },
+    {
+      "name": "changed data",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.4\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "data with a line added",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "unknown key",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg0tbkA/8l0SK4EKAFsoGZ/OVX1K\nP2JvADYT2opEhFsUUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAXrkYPWc3MKV3aoPIhHlWq/VtxjSl0PIeP1f5Oi2BpEMI6O\n6Q1zjkrra3iDuw9IYei+5je4+srcX3rRzO/aImCA==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "no keys",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "another purpose",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5\nAAAAQO0OfMjlFT1+cxFD8RJEkRCdOyi4/vrNR6ZbJTTRtY+n80keD383ezomumHIFc/hzL\nW4ZPV5vDtCsUfo69/wJwo=\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "no purpose",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "",
+      "signed": false
+    },
+    {
+      "name": "ECDSA key, though trusted",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAGgAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAAhuaXN0cDI1NgAAAE\nEEQmEt6H99blD4lNCeekL5PCA6HdymlGvsIADjEi14ax25JzQhV4yT+AdweM49F4Fln8Yo\nt+wGtJ+kbzTVe1ldRwAAABFyZWxlYXNlQG1icm91bmQxOAAAAAAAAAAGc2hhNTEyAAAAZA\nAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAASQAAACBksrnypR3eZK/B4awreWxkGyxolR08\nUPyQyVrqJZyXOQAAACEA7mhiz8sW1OyCcKkKcjIPjdnl6ohWWUJzLk2Ut8YKdqc=\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEJhLeh/fW5Q+JTQnnpC+TwgOh3cppRr7CAA4xIteGsduSc0IVeMk/gHcHjOPReBZZ/GKLfsBrSfpG801XtZXUc= ecdsa"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "RSA key, though trusted",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAZcAAAAHc3NoLXJzYQAAAAMBAAEAAAGBALRpmXBCOafNi8ewF7zvOS\nY1UcDP6yM17B2xdh6JW0cRnxhnp8rwCVkXfZa/6ttzrzFfGvUKZPkUETX8Hj0EoxbZ++dL\nGvMzm4gSYcXnDGqwWNsRAEARdBlyUAq/13B4Q69KALrByFh828MmH/rgjVSYVpeX5RSnqt\n//Zq5FTaPzHAhU7WbaBXur+I0LLWiaV0Xp/3Fijt9YsjWIBz+KntfaqpiO4NDCzVV9Nyk/\ni8ATthf3iFE2HFxJ5q3w7E3maScxg7bvN9YV85GOU9JcQ4dqHwj5BsU9NI6q6KGYvBn5na\nNYUgyBYvmNhq0olV2kKYSOWxW2gDvlGhhath7/W25gE5kT0bAYEt+1QMGqgdDk6A+zg8Lr\nR9tVnOtRpKtp2EhNWanGcoWTE4tONmu/s9XeLusVju8kGNg+DfNRcgVQlIu7Qywep3iZzs\nC/XyR7MQFBL5PkXz9MFJOtzDzNe5ZuWVqewokSAAnVufNDX2wWz6K6rGrUhsAa20rGhhzM\n8wAAABFyZWxlYXNlQG1icm91bmQxOAAAAAAAAAAGc2hhNTEyAAABlAAAAAxyc2Etc2hhMi\n01MTIAAAGAbVaz1M33gX4FhLxUaNM+46reb+i4G+GR0n/laZLA3671UAqfBeLUbwZ+HNZX\nIG+JF151RORfFPjbvafg5epJAWM1JNxgsAUtDItraa+GsUrYEq0qFt1cZKKG5+/oLO2999\nVm7IUc20KkHqnhy0kFnedYHzJXo/TrbRV6hVDbZtT1+f55ZSch3obqqUtzDI9Q+U5yHFuu\n4i37lo6PKrsBWVbrQWCDCCpWoOpQoRRzKhqsJ7jncA7F5IKiWBJpdCBHOKsPZE32hp1jU4\n7bg2O2DQ1L1L4hqcb2YM87Mcgs8IoJ/6+82v3Fk5ejzTga6p9P0WfY2EcqS0NY+nhLBUx0\nYQ0/8j3v4i63oYuD4gMx41gRpMy35NQufCaqGFP185srE8P/BqLpxJTz+onz4h1E0lsbhm\nIF8s+5N+1/eGyhkwG2NcYefqZxP3zvTx2bkXqi1WVrVXac53g4aBCmSrszbiO48K3oIlOZ\n9KaggobT4vqWROco3PeWNVIQseR6A4dI\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC0aZlwQjmnzYvHsBe87zkmNVHAz+sjNewdsXYeiVtHEZ8YZ6fK8AlZF32Wv+rbc68xXxr1CmT5FBE1/B49BKMW2fvnSxrzM5uIEmHF5wxqsFjbEQBAEXQZclAKv9dweEOvSgC6wchYfNvDJh/64I1UmFaXl+UUp6rf/2auRU2j8xwIVO1m2gV7q/iNCy1omldF6f9xYo7fWLI1iAc/ip7X2qqYjuDQws1VfTcpP4vAE7YX94hRNhxcSeat8OxN5mknMYO27zfWFfORjlPSXEOHah8I+QbFPTSOquihmLwZ+Z2jWFIMgWL5jYatKJVdpCmEjlsVtoA75RoYWrYe/1tuYBOZE9GwGBLftUDBqoHQ5OgPs4PC60fbVZzrUaSradhITVmpxnKFkxOLTjZrv7PV3i7rFY7vJBjYPg3zUXIFUJSLu0MsHqd4mc7Av18kezEBQS+T5F8/TBSTrcw8zXuWbllansKJEgAJ1bnzQ19sFs+iuqxq1IbAGttKxoYczPM= rsa"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "SHA-256 digest",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTI1NgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAeCYfya1B1lWbPOsV9wv2212W8Jcf4+eHU5PGiIu6hDZQEk\nMRIIJC7Clg7lQ7gSk9UL446+fEquogJ6xXPZInCg==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "empty signature",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "not armor",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "hello",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "no armor lines",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6XDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8NU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "text before the armor",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "x\n-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "text after the armor",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\nx\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "two signatures",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "empty armor",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "a byte added inside",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQA=\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "the signature twice inside",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCVNTSFNJRwAAAAEAAAAzAAAAC3NzaC1l\nZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUVAAAAEXJlbGVhc2\nVAbWJyb3VuZDE4AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5AAAAQHuE8ZlR\numcbBF0c3ejwTPnzzZS6RDwP2TfIlh564QfbM/DVP2+yGzVVvUCegZh04vmjdxJet8U99C\n6PFINVSgk=\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "a later format version",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAgAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "a length of 4 GiB",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAf////8AAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "spare base64 bits set",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6XDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8NU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCR==\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    },
+    {
+      "name": "base64 padding missing",
+      "data": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6XDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8NU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ\n-----END SSH SIGNATURE-----\n",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "namespace": "release@mbround18",
+      "signed": false
+    }
+  ],
+  "releases": [
+    {
+      "name": "a release",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "ok"
+    },
+    {
+      "name": "a field we don't know",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"},\"note\":\"hi\"}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAojW6c5ZdAPeNwaV6T06vSGDGai2JrgdIWpLRdTPfvsE3K5\nC3TXffY4bZgRFQqvnmcuQHyueqnZgiEknIR4crAw==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "ok"
+    },
+    {
+      "name": "changed after signing",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.4\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAe4TxmVG6ZxsEXRzd6PBM+fPNlLpEPA/ZN8iWHnrhB9sz8N\nU/b7IbNVW9QJ6BmHTi+aN3El63xT30Lo8Ug1VKCQ==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-signed"
+    },
+    {
+      "name": "signed for a git commit",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5\nAAAAQO0OfMjlFT1+cxFD8RJEkRCdOyi4/vrNR6ZbJTTRtY+n80keD383ezomumHIFc/hzL\nW4ZPV5vDtCsUfo69/wJwo=\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-signed"
+    },
+    {
+      "name": "unknown key and not a release",
+      "list": "{",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg0tbkA/8l0SK4EKAFsoGZ/OVX1K\nP2JvADYT2opEhFsUUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABArLgHj3q/n0H6PE1Ej9w8NpNSsA64/M4FX806hbHLVTIv48\n0B/oi8Wb1JlSGtIOaCehrI6ZzrEtHeWZ9qJD++CQ==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-signed"
+    },
+    {
+      "name": "another repository",
+      "list": "{\"repo\":\"owner/other\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABANBgy/plhOwK9uxaEW5Zvha1nUcjnWDewTFD/6LxVmG9uwF\nX3jekgrloun877TpCbHDLKC9a1XF3Hh74IgvZRBQ==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "other-repo"
+    },
+    {
+      "name": "the same name in other capitals",
+      "list": "{\"repo\":\"Owner/App\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAUcHze8HoVy8PodZhJrLgQTvvN8KjamDaUPJg1qxMnf2TiY\nrcERKUJtyh3bu1s20WxQDdbJRKzqdH1tgdjPrZCA==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "other-repo"
+    },
+    {
+      "name": "not JSON",
+      "list": "{",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAaCT7bY1PxBhwFyug6ZlKMXtaTFV+UIcHWDik26FrQ99aLQ\nCDkw2HCfgCmdC97vtshoAMGJV8HfEgUsBkJlq/AA==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "null",
+      "list": "null",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABA2R436XiPC4uWzgSxWRj6Ep6gDbors+dNEphUZ2qqTIjoKu\nOHrPwPCipvJI+iVdwfotCUsFyKG4QNo5SAGNZ0Cg==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "a list",
+      "list": "[]",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABA78bXqJfDKBpXI6/yM9xLH5o1rDhHa3D+yTvZMRjRAxQHiS\niCIPLCusbiN5Zo+L+s7ESlzcaur/UJcdsnQn3NBw==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "a byte order mark",
+      "list": "\ufeff{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAybOjMwXm384C5aBhTtaP/2Euied39d5VkQ7X1/yw70NGPD\n+gjMO+TPF7mJmB+Bad57gllvixvKwRIcipj20kCg==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "no version",
+      "list": "{\"repo\":\"owner/app\",\"date\":\"2027-01-01\",\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAwJupXDfS6Yknbi/LEEepqxpL6orj2nv3RzYzpqIw72edMY\n4515LTMETuIq17OJZNqRtBsp6hy5bdmVpgRhI0DA==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "a number for the date",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":20270101,\"files\":{\"app.zip\":\"sha256:abababababababababababababababababababababababababababababababab\"}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABA2r/J1bfmaqGIPrebS2/B0x4GYu7RtuiS5r2LJe3NyR9ESG\nzsWbKxnp0yCP3j2cKZsrEXIgvOPDhfgU3tHR+iBQ==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "files as a list",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":[]}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAKxuYHGLy4f8Z8WzcCvXm+2OS9N4/Sp5CNnwW71jR52kFKL\n+T4j1A4MScaAZBLXAwQN/UaHD9XCywzYXQNKgHBg==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    },
+    {
+      "name": "a digest that is not text",
+      "list": "{\"repo\":\"owner/app\",\"version\":\"1.2.3\",\"date\":\"2027-01-01\",\"files\":{\"a\":1}}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgajmVeCy4f+LJPHtf9ZwrNTga6X\nDCPzH45A1nXHcGFRUAAAARcmVsZWFzZUBtYnJvdW5kMTgAAAAAAAAABnNoYTUxMgAAAFMA\nAAALc3NoLWVkMjU1MTkAAABAjV9C9CVtyOP3XzEzSm9Zu0rFZVD36g9XOdiYEB/IiarlIk\n8n65bDl2lT88RQxVxK3DBVGhf1FKVvgiFjDMl4Bw==\n-----END SSH SIGNATURE-----\n",
+      "repo": "owner/app",
+      "keys": [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGo5lXgsuH/iyTx7X/WcKzU4Gulwwj8x+OQNZ1x3BhUV main",
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBTk37altAicGz7kWSOjrKIVexyv/X9qkj28B2o67J0M spare"
+      ],
+      "result": "not-a-release"
+    }
+  ]
+}
