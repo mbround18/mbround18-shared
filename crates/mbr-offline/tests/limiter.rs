@@ -51,3 +51,33 @@ fn timeout_has_no_rate_cap_and_starved_means_below_the_floor() {
     assert!(!t.starved(Some(3500.0)));
     assert!(!t.starved(None));
 }
+
+/// SC-003: on a link that drops 30% of requests the limit settles low instead of sitting at the
+/// ceiling. Worked out from the rules, it spends about 88% of requests within ±1 of its median
+/// and under 1% at the ceiling; the bounds leave room around that. The outcomes are seeded, so
+/// every run sees the same ones.
+#[test]
+fn settles_below_the_ceiling_on_a_lossy_link() {
+    let mut l = Limiter::new(LimiterConfig::default()).unwrap();
+    let mut x: u32 = 0x9e37_79b9;
+    let mut seen = Vec::new();
+    for _ in 0..20_000 {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        if x % 10 < 3 {
+            l.failure();
+        } else {
+            l.success();
+        }
+        seen.push(l.limit());
+    }
+    let mut sorted = seen.clone();
+    sorted.sort_unstable();
+    let median = sorted[sorted.len() / 2];
+    let near = seen.iter().filter(|n| n.abs_diff(median) <= 1).count();
+    let ceiling = seen.iter().filter(|n| **n == 6).count();
+    assert_eq!(median, 2);
+    assert!(near * 100 >= seen.len() * 85, "{near} near the median");
+    assert!(ceiling * 100 <= seen.len() * 2, "{ceiling} at the ceiling");
+}

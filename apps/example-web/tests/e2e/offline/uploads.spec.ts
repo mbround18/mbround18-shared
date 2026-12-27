@@ -25,11 +25,12 @@ function prng(seed: number): () => number {
   };
 }
 
-test("a 50 MB file arrives intact through ~30% chunk failures and parallelism settles (SC-003)", async ({ page }, info) => {
+test("a 50 MB file arrives intact through ~30% chunk failures, which lower the parallelism (SC-003)", async ({ page }, info) => {
   test.setTimeout(180_000);
   const size = 50_000_000;
   const bytes = generated(size, 0x9e3779b9);
-  const name = `big-${info.testId}.bin`;
+  // A name per attempt: the server skips a file it already has, so a retry must send another one.
+  const name = `big-${info.testId}-${String(info.retry)}.bin`;
 
   const random = prng(14);
   let aborted = 0;
@@ -46,29 +47,20 @@ test("a 50 MB file arrives intact through ~30% chunk failures and parallelism se
   await page.getByRole("link", { name: "Offline" }).click();
   await page.getByLabel("Files").setInputFiles({ name, mimeType: "application/octet-stream", buffer: bytes });
 
-  // Sample the AIMD limit every 250 ms until the file is done.
+  // Sample the AIMD limit until the file is done. Every failure halves it, so it has to go below
+  // the starting 4. How it settles over a long run is tested without a clock, in
+  // crates/mbr-offline/tests/limiter.rs.
   const item = page.getByTestId("upload").filter({ hasText: name });
-  const samples: { at: number; parallel: number }[] = [];
+  const limits: number[] = [];
   for (;;) {
     const state = await item.getAttribute("data-state");
-    const text = (await page.getByTestId("parallel").textContent()) ?? "";
-    samples.push({ at: Date.now(), parallel: Number.parseInt(text, 10) });
+    limits.push(Number.parseInt((await page.getByTestId("parallel").textContent()) ?? "", 10));
     if (state === "done") break;
-    expect(state, await item.textContent() ?? "").not.toBe("failed");
+    expect(["failed", "skipped"], (await item.textContent()) ?? "").not.toContain(state);
     await page.waitForTimeout(250);
   }
   expect(aborted).toBeGreaterThan(0);
-
-  // Over the second half of the run the limit settles: at least 90% of samples within ±1 of the
-  // median, and none at the ceiling (AIMD still probes upward now and then). A local 50 MB upload
-  // takes ~15 s, so "the last 10 s" would include the start-up.
-  const start = samples[0]?.at ?? 0;
-  const end = samples[samples.length - 1]?.at ?? 0;
-  const tail = samples.filter((s) => s.at >= (start + end) / 2).map((s) => s.parallel);
-  const median = [...tail].sort((a, b) => a - b)[Math.floor(tail.length / 2)] ?? 0;
-  const steady = tail.filter((p) => Math.abs(p - median) <= 1).length;
-  expect(steady / tail.length, JSON.stringify(tail)).toBeGreaterThanOrEqual(0.9);
-  expect(Math.max(...tail)).toBeLessThan(6);
+  expect(Math.min(...limits), JSON.stringify(limits)).toBeLessThan(4);
 
   // The server's copy has the same CRC-32 as the bytes we generated.
   const key = await item.getAttribute("data-key");
