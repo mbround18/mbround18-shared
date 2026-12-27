@@ -75,7 +75,7 @@ needs them:
 
 It uses the `Recreate` strategy. `make k8s-check` renders the template with example values,
 fails if a placeholder survives or if any of those hardening lines are removed, and validates
-the output with kubeconform. CI runs the check on every push. Locally, kubeconform is skipped
+the output with kubeconform, against the schemas in `templates/k8s-schemas`. CI runs the check on every push. Locally, kubeconform is skipped
 when it isn't installed.
 
 `make kind-integration` deploys the rendered template to a throwaway kind cluster

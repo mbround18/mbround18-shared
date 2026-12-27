@@ -141,6 +141,8 @@ PROBE_TARGET ?= x86_64-unknown-linux-musl
 # Cross-building locally: PROBE_BUILD="cargo zigbuild" (CI builds natively per architecture).
 PROBE_BUILD  ?= cargo build
 K8S_DIR ?= templates/k8s
+# Kept in the repository so the check needs no download; its README says how to add a kind.
+K8S_SCHEMAS := templates/k8s-schemas
 # Container hardening every rendered Deployment must keep (SC-006); kubeconform cannot see a missing optional field.
 K8S_HARDENING := 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'runAsNonRoot: true' 'type: RuntimeDefault' '- ALL'
 
@@ -158,8 +160,8 @@ k8s-check: ## Check templates/k8s for plaintext secrets, render it with example 
 	  grep -qF -- "$$want" target/k8s-check.rendered.yaml || { echo "hardening missing from rendered manifests: $$want"; exit 1; }; \
 	done
 	@if command -v $(KUBECONFORM) >/dev/null 2>&1; then \
-	  $(KUBECONFORM) -strict -summary -kubernetes-version 1.33.0 -schema-location default \
-	    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+	  $(KUBECONFORM) -strict -summary \
+	    -schema-location '$(K8S_SCHEMAS)/{{.ResourceKind}}{{.KindSuffix}}.json' \
 	    target/k8s-check.rendered.yaml; \
 	elif [ -n "$$CI" ]; then echo "kubeconform is required in CI"; exit 1; \
 	else echo "note: kubeconform not installed; schema validation skipped (CI runs it)"; fi
