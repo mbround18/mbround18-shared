@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Repository automation: llms.txt generation and drift checks"
+description = "Repository automation: llms.txt generation, drift checks and the changelog"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

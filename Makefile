@@ -56,7 +56,7 @@ CAPTURE_CRATES        := mbr-tenancy mbr-codes mbr-people mbr-encounters mbr-gat
 CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mbr-annotations
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
-.PHONY: playground playground-text playground-voice playground-voices playground-music playground-image playground-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
+.PHONY: playground playground-text playground-voice playground-voices playground-music playground-image playground-stop dice-wasm-test release-version changelog feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
         web-install web-check node-js install-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
@@ -217,6 +217,9 @@ llms: ## Regenerate llms.txt and llms-full.txt
 
 llms-check: ## Fail if llms.txt is stale
 	cargo run -q -p xtask -- llms --check
+
+changelog: ## Check the entries in changelog.d and print what the next release would list
+	@cargo run -q -p xtask -- changelog
 
 templates-check: ## Fail if templates/ci.yml drifted from .github/workflows/ci.yml
 	@diff <(grep -v 'BIN=' .github/workflows/ci.yml) <(grep -v 'BIN=' templates/ci.yml) \

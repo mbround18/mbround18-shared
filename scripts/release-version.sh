@@ -6,7 +6,7 @@
 # - npm: the `version` of every package.json in packages/ and apps/.
 # - Docs: install snippets that name the tag (`tag = "vX.Y.Z"`, `#vX.Y.Z`, `--tag vX.Y.Z`),
 #   the mbr-gen template snapshots, and the regenerated llms files.
-# - CHANGELOG.md: `Unreleased` becomes `[X.Y.Z] - today`, under a fresh empty `Unreleased`.
+# - CHANGELOG.md: the entries in changelog.d/ move under `[X.Y.Z] - today`.
 #
 # It leaves CHANGELOG history, specs/ and the xtask test fixture alone, commits nothing and
 # tags nothing: review the diff, land it, then tag the merge commit.
@@ -31,6 +31,8 @@ if ! cargo set-version --help >/dev/null 2>&1; then
   echo "release-version: needs cargo-edit (cargo install cargo-edit --locked)" >&2
   exit 1
 fi
+# Stop on a bad changelog entry before changing anything.
+cargo run -q -p xtask -- changelog >/dev/null
 echo "release-version: $old -> $new"
 
 # Cargo manifests and lockfile.
@@ -38,7 +40,7 @@ out=$(cargo set-version --workspace "$new" 2>&1) || { echo "$out" >&2; exit 1; }
 out=$(cargo update --workspace 2>&1) || { echo "$out" >&2; exit 1; }
 
 # Paths that keep the old version: history, specs and test fixtures.
-keep=(':!CHANGELOG.md' ':!specs' ':!Cargo.lock' ':!pnpm-lock.yaml' ':!apps/xtask/tests/fixture_workspace')
+keep=(':!CHANGELOG.md' ':!changelog.d' ':!specs' ':!Cargo.lock' ':!pnpm-lock.yaml' ':!apps/xtask/tests/fixture_workspace')
 old_re=${old//./\\.}
 
 # npm package versions.
@@ -49,11 +51,8 @@ git ls-files 'packages/*/package.json' 'apps/*/package.json' "${keep[@]}" |
 git grep -lF "v$old" -- . "${keep[@]}" | xargs -r sed -i -E "s/v$old_re\b/v$new/g"
 git grep -l "$old_re" -- crates/mbr-gen/tests/snapshots | xargs -r sed -i "s/$old_re/$new/g"
 
-# CHANGELOG: cut the release under a fresh Unreleased heading.
-today=$(date +%F)
-if grep -q '^## \[Unreleased\]' CHANGELOG.md; then
-  sed -i "0,/^## \[Unreleased\]$/s//## [Unreleased]\n\n## [$new] - $today/" CHANGELOG.md
-fi
+# CHANGELOG: gather the entries under the new version.
+cargo run -q -p xtask -- changelog --release "$new" --date "$(date +%F)"
 
 # llms.txt and llms-full.txt carry each crate's version.
 cargo run -q -p xtask -- llms
