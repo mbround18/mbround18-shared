@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import path from "node:path";
 import ts from "typescript";
 
-const PACKAGES = ["a11y", "playwright-config", "vite-config", "wasm-loader"];
+const PACKAGES = ["a11y", "playwright-config", "release-signing", "vite-config", "wasm-loader"];
 const check = process.argv.includes("--check");
 const root = path.resolve(import.meta.dirname, "../packages");
 const stale = [];

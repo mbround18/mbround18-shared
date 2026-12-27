@@ -15,6 +15,7 @@ and [`llms-full.txt`](../../llms-full.txt) carries all of them.
 | `@mbround18/playwright-config` | `playwright.config.ts` projects, env files, web server | [`llms.md`](../../packages/playwright-config/llms.md) |
 | `@mbround18/wasm-loader` | the memoised `import()` + `init` loader and the "no WASM yet" alias | [`llms.md`](../../packages/wasm-loader/llms.md) |
 | `@mbround18/offline` | hand-rolled retry queues, service-worker registration, upload chunking | [`llms.md`](../../packages/offline/llms.md), [offline guide](offline.md) |
+| `@mbround18/release-signing` | the signature check in an updater | [`llms.md`](../../packages/release-signing/llms.md), [release signing guide](release-signing.md) |
 
 The Rust side, `mbr-contract-kit`, is covered in its
 [README](../../crates/mbr-contract-kit/README.md).
@@ -52,7 +53,8 @@ overrides:
 
 Without the overrides, `pnpm install` fails with "Cannot resolve package from workspace". With
 them but without `blockExoticSubdeps: false`, it fails with "Exotic dependency … is not allowed
-in subdependencies". `api-client`, `a11y`, `contracts`, `vite-config`, `playwright-config` and `wasm-loader` have no
+in subdependencies". `api-client`, `a11y`, `contracts`, `vite-config`, `playwright-config`, `release-signing` and
+`wasm-loader` have no
 `@mbround18/*` dependencies and need neither setting. When you bump the tag, bump it on every
 line.
 
@@ -70,7 +72,7 @@ Peer dependencies you install yourself:
 ## TypeScript settings
 
 The packages' types come from `src/*.ts`, so your compiler type-checks their source. The ones Node
-loads itself (`a11y`, `playwright-config`, `vite-config`, `wasm-loader`) run from generated
+loads itself (`a11y`, `playwright-config`, `release-signing`, `vite-config`, `wasm-loader`) run from generated
 JavaScript in `lib/`, so they need no `--configLoader` flag. The presets import their own files with a `.ts` extension. Use a bundler-style `tsconfig.json`:
 
 ```json

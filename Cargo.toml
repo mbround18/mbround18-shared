@@ -168,6 +168,8 @@ crypto-glue = "0.2.3"
 serde_cbor_2 = "0.13"
 subtle = "2.6.1"
 sha2 = "0.11.3"
+# 050 mbr-release-signing: only verifies, so no key generation and no lookup tables.
+ed25519-dalek = { version = "3.0.0", default-features = false }
 hmac = "0.13.0"
 time = { version = "0.3.55", default-features = false, features = ["std", "formatting", "parsing"] }
 tower-sessions = { version = "0.15", default-features = false, features = ["axum-core"] }

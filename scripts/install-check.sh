@@ -12,7 +12,7 @@ cd "$dir"
 node - "$repo" "$sha" <<'JS'
 const { readFileSync, writeFileSync } = require("node:fs");
 const [repo, sha] = process.argv.slice(2);
-const names = ["a11y", "api-client", "playwright-config", "vite-config", "wasm-loader"];
+const names = ["a11y", "api-client", "playwright-config", "release-signing", "vite-config", "wasm-loader"];
 const pkg = (n) => JSON.parse(readFileSync(`${repo}/packages/${n}/package.json`, "utf8"));
 const dependencies = {};
 for (const n of names) {
@@ -51,7 +51,7 @@ console.log(request);
 TS
 
 pnpm install --no-frozen-lockfile --ignore-scripts
-for m in a11y a11y/reporter playwright-config vite-config wasm-loader wasm-loader/vite; do
+for m in a11y a11y/reporter playwright-config release-signing vite-config wasm-loader wasm-loader/vite; do
   node -e "import('@mbround18/$m')"
 done
 pnpm exec playwright test --list | tee list.txt

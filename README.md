@@ -19,6 +19,8 @@ Need writes and uploads that survive a bad connection? See [docs/guides/offline.
 Have a GraphQL API? Turn marked fields into MCP tools with [docs/guides/mcp-graphql.md](docs/guides/mcp-graphql.md).
 Rolling dice from a formula? `mbr-dice` parses, rolls, explains and replays tabletop dice notation, on the server and in the browser; see [docs/guides/dice.md](docs/guides/dice.md).
 
+Does your program update itself? `mbr-release-signing` and `@mbround18/release-signing` check that a release was signed by its developer before you install it; see [docs/guides/release-signing.md](docs/guides/release-signing.md).
+
 Generating pictures? See [docs/guides/imagegen.md](docs/guides/imagegen.md) for the port and ComfyUI, and [docs/guides/imagegen-local.md](docs/guides/imagegen-local.md) to run Z-Image-Turbo in-process on your own GPU, with 4K/8K upscaling (`mbr-imagegen`).
 
 Generating short clips? `mbr-videogen` has a video port with the same error codes, an in-memory generator for tests and an in-process LTX-Video generator; see [crates/mbr-videogen/README.md](crates/mbr-videogen/README.md), and [docs/guides/videogen-local.md](docs/guides/videogen-local.md) to run it on your own GPU.
@@ -49,6 +51,7 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/a11y`](packages/a11y/llms.md) | WCAG 2.2 AA checks for Playwright: contrast maths, axe plus in-page probes, an exceptions list and a reporter that fails on stale entries |
 | [`@mbround18/web-telemetry`](packages/web-telemetry/llms.md) | Cookie-free visitor telemetry as OTLP/JSON logs, a Faro starter, and an opt-in consent-aware core: definition allowlist, consent categories, scrubbing, logs or traces, web-vitals |
 | [`@mbround18/k8s-sops-check`](packages/k8s-sops-check/llms.md) | Plaintext guard for Kubernetes trees: SOPS-only secrets to the agreed age recipients, no Secret manifests with data, no remote kustomize resources, prune protection on data kinds; a dependency-free CLI that never prints a value |
+| [`@mbround18/release-signing`](packages/release-signing/llms.md) | `openRelease`, `isSigned` and `sha256`: check a release against its developer's `ssh-keygen` signature, with only `node:crypto` |
 
 ```json
 "@mbround18/api-client": "github:mbround18/mbround18-shared#v0.6.4&path:packages/api-client"
