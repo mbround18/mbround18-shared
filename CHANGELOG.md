@@ -24,6 +24,8 @@ All notable changes to this repository are recorded here. The format follows
 ### Fixed
 
 - The playground saves a run before showing it as done, so one that has just finished no longer comes back as cancelled after a restart.
+- `@mbround18/playwright-config`, `vite-config`, `wasm-loader` and `a11y` (046) load in Node when installed from a git tag. Their exports were TypeScript, which Node refuses under `node_modules`; they are now JavaScript generated from the same source, and the types are unchanged.
+- `@mbround18/api-client` (046) no longer depends on `@mbround18/contracts`, which it never used, so it installs from a tag without overrides.
 
 ## [0.6.3] - 2026-12-24
 

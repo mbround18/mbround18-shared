@@ -57,7 +57,7 @@ CAPTURE_PG_CRATES     := mbr-tenancy mbr-people mbr-encounters mbr-gatherings mb
 STORAGE_CRATES        := mbr-store-core mbr-store-postgres mbr-store-mongo mbr-blob-core mbr-blob-s3 mbr-blob-fs mbr-seal mbr-cache-redis mbr-store-testkit
 
 .PHONY: playground playground-text playground-voice playground-voices playground-music playground-image playground-stop dice-wasm-test release-version feeds mbr-install schema-check schema-bless e2e help build test test-gpu lint fmt fmt-check deny doc check check-features llms llms-check gc gc-incremental gc-build-dir clean-house integration integration-events test-integration \
-        web-install web-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
+        web-install web-check node-js install-check offline-wasm offline-wasm-test capture-wasm capture-wasm-test docker templates-check deps-check k8s-check probe-build kind-integration
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -317,6 +317,12 @@ web-install: ## pnpm install (frozen lockfile)
 
 web-check: ## Typecheck, lint and test every package
 	pnpm run check && pnpm run lint && pnpm run test
+
+node-js: ## Regenerate packages/*/lib, the JavaScript Node loads for the config packages
+	node scripts/node-js.mjs
+
+install-check: ## Install the config packages from HEAD into an empty project and load them (needs the npm registry)
+	scripts/install-check.sh
 
 # 014: the mbr-offline policy core as WASM for @mbround18/offline (gitignored output).
 # --no-opt: wasm-pack's bundled wasm-opt rejects the bulk-memory ops rustc now emits; cargo

@@ -311,9 +311,6 @@ importers:
       '@graphql-typed-document-node/core':
         specifier: ^3.3.0
         version: 3.3.0(graphql@17.1.0)
-      '@mbround18/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       graphql:
         specifier: ^17.1.0
         version: 17.1.0

@@ -7,7 +7,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm -r --if-present run check",
+    "check": "node scripts/node-js.mjs --check && pnpm -r --if-present run check",
     "lint": "pnpm -r --if-present run lint",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",

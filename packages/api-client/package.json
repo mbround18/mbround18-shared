@@ -21,7 +21,6 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.3.0",
-    "@mbround18/contracts": "workspace:*",
     "graphql": "^17.1.0"
   },
   "peerDependencies": {

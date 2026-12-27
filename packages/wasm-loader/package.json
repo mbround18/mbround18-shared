@@ -7,11 +7,11 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "default": "./lib/index.js"
     },
     "./vite": {
       "types": "./src/vite.ts",
-      "default": "./src/vite.ts"
+      "default": "./lib/vite.js"
     }
   },
   "scripts": {
