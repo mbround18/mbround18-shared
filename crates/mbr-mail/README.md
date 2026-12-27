@@ -55,6 +55,19 @@ async fn startup_and_send() -> mbr_mail::Result<()> {
 }
 ```
 
+Replies, copies and files are `with_*` calls on the message:
+
+```rust
+use mbr_mail::{Attachment, Mailbox, Message};
+
+fn quote_request(staff: Mailbox, manager: Mailbox, visitor: Mailbox, pdf: Vec<u8>) -> mbr_mail::Result<Message> {
+    Message::new([staff], "New quote request", "See the attached form.")?
+        .with_reply_to(visitor)
+        .with_cc([manager])?
+        .with_attachment(Attachment::new("form.pdf", "application/pdf", pdf)?)
+}
+```
+
 Register `mailer.clone()` with `mbr-health` as a soft check: SMTP probes with `NOOP`, Resend and memory are always `Up`.
 
 Each send emits a `mail.send` span with `mail.provider`, `mail.recipients` (a count) and `outcome`. Addresses, the subject and the body are never recorded, and `MailError`'s `Display` never contains a password or API key.

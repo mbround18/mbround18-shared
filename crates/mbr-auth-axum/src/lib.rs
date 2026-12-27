@@ -75,6 +75,12 @@ pub use error::{AuthRejection, no_store};
 pub use extract::{ManagementUser, OptionalUser, SessionUser};
 pub use guard::{AuthedUser, Guard, RequireLayer, RequireService, RequirementMarker};
 pub use layers::{ApiKeyId, CsrfLayer, CurrentPrincipal, Principal, PrincipalLayer};
+// These features only bring the provider crate in; the routes take any provider.
+#[cfg(any(feature = "oauth-github", feature = "oauth-discord"))]
+use mbr_auth_oauth as _;
+#[cfg(feature = "oidc")]
+use mbr_auth_oidc as _;
+
 #[cfg(feature = "webhooks")]
 pub use layers::{VerifiedWebhook, WebhookVerifyLayer, WebhookVerifyService};
 /// Require passkey approval on a handler (`passkeys` + `macros` features).

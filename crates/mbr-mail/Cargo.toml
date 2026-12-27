@@ -15,11 +15,12 @@ default = []
 ## `SmtpMailer` over lettre with rustls (STARTTLS or implicit TLS; plaintext only to loopback).
 smtp = ["dep:lettre", "dep:rustls", "dep:url"]
 ## `ResendMailer`: one JSON POST to the Resend API over reqwest.
-resend = ["dep:reqwest", "dep:rustls", "dep:serde", "dep:serde_json"]
+resend = ["dep:base64", "dep:reqwest", "dep:rustls", "dep:serde", "dep:serde_json"]
 ## `MemoryOutbox` for tests and local development.
 mem = []
 
 [dependencies]
+base64 = { workspace = true, optional = true }
 lettre = { workspace = true, optional = true }
 mbr-config = { workspace = true }
 mbr-health = { workspace = true }

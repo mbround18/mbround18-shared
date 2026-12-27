@@ -3,7 +3,10 @@
 use std::fmt;
 use std::time::Duration;
 
-use lettre::message::{Mailbox as LettreMailbox, MultiPart, SinglePart};
+use lettre::message::header::{ContentType, HeaderName, HeaderValue};
+use lettre::message::{
+    Attachment as LettreAttachment, Mailbox as LettreMailbox, MultiPart, SinglePart,
+};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
@@ -61,7 +64,7 @@ impl SmtpConfig {
         self
     }
 
-    /// Set a `Reply-To` mailbox on every message.
+    /// Set a `Reply-To` mailbox on every message that doesn't name its own.
     #[must_use]
     pub fn reply_to(mut self, reply_to: Mailbox) -> Self {
         self.reply_to = Some(reply_to);
@@ -192,31 +195,101 @@ impl SmtpMailer {
     }
 
     async fn deliver(&self, message: Message) -> Result<()> {
-        let mut builder = lettre::Message::builder()
-            .from(self.from.clone())
-            .subject(message.subject());
-        if let Some(reply_to) = &self.reply_to {
-            builder = builder.reply_to(reply_to.clone());
-        }
-        for to in message.to() {
-            builder = builder.to(to_lettre(to)?);
-        }
-        let text = SinglePart::plain(message.text().to_owned());
-        let email = match message.html() {
-            None => builder.singlepart(text),
-            Some(html) => builder.multipart(
-                MultiPart::alternative()
-                    .singlepart(text)
-                    .singlepart(SinglePart::html(html.to_owned())),
-            ),
-        }
-        .map_err(|_| MailError::Invalid("the message could not be encoded".into()))?;
+        let email = self.encode(&message)?;
         self.transport
             .send(email)
             .await
             .map(drop)
             .map_err(|e| classify(&e))
     }
+
+    fn encode(&self, message: &Message) -> Result<lettre::Message> {
+        let from = message.from().map(to_lettre).transpose()?;
+        let reply_to = message.reply_to().map(to_lettre).transpose()?;
+        let mut builder = lettre::Message::builder()
+            .from(from.unwrap_or_else(|| self.from.clone()))
+            .subject(message.subject());
+        if let Some(reply_to) = reply_to.or_else(|| self.reply_to.clone()) {
+            builder = builder.reply_to(reply_to);
+        }
+        for to in message.to() {
+            builder = builder.to(to_lettre(to)?);
+        }
+        for cc in message.cc() {
+            builder = builder.cc(to_lettre(cc)?);
+        }
+        // lettre moves these to the envelope and drops the header.
+        for bcc in message.bcc() {
+            builder = builder.bcc(to_lettre(bcc)?);
+        }
+        if let Some(id) = message.in_reply_to() {
+            builder = builder.in_reply_to(id.to_owned());
+        }
+        if !message.references().is_empty() {
+            builder = builder.references(message.references().join(" "));
+        }
+        for (name, value) in message.headers() {
+            let name = HeaderName::new_from_ascii(name.to_owned()).map_err(|_| unencodable())?;
+            builder = builder.raw_header(HeaderValue::new(name, value.to_owned()));
+        }
+        match body(message)? {
+            Body::Single(part) => builder.singlepart(part),
+            Body::Multi(part) => builder.multipart(part),
+        }
+        .map_err(|_| unencodable())
+    }
+}
+
+enum Body {
+    Single(SinglePart),
+    Multi(MultiPart),
+}
+
+impl Body {
+    /// Put this body first in an empty `outer`, followed by `files`; unchanged without files.
+    fn wrap(self, outer: lettre::message::MultiPartBuilder, files: Vec<SinglePart>) -> Self {
+        if files.is_empty() {
+            return self;
+        }
+        let first = match self {
+            Self::Single(part) => outer.singlepart(part),
+            Self::Multi(part) => outer.multipart(part),
+        };
+        Self::Multi(files.into_iter().fold(first, MultiPart::singlepart))
+    }
+}
+
+/// `mixed(related(alternative(text, html), inline files), files)`, without the layers a message
+/// doesn't need.
+fn body(message: &Message) -> Result<Body> {
+    let text = SinglePart::plain(message.text().to_owned());
+    let content = match message.html() {
+        None => Body::Single(text),
+        Some(html) => Body::Multi(
+            MultiPart::alternative()
+                .singlepart(text)
+                .singlepart(SinglePart::html(html.to_owned())),
+        ),
+    };
+    let (mut inline, mut files) = (Vec::new(), Vec::new());
+    for a in message.attachments() {
+        let kind = ContentType::parse(a.content_type()).map_err(|_| unencodable())?;
+        let name = a.filename().to_owned();
+        match a.content_id() {
+            Some(id) => inline.push(
+                LettreAttachment::new_inline_with_name(id.to_owned(), name)
+                    .body(a.content().to_vec(), kind),
+            ),
+            None => files.push(LettreAttachment::new(name).body(a.content().to_vec(), kind)),
+        }
+    }
+    Ok(content
+        .wrap(MultiPart::related(), inline)
+        .wrap(MultiPart::mixed(), files))
+}
+
+fn unencodable() -> MailError {
+    MailError::Invalid("the message could not be encoded".into())
 }
 
 fn to_lettre(mailbox: &Mailbox) -> Result<LettreMailbox> {
@@ -253,7 +326,7 @@ fn classify(e: &lettre::transport::smtp::Error) -> MailError {
 
 impl Mailer for SmtpMailer {
     async fn send(&self, message: Message) -> Result<()> {
-        traced("smtp", message.to().len(), self.deliver(message)).await
+        traced("smtp", message.recipient_count(), self.deliver(message)).await
     }
 
     fn name(&self) -> &'static str {
