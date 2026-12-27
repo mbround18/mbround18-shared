@@ -95,7 +95,7 @@ tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "signal",
 tracing = "0.1.45"
 secrecy = { version = "0.10.3", features = ["serde"] }
 base64 = "0.23.1"
-figment = { version = "0.10.19", features = ["toml", "env"] }
+figment = { version = "0.11.0", features = ["toml", "env"] }
 toml = "1.2.3"
 ipnet = { version = "2.12.3", features = ["serde"] }
 dotenvy = "0.15.7"
@@ -179,7 +179,7 @@ wiremock = "0.6.5"
 testcontainers = { version = "0.29.2", default-features = false, features = ["aws-lc-rs"] }
 testcontainers-modules = { version = "0.16", default-features = false, features = ["aws-lc-rs", "postgres", "mongo", "redis"] }
 # 016: proc-macro crate (mbr-auth-macros) and its startup-audit registry.
-syn = { version = "3.0.10", features = ["full"] }
+syn = { version = "3.0.11", features = ["full"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.112"
 inventory = "0.3.29"
@@ -244,7 +244,7 @@ crc32fast = "1.5.6"
 wasm-bindgen-test = "0.3.81"
 # 017 slam harvest. lettre on rustls only (deny bans native-tls); icalendar parser only.
 lettre = { version = "0.11.27", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "webpki-roots", "aws-lc-rs"] }
-icalendar = { version = "0.17.18", default-features = false, features = ["parser"] }
+icalendar = { version = "0.17.19", default-features = false, features = ["parser"] }
 scraper = "0.29.0"
 regex = "1.13.2"
 unicode-normalization = "0.1.26"
