@@ -540,13 +540,11 @@ impl AuthStateBuilder {
         let passkeys = match passkey_config {
             None => None,
             Some(cfg) => {
-                let Some(store) = self.passkey_store else {
-                    return Err(AuthError::Config(
-                        "passkeys need a credential store: call `.store_with_passkeys(..)`, \
-                         `.in_memory()` or `.passkey_store(..)`"
-                            .to_owned(),
-                    ));
-                };
+                let store = self.passkey_store.ok_or_else(|| {
+                    let need = "passkeys need a credential store: call \
+                                `.store_with_passkeys(..)`, `.in_memory()` or `.passkey_store(..)`";
+                    AuthError::Config(need.to_owned())
+                })?;
                 Some(Arc::new(Ceremonies::with_stores(
                     cfg,
                     store,

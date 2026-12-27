@@ -26,7 +26,7 @@ use url::Url;
 const DAY: Duration = Duration::from_hours(24);
 const REDEEM: &str = "/auth/invitations/redeem";
 
-fn invitations(fx: &Fixture) -> &Invitations {
+const fn invitations(fx: &Fixture) -> &Invitations {
     fx.auth.invitations.as_ref().expect("invitations")
 }
 
@@ -165,7 +165,7 @@ async fn the_token_is_never_logged() {
         let res = redeem(&fx, &mut SessionJar::new(), token).await;
         assert_eq!(res.status(), status);
     }
-    assert!(!spans.spans_named("auth.invitations.redeem").is_empty());
+    assert_eq!(spans.spans_named("auth.invitations.redeem").len(), 2);
     spans.assert_absent(token);
 }
 
@@ -282,6 +282,6 @@ async fn removing_a_user_clears_a_separate_passkey_store() {
 
     assert!(auth.remove_user(&user).await.unwrap());
     let left = ceremonies.list(&user).await.unwrap();
-    assert!(left.passkeys.is_empty());
+    assert_eq!(left.passkeys.len(), 0);
     assert_eq!(left.recovery_codes_remaining, 0);
 }

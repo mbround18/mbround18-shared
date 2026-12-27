@@ -18,7 +18,7 @@ use crate::identity::{Identity, UserId};
 use crate::token::{TokenHash, random_token};
 
 /// An open invitation as a store keeps it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invitation {
     /// Hash of the token in the link.
     pub token_hash: TokenHash,

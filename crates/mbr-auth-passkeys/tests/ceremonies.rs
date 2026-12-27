@@ -709,7 +709,7 @@ async fn a_registration_that_outlives_its_user_leaves_nothing_behind() {
     // Invited back later: nothing from before works.
     fx.store.upsert(&identity("alice")).await.unwrap();
     let left = fx.ceremonies.list(&user("alice")).await.unwrap();
-    assert!(left.passkeys.is_empty());
+    assert_eq!(left.passkeys.len(), 0);
     assert_eq!(left.recovery_codes_remaining, 0);
     assert!(login(&fx, &mut auth).await.is_err());
 }
@@ -725,7 +725,7 @@ async fn forgetting_a_user_drops_their_passkeys_and_codes_only() {
 
     fx.ceremonies.forget(&user("alice")).await.unwrap();
     let left = fx.ceremonies.list(&user("alice")).await.unwrap();
-    assert!(left.passkeys.is_empty());
+    assert_eq!(left.passkeys.len(), 0);
     assert_eq!(left.recovery_codes_remaining, 0);
     assert!(login(&fx, &mut alice).await.is_err());
     login(&fx, &mut bob).await.unwrap();
