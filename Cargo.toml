@@ -91,7 +91,7 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.24"
-tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 tracing = "0.1.45"
 secrecy = { version = "0.10.3", features = ["serde"] }
 base64 = "0.23.1"
@@ -181,7 +181,7 @@ testcontainers-modules = { version = "0.16", default-features = false, features 
 # 016: proc-macro crate (mbr-auth-macros) and its startup-audit registry.
 syn = { version = "3.0.11", features = ["full"] }
 quote = "1.0.47"
-proc-macro2 = "1.0.112"
+proc-macro2 = "1.0.113"
 inventory = "0.3.29"
 trybuild = "1.0.128"
 
