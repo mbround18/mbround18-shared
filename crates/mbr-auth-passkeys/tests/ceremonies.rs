@@ -686,3 +686,47 @@ async fn approval_rejects_another_users_passkey() {
         .unwrap_err();
     assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
 }
+
+#[tokio::test]
+async fn a_registration_that_outlives_its_user_leaves_nothing_behind() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(1));
+    let start = fx
+        .ceremonies
+        .register_start(&identity("alice"))
+        .await
+        .unwrap();
+    let reg = auth.register(&fx.origin, &start.public_key);
+    assert!(fx.store.remove(&user("alice")).await.unwrap());
+
+    let err = fx
+        .ceremonies
+        .register_finish(&user("alice"), &start.challenge_id, "", &reg)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::UnknownUser), "{err:?}");
+
+    // Invited back later: nothing from before works.
+    fx.store.upsert(&identity("alice")).await.unwrap();
+    let left = fx.ceremonies.list(&user("alice")).await.unwrap();
+    assert!(left.passkeys.is_empty());
+    assert_eq!(left.recovery_codes_remaining, 0);
+    assert!(login(&fx, &mut auth).await.is_err());
+}
+
+#[tokio::test]
+async fn forgetting_a_user_drops_their_passkeys_and_codes_only() {
+    let fx = fixture(|b| b).await;
+    fx.store.upsert(&identity("bob")).await.unwrap();
+    let mut alice = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(1));
+    let mut bob = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    register(&fx, &mut alice, "alice", "").await;
+    register(&fx, &mut bob, "bob", "").await;
+
+    fx.ceremonies.forget(&user("alice")).await.unwrap();
+    let left = fx.ceremonies.list(&user("alice")).await.unwrap();
+    assert!(left.passkeys.is_empty());
+    assert_eq!(left.recovery_codes_remaining, 0);
+    assert!(login(&fx, &mut alice).await.is_err());
+    login(&fx, &mut bob).await.unwrap();
+}

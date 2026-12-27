@@ -396,7 +396,8 @@ impl Ceremonies {
     ///
     /// # Errors
     /// `invalid_state` for an unknown, expired or foreign challenge; `invalid_nickname`;
-    /// `user_verification_required`; `invalid_credential` for anything the verifier rejects.
+    /// `user_verification_required`; `invalid_credential` for anything the verifier rejects;
+    /// `unknown_user` when the user is no longer in the directory.
     pub async fn register_finish(
         &self,
         user: &UserId,
@@ -441,6 +442,7 @@ impl Ceremonies {
         let recovery_codes = if first {
             Some(self.regenerate_recovery_codes(user).await?)
         } else {
+            self.ensure_user_remains(user).await?;
             None
         };
         tracing::info!(
@@ -713,10 +715,34 @@ impl Ceremonies {
         Ok(())
     }
 
-    /// Replace the user's recovery codes with ten fresh ones.
+    /// Delete every passkey and recovery code of `user`, for when the user is removed.
+    ///
+    /// Remove them from the directory first: a registration still in flight then finds them
+    /// gone and cleans up after itself.
     ///
     /// # Errors
     /// Store failures.
+    pub async fn forget(&self, user: &UserId) -> Result<(), StoreError> {
+        for credential in self.store.credentials_for_user(user).await? {
+            self.store.delete(user, &credential.credential_id).await?;
+        }
+        self.store.replace_all(user, &[], self.clock.now()).await
+    }
+
+    /// Checked after a write, so that a removal running alongside can't leave a way in that
+    /// would work again if the same person were invited back.
+    async fn ensure_user_remains(&self, user: &UserId) -> Result<(), PasskeyError> {
+        if self.users.find(user).await?.is_some() {
+            return Ok(());
+        }
+        self.forget(user).await?;
+        Err(AuthError::UnknownUser.into())
+    }
+
+    /// Replace the user's recovery codes with ten fresh ones.
+    ///
+    /// # Errors
+    /// Store failures; `unknown_user` when the user is no longer in the directory.
     pub async fn regenerate_recovery_codes(
         &self,
         user: &UserId,
@@ -726,6 +752,7 @@ impl Ceremonies {
         self.store
             .replace_all(user, &hashes, self.clock.now())
             .await?;
+        self.ensure_user_remains(user).await?;
         tracing::info!(target: "mbr_auth", user = %user, "recovery codes regenerated");
         Ok(codes)
     }

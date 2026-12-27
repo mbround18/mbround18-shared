@@ -30,7 +30,7 @@
 - **FR-006** `mbr-auth-axum`: `AuthStateBuilder::invitations(store)` mounts `POST <prefix>/invitations/redeem` with `{"token"}`. Without that call nothing changes. Without passkeys it is a configuration error.
 - **FR-007** The redeemed session has the `credential_management` scope and lasts `recovery_scope_lifetime` (15 minutes), as with a recovery code.
 - **FR-008** The route refuses cross-site requests, as the other sign-in routes do. The token is never stored, logged or put in a span.
-- **FR-009** `AuthState::remove_user` removes a user with everything that hangs off them, then ends their sessions. It works on every store and can be repeated if it fails halfway.
+- **FR-009** `AuthState::remove_user` removes a user with everything that hangs off them, then ends their sessions. It clears a separate passkey store too, works on every store and can be repeated if it fails halfway. A sign-in or registration under way at the time leaves no session, passkey or recovery code behind.
 - **FR-010** `@mbround18/auth-client/passkeys`: `redeemInvitation(token)`.
 
 ## Left to the service
@@ -43,4 +43,4 @@
 
 - Whoever holds the link is let in. It is as private as the way it was sent.
 - If the session can't be made after the invitation is taken, the person needs a new one.
-- A redemption that finishes while its user is being removed can leave a session behind. It can only manage credentials, ends within 15 minutes, and a passkey made with it can't sign in, because the user is gone.
+- Removing a user and inviting the same person back at the same moment is not ordered. Wait for the removal to finish.

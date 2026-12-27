@@ -119,9 +119,13 @@ let link = format!("{origin}join#{}", invited.token.expose_secret());
 ```
 
 The page behind the link reads the token from `location.hash`, clears it with
-`history.replaceState`, then calls `redeemInvitation(token)` and `registerPasskey()` from
-`@mbround18/auth-client/passkeys`. The person then signs in with that passkey.
+`history.replaceState` and shows a "Join" button. The button calls `redeemInvitation(token)` from
+`@mbround18/auth-client/passkeys`. Show the account name it returns, then call
+`registerPasskey()` when the person confirms. They then sign in with that passkey.
 
+- **Never redeem on page load.** Redeeming replaces the current session, so anyone could send a
+  link that quietly moves the reader into the sender's account. If the reader is already signed
+  in, say so before they press the button.
 - **Keep the token after the `#`.** That part of an address isn't sent to servers, so it stays out
   of access logs.
 - **Check who is inviting.** The library doesn't: an invitation can carry any role.
@@ -130,8 +134,9 @@ The page behind the link reads the token from `location.hash`, clears it with
   `invitation_gone`.
 - Inviting someone who is already a user lets them back in to register another passkey. Their
   roles stay as they are now, whatever the invitation says.
-- For the first administrator, issue an invitation at startup while there are no users, and print
-  the link.
+- For the first administrator, add a one-off command that issues an invitation and prints the
+  link to the operator's terminal. Don't print it when the service starts: anyone who can read
+  the logs could use it first. Run the command again if the link is lost or no passkey was made.
 
 The MongoDB store has neither passkeys nor invitations.
 

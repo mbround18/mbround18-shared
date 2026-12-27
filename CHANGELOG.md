@@ -15,6 +15,7 @@ All notable changes to this repository are recorded here. The format follows
 - The playground (045) makes three voices for a character to choose from, and says any line in the one you keep. `make playground-voices` starts the voice maker, on the CPU.
 - `mbr-auth-axum` (047): `AuthStateBuilder::invitations(store)` lets people in by a single-use link to register a passkey, through `POST /auth/invitations/redeem`. Off unless you call it. The memory, PostgreSQL and SQLite stores support it, with a new `auth_invitations` table (migration 0004).
 - `mbr-auth-axum` (047): `AuthState::remove_user` removes a user and signs them out everywhere. `UserDirectory::remove` alone leaves their sessions running until they expire.
+- `mbr-auth-passkeys` (047): `Ceremonies::forget` deletes a user's passkeys and recovery codes. Registering a passkey or making recovery codes now fails with `unknown_user`, and leaves nothing behind, if the user has left the directory.
 - `mbr-auth-core` (047): `Invitations`, `InvitationStore` and `AuthError::InvitationGone`; `mbr-auth-testkit`: `invitation_store_conformance!`; `@mbround18/auth-client/passkeys`: `redeemInvitation`.
 
 ### Changed

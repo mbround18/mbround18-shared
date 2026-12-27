@@ -228,8 +228,7 @@ impl AuthState {
     /// Remove a user and everything that lets them in: passkeys, recovery codes, an open
     /// invitation and every session. Returns whether the directory knew them.
     ///
-    /// Sessions end last, so a failure can be retried until it succeeds. Passkeys kept in a
-    /// separate `.passkey_store(..)` stay there, but can't sign in without the user.
+    /// Sessions end last, so a failure can be retried until it succeeds.
     ///
     /// # Errors
     /// [`AuthError::Store`] on store failure.
@@ -239,6 +238,10 @@ impl AuthState {
         #[cfg(feature = "passkeys")]
         if let Some(invitations) = &self.invitations {
             invitations.withdraw(user).await?;
+        }
+        #[cfg(feature = "passkeys")]
+        if let Some(passkeys) = &self.passkeys {
+            passkeys.forget(user).await?;
         }
         self.sessions
             .end_all(user, mbr_auth_core::EndReason::Revoked)

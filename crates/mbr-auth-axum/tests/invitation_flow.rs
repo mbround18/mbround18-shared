@@ -13,7 +13,8 @@ use http::header::ORIGIN as ORIGIN_HEADER;
 use http::{Request, Response, StatusCode};
 use mbr_auth_axum::{AuthState, routes};
 use mbr_auth_core::{
-    AuthError, Invitations, MemoryAuthStore, Role, SessionScope, UserDirectory as _,
+    AuthError, Invitations, MemoryAuthStore, Role, SessionScope, SessionStore as _,
+    UserDirectory as _,
 };
 use mbr_auth_passkeys::proto::CreationChallengeResponse;
 use mbr_auth_testkit::{SessionJar, SoftAuthenticator, SoftAuthenticatorOptions, capture_spans};
@@ -210,4 +211,77 @@ async fn invitations_are_off_unless_asked_for_and_need_passkeys() {
         .post_json(&app, REDEEM, &json!({"token": "x"}))
         .await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
+/// The directory losing a user between the redemption and the new session looks the same as
+/// invitations kept in a store the directory can't see.
+#[tokio::test]
+async fn no_session_survives_for_a_user_who_is_gone() {
+    let origin = Url::parse(ORIGIN).unwrap();
+    let passkeys = mbr_auth_passkeys::PasskeyConfig::builder(origin.clone())
+        .finish()
+        .unwrap();
+    let store = MemoryAuthStore::new();
+    let auth = AuthState::builder(origin)
+        .store_with_passkeys(store.clone())
+        .invitations(MemoryAuthStore::new())
+        .passkeys(passkeys)
+        .finish()
+        .unwrap();
+    let app = axum::Router::new()
+        .nest("/auth", routes(auth.clone()))
+        .with_state(auth.clone());
+    let alice = identity("alice");
+    let issued = auth
+        .invitations
+        .as_ref()
+        .unwrap()
+        .issue(alice.clone(), DAY)
+        .await
+        .unwrap();
+    let mut jar = SessionJar::new();
+    let res = jar
+        .post_json(
+            &app,
+            REDEEM,
+            &json!({"token": issued.token.expose_secret()}),
+        )
+        .await;
+    assert_eq!(json(&res)["code"], "unknown_user");
+    assert!(jar.cookies().is_empty());
+    let left = store.sessions_for_user(&alice.user_id()).await.unwrap();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[tokio::test]
+async fn removing_a_user_clears_a_separate_passkey_store() {
+    let origin = Url::parse(ORIGIN).unwrap();
+    let passkeys = mbr_auth_passkeys::PasskeyConfig::builder(origin.clone())
+        .finish()
+        .unwrap();
+    let auth = AuthState::builder(origin.clone())
+        .store(MemoryAuthStore::new())
+        .passkey_store(mbr_auth_passkeys::SharedCredentialStore::new(
+            MemoryAuthStore::new(),
+        ))
+        .passkeys(passkeys)
+        .finish()
+        .unwrap();
+    let alice = identity("alice");
+    let user = alice.user_id();
+    auth.users.upsert(&alice).await.unwrap();
+    let ceremonies = auth.passkeys.as_ref().unwrap();
+    let start = ceremonies.register_start(&alice).await.unwrap();
+    let credential = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(1))
+        .register(&origin, &start.public_key);
+    ceremonies
+        .register_finish(&user, &start.challenge_id, "", &credential)
+        .await
+        .unwrap();
+    assert_eq!(ceremonies.list(&user).await.unwrap().passkeys.len(), 1);
+
+    assert!(auth.remove_user(&user).await.unwrap());
+    let left = ceremonies.list(&user).await.unwrap();
+    assert!(left.passkeys.is_empty());
+    assert_eq!(left.recovery_codes_remaining, 0);
 }

@@ -12,7 +12,10 @@ use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use http::header::SET_COOKIE;
 use http::request::Parts;
-use mbr_auth_core::{CredentialId, PasskeyCredential, RecoveryCode, Session, SessionScope};
+use mbr_auth_core::{
+    AuthError, CredentialId, EndReason, PasskeyCredential, RecoveryCode, Session, SessionScope,
+    UserDirectory as _,
+};
 use mbr_auth_passkeys::proto::{PublicKeyCredential, RegisterPublicKeyCredential};
 use mbr_auth_passkeys::{Ceremonies, PasskeyError};
 use mbr_errors::ApiError;
@@ -147,6 +150,9 @@ fn parse_credential_id(raw: &str) -> Result<CredentialId, AuthRejection> {
 }
 
 /// Issue a session for `identity` and render the `/me` body with the cookies set.
+///
+/// The user is looked up again once the session exists: `AuthState::remove_user` ends sessions
+/// last, so either it ends this one or this sees that the user is gone.
 pub(crate) async fn issue_session(
     auth: &AuthState,
     identity: mbr_auth_core::Identity,
@@ -158,6 +164,14 @@ pub(crate) async fn issue_session(
         .sessions
         .issue_identity(identity, None, provider, scope)
         .await?;
+    let user = auth.users.find(&session.user_id).await;
+    if !matches!(user, Ok(Some(_))) {
+        auth.sessions
+            .end(&session.token_hash, EndReason::Revoked)
+            .await?;
+        user.map_err(AuthError::from)?;
+        return Err(AuthError::UnknownUser.into());
+    }
     let mut response = Json(me_json(&session, auth.routes.expose_claims)).into_response();
     let headers = response.headers_mut();
     headers.append(SET_COOKIE, auth.cookies.set_session(&token, max_age));
