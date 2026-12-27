@@ -26,7 +26,7 @@ Packages are consumed as workspace or git dependencies, not from npm:
 
 ## Upgrading
 
-Read the `Unreleased` and tagged sections of `CHANGELOG.md`; breaking changes list the migration step next to the entry. Bump the tag, run your tests.
+Read the sections of `CHANGELOG.md` up to your new tag; breaking changes list the migration step next to the entry. Bump the tag, run your tests.
 
 ## Reporting gaps
 

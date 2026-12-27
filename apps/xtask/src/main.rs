@@ -1,5 +1,6 @@
 //! Repository automation for mbround18-shared. Invoked through the Makefile.
 
+mod changelog;
 mod fragment;
 mod llms;
 
@@ -26,12 +27,30 @@ enum Command {
         #[arg(long, default_value = ".")]
         root: PathBuf,
     },
+    /// Check the entries in changelog.d and print them, or move them into CHANGELOG.md.
+    Changelog {
+        /// Cut this version: move every entry under it and delete the entry files.
+        #[arg(long, requires = "date")]
+        release: Option<String>,
+        /// The release date, as YYYY-MM-DD.
+        #[arg(long, requires = "release")]
+        date: Option<String>,
+        /// Workspace root (defaults to the current directory).
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Llms { check, root } => llms::run(&root, check),
+        Command::Changelog {
+            release: Some(version),
+            date: Some(date),
+            root,
+        } => changelog::release(&root, &version, &date),
+        Command::Changelog { root, .. } => changelog::preview(&root),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

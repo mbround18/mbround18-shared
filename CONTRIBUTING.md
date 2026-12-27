@@ -42,7 +42,7 @@ CI runs those Makefile targets in containers through [paws](https://github.com/m
 2. Core first, no adapters. Define the trait, ship `Memory<Thing>` and a `<thing>_conformance!` macro in the crate's testkit so adapters prove themselves.
 3. Adapters behind features (`postgres`, `nats`, …). Integration tests that need a container go behind the `integration` feature and are marked `#[ignore]`; `make integration` runs the auth Postgres suite, `make test-integration` runs every ignored container test across the workspace (Docker required, four threads so containers are reused per crate).
 4. Write `crates/mbr-<name>/llms.md` with the six sections (`Purpose`, `When not to use`, `Features`, `Environment`, `Wiring example`, `Test adapter`; see `specs/001-workspace-foundation/contracts/llms-fragment.md`). Run `make llms` and commit the regenerated `llms.txt` and `llms-full.txt`; CI fails on drift.
-5. Add a `CHANGELOG.md` entry under `Unreleased`.
+5. Add a changelog entry: a new file in `changelog.d/` (see its README), not an edit to `CHANGELOG.md`.
 
 ## Adding a package
 
@@ -54,7 +54,7 @@ CI runs those Makefile targets in containers through [paws](https://github.com/m
 6. Write `llms.md` with the same six sections as a crate. Run `make llms` and commit `llms.txt` and `llms-full.txt`.
 7. If Node loads the package itself (a Vite, Vitest or Playwright config, or a test helper), add it to `PACKAGES` in `scripts/node-js.mjs`, point `default` in `exports` at `lib/*.js`, and commit what `make node-js` writes. Run it again after every change to `src/`. Add the package to `scripts/install-check.sh`.
 8. If the package consumes generated contract files, run `make bindings` and commit the output; `make bindings-check` must pass. `make web-check` must pass.
-9. Add the package to the README table, `docs/guides/adopting-ts-packages.md` and a `CHANGELOG.md` entry under `Unreleased`.
+9. Add the package to the README table, `docs/guides/adopting-ts-packages.md` and a changelog entry in `changelog.d/`.
 
 ## Hygiene
 
@@ -73,6 +73,6 @@ When you add a container to a test, add `.with_label("org.mbround18.shared", "te
 - Every commit is signed. Small, atomic commits; one feature per PR.
 - Conventional-ish subjects: `feat(006): …`, `fix(mbr-config): …`, `docs: …`, `spec(NNN): …`.
 - Releases are git tags `vX.Y.Z` cut from `main`. All crates share the workspace version.
-  1. `make release-version V=X.Y.Z` bumps everything: the workspace version and the internal entries in `[workspace.dependencies]` (via `cargo set-version`, from `cargo-edit`), the lockfile, every `package.json`, tag references in docs and READMEs, the `mbr-gen` snapshots and `llms`, and moves `Unreleased` in `CHANGELOG.md` under `[X.Y.Z] - today`. It lists anything else still naming the old version (for example a `#[deprecated(since = ...)]`) for you to check, and commits nothing.
+  1. `make release-version V=X.Y.Z` bumps everything: the workspace version and the internal entries in `[workspace.dependencies]` (via `cargo set-version`, from `cargo-edit`), the lockfile, every `package.json`, tag references in docs and READMEs, the `mbr-gen` snapshots and `llms`, and moves the entries in `changelog.d/` into `CHANGELOG.md` under `[X.Y.Z] - today`. It lists anything else still naming the old version (for example a `#[deprecated(since = ...)]`) for you to check, and commits nothing.
   2. Review the diff, land it through a PR, then tag the merge commit with a signed `vX.Y.Z` tag.
 - Crates depend on each other through `[workspace.dependencies]` in the root `Cargo.toml` (`mbr-x = { workspace = true }`), never with an inline `path`, so a release changes one manifest. Crates with default features are declared there without them; a member that wants the defaults says `default-features = true`.
