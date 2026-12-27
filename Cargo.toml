@@ -18,6 +18,7 @@ authors = ["Michael Bruno"]
 # them says `default-features = true`.
 example-contracts = { path = "apps/example-service/contracts", version = "0.6.4" }
 mbr-annotations = { path = "crates/mbr-annotations", version = "0.6.4" }
+mbr-audiotap = { path = "crates/mbr-audiotap", version = "0.6.4" }
 mbr-auth-axum = { path = "crates/mbr-auth-axum", version = "0.6.4", default-features = false }
 mbr-auth-core = { path = "crates/mbr-auth-core", version = "0.6.4", default-features = false }
 mbr-auth-jwt = { path = "crates/mbr-auth-jwt", version = "0.6.4", default-features = false }
@@ -260,6 +261,9 @@ resvg = { version = "0.51", default-features = false, features = ["text", "syste
 usvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "writer"] }
 vtracer = { version = "1.1.0", default-features = false }
 half = "2.7"
+# 049 mbr-audiotap: spectra and correlation, and loudness as broadcasters measure it.
+realfft = "3.5.1"
+ebur128 = "0.1.11"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

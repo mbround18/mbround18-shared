@@ -96,6 +96,53 @@ async fn demo() -> Result<(), AudioError> {
 `MemMusic` and `MemSpeech` (feature `mem`) need no model, GPU or network. For your own adapter, run the `testkit` suites.
 
 
+## mbr-audiotap (0.6.4)
+
+### Purpose
+Hear what one program plays, bounded and in memory, and measure it.
+
+- **Port:** `AudioTap { streams(), record(&Permit, Duration), parent_of(pid) }`. `PipeWire` (feature `pipewire`) runs `pw-dump` and `pw-record`; `MemTap` (feature `mem`) is scripted.
+- **`listen(&tap, &Policy, &Target, Duration) -> Heard { stream, samples, ended_early }`** is the way in. `Target::{Pid(u32), Stream(u64), App(String)}`; a pid includes its child processes, an app matches its name, program or sandbox id in any case. At most `MAX_LISTEN` (30 s).
+- **Why nothing was heard** is an `Error`: `NotFound`, `NotPlaying { state }`, `Muted`, `Ambiguous { streams }`, `Refused`, `Gone`, `Length`, `Backend`. A stream playing silence is `Ok`, and `analyse` says `silent`.
+- **`Policy::default()`** refuses `CALL_APPS` and any app with an input open (`Stream::uses_input`). `.allow("Discord")` lifts that for one app. `record` takes a `Permit`, and only `Policy::choose` makes one.
+- **`analyse(&Samples) -> Analysis`**: `silent`, `peak_dbfs`, `rms_dbfs`, `loudness_lufs` (EBU R 128, needs 0.4 s), `clipped_samples`, `pitches` (`from`, `to`, `hz`, `share`), `bands` in percent, `rises` in seconds.
+- **`compare(&capture, &reference) -> Comparison { verdict: Same | Unsure | Different, score, reference_at, heard_at }`**. Rates must be multiples of `COMPARE_RATE` (8000).
+- **`spectrogram_png(&Samples)`** (feature `spectrogram`): at most 800 by 256 pixels.
+
+### When not to use
+- Do not use it to record for keeping, or to transcribe; it is for checking that sound comes out.
+- Do not offer `Policy::allow` as a tool parameter. The person who sets the server up decides, not the agent.
+- Do not call `compare` or `analyse` on long sounds from an async task; use `spawn_blocking`.
+- Do not read files with it. `mbr-ffmpeg`'s `Ffmpeg::decode_sound(path, rate, longest)` gives samples for `Samples::new`.
+- Do not expect a match for another performance, another speed, or heavy effects. A steady tone matches any other of the same pitch.
+
+### Features
+- default: the port, policy, analysis and comparison; no sound server needed.
+- `pipewire`: the Linux adapter. `spectrogram`: PNG output. `mem`: `MemTap`. `integration`: tests against the real PipeWire.
+
+### Environment
+None. `pw-dump` and `pw-record` come from `PATH`; `XDG_RUNTIME_DIR` must point at the person's session, as it does in a terminal.
+
+### Wiring example
+```rust
+use std::{path::Path, time::Duration};
+use mbr_audiotap::{COMPARE_RATE, PipeWire, Policy, Samples, Target, analyse, compare, listen};
+
+let policy = Policy::default();
+let heard = listen(&PipeWire, &policy, &Target::Pid(4242), Duration::from_secs(5)).await?;
+println!("{:?}", analyse(&heard.samples));
+
+let file = mbr_ffmpeg::Ffmpeg::default()
+    .decode_sound(Path::new("/music/tavern.ogg"), COMPARE_RATE, Duration::from_secs(1800))
+    .await?;
+let same = compare(&heard.samples, &Samples::new(COMPARE_RATE, file))?;
+println!("{:?} at {:?}", same.verdict, same.reference_at);
+```
+
+### Test adapter
+`MemTap::default().with(stream, samples).with_child(parent, child)`. Build streams with `Stream { id: 7, state: State::Running, volume: 100, ..Stream::default() }`; the default is idle at volume 0.
+
+
 ## mbr-auth-axum (0.6.4)
 
 ### Purpose
@@ -1678,7 +1725,7 @@ Contained ffprobe and ffmpeg for untrusted uploads. Pure modules turn ffprobe JS
 - `probe`: `args(path)`, `parse(json) -> Source`, `classify(Source, &Limits) -> Media` (refusals in order: unreadable container, no video stream, codec off `CODECS`, too long), `check_duration`. `Media::probe()` gives the `Probe`. Rotation comes from the display matrix or the `rotate` tag; quarter turns swap width and height.
 - `plan`: `ladder(&Media, &Limits, &Encoding) -> LadderPlan` (one ffmpeg run, `split` graph, rungs at or under the source, never upscaled, even sides, H.264 High with per-step CRF/maxrate, HDR tone-mapped once, fps capped at 30 above 31), `poster` (720 short side, JPEG, seek points 1 s, 25 %, 50 %), `image(&ImageSpec, Size, Crop, &Encoding) -> ImagePlan` (crop clamped and trimmed to the first rendition's aspect, WebP renditions), `fit`, `seek_points`. `ImageSpec { renditions: Vec<(String, Size)>, minimum }` with `avatar()` (512, 128; min 256x256), `banner()` (1500x500, 750x250; min 1200x400), `new`, `fits`.
 - `plan::join(Size, fps, &Encoding, Vec<Cut>) -> JoinPlan` and `Ffmpeg::join(&plan, &clips, output)`: clips of any shape cut together in order into one silent H.264 MP4 (fitted on black, one frame rate). `Cut::new(length_ms)` shows a clip as it is; its public fields add `speed` (25 to 100 percent), `hold_ms` (last frame), `hit_ms` (flash and shake), `title` (transparent PNG over the frame) `entry: Entry::{Cut, Dissolve, Black, Whip}` and `camera: Camera::{Still, PushIn, PullOut, PanLeft, PanRight, TiltUp, TiltDown}` (a slow move over the whole clip). Entries never change timing; `JoinPlan::starts_ms()` says when each clip starts, then the film's length.
-- `plan::mix(length_ms) -> MixPlan` and `Ffmpeg::mix(&plan, film, &Soundtrack { music, lines: Vec<Line { path, at_ms }>, hits: Vec<ms>, ambience: Vec<Ambience { bed: Bed::{Rain, Wind, Fire, Engine, Hum}, from_ms, to_ms }>, effects: Vec<Cue { effect: Effect::{Click, Whoosh, Engine, Beep, Thunder}, at_ms }> }, output)`: music repeated or cut to length, evened to -20 LUFS and faded at both ends, lines at -16 LUFS on top with the music ducked under them, a synthesised boom at each hit; ambience (ducked with the music) and effects are synthesised by ffmpeg too; the picture is copied. `Ffmpeg::sound_length(path) -> ms` vets an uploaded recording: only `SOUND_CONTAINERS` are opened, never playlists.
+- `plan::mix(length_ms) -> MixPlan` and `Ffmpeg::mix(&plan, film, &Soundtrack { music, lines: Vec<Line { path, at_ms }>, hits: Vec<ms>, ambience: Vec<Ambience { bed: Bed::{Rain, Wind, Fire, Engine, Hum}, from_ms, to_ms }>, effects: Vec<Cue { effect: Effect::{Click, Whoosh, Engine, Beep, Thunder}, at_ms }> }, output)`: music repeated or cut to length, evened to -20 LUFS and faded at both ends, lines at -16 LUFS on top with the music ducked under them, a synthesised boom at each hit; ambience (ducked with the music) and effects are synthesised by ffmpeg too; the picture is copied. `Ffmpeg::decode_sound(path, rate, longest) -> Vec<f32>` gives mono samples of up to `longest`. `Ffmpeg::sound_length(path) -> ms` vets an uploaded recording: only `SOUND_CONTAINERS` are opened, never playlists.
 - `location`: `args`, `parse -> Recorded::{Nothing, Point { lat, lng }, Malformed}` and `iso6709` (decimal-degree ISO 6709 only). Nothing logs the point.
 - `run`: `Ffmpeg { ffmpeg, ffprobe, timeouts }` (`Default` = PATH names; `new`) with `version`, `probe`, `recorded_point`, `transcode`, `poster`, `still_size`, `image`, `measure`, `verify_outputs`; free `check_complete` and `parse_version`. Every run: argument vector (no shell), stdin closed, stdout and stderr drained concurrently into capped buffers (4 MiB / 64 KiB), killed on drop, killed past `Timeouts::ffmpeg` (10 min) or `ffprobe` (1 min) and, for the ladder, when `out_time` stalls for `stall` (60 s): `FailureCode::Timeout`. A binary that cannot be started is `ToolUnavailable`. Each run is a `tracing` span `ffmpeg.run` with `operation`, `program`, `outcome` (`ok`, `exit_nonzero` or a failure code) and `duration_ms`.
 
@@ -4570,6 +4617,42 @@ The page for `apps/playground`: type an idea, plan and edit a storyboard and mak
 
 ### Test adapter
 `tests/pipeline.test.ts` covers the step rules and checks every starter is runnable. Run the app with `--sample` for results without a GPU.
+
+
+## audioops (0.6.4)
+
+### Purpose
+A stdio MCP server over `mbr-audiotap`: `list_streams`, `listen`, `compare`, `analyse_file`. All four are read-only. Each answer is a plain sentence plus `structuredContent`; `spectrogram: true` adds a PNG.
+
+- `listen` and `compare` take exactly one of `pid` (children included), `stream` (from `list_streams`) or `app`, and `seconds` (default 5, at most 30).
+- `compare` also takes `reference`, an audio file of up to 30 minutes. It is decoded first, so listening starts a moment after the call.
+- `analyse_file` reads the first 5 minutes of `path` and says when it left the rest out.
+- Hearing nothing is a tool error that says which it was: no such stream, not playing, muted, several to choose from, refused. A stream playing silence is an answer with `silent: true`.
+
+### When not to use
+- Do not depend on it as a library; that is `mbr-audiotap`.
+- Do not run it on a server or in a container: it needs the person's own PipeWire session.
+- Do not expect a tool parameter for call apps. Only the person starting the server can allow them.
+
+### Features
+None.
+
+### Environment
+| Variable | Flag | Effect |
+|---|---|---|
+| `AUDIOOPS_MCP_ALLOW_APPS` | `--allow-app` (repeatable) | Apps that may be listened to though they make calls or have a microphone open; comma-separated in the variable |
+| `AUDIOOPS_MCP_LOG` | `--log` | Log level, to stderr |
+
+`pw-dump`, `pw-record`, `ffmpeg` and `ffprobe` come from `PATH`.
+
+### Wiring example
+```sh
+claude mcp add audioops -- audioops
+claude mcp add audioops -- audioops --allow-app Discord
+```
+
+### Test adapter
+`tests/server.rs` drives the binary with `mbr-mcp-testkit::StdioClient` and stand-in `pw-dump` and `pw-record` scripts on `PATH`.
 
 
 ## example-service (0.6.4)

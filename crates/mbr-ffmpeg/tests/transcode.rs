@@ -657,3 +657,38 @@ async fn only_recordings_have_a_length() {
         );
     }
 }
+
+#[tokio::test]
+async fn sound_is_decoded_to_samples() {
+    let Some(_guard) = serial().await else { return };
+    let s = Scratch::new("decode-sound");
+    let ff = Ffmpeg::default();
+    for name in ["a.wav", "a.mp3", "a.ogg", "a.m4a"] {
+        let path = s.path(name);
+        tone(&path, 440, "2");
+        let all = ff
+            .decode_sound(&path, 8000, std::time::Duration::from_secs(60))
+            .await
+            .unwrap();
+        assert!(
+            (15_600..=17_200).contains(&all.len()),
+            "{name}: {}",
+            all.len()
+        );
+        assert!(all.iter().any(|v| v.abs() > 0.01));
+        let start = ff
+            .decode_sound(&path, 8000, std::time::Duration::from_millis(500))
+            .await
+            .unwrap();
+        assert!(start.len() <= 4000, "{name}: {}", start.len());
+    }
+    let playlist = s.path("list.mp3");
+    std::fs::write(&playlist, "ffconcat version 1.0\nfile a.wav\n").unwrap();
+    for path in [playlist, s.path("missing.wav")] {
+        let refused = ff
+            .decode_sound(&path, 8000, std::time::Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, mbr_ffmpeg::FailureCode::Unreadable);
+    }
+}

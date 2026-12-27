@@ -1,0 +1,107 @@
+[
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Describes an audio file the way `listen` describes a program's sound, without playing it. Reads the first 5 minutes.",
+    "inputSchema": {
+      "properties": {
+        "path": {
+          "description": "The audio file.",
+          "type": "string"
+        },
+        "spectrogram": {
+          "description": "Also return a picture of the sound: time across, pitch up.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "analyse_file"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Listens to what one program is playing and says whether it is the recording in `reference`, wherever in the file it has got to and at any volume.",
+    "inputSchema": {
+      "properties": {
+        "app": {
+          "description": "The app's name, in any case.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The program's process id. Its child processes count too.",
+          "type": "integer"
+        },
+        "reference": {
+          "description": "The audio file that should be playing.",
+          "type": "string"
+        },
+        "seconds": {
+          "default": 5.0,
+          "description": "How long to listen, at most 30. Longer is surer.",
+          "format": "float",
+          "type": "number"
+        },
+        "stream": {
+          "description": "A stream id from `list_streams`.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "type": "object"
+    },
+    "name": "compare"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Lists the programs that have a sound open, with their stream ids, and whether each is playing or muted. Records nothing.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_streams"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Listens to what one program is playing and describes it: silent or not, loudness, pitches, sudden hits, distortion. Nothing is saved.",
+    "inputSchema": {
+      "properties": {
+        "app": {
+          "description": "The app's name, in any case.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The program's process id. Its child processes count too.",
+          "type": "integer"
+        },
+        "seconds": {
+          "default": 5.0,
+          "description": "How long to listen, at most 30.",
+          "format": "float",
+          "type": "number"
+        },
+        "spectrogram": {
+          "description": "Also return a picture of the sound: time across, pitch up.",
+          "type": "boolean"
+        },
+        "stream": {
+          "description": "A stream id from `list_streams`.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "listen"
+  }
+]

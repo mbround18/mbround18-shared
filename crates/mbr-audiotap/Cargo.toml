@@ -1,0 +1,43 @@
+[package]
+name = "mbr-audiotap"
+description = "Listens to one program's sound output for a few seconds and says what it heard; compares it with a file"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["audio", "pipewire", "testing", "loudness", "port"]
+categories = ["multimedia::audio", "development-tools::testing"]
+
+[features]
+default = []
+## `PipeWire`: lists and records streams with `pw-dump` and `pw-record` (Linux).
+pipewire = ["dep:serde_json", "dep:tokio", "dep:tracing", "tokio/process", "tokio/io-util", "tokio/time"]
+## `spectrogram_png`: a picture of the sound.
+spectrogram = ["dep:image"]
+## `MemTap`: scripted streams and samples for tests.
+mem = []
+## Tests that play quiet tones through a real PipeWire (skip when it is missing).
+integration = ["pipewire"]
+
+[dependencies]
+ebur128 = { workspace = true }
+image = { workspace = true, optional = true }
+realfft = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "time"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
