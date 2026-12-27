@@ -144,7 +144,7 @@ impl<L: Lookup> Loader<L> {
         });
         if let Some((path, required)) = file {
             if path.is_file() {
-                figment = figment.merge(Toml::file_exact(&path));
+                figment = figment.merge(Toml::file(&path).search(false).required(true));
             } else if required {
                 return Err(ConfigError::Parse {
                     source: Box::new(figment::Error::from(format!(
@@ -278,7 +278,7 @@ mod tests {
 
     fn get<'a>(dict: &'a Dict, path: &[&str]) -> Option<&'a Value> {
         let (head, tail) = path.split_first()?;
-        let v = dict.get(*head)?;
+        let v = dict.get(head)?;
         if tail.is_empty() {
             return Some(v);
         }
