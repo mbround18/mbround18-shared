@@ -10,6 +10,7 @@ You need an NVIDIA GPU with 24 GB, the CUDA toolkit, Docker with GPU support, an
 make playground-text   # the language model, in Docker; downloads about 8 GB the first time
 make playground-image  # the painter, in Docker; downloads about 9 GB the first time
 make playground-voice  # optional: the narrator, in Docker on the CPU; a 5 GB image the first time
+make playground-voices # optional: voices made from words, in Docker on the CPU; 4.5 GB of models the first time
 make playground-music  # optional: the composer, in Docker; 8 GB of models and a long build the first time
 make playground        # builds and serves http://127.0.0.1:8090
 make playground-stop   # when you're done; the downloads are kept
@@ -31,7 +32,7 @@ Change a shot and make the film again: only that shot, and any that go on from i
 **Cast and places** holds what should stay the same from shot to shot and from film to film.
 
 1. Set the **Look** at the top. Name a kind of film ("anime film still, soft warm colours"). Naming paint or paper, such as watercolour, leaves ragged white edges.
-2. Select **Add a character**. Say what they are in a few words ("small orange kobold") and what they look like. How they move, what they are like and which voice they speak with are optional, and go into every shot they are in.
+2. Select **Add a character**. Say what they are in a few words ("small orange kobold") and what they look like. How they move, what they are like and [how they sound](#give-a-character-a-voice-of-their-own) are optional, and go into every shot they are in.
 3. Select **Draw it**, or start from a picture of your own. You get them from the front, side and back. **Keep this one** makes it the picture every shot is painted from.
 4. **Draw it** again under the first picture for their face up close. Close-ups are painted from it, and other shots from both pictures while there is room (four pictures at most, with the place). That keeps small details, such as a scar or a glowing eye, where they belong.
 5. For a van, a sword or anything else that comes back, tick **A thing, like a van or a sword**, and choose it in shots like a character.
@@ -40,6 +41,19 @@ Change a shot and make the film again: only that shot, and any that go on from i
 On **Storyboard**, a film is a list of scenes. A scene has one place and one light. Leave the house, fight in the forest and come home: that is three scenes, and the first and last use the same place with a different light. In each shot, choose who is in it and which view it is seen from, and call them by name. **Close-up** blurs the place behind them.
 
 If you change a character or a place, only the shots that use it are made again. If someone appears twice in a picture, use **Another picture**; it happens most in rooms with several empty chairs. Three characters is the most one shot can hold.
+
+### Give a character a voice of their own
+
+A character speaks with a preset, or with a voice made for them. Start the voice maker with `make playground-voices`; it uses the CPU, about 8 GB of memory, and none of the graphics card. Then, on a saved character in **Cast and places**:
+
+1. Under **How they sound**, say it in words: age, pitch, texture, pace and mood ("a man in his fifties, very deep and gravelly, slow and dry"). Leave it empty to have it made from how they look and act. Save.
+2. Select **Make a voice for them**. You get three to listen to, in under a minute on a fast CPU.
+3. **Keep** the one that fits, or **Make three more**.
+4. **Try a line** says anything you type the way they sound now.
+
+Only their spoken lines and the film are made again; pictures and clips stay. Films made before keep the voice they had. **Use a preset instead** goes back.
+
+Voices come from words only. There is nowhere to add a recording of a person, so don't describe a real one either.
 
 ### Camera moves, impacts, titles and cuts
 
@@ -66,7 +80,7 @@ Everything here is optional, and none of it repaints a picture or remakes a clip
 - **Music.** Under **Sound**, choose **Compose some** and name instruments, a tempo and a mood ("slow, warm lute and wooden flute"), or choose **My own file** for a recording of yours (MP3, WAV, FLAC, OGG, M4A, AAC or AIFF, up to 100 MB). It is repeated or cut to the film's length and faded at both ends. **Plan the shots** suggests a mood for you.
 - **Narrator.** Pick a voice, then write a line under **Narrator says** on any shot. **Hear the line** plays it before you make the film. The music drops while the narrator speaks, and a shot holds its last frame if the line is longer than the clip.
 
-Voices are presets; there is no voice cloning. Clips have no sound effects of their own. If you share a film, use music you have the right to use.
+Voices are presets or made from words, never from a recording of a person. Clips have no sound effects of their own. If you share a film, use music you have the right to use.
 
 Clips use the larger model by default, about 75 seconds each on a 24 GB card (a 15 GB download the first time). **Draft** takes about 40 seconds, but it often turns creatures into people; use it only to check timing.
 
@@ -91,7 +105,7 @@ The same box also makes a single picture, clip, sticker, card or piece of writin
 | Clip | `mbr-videogen` | starts from a picture or a description |
 | Card | `mbr-typst` | a one-page PDF |
 | Music | `mbr-audiogen` | instrumental only; 10 seconds to 10 minutes |
-| Narrator | `mbr-audiogen` | one line, in a preset voice |
+| Narrator | `mbr-audiogen` | one line, in a preset voice, or a character's own |
 | Your sound | nothing: it's your file | kept in `playground-runs/uploads` |
 | Film | `mbr-ffmpeg` | joins clips in order, with hits, titles, transitions, music and lines if you choose them |
 
@@ -101,7 +115,7 @@ A picture takes about 3 to 10 seconds on a 24 GB card, and the first one after a
 
 ## Results and settings
 
-Each run is a folder in `playground-runs/`, which git ignores. Delete a folder to delete the run (restart the playground to clear it from the page). Sound files you add are kept in `playground-runs/uploads`, because several runs can share one. Your characters and places are in `playground-runs/library`.
+Each run is a folder in `playground-runs/`, which git ignores. Delete a folder to delete the run (restart the playground to clear it from the page). Sound files you add are kept in `playground-runs/uploads`, because several runs can share one. Your characters, their voices and places are in `playground-runs/library`.
 
 | Flag | Variable | Default |
 |---|---|---|
@@ -115,6 +129,8 @@ Each run is a folder in `playground-runs/`, which git ignores. Delete a folder t
 | `--voice-url` | `PLAYGROUND_VOICE_URL` | `http://127.0.0.1:8880/v1` |
 | `--voice-model` | `PLAYGROUND_VOICE_MODEL` | `kokoro` |
 | `--voice` | `PLAYGROUND_VOICE` | `bm_george` |
+| `--voice-design-url` | `PLAYGROUND_VOICE_DESIGN_URL` | `http://127.0.0.1:8087` |
+| `--voice-read-url` | `PLAYGROUND_VOICE_READ_URL` | `http://127.0.0.1:8088` |
 | `--sample` | `PLAYGROUND_SAMPLE` | off |
 
 Pass flags through make with `PLAYGROUND_ARGS="--port 9000"`. There is no sign-in, so keep it on `127.0.0.1`.

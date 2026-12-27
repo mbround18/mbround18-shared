@@ -20,8 +20,14 @@ pub struct Character {
     pub moves: String,
     /// How they carry themselves, such as "curious, brave, easily startled".
     pub manner: String,
-    /// The voice that says their lines, whatever the caller's narrator calls it.
+    /// The preset voice that says their lines, whatever the caller's narrator calls it.
     pub voice: String,
+    /// How they sound: age, pitch, texture, pace, accent. A voice is made from it; see
+    /// [`Character::voice_prompt`].
+    pub sounds: String,
+    /// The voice that was made for them, once there is one. It says their lines instead of
+    /// `voice`.
+    pub voice_profile: Option<String>,
     /// The reference sheet, once there is one.
     pub sheet: Option<String>,
     /// A picture of the face alone, once there is one. Close-ups are made from it, and other

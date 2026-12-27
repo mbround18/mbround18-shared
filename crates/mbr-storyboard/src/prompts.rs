@@ -303,6 +303,21 @@ impl Character {
             WHOLE.into(),
         ])
     }
+
+    /// What a voice designer is told: how they sound, or a suggestion from what they are, how
+    /// they look and how they behave when that is blank.
+    #[must_use]
+    pub fn voice_prompt(&self) -> String {
+        if !self.sounds.trim().is_empty() {
+            return sentence(&self.sounds);
+        }
+        paragraph(&[
+            sentence(&format!("The voice of this {}", self.kind.trim())),
+            sentence(&self.looks),
+            sentence(&self.manner),
+            "Their build, age and temper can be heard in it.".into(),
+        ])
+    }
 }
 
 impl Place {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
-use mbr_audiogen::{AceStep, SpeechApi};
+use mbr_audiogen::{AceStep, QwenTts, SpeechApi};
 use mbr_config::StartError;
 use mbr_config::args::StaticDirArgs;
 use mbr_health::HealthChecks;
@@ -79,6 +79,20 @@ struct Cli {
     /// The narrator's usual voice.
     #[arg(long, env = "PLAYGROUND_VOICE", default_value = "bm_george")]
     voice: String,
+    /// A `tts-server` from qwentts.cpp with the `VoiceDesign` model, which makes up voices.
+    #[arg(
+        long,
+        env = "PLAYGROUND_VOICE_DESIGN_URL",
+        default_value = "http://127.0.0.1:8087"
+    )]
+    voice_design_url: String,
+    /// Another with the `Base` model, which reads in them.
+    #[arg(
+        long,
+        env = "PLAYGROUND_VOICE_READ_URL",
+        default_value = "http://127.0.0.1:8088"
+    )]
+    voice_read_url: String,
     /// Use sample pictures, clips and sounds even in a `gpu` build.
     #[arg(long, env = "PLAYGROUND_SAMPLE")]
     sample: bool,
@@ -126,6 +140,10 @@ async fn run(cli: Cli, guard: mbr_telemetry::Guard) -> Result<(), StartError> {
         let voice = SpeechApi::builder(&cli.voice_url, &cli.voice_model, &cli.voice)
             .finish()
             .map_err(|e| StartError::dependency("speech server address", e))?;
+        let maker = QwenTts::builder(&cli.voice_design_url, &cli.voice_read_url)
+            .finish()
+            .map_err(|e| StartError::dependency("voice maker address", e))?;
+        let maker = Arc::new(maker);
         let painter = cli
             .image_url
             .parse()
@@ -134,6 +152,7 @@ async fn run(cli: Cli, guard: mbr_telemetry::Guard) -> Result<(), StartError> {
             .map_err(|e| StartError::dependency("image server", e))?;
         engines = engines
             .with_sound(Arc::new(music), Arc::new(voice))
+            .with_voices(maker.clone(), maker)
             .with_painter(DynImageGenerator::new(painter));
     }
     let runs = Runs::open(cli.runs_dir.clone(), engines)

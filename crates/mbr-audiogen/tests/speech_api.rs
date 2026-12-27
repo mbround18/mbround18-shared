@@ -1,10 +1,10 @@
 //! `SpeechApi` against a pretend speech server.
-#![cfg(all(feature = "speech-api", feature = "testkit"))]
+#![cfg(all(feature = "speech-api", feature = "testkit", feature = "mem"))]
 #![allow(clippy::unwrap_used)]
 
 use mbr_audiogen::{
     AudioError, AudioFormat, CancellationToken, SpeechApi, SpeechGenerator as _, SpeechRequest,
-    testkit,
+    VoiceProfile, VoiceRequest, testkit,
 };
 use secrecy::SecretString;
 use serde_json::json;
@@ -82,6 +82,20 @@ async fn a_line_is_read_in_the_voice_asked_for() {
             .unwrap();
         assert_eq!(line.format, AudioFormat::Wav);
     }
+}
+
+#[tokio::test]
+async fn a_made_voice_is_refused_rather_than_swapped_for_a_preset() {
+    let server = server().await;
+    speaks(&server).await;
+    let mem = mbr_audiogen::MemSpeech::new();
+    let request = VoiceRequest::new("old", "Hello.", 1);
+    let profile = VoiceProfile::design(&mem, request, CancellationToken::new());
+    let line = SpeechRequest::new("x").with_profile(profile.await.unwrap());
+    let result = generator(&server)
+        .speak(line, CancellationToken::new())
+        .await;
+    assert_eq!(result, Err(AudioError::Unsupported));
 }
 
 #[tokio::test]

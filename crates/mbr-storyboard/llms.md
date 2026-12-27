@@ -1,9 +1,10 @@
 ## Purpose
-Keeps characters and places the same across the shots of a film, whoever paints it (spec 043). A `Library { characters, places }` holds each `Character { key, name, kind, looks, moves, manner, voice, sheet, face, thing }` and `Place { key, name, looks, views: Vec<View { key, name, words, picture }> }`; `check()` says whether one has enough to draw. A `Storyboard { look, music, scenes }` has `Scene { place, light, ambience, shots }` and `Shot { picture, motion, line, speaker, cast, view, close, moment, entry, title, camera, effect }`, all serde (camelCase) with every field optional.
+Keeps characters and places the same across the shots of a film, whoever paints it (spec 043). A `Library { characters, places }` holds each `Character { key, name, kind, looks, moves, manner, voice, sounds, voice_profile, sheet, face, thing }` and `Place { key, name, looks, views: Vec<View { key, name, words, picture }> }`; `check()` says whether one has enough to draw. A `Storyboard { look, music, scenes }` has `Scene { place, light, ambience, shots }` and `Shot { picture, motion, line, speaker, cast, view, close, moment, entry, title, camera, effect }`, all serde (camelCase) with every field optional.
 
 - `Library::painting(look, &scene, &shot) -> Painting { prompt, references }`: names in the shot's words become "the {kind} from image N", characters first and the place last, and `references` holds the pictures in that order.
 - `Library::clip(&shot) -> String`: the animator's prompt, with how everyone in it moves and behaves.
 - `Character::sheet_prompt(look, from_picture)`, `Character::face_prompt(look, from_picture)` (its picture goes in `face` and is used for shots marked `close`) and `Place::view_prompt(&view, look)`: for the pictures that everything else refers to.
+- `Character::voice_prompt()`: what a voice designer (`mbr-audiogen`'s `VoiceDesigner`) is told, from `sounds`, or suggested from `kind`, `looks` and `manner` when that is blank. `voice_profile` is an opaque name for the voice made from it and wins over the preset in `voice`.
 - `intro(&character, place, look) -> Storyboard`: a four-shot character intro to edit.
 - `Error`: `Unknown`, `Undrawn`, `Crowded` (more than `MAX_CAST`, 3), `TooManyViews` (more than `MAX_VIEWS`, 12), `Blank`. Each names what is missing and can be shown to a person.
 

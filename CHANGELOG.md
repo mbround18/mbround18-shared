@@ -10,12 +10,16 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-ffmpeg` (044): `Cut::camera` pushes in, pulls out, pans and tilts, `Entry::Whip` is a whip-pan, and `Soundtrack` has `ambience` (rain, wind, fire, engine, hum) and `effects` (click, whoosh, engine, beep, thunder), all made by ffmpeg.
 - `mbr-storyboard` (044): `Character::face` for close-ups, `Character::thing` for a van or a sword, `Shot::camera`, `Shot::effect` and `Scene::ambience`.
 - The playground (044) has all of these in the storyboard and in **Cast and places**, and a line can be your own recording instead of the narrator.
+- `mbr-audiogen` (045): voices made from a written description. `VoiceDesigner` makes a `VoiceProfile` to save and read any line in, `QwenTts` is an adapter for a local Qwen3-TTS server, and `mem` does both for tests. No recording of a person goes in.
+- `mbr-storyboard` (045): `Character::sounds`, `Character::voice_profile` and `Character::voice_prompt`.
+- The playground (045) makes three voices for a character to choose from, and says any line in the one you keep. `make playground-voices` starts the voice maker, on the CPU.
 
 ### Changed
 
 - `mbr-storyboard`: a character with a `face` is painted from their sheet and their face in every shot with room for both, not only from the face in close-ups, so an eye or a scar holds in medium shots too. In the playground, a new face now remakes all of that character's pictures.
 - `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
 - `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
+- `mbr-audiogen`: **breaking.** `SpeechRequest::voice` is now `Option<Voice>`, a preset or a profile, so an adapter that reads it needs a change. `SpeechRequest::with_voice` still takes a preset's name.
 
 ### Fixed
 

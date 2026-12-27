@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::engines::Status;
 use crate::library::{Listing, MAX_PICTURE_BYTES, Shown};
 use crate::pipeline::{Pipeline, StepKind};
-use crate::runs::{Reuse, Run, Runs};
+use crate::runs::{Reuse, Run, Runs, StepRun};
 use crate::sounds::{self, MAX_BYTES, Upload};
 
 #[derive(Deserialize)]
@@ -56,6 +56,10 @@ pub fn router(runs: Runs) -> Router {
         )
         .route("/api/library/characters/{id}/draw", post(draw_character))
         .route("/api/library/characters/{id}/intro", get(intro))
+        .route("/api/library/characters/{id}/voices", post(make_voices))
+        .route("/api/library/characters/{id}/say", post(say))
+        .route("/api/library/voices", post(keep_voice))
+        .route("/api/library/voices/{name}", get(voice))
         .route("/api/library/places", post(add_place))
         .route(
             "/api/library/places/{id}",
@@ -267,6 +271,84 @@ async fn draw_view(
 ) -> Result<(StatusCode, Json<Run>), ApiError> {
     let step = runs.library().view(id, &view, &how?.0.look).await;
     draw(&runs, step).await
+}
+
+/// What a voice says when nobody wrote it a line: long enough to know it by.
+const SAMPLE_LINE: &str = "I've walked this road more times than I can count. Come closer, and \
+    I'll tell you what waits at the end of it.";
+
+#[derive(Deserialize)]
+struct Say {
+    /// Blank for a line that suits a sample.
+    #[serde(default)]
+    line: String,
+}
+
+impl Say {
+    fn or_sample(self) -> String {
+        if self.line.trim().is_empty() {
+            SAMPLE_LINE.to_owned()
+        } else {
+            self.line
+        }
+    }
+}
+
+async fn make_voices(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    say: Result<Json<Say>, JsonRejection>,
+) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let step = runs.library().voices(id, say?.0.or_sample()).await;
+    draw(&runs, step).await
+}
+
+async fn say(
+    State(runs): State<Runs>,
+    Path(id): Path<Uuid>,
+    say: Result<Json<Say>, JsonRejection>,
+) -> Result<(StatusCode, Json<Run>), ApiError> {
+    let step = runs.library().say(id, say?.0.or_sample()).await;
+    draw(&runs, step).await
+}
+
+/// A voice that a run made. There is no way to send one: a voice comes from words only.
+#[derive(Deserialize)]
+struct Chosen {
+    run: Uuid,
+    /// The profile's file.
+    file: String,
+}
+
+#[derive(Serialize)]
+struct KeptVoice {
+    voice: String,
+}
+
+async fn keep_voice(
+    State(runs): State<Runs>,
+    chosen: Result<Json<Chosen>, JsonRejection>,
+) -> Result<(StatusCode, Json<KeptVoice>), ApiError> {
+    let Json(Chosen { run, file }) = chosen?;
+    let made = runs.get(run).ok_or_else(missing)?;
+    let voices =
+        |s: &StepRun| matches!(s.step.kind, StepKind::Voices { .. }) && s.files.contains(&file);
+    if !made.steps.iter().any(voices) {
+        return Err(missing());
+    }
+    let profile = runs.file(run, &file).ok_or_else(missing)?;
+    let kept = runs.library().add_voice(&profile).await;
+    let voice = kept.map_err(|message| ApiError::unprocessable("invalid_voice", message))?;
+    Ok((StatusCode::CREATED, Json(KeptVoice { voice })))
+}
+
+async fn voice(
+    State(runs): State<Runs>,
+    Path(name): Path<String>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let path = runs.library().voice_sample(&name).ok_or_else(missing)?;
+    serve(&path, request).await
 }
 
 #[derive(Deserialize)]

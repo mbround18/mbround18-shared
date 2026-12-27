@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::{
     Audio, AudioError, AudioFuture, CancellationToken, Result, SpeechGenerator, SpeechRequest,
-    http, speech_span, traced,
+    Voice as Speaker, http, speech_span, traced,
 };
 
 /// Voices on a server with `POST audio/speech` (Kokoro-FastAPI, for one).
@@ -160,11 +160,16 @@ impl SpeechGenerator for SpeechApi {
         Box::pin(async move {
             traced(speech_span("speech-api"), &cancel, async {
                 request.validate()?;
+                let voice = match &request.voice {
+                    None => &self.voice,
+                    Some(Speaker::Preset(name)) => name,
+                    Some(Speaker::Profile(_)) => return Err(AudioError::Unsupported),
+                };
                 let url = http::join(&self.base, "audio/speech")?;
                 let body = json!({
                     "model": self.model,
                     "input": request.text,
-                    "voice": request.voice.as_ref().unwrap_or(&self.voice),
+                    "voice": voice,
                     "response_format": "wav",
                     // Kokoro-FastAPI streams unless told not to, and a streamed WAV has no
                     // length in its header. Other servers ignore this.

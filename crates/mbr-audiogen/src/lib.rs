@@ -1,9 +1,12 @@
-//! Made sound: instrumental music from a description, and lines read aloud in preset voices.
+//! Made sound: instrumental music from a description, and lines read aloud, in preset voices
+//! or in ones made from words.
 //!
-//! [`MusicGenerator`] and [`SpeechGenerator`] are the ports. Both are object safe, so an
-//! application holds an `Arc<dyn MusicGenerator>` and an `Arc<dyn SpeechGenerator>` and
-//! swaps what is behind them. [`MusicHealth`] and [`SpeechHealth`] make them `mbr-health`
-//! checks.
+//! [`MusicGenerator`], [`SpeechGenerator`] and [`VoiceDesigner`] are the ports. All are object
+//! safe, so an application holds an `Arc<dyn MusicGenerator>`, say, and swaps what is behind it.
+//! [`MusicHealth`], [`SpeechHealth`] and [`DesignerHealth`] make them `mbr-health` checks.
+//!
+//! A [`VoiceDesigner`] makes up a voice from a description. The [`VoiceProfile`] it gives can be
+//! saved, and a [`SpeechGenerator`] that supports it reads any line in that voice.
 //!
 //! Adapters sit behind features, none on by default:
 //!
@@ -12,16 +15,24 @@
 //! - `ace-step`: `AceStep` asks an ACE-Step 1.5 server (`acestep.cpp`) for music.
 //! - `speech-api`: `SpeechApi` asks any server with the `OpenAI` speech API, such as
 //!   Kokoro-FastAPI, to read a line.
+//! - `qwen-tts`: `QwenTts` makes voices and reads in them, with two `qwentts.cpp` servers.
 //!
-//! There is no voice cloning, and there won't be: voices are the server's presets.
+//! There is no voice cloning, and there won't be: voices are presets or made from words, never
+//! from a recording of a person.
 //!
-//! Every run is an `audiogen.music` or `audiogen.speech` span with `audiogen.adapter`,
-//! `audiogen.bytes` and `outcome` (`ok` or the error code). Prompts and lines are never
-//! recorded. The crate initialises no subscriber.
+//! Every run is an `audiogen.music`, `audiogen.speech` or `audiogen.voice` span with `audiogen.adapter`,
+//! `audiogen.bytes` and `outcome` (`ok` or the error code). Prompts, lines and
+//! descriptions are never recorded. The crate initialises no subscriber.
 #![forbid(unsafe_code)]
 
 /// The README and `llms.md` examples, compiled as doctests.
-#[cfg(all(doctest, feature = "mem", feature = "ace-step", feature = "speech-api"))]
+#[cfg(all(
+    doctest,
+    feature = "mem",
+    feature = "ace-step",
+    feature = "speech-api",
+    feature = "qwen-tts"
+))]
 #[doc = include_str!("../README.md")]
 #[doc = include_str!("../llms.md")]
 pub struct ReadmeDoctests;
@@ -34,13 +45,16 @@ use mbr_health::{HealthCheck, Status};
 
 mod error;
 mod types;
+mod voice;
 
 #[cfg(feature = "ace-step")]
 mod ace_step;
-#[cfg(any(feature = "ace-step", feature = "speech-api"))]
+#[cfg(any(feature = "ace-step", feature = "speech-api", feature = "qwen-tts"))]
 mod http;
 #[cfg(feature = "mem")]
 mod mem;
+#[cfg(feature = "qwen-tts")]
+mod qwen_tts;
 #[cfg(feature = "speech-api")]
 mod speech_api;
 #[cfg(feature = "testkit")]
@@ -51,10 +65,13 @@ pub use ace_step::{AceStep, AceStepBuilder};
 pub use error::{AudioError, Result};
 #[cfg(feature = "mem")]
 pub use mem::{MemMusic, MemSpeech};
+#[cfg(feature = "qwen-tts")]
+pub use qwen_tts::{QwenTts, QwenTtsBuilder};
 #[cfg(feature = "speech-api")]
 pub use speech_api::{SpeechApi, SpeechApiBuilder};
 pub use tokio_util::sync::CancellationToken;
-pub use types::{Audio, AudioFormat, MAX_CHARS, MusicRequest, SECONDS_RANGE, SpeechRequest};
+pub use types::{Audio, AudioFormat, MAX_CHARS, MusicRequest, SECONDS_RANGE, SpeechRequest, Voice};
+pub use voice::{MAX_SAMPLE_CHARS, VoiceProfile, VoiceRequest};
 
 /// A boxed future, so the ports can be trait objects.
 pub type AudioFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -88,10 +105,29 @@ pub trait SpeechGenerator: Send + Sync {
         Box::pin(async { Err(AudioError::Unsupported) })
     }
 
-    /// Reads one line. Returns [`AudioError::Cancelled`] promptly after `cancel`.
+    /// Reads one line. [`AudioError::Unsupported`] when it has no voice of the kind asked for.
+    /// Returns [`AudioError::Cancelled`] promptly after `cancel`.
     fn speak(
         &self,
         request: SpeechRequest,
+        cancel: CancellationToken,
+    ) -> AudioFuture<'_, Result<Audio>>;
+}
+
+/// Makes up voices from words.
+pub trait VoiceDesigner: Send + Sync {
+    /// The model's name, for provenance.
+    fn label(&self) -> String;
+
+    /// Whether the backend answers; [`AudioError::Unreachable`] when it doesn't.
+    fn health(&self) -> AudioFuture<'_, Result<()>>;
+
+    /// Says the request's line in a voice like its description. Applications call
+    /// [`VoiceProfile::design`], which keeps the rest of the request with it. Returns
+    /// [`AudioError::Cancelled`] promptly after `cancel`.
+    fn sample(
+        &self,
+        request: VoiceRequest,
         cancel: CancellationToken,
     ) -> AudioFuture<'_, Result<Audio>>;
 }
@@ -126,8 +162,26 @@ impl HealthCheck for SpeechHealth {
     }
 }
 
+/// A [`VoiceDesigner`] as a health check named `voices`.
+#[derive(Clone)]
+pub struct DesignerHealth(pub Arc<dyn VoiceDesigner>);
+
+impl HealthCheck for DesignerHealth {
+    fn name(&self) -> &'static str {
+        "voices"
+    }
+    async fn check(&self) -> Status {
+        status(self.0.health().await)
+    }
+}
+
 /// Runs `work` inside `span`, unless `cancel` fires first, and records how it went.
-#[cfg(any(feature = "mem", feature = "ace-step", feature = "speech-api"))]
+#[cfg(any(
+    feature = "mem",
+    feature = "ace-step",
+    feature = "speech-api",
+    feature = "qwen-tts"
+))]
 async fn traced(
     span: tracing::Span,
     cancel: &CancellationToken,
@@ -165,10 +219,20 @@ fn music_span(adapter: &'static str) -> tracing::Span {
     )
 }
 
-#[cfg(any(feature = "mem", feature = "speech-api"))]
+#[cfg(any(feature = "mem", feature = "speech-api", feature = "qwen-tts"))]
 fn speech_span(adapter: &'static str) -> tracing::Span {
     tracing::info_span!(
         "audiogen.speech",
+        audiogen.adapter = adapter,
+        audiogen.bytes = tracing::field::Empty,
+        outcome = tracing::field::Empty,
+    )
+}
+
+#[cfg(any(feature = "mem", feature = "qwen-tts"))]
+fn voice_span(adapter: &'static str) -> tracing::Span {
+    tracing::info_span!(
+        "audiogen.voice",
         audiogen.adapter = adapter,
         audiogen.bytes = tracing::field::Empty,
         outcome = tracing::field::Empty,

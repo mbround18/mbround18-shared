@@ -8,7 +8,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 
 ## Crates
 - [mbr-annotations](crates/mbr-annotations/llms.md): Tags, a note and a follow-up on any subject (spec 015, C5). Features: `integration`, `postgres`, `ts`, `wasm`.
-- [mbr-audiogen](crates/mbr-audiogen/llms.md): Music and speech generation ports. Features: `ace-step`, `mem`, `speech-api`, `testkit`.
+- [mbr-audiogen](crates/mbr-audiogen/llms.md): Music, speech and voice design ports. Features: `ace-step`, `mem`, `qwen-tts`, `speech-api`, `testkit`.
 - [mbr-auth-axum](crates/mbr-auth-axum/llms.md): Everything an axum service needs to log users in and tell who is calling. Features: `macros`, `mongo`, `oauth-discord`, `oauth-github`, `oidc`, `otel`, `passkeys`, `postgres`, `providers`, `sqlite`, `tower-sessions`, `webhooks`.
 - [mbr-auth-core](crates/mbr-auth-core/llms.md): Transport-agnostic authentication core. Features: `mem`.
 - [mbr-auth-jwt](crates/mbr-auth-jwt/llms.md): JWT verification for ID tokens and OAuth access tokens against a JWKS with cached rotation. Features: `reqwest`.

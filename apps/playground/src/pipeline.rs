@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::hash::BuildHasher;
 
-use mbr_audiogen::SECONDS_RANGE;
+use mbr_audiogen::{MAX_SAMPLE_CHARS, SECONDS_RANGE, VoiceRequest};
 use mbr_storyboard::{Ambience, Camera, Effect, Entry, Moment};
 use mbr_videogen::VideoTier;
 use serde::{Deserialize, Serialize};
@@ -146,6 +146,13 @@ pub enum StepKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         speaker: Option<Pick>,
     },
+    /// Three voices made up from a description, to choose one from.
+    Voices {
+        /// How it sounds.
+        description: String,
+        /// What each of them says.
+        line: String,
+    },
     /// A printable card (PDF).
     Card {
         /// The heading.
@@ -239,6 +246,7 @@ impl StepKind {
             Self::Sound { .. } => "sound",
             Self::Music { .. } => "music",
             Self::Voice { .. } => "voice",
+            Self::Voices { .. } => "voices",
         }
     }
 
@@ -274,7 +282,9 @@ impl StepKind {
 
     fn templates(&self) -> Vec<&str> {
         match self {
-            Self::Note { .. } | Self::Film { .. } | Self::Sound { .. } => Vec::new(),
+            Self::Note { .. } | Self::Film { .. } | Self::Sound { .. } | Self::Voices { .. } => {
+                Vec::new()
+            }
             Self::Board { idea, .. } => vec![idea],
             Self::Text { prompt }
             | Self::Image { prompt, .. }
@@ -298,7 +308,8 @@ impl StepKind {
             | Self::Image { .. }
             | Self::Sound { .. }
             | Self::Music { .. }
-            | Self::Voice { .. } => None,
+            | Self::Voice { .. }
+            | Self::Voices { .. } => None,
         }
     }
 }
@@ -563,6 +574,15 @@ impl StepKind {
                 SECONDS_RANGE.end()
             )),
             Self::Voice { line, .. } if blank(line) => Err("write what to say first.".into()),
+            Self::Voices { description, line } => {
+                let request = VoiceRequest::new(description, line, 0).validate();
+                request.map_err(|_| {
+                    format!(
+                        "describe the voice, and give it a line of up to {MAX_SAMPLE_CHARS} \
+                         characters to say."
+                    )
+                })
+            }
             Self::Text { .. }
             | Self::Note { .. }
             | Self::Board { .. }

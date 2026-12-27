@@ -7,7 +7,8 @@ use bytes::Bytes;
 
 use crate::{
     Audio, AudioError, AudioFuture, CancellationToken, MusicGenerator, MusicRequest, Result,
-    SpeechGenerator, SpeechRequest, music_span, speech_span, traced,
+    SpeechGenerator, SpeechRequest, Voice, VoiceDesigner, VoiceRequest, music_span, speech_span,
+    traced, voice_span,
 };
 
 const RATE: u32 = 16_000;
@@ -72,7 +73,8 @@ impl MusicGenerator for MemMusic {
     }
 }
 
-/// A beep for every word, a third of a second each. Can be switched to be unreachable.
+/// A beep for every word, a third of a second each, at the voice's pitch. It makes voices too: a
+/// description and seed always give the same pitch. Can be switched to be unreachable.
 #[derive(Debug, Clone, Default)]
 pub struct MemSpeech(Switch);
 
@@ -114,25 +116,61 @@ impl SpeechGenerator for MemSpeech {
             traced(speech_span("mem"), &cancel, async {
                 request.validate()?;
                 self.0.check()?;
-                let words = u32::try_from(request.text.split_whitespace().count()).unwrap_or(1);
-                let tone = if request.voice.as_deref() == Some("high") {
-                    880
-                } else {
-                    440
+                let tone = match &request.voice {
+                    Some(Voice::Preset(name)) if name == "high" => 880,
+                    Some(Voice::Profile(made)) => pitch(made.description(), made.seed()),
+                    _ => 440,
                 };
-                let beep = RATE / 3;
-                // Quiet for the last quarter of every word.
-                let line = wav(
-                    words * beep,
-                    |i| {
-                        if i % beep < beep / 4 * 3 { tone } else { 0 }
-                    },
-                );
-                Audio::new(line, "mem", None)
+                Audio::new(beeps(&request.text, tone), "mem", request.seed)
             })
             .await
         })
     }
+}
+
+impl VoiceDesigner for MemSpeech {
+    fn label(&self) -> String {
+        "mem".to_owned()
+    }
+
+    fn health(&self) -> AudioFuture<'_, Result<()>> {
+        Box::pin(async { self.0.check() })
+    }
+
+    fn sample(
+        &self,
+        request: VoiceRequest,
+        cancel: CancellationToken,
+    ) -> AudioFuture<'_, Result<Audio>> {
+        Box::pin(async move {
+            traced(voice_span("mem"), &cancel, async {
+                request.validate()?;
+                self.0.check()?;
+                let tone = pitch(&request.description, request.seed);
+                Audio::new(beeps(&request.line, tone), "mem", Some(request.seed))
+            })
+            .await
+        })
+    }
+}
+
+/// 120 to 819 Hz.
+fn pitch(description: &str, seed: u64) -> u32 {
+    let mix = |sum: u64, byte: u8| sum.wrapping_mul(31).wrapping_add(byte.into());
+    let sum = description.bytes().fold(seed, mix);
+    120 + u32::try_from(sum % 700).unwrap_or(0)
+}
+
+/// One beep a word, quiet for the last quarter of each.
+fn beeps(text: &str, tone: u32) -> Bytes {
+    let words = u32::try_from(text.split_whitespace().count()).unwrap_or(1);
+    let beep = RATE / 3;
+    wav(
+        words * beep,
+        |i| {
+            if i % beep < beep / 4 * 3 { tone } else { 0 }
+        },
+    )
 }
 
 /// A mono 16-bit WAV of square waves; `hz` gives each sample's pitch, 0 for silence.

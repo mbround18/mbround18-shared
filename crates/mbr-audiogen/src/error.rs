@@ -7,7 +7,7 @@
 #[non_exhaustive]
 pub enum AudioError {
     /// The request or a setting is unusable; names the field (`prompt`, `seconds`, `text`,
-    /// `voice`, `base_url`).
+    /// `voice`, `description`, `line`, `profile`, `base_url`).
     #[error("the request's {0} is not valid")]
     Invalid(&'static str),
     /// The server could not be reached, or isn't ready.
@@ -22,7 +22,8 @@ pub enum AudioError {
     /// The server failed, or returned something unusable.
     #[error("unusable output: {0}")]
     BadOutput(String),
-    /// This generator does not support the operation (listing voices, say).
+    /// This generator does not support the operation (listing voices, or reading in a made
+    /// one, say).
     #[error("not supported by this generator")]
     Unsupported,
 }
