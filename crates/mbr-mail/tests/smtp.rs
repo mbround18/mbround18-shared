@@ -5,7 +5,9 @@
 use std::sync::{Arc, Mutex};
 
 use mbr_health::{HealthCheck, Status};
-use mbr_mail::{MailError, Mailbox, Mailer, Message, SmtpConfig, SmtpMailer, SmtpSecurity};
+use mbr_mail::{
+    Attachment, MailError, Mailbox, Mailer, Message, SmtpConfig, SmtpMailer, SmtpSecurity,
+};
 use secrecy::SecretString;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -301,4 +303,97 @@ async fn health_is_down_when_the_relay_is_gone() {
     let mailer =
         SmtpMailer::new(SmtpConfig::new(format!("smtp://127.0.0.1:{port}"), from())).unwrap();
     assert!(matches!(mailer.check().await, Status::Down(_)));
+}
+
+fn full_message() -> Message {
+    let mb = |s: &str| s.parse::<Mailbox>().unwrap();
+    Message::new([mb("a@example.test")], "Welcome", "Hello there")
+        .unwrap()
+        .with_html("<img src=\"cid:logo\">")
+        .with_from(mb("Sales <sales@example.test>"))
+        .with_reply_to(mb("Visitor <v@example.test>"))
+        .with_cc([mb("c@example.test")])
+        .unwrap()
+        .with_bcc([mb("hidden@example.test")])
+        .unwrap()
+        .with_in_reply_to("<2@example.test>")
+        .unwrap()
+        .with_references(["<1@example.test>", "<2@example.test>"])
+        .unwrap()
+        .with_header("X-Kind", "alert")
+        .unwrap()
+        .with_attachment(
+            Attachment::new("logo.png", "image/png", b"png".to_vec())
+                .unwrap()
+                .inline("logo")
+                .unwrap(),
+        )
+        .unwrap()
+        .with_attachment(
+            Attachment::new("quote.pdf", "application/pdf", vec![0xff, 0xfe, 0xfd]).unwrap(),
+        )
+        .unwrap()
+}
+
+async fn sent(
+    cfg: impl FnOnce(SmtpConfig) -> SmtpConfig,
+    message: Message,
+) -> (Vec<String>, String) {
+    let seen = Seen::default();
+    let port = fake_smtp(Script::default(), seen.clone()).await;
+    let cfg = cfg(SmtpConfig::new(format!("smtp://127.0.0.1:{port}"), from()));
+    SmtpMailer::new(cfg)
+        .unwrap()
+        .send(message)
+        .await
+        .expect("sent");
+    let commands = seen.commands.lock().unwrap().clone();
+    let data = seen.data.lock().unwrap().join("");
+    (commands, data)
+}
+
+#[tokio::test]
+async fn every_field_reaches_the_relay_and_bcc_stays_hidden() {
+    let ours = |cfg: SmtpConfig| cfg.reply_to("ours@example.test".parse().unwrap());
+    let (commands, data) = sent(ours, full_message()).await;
+    for command in [
+        "MAIL FROM:<sales@example.test>",
+        "RCPT TO:<a@example.test>",
+        "RCPT TO:<c@example.test>",
+        "RCPT TO:<hidden@example.test>",
+    ] {
+        assert!(commands.iter().any(|c| c == command), "{commands:?}");
+    }
+    for part in [
+        "From: Sales <sales@example.test>",
+        "Reply-To: Visitor <v@example.test>",
+        "Cc: c@example.test",
+        "In-Reply-To: <2@example.test>",
+        "References: <1@example.test> <2@example.test>",
+        "X-Kind: alert",
+        "multipart/mixed",
+        "multipart/related",
+        "multipart/alternative",
+        "Content-ID: <logo>",
+        "image/png",
+        "application/pdf",
+        "quote.pdf",
+        "//79",
+    ] {
+        assert!(data.contains(part), "missing {part}: {data}");
+    }
+    assert!(!data.contains("hidden@"), "{data}");
+    assert!(!data.to_lowercase().contains("bcc"), "{data}");
+    assert!(
+        !data.contains("ours@"),
+        "the message's Reply-To wins: {data}"
+    );
+}
+
+#[tokio::test]
+async fn unset_fields_are_left_out() {
+    let (_, data) = sent(|cfg| cfg, message()).await;
+    for part in ["Reply-To", "Cc:", "In-Reply-To", "References", "multipart"] {
+        assert!(!data.contains(part), "{part}: {data}");
+    }
 }

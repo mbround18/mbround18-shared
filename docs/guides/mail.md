@@ -55,7 +55,28 @@ body are sent as text only.
 
 A message has 1 to 50 recipients, a subject without line breaks, a text body and an optional
 HTML alternative. Anything else is rejected before it reaches the provider. The 50-recipient
-cap is deliberate: this is transactional mail, not a bulk sender.
+cap counts To, Cc and Bcc together and is deliberate: this is transactional mail, not a bulk
+sender.
+
+Everything else is optional, and works the same over SMTP and Resend:
+
+| To do this | Call |
+|---|---|
+| Make Reply go to someone other than the sender | `with_reply_to(visitor)` |
+| Copy someone, openly or hidden from the others | `with_cc([..])?`, `with_bcc([..])?` |
+| Send from another of your addresses | `with_from(sales)` |
+| Attach a file | `with_attachment(Attachment::new("quote.pdf", "application/pdf", bytes)?)?` |
+| Show a picture in the HTML | `Attachment::new(..)?.inline("logo")?`, then `<img src="cid:logo">` |
+| Keep emails in one conversation | `with_references(["<order-42@example.org>"])?` on each of them |
+| Answer an email you received | `with_in_reply_to(id)?` and `with_references([..])?` |
+| Set any other header | `with_header("List-Unsubscribe", "<https://example.org/u/1>")?` |
+
+- A contact form should put the visitor in Reply-To, never in From: your provider only lets you
+  send from addresses you own, and receivers treat anything else as forged.
+- Attachments are capped at 25 MiB together. A large one may need a longer `timeout` on the
+  adapter's config than the default 10 s.
+- `with_header` refuses headers that have their own method, and those the relay sets
+  (`Message-ID`, `Date`, `DKIM-Signature`). Sign with DKIM at the relay.
 
 ## Failures and retries
 
@@ -87,7 +108,7 @@ Each send emits a `mail.send` span with:
 | Field | Value |
 |---|---|
 | `mail.provider` | `smtp`, `resend` or `memory` |
-| `mail.recipients` | number of recipients |
+| `mail.recipients` | number of recipients: To, Cc and Bcc together |
 | `outcome` | `sent`, `retryable` or `failed` |
 
-Addresses, the subject and the body are never recorded.
+Addresses, the subject, the body, headers and attachments are never recorded.

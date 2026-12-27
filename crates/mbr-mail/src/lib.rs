@@ -1,7 +1,8 @@
 //! Outbound email behind one port.
 //!
 //! [`Mailer`] is the port; [`Message`] carries 1 to 50 recipients, a single-line subject, a
-//! text body and an optional HTML body. Adapters sit behind features: `smtp` ([`SmtpMailer`],
+//! text body and an optional HTML body, plus Cc, Bcc, Reply-To, [`Attachment`]s, threading and
+//! other headers through its `with_*` methods. Adapters sit behind features: `smtp` ([`SmtpMailer`],
 //! lettre over rustls), `resend` ([`ResendMailer`], one JSON POST over reqwest) and `mem`
 //! ([`MemoryOutbox`], for tests). [`mailer_from_env`] picks one from `MAIL_PROVIDER` at runtime
 //! and returns a cloneable [`DynMailer`] that also implements [`mbr_health::HealthCheck`].
@@ -38,6 +39,7 @@ use std::sync::Arc;
 use mbr_health::{HealthCheck, Status};
 use tracing::Instrument;
 
+mod attachment;
 mod error;
 mod message;
 mod select;
@@ -49,6 +51,7 @@ mod resend;
 #[cfg(feature = "smtp")]
 mod smtp;
 
+pub use attachment::{Attachment, MAX_ATTACHMENT_BYTES};
 pub use error::{MailError, Result};
 #[cfg(feature = "mem")]
 pub use mem::MemoryOutbox;

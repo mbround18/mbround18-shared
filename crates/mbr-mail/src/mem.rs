@@ -55,7 +55,7 @@ impl MemoryOutbox {
 
 impl Mailer for MemoryOutbox {
     async fn send(&self, message: Message) -> Result<()> {
-        let recipients = message.to().len();
+        let recipients = message.recipient_count();
         traced("memory", recipients, async move { self.record(message) }).await
     }
 
