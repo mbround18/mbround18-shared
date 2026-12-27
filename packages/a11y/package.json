@@ -8,31 +8,31 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "default": "./lib/index.js"
     },
     "./contrast": {
       "types": "./src/contrast.ts",
-      "default": "./src/contrast.ts"
+      "default": "./lib/contrast.js"
     },
     "./axe": {
       "types": "./src/axe.ts",
-      "default": "./src/axe.ts"
+      "default": "./lib/axe.js"
     },
     "./probes": {
       "types": "./src/probes.ts",
-      "default": "./src/probes.ts"
+      "default": "./lib/probes.js"
     },
     "./exceptions": {
       "types": "./src/exceptions.ts",
-      "default": "./src/exceptions.ts"
+      "default": "./lib/exceptions.js"
     },
     "./playwright": {
       "types": "./src/playwright.ts",
-      "default": "./src/playwright.ts"
+      "default": "./lib/playwright.js"
     },
     "./reporter": {
       "types": "./src/reporter.ts",
-      "default": "./src/reporter.ts"
+      "default": "./lib/reporter.js"
     }
   },
   "scripts": {

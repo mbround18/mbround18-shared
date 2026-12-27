@@ -39,9 +39,9 @@ repository:
 }
 ```
 
-`api-client` depends on `contracts`, and `auth-client` depends on both, through `workspace:*`.
-pnpm cannot resolve `workspace:*` inside a git dependency, so point those two names at the same
-tag in your `pnpm-workspace.yaml`. Git sub-dependencies also have to be allowed:
+`auth-client` depends on `api-client` and `contracts` through `workspace:*`. pnpm cannot resolve
+`workspace:*` inside a git dependency, so if you use `auth-client`, point those two names at the
+same tag in your `pnpm-workspace.yaml`. Git sub-dependencies also have to be allowed:
 
 ```yaml
 blockExoticSubdeps: false
@@ -52,7 +52,7 @@ overrides:
 
 Without the overrides, `pnpm install` fails with "Cannot resolve package from workspace". With
 them but without `blockExoticSubdeps: false`, it fails with "Exotic dependency … is not allowed
-in subdependencies". `contracts`, `vite-config`, `playwright-config` and `wasm-loader` have no
+in subdependencies". `api-client`, `a11y`, `contracts`, `vite-config`, `playwright-config` and `wasm-loader` have no
 `@mbround18/*` dependencies and need neither setting. When you bump the tag, bump it on every
 line.
 
@@ -69,8 +69,9 @@ Peer dependencies you install yourself:
 
 ## TypeScript settings
 
-The packages' `exports` point at `src/*.ts`, so your compiler type-checks their source. The
-presets import their own files with a `.ts` extension. Use a bundler-style `tsconfig.json`:
+The packages' types come from `src/*.ts`, so your compiler type-checks their source. The ones Node
+loads itself (`a11y`, `playwright-config`, `vite-config`, `wasm-loader`) run from generated
+JavaScript in `lib/`, so they need no `--configLoader` flag. The presets import their own files with a `.ts` extension. Use a bundler-style `tsconfig.json`:
 
 ```json
 {

@@ -52,8 +52,9 @@ CI runs those Makefile targets in containers through [paws](https://github.com/m
 4. No `any` (`@typescript-eslint/no-explicit-any` is an error under `strictTypeChecked`); use `unknown` and narrow. Imports of types use `import type`.
 5. Export names, header values, paths and defaults as constants (for example `DEFAULT_PREFIX`, `VENDOR_GROUPS`) instead of repeating string literals, so consumers and tests share them.
 6. Write `llms.md` with the same six sections as a crate. Run `make llms` and commit `llms.txt` and `llms-full.txt`.
-7. If the package consumes generated contract files, run `make bindings` and commit the output; `make bindings-check` must pass. `make web-check` must pass.
-8. Add the package to the README table, `docs/guides/adopting-ts-packages.md` and a `CHANGELOG.md` entry under `Unreleased`.
+7. If Node loads the package itself (a Vite, Vitest or Playwright config, or a test helper), add it to `PACKAGES` in `scripts/node-js.mjs`, point `default` in `exports` at `lib/*.js`, and commit what `make node-js` writes. Run it again after every change to `src/`. Add the package to `scripts/install-check.sh`.
+8. If the package consumes generated contract files, run `make bindings` and commit the output; `make bindings-check` must pass. `make web-check` must pass.
+9. Add the package to the README table, `docs/guides/adopting-ts-packages.md` and a `CHANGELOG.md` entry under `Unreleased`.
 
 ## Hygiene
 
