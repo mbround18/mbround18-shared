@@ -27,6 +27,8 @@ Making vector pictures? `mbr-svggen` makes real SVG documents, never a raster in
 
 Making music or a narrator? `mbr-audiogen` has a port for each, with adapters for local ACE-Step and Kokoro servers, and `mbr-ffmpeg` puts the sound on a film; see [docs/guides/audiogen.md](docs/guides/audiogen.md).
 
+Need to know a sound really came out? `mbr-audiotap` listens to one program for a few seconds and says what it heard, and `audioops` gives that to an agent over MCP; see [docs/guides/audio-listening.md](docs/guides/audio-listening.md).
+
 Making a film with the same people in every shot? `mbr-storyboard` keeps characters and places, and turns a storyboard into prompts and numbered reference pictures; see [docs/guides/storyboard.md](docs/guides/storyboard.md).
 
 Want to try them all? `make playground` opens a page on your own machine that chains words, pictures, stickers, clips and printable cards; see [docs/guides/playground.md](docs/guides/playground.md).

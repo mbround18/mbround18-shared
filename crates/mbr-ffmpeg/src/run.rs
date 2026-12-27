@@ -214,6 +214,8 @@ async fn watch_progress<R: AsyncRead + Unpin>(r: R, ticks: Arc<AtomicU64>) {
 #[derive(Clone, Copy)]
 enum Stdout {
     Capture,
+    /// Raw samples, up to this many bytes.
+    Samples(usize),
     Progress,
 }
 
@@ -294,6 +296,7 @@ async fn run_inner(
     let ticks = Arc::new(AtomicU64::new(0));
     let stdout = match stdout_mode {
         Stdout::Capture => tokio::spawn(async move { drain(stdout_pipe, STDOUT_KEEP).await.kept }),
+        Stdout::Samples(keep) => tokio::spawn(async move { drain(stdout_pipe, keep).await.kept }),
         Stdout::Progress => {
             let ticks = ticks.clone();
             tokio::spawn(async move {
@@ -669,6 +672,62 @@ impl Ffmpeg {
             .map(|s| to_u32(s * 1000.0))
             .filter(|&ms| ms > 0)
             .ok_or_else(|| refuse("no length".into()))
+    }
+
+    /// The start of a recording as mono samples at `rate`, up to `longest`. Safe on a file
+    /// someone uploaded, like [`Self::sound_length`].
+    ///
+    /// # Errors
+    ///
+    /// [`FailureCode::Unreadable`] when it isn't a recording ffmpeg can read,
+    /// [`FailureCode::Timeout`] and [`FailureCode::ToolUnavailable`].
+    pub async fn decode_sound(
+        &self,
+        path: &Path,
+        rate: u32,
+        longest: Duration,
+    ) -> Result<Vec<f32>, Failure> {
+        let mut args: Vec<OsString> = [
+            "-nostdin",
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file",
+            "-format_whitelist",
+            SOUND_CONTAINERS,
+            "-i",
+        ]
+        .iter()
+        .map(OsString::from)
+        .collect();
+        args.push(path.as_os_str().to_owned());
+        args.extend(["-map", "0:a:0", "-ac", "1", "-ar"].map(OsString::from));
+        args.push(rate.to_string().into());
+        args.push("-t".into());
+        args.push(longest.as_secs_f64().to_string().into());
+        args.extend(["-f", "f32le", "pipe:1"].map(OsString::from));
+        let samples = u128::from(rate) * longest.as_millis() / 1000 + u128::from(rate);
+        let keep = usize::try_from(samples * 4).unwrap_or(usize::MAX);
+        let done = run(
+            "decode_sound",
+            &self.ffmpeg,
+            &args,
+            Stdout::Samples(keep),
+            self.timeouts.ffmpeg,
+            self.timeouts.stall,
+        )
+        .await?;
+        if !done.status.success() || done.stdout.is_empty() {
+            let why = done.stderr.summary();
+            let why = if why.is_empty() {
+                "no sound in it".into()
+            } else {
+                why
+            };
+            return Err(Failure::new(FailureCode::Unreadable, why));
+        }
+        let (samples, _) = done.stdout.as_chunks::<4>();
+        Ok(samples.iter().map(|b| f32::from_le_bytes(*b)).collect())
     }
 
     /// Write `out_dir/poster.jpg` from the first seek point whose frame

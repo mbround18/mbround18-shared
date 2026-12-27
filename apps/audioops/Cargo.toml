@@ -1,0 +1,28 @@
+[package]
+name = "audioops"
+description = "MCP server that tells an agent whether one program's sound came out, and what it was"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+clap = { workspace = true }
+mbr-audiotap = { workspace = true, features = ["pipewire", "spectrogram"] }
+mbr-ffmpeg = { workspace = true }
+mbr-mcp-core = { workspace = true }
+rmcp = { workspace = true, features = ["server", "macros", "transport-io", "schemars"] }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+mbr-mcp-testkit = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,4 @@
+# Two branches that each add a changelog entry keep both. This applies to local merges;
+# GitHub's own merge may still report a conflict. After merging across a release, check that
+# the entries are still under Unreleased.
+CHANGELOG.md merge=union

@@ -87,7 +87,8 @@ re-encoding the picture. `Soundtrack` is music, spoken lines with the moment eac
 `hits`, each a deep boom made by ffmpeg itself. The music is repeated or cut to fit, faded at
 both ends and lowered under speech. `ambience` lays rain, wind, a fire, an engine or a hum under part of the film, and
 `effects` puts a click, a whoosh, a rev, beeps or thunder at a moment. ffmpeg makes those too, so
-there is no recording to license. `Ffmpeg::sound_length` measures a recording.
+there is no recording to license. `Ffmpeg::sound_length` measures a recording,
+and `Ffmpeg::decode_sound` gives its samples.
 [Making music and speech](audiogen.md) covers
 where the sound can come from.
 
