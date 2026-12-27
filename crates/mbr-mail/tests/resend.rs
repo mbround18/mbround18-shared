@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use mbr_health::{HealthCheck, Status};
-use mbr_mail::{MailError, Mailbox, Mailer, Message, ResendConfig, ResendMailer};
+use mbr_mail::{Attachment, MailError, Mailbox, Mailer, Message, ResendConfig, ResendMailer};
 use secrecy::SecretString;
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path};
@@ -164,4 +164,74 @@ fn config_debug_redacts_the_key() {
     let from: Mailbox = "a@example.test".parse().unwrap();
     let cfg = ResendConfig::new(SecretString::from(KEY), from);
     assert!(!format!("{cfg:?}").contains("TOPSECRET"));
+}
+
+fn full_message() -> Message {
+    let mb = |s: &str| s.parse::<Mailbox>().unwrap();
+    Message::new([mb("a@example.test")], "Welcome", "Hello there")
+        .unwrap()
+        .with_html("<img src=\"cid:logo\">")
+        .with_from(mb("Sales <sales@example.test>"))
+        .with_reply_to(mb("Visitor <v@example.test>"))
+        .with_cc([mb("c@example.test")])
+        .unwrap()
+        .with_bcc([mb("hidden@example.test")])
+        .unwrap()
+        .with_in_reply_to("<2@example.test>")
+        .unwrap()
+        .with_references(["<1@example.test>", "<2@example.test>"])
+        .unwrap()
+        .with_header("X-Kind", "alert")
+        .unwrap()
+        .with_attachment(
+            Attachment::new("logo.png", "image/png", b"png".to_vec())
+                .unwrap()
+                .inline("logo")
+                .unwrap(),
+        )
+        .unwrap()
+        .with_attachment(Attachment::new("quote.pdf", "application/pdf", b"pdf".to_vec()).unwrap())
+        .unwrap()
+}
+
+// The other tests match the whole body, so they prove unset fields are left out.
+#[tokio::test]
+async fn every_field_is_posted_and_the_messages_reply_to_wins() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/emails"))
+        .and(body_json(json!({
+            "from": "Sales <sales@example.test>",
+            "to": ["a@example.test"],
+            "cc": ["c@example.test"],
+            "bcc": ["hidden@example.test"],
+            "reply_to": "Visitor <v@example.test>",
+            "subject": "Welcome",
+            "text": "Hello there",
+            "html": "<img src=\"cid:logo\">",
+            "headers": {
+                "In-Reply-To": "<2@example.test>",
+                "References": "<1@example.test> <2@example.test>",
+                "X-Kind": "alert",
+            },
+            "attachments": [
+                {"filename": "logo.png", "content": "cG5n", "content_type": "image/png", "content_id": "logo"},
+                {"filename": "quote.pdf", "content": "cGRm", "content_type": "application/pdf"},
+            ],
+        })))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let cfg = ResendConfig::new(
+        SecretString::from(KEY),
+        "App <no-reply@example.test>".parse().unwrap(),
+    )
+    .reply_to("ours@example.test".parse().unwrap())
+    .base_url(server.uri());
+    ResendMailer::new(cfg)
+        .unwrap()
+        .send(full_message())
+        .await
+        .expect("sent");
 }

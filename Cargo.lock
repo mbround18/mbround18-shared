@@ -6404,6 +6404,7 @@ dependencies = [
 name = "mbr-mail"
 version = "0.6.4"
 dependencies = [
+ "base64 0.23.1",
  "lettre",
  "mbr-config",
  "mbr-health",

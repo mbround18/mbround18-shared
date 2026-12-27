@@ -1,8 +1,11 @@
 //! `ResendMailer`: one JSON POST to `{base_url}/emails` per message.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use mbr_health::{HealthCheck, Status};
 use reqwest::{StatusCode, Url};
 use secrecy::{ExposeSecret, SecretString};
@@ -49,7 +52,7 @@ impl ResendConfig {
         self
     }
 
-    /// Set a `reply_to` mailbox on every message.
+    /// Set a `reply_to` mailbox on every message that doesn't name its own.
     #[must_use]
     pub fn reply_to(mut self, reply_to: Mailbox) -> Self {
         self.reply_to = Some(reply_to);
@@ -96,14 +99,47 @@ impl fmt::Debug for ResendMailer {
 
 #[derive(Serialize)]
 struct Body<'a> {
-    from: &'a str,
+    from: String,
     to: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cc: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    bcc: Vec<String>,
     subject: &'a str,
     text: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     html: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    reply_to: Option<&'a str>,
+    reply_to: Option<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    headers: BTreeMap<&'a str, String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<File<'a>>,
+}
+
+#[derive(Serialize)]
+struct File<'a> {
+    filename: &'a str,
+    content: String,
+    content_type: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_id: Option<&'a str>,
+}
+
+fn addresses(mailboxes: &[Mailbox]) -> Vec<String> {
+    mailboxes.iter().map(ToString::to_string).collect()
+}
+
+fn headers(message: &Message) -> BTreeMap<&str, String> {
+    let mut headers: BTreeMap<&str, String> =
+        message.headers().map(|(n, v)| (n, v.to_owned())).collect();
+    if let Some(id) = message.in_reply_to() {
+        headers.insert("In-Reply-To", id.to_owned());
+    }
+    if !message.references().is_empty() {
+        headers.insert("References", message.references().join(" "));
+    }
+    headers
 }
 
 impl ResendMailer {
@@ -143,12 +179,30 @@ impl ResendMailer {
 
     async fn post(&self, message: &Message) -> Result<()> {
         let body = Body {
-            from: &self.from,
-            to: message.to().iter().map(ToString::to_string).collect(),
+            from: message
+                .from()
+                .map_or_else(|| self.from.clone(), ToString::to_string),
+            to: addresses(message.to()),
+            cc: addresses(message.cc()),
+            bcc: addresses(message.bcc()),
             subject: message.subject(),
             text: message.text(),
             html: message.html(),
-            reply_to: self.reply_to.as_deref(),
+            reply_to: message
+                .reply_to()
+                .map(ToString::to_string)
+                .or_else(|| self.reply_to.clone()),
+            headers: headers(message),
+            attachments: message
+                .attachments()
+                .iter()
+                .map(|a| File {
+                    filename: a.filename(),
+                    content: STANDARD.encode(a.content()),
+                    content_type: a.content_type(),
+                    content_id: a.content_id(),
+                })
+                .collect(),
         };
         let response = self
             .client
@@ -188,7 +242,7 @@ impl ResendMailer {
 
 impl Mailer for ResendMailer {
     async fn send(&self, message: Message) -> Result<()> {
-        traced("resend", message.to().len(), self.post(&message)).await
+        traced("resend", message.recipient_count(), self.post(&message)).await
     }
 
     fn name(&self) -> &'static str {
