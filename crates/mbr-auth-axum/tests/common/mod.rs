@@ -90,8 +90,11 @@ pub(crate) fn passkey_fixture(with_provider: bool) -> Fixture {
     let passkeys = mbr_auth_passkeys::PasskeyConfig::builder(origin.clone())
         .finish()
         .expect("passkey config");
+    let store = MemoryAuthStore::new();
     let mut builder = AuthState::builder(origin)
-        .store_with_passkeys(MemoryAuthStore::new())
+        .store_with_passkeys(store.clone())
+        .invitations(store)
+        .clock(clock.clone())
         .passkeys(passkeys);
     if with_provider {
         builder = builder.provider(fake.clone());

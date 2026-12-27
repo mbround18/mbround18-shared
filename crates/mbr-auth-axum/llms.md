@@ -13,7 +13,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 |---|---|---|
 | `oidc` | yes | `mbr-auth-oidc` re-export for `OidcProvider` |
 | `oauth-github`, `oauth-discord` | no | `mbr-auth-oauth` providers |
-| `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}` |
+| `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}`; `/invitations/redeem` with `AuthStateBuilder::invitations(store)` |
 | `providers` | no | `AuthStateBuilder::providers(LoadedProviders)` for `#[auth_providers]` declarations; enables passkeys (defaults) when declared |
 | `macros` | no | `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` (plus the startup audit); `Guard<R>` and `RequireLayer` need no feature |
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
@@ -57,7 +57,7 @@ fn app(origin: Url, provider: impl IdentityProvider, store: PgAuthStore) -> Resu
 | `GET /auth/callback` | exchanges the code, issues a session, sets cookies, 303 to `return_to`; IdP errors → 403 `login_denied` / `not_a_member` |
 | `POST /auth/logout` | CSRF-checked; ends the session, clears cookies, 303 to `post_logout_redirect` or the IdP end-session URL |
 | `GET /auth/me` | `{identity, userId, provider, scope, csrfToken, createdAt, expiresAt, idleExpiresAt}`; `Cache-Control: no-store` |
-| `POST /auth/passkeys/{register,login}/{start,finish}`, `GET /auth/passkeys`, `PATCH\|DELETE /auth/passkeys/{id}`, `POST /auth/recovery[/regenerate]` | feature `passkeys`; sign-in routes are anonymous and rate-limited by the service |
+| `POST /auth/passkeys/{register,login}/{start,finish}`, `GET /auth/passkeys`, `PATCH\|DELETE /auth/passkeys/{id}`, `POST /auth/recovery[/regenerate]`, `POST /auth/invitations/redeem` | feature `passkeys`; sign-in routes are anonymous and rate-limited by the service |
 
 | Extractor | Rejects with |
 |---|---|

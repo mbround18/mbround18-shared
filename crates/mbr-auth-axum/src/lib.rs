@@ -101,7 +101,7 @@ pub use state::{AuthState, AuthStateBuilder, RoutePaths};
 /// a service depends on this crate alone: `AuthState::builder(origin).store(PgAuthStore::connect(&cfg).await?)`.
 ///
 /// The Postgres and SQLite stores implement every port (`SessionStore`, `UserDirectory`,
-/// `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`); the MongoDB store implements
+/// `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`, `InvitationStore`); the MongoDB store implements
 /// `SessionStore`, `UserDirectory` and `ChallengeStore` only, so it fits `store` but not
 /// `store_with_passkeys`. All three implement `mbr_health::HealthCheck`.
 pub mod store {
