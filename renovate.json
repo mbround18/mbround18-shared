@@ -6,6 +6,12 @@
   "github-actions": { "managerFilePatterns": ["/^templates/ci\\.yml$/"] },
   "packageRules": [
     { "matchManagers": ["cargo"], "matchUpdateTypes": ["minor", "patch"], "groupName": "rust dependencies" },
+    {
+      "description": "Their types cross each other's APIs, so one can't move without the rest",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["/^rusty_h264-/"],
+      "groupName": "rusty_h264"
+    },
     { "matchManagers": ["npm"], "matchUpdateTypes": ["minor", "patch"], "groupName": "node dependencies" },
     { "matchManagers": ["github-actions"], "groupName": "github actions" },
     {

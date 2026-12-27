@@ -25,6 +25,7 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
 - `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
 - `mbr-audiogen`: **breaking.** `SpeechRequest::voice` is now `Option<Voice>`, a preset or a profile, so an adapter that reads it needs a change. `SpeechRequest::with_voice` still takes a preset's name.
+- `mbr-videogen`: the H.264 encoder is `rusty_h264` 1.0, which its authors measure at 30–48% less work for the same video.
 
 ### Fixed
 
