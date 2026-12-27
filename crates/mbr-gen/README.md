@@ -6,7 +6,7 @@ capabilities, licence, toolchain versions) into files, record what the generator
 
 ```toml
 [dependencies]
-mbr-gen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
+mbr-gen = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
 ```
 
 ## What is in the box

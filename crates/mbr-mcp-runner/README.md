@@ -6,10 +6,10 @@ tests.
 
 ```toml
 [dependencies]
-mbr-mcp-runner = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
+mbr-mcp-runner = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
 
 [dev-dependencies]
-mbr-mcp-runner = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4", features = ["testing"] }
+mbr-mcp-runner = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5", features = ["testing"] }
 ```
 
 ## What is in the box
