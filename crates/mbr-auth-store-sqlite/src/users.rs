@@ -1,4 +1,4 @@
-//! `UserDirectory`: `auth_users`, cascading to passkeys and recovery codes on remove.
+//! `UserDirectory`: `auth_users`, cascading to invitations, passkeys and recovery codes on remove.
 
 use mbr_auth_core::session::UserDirectory;
 use mbr_auth_core::{Identity, Memberships, StoreError, UserId};
@@ -40,7 +40,10 @@ impl SqliteAuthStore {
 
     async fn remove_user(&self, user: &UserId) -> Result<bool, StoreError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(map)?;
+        // The invitation goes first: a redemption holding its row finishes before the user is
+        // deleted below, and one that comes later finds nothing.
         for sql in [
+            "DELETE FROM auth_invitations WHERE user_id = ?1",
             "DELETE FROM auth_passkeys WHERE user_id = ?1",
             "DELETE FROM auth_recovery_codes WHERE user_id = ?1",
         ] {

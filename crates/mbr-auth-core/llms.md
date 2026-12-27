@@ -1,5 +1,5 @@
 ## Purpose
-Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` ports, `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
+Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` / `InvitationStore` ports, `Invitations` (single-use links: `issue`, `redeem`, `withdraw`), `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
 
 ## When not to use
 - Do not depend on it from an axum handler directly; `mbr-auth-axum` owns cookies, extractors and routes. Depend on the core from adapters, domain code and tests.
@@ -8,7 +8,7 @@ Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#
 - Do not implement your own role hierarchy: `has_role` is a plain set test and `primary_role()` is the most privileged role (owner, admin, user).
 
 ## Features
-- `mem` (default): `MemoryAuthStore` (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`), `debug_dump()` for tests.
+- `mem` (default): `MemoryAuthStore` (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`, `InvitationStore`), `debug_dump()` for tests.
 
 ## Environment
 None. The core reads no environment; `ClaimsConfig`, `SessionPolicy` and `CsrfConfig` are built by the adapters (`OidcConfig::from_env` maps `OIDC_ROLES_CLAIM`, `OIDC_ROLE_OWNER/ADMIN/USER/REQUIRED`, `OIDC_CLAIMS_PRESET`).

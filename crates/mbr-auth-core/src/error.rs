@@ -74,6 +74,10 @@ pub enum AuthError {
     /// Unknown or already used recovery code. `invalid_recovery_code`, 401.
     #[error("invalid_recovery_code")]
     InvalidRecoveryCode,
+    /// The invitation was used, replaced, withdrawn, has expired or never existed; which one is
+    /// never said. `invitation_gone`, 410.
+    #[error("invitation_gone")]
+    InvitationGone,
     /// A credential points at a user the directory no longer knows. `unknown_user`, 403.
     #[error("unknown_user")]
     UnknownUser,
@@ -110,6 +114,7 @@ impl AuthError {
             Self::UserVerificationRequired => "user_verification_required",
             Self::LastCredential => "last_credential",
             Self::InvalidRecoveryCode => "invalid_recovery_code",
+            Self::InvitationGone => "invitation_gone",
             Self::UnknownUser => "unknown_user",
             Self::Upstream(_) => "upstream_unavailable",
             Self::Store(_) => "internal",
@@ -134,6 +139,7 @@ impl AuthError {
             | Self::UnknownUser => 403,
             Self::InvalidState => 400,
             Self::LastCredential => 409,
+            Self::InvitationGone => 410,
             Self::Upstream(_) => 502,
             Self::Store(_) | Self::Config(_) => 500,
         }
@@ -155,6 +161,7 @@ impl AuthError {
             Self::UserVerificationRequired => "the authenticator must verify the user",
             Self::LastCredential => "cannot remove the last credential",
             Self::InvalidRecoveryCode => "recovery code is invalid or already used",
+            Self::InvitationGone => "this invitation is no longer valid",
             Self::UnknownUser => "the user for this credential no longer exists",
             Self::Upstream(_) => "identity provider unavailable",
             Self::Store(_) => "internal error",
@@ -186,11 +193,12 @@ mod tests {
 
     #[test]
     fn codes_and_statuses_are_stable() {
-        let cases: [(AuthError, &str, u16); 6] = [
+        let cases: [(AuthError, &str, u16); 7] = [
             (AuthError::Unauthenticated, "unauthenticated", 401),
             (AuthError::InvalidState, "invalid_state", 400),
             (AuthError::NotAMember, "not_a_member", 403),
             (AuthError::LastCredential, "last_credential", 409),
+            (AuthError::InvitationGone, "invitation_gone", 410),
             (AuthError::Store(StoreError::Conflict), "internal", 500),
             (AuthError::Upstream("x".into()), "upstream_unavailable", 502),
         ];

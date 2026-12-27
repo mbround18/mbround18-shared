@@ -10,6 +10,7 @@
 mod challenge;
 mod error;
 mod health;
+mod invitations;
 mod passkeys;
 mod recovery;
 #[cfg(feature = "server")]
@@ -152,13 +153,14 @@ impl PgAuthStore {
 
     /// Every row of every table rendered as JSON text, for tests (never log this).
     pub async fn debug_dump(&self) -> String {
-        const TABLES: [&str; 6] = [
+        const TABLES: [&str; 7] = [
             "auth_sessions",
             "auth_users",
             "auth_user_epochs",
             "auth_challenges",
             "auth_passkeys",
             "auth_recovery_codes",
+            "auth_invitations",
         ];
         let mut out = String::new();
         for table in TABLES {

@@ -10,6 +10,7 @@ use std::fmt::Debug;
 
 #[cfg(feature = "server")]
 pub mod grant_store;
+pub mod invitation_store;
 pub mod passkey_store;
 pub mod provider;
 pub mod session_store;

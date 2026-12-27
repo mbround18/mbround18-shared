@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use crate::challenge::{Challenge, ChallengeKind, ChallengeStore};
 use crate::error::StoreError;
 use crate::identity::{Identity, UserId};
+use crate::invitation::{Invitation, InvitationStore};
 use crate::memberships::Memberships;
 use crate::passkeys::{CredentialId, PasskeyCredential};
 use crate::session::{Session, SessionStore, UserDirectory};
@@ -26,6 +27,7 @@ pub(crate) struct State {
     users: HashMap<UserId, Identity>,
     assigned: HashMap<UserId, Memberships>,
     challenges: HashMap<String, Challenge>,
+    invitations: HashMap<UserId, Invitation>,
     pub(crate) credentials: BTreeMap<CredentialId, PasskeyCredential>,
     pub(crate) recovery: HashMap<TokenHash, RecoveryRow>,
 }
@@ -152,6 +154,7 @@ impl UserDirectory for MemoryAuthStore {
         let mut s = self.lock();
         let existed = s.users.remove(user).is_some();
         s.assigned.remove(user);
+        s.invitations.remove(user);
         s.credentials.retain(|_, c| &c.user_id != user);
         s.recovery.retain(|_, r| &r.user_id != user);
         Ok(existed)
@@ -222,6 +225,51 @@ impl ChallengeStore for MemoryAuthStore {
             return Ok(None);
         }
         Ok((c.kind == kind).then(|| c.clone()))
+    }
+}
+
+impl InvitationStore for MemoryAuthStore {
+    async fn replace(&self, invitation: &Invitation) -> Result<(), StoreError> {
+        let user = invitation.identity.user_id();
+        let mut s = self.lock();
+        if s.invitations
+            .iter()
+            .any(|(other, i)| *other != user && i.token_hash == invitation.token_hash)
+        {
+            return Err(StoreError::Conflict);
+        }
+        s.invitations.insert(user, invitation.clone());
+        Ok(())
+    }
+
+    async fn redeem(
+        &self,
+        hash: &TokenHash,
+        now: SystemTime,
+    ) -> Result<Option<Identity>, StoreError> {
+        let mut s = self.lock();
+        let user = s
+            .invitations
+            .iter()
+            .find(|(_, i)| &i.token_hash == hash && i.expires_at > now)
+            .map(|(user, _)| user.clone());
+        let Some((user, invitation)) = user.and_then(|u| s.invitations.remove_entry(&u)) else {
+            return Ok(None);
+        };
+        Ok(Some(
+            s.users.entry(user).or_insert(invitation.identity).clone(),
+        ))
+    }
+
+    async fn withdraw(&self, user: &UserId) -> Result<bool, StoreError> {
+        Ok(self.lock().invitations.remove(user).is_some())
+    }
+
+    async fn sweep(&self, now: SystemTime) -> Result<u64, StoreError> {
+        let mut s = self.lock();
+        let before = s.invitations.len();
+        s.invitations.retain(|_, i| i.expires_at > now);
+        Ok((before - s.invitations.len()) as u64)
     }
 }
 

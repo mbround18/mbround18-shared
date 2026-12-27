@@ -1,6 +1,6 @@
 # mbr-auth-core
 
-The agnostic core of the `mbr-auth-*` family: ports (`IdentityProvider`, `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`), the `SessionManager`, CSRF and PKCE logic, and (feature `mem`) an in-memory store.
+The agnostic core of the `mbr-auth-*` family: ports (`IdentityProvider`, `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`, `InvitationStore`), the `SessionManager`, CSRF and PKCE logic, and (feature `mem`) an in-memory store.
 
 ```toml
 [dependencies]
