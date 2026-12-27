@@ -7,7 +7,7 @@ HTTPS redirect listener.
 
 ```toml
 [dependencies]
-mbr-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
+mbr-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
 ```
 
 ```rust

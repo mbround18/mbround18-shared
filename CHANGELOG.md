@@ -7,6 +7,25 @@ All notable changes to this repository are recorded here. The format follows
 
 Each change is a file in [`changelog.d`](changelog.d) until the next release.
 
+## [0.6.5] - 2026-12-27
+
+### Added
+
+- `mbr-mail` (048): `Message` takes a Reply-To, Cc, Bcc, another sender, attachments and inline pictures (`Attachment`), threading and other headers, over SMTP and Resend alike. A message that uses none of them is sent as before.
+- `mbr-audiotap` (049): listens to one program's sound for up to 30 seconds, measures it (loudness, pitches, hits, clipping) and says whether it was a given recording. PipeWire on Linux; microphones are never recorded, and call apps are refused unless allowed by name.
+- `audioops` (049): an MCP server over stdio with `list_streams`, `listen`, `compare` and `analyse_file`.
+- `mbr-ffmpeg` (049): `Ffmpeg::decode_sound` gives the start of an audio file as mono samples.
+- `mbr-release-signing` and `@mbround18/release-signing` (050): check that a release was signed by its developer, for the right repository, before installing it. Signatures come from `ssh-keygen` with an Ed25519 key.
+
+### Changed
+
+- `mbr-mail` (048): the cap of 50 recipients, and the `mail.recipients` count, cover To, Cc and Bcc together.
+- `mbr-config` uses `figment` 0.11 (was 0.10). `ConfigError::Parse` holds a `figment::Error` and `LookupEnv` implements `figment::Provider`, so a project that also depends on `figment` directly has to move to 0.11 with it. Three unusual environment values read differently: `[ ]` is now an empty list (it was a list holding one empty string), `{ }` is now an empty table (it was text), and a value that doesn't parse as a list, table or quoted string loses the whitespace around it.
+
+### Fixed
+
+- `make k8s-check` validates against schemas kept in `templates/k8s-schemas`, so CI no longer fails when a schema download does.
+
 ## [0.6.4] - 2026-12-27
 
 ### Added

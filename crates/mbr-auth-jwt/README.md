@@ -4,7 +4,7 @@ Verify JWTs issued by an OIDC provider: cached JWKS with soft/hard refresh rules
 
 ```toml
 [dependencies]
-mbr-auth-jwt = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
+mbr-auth-jwt = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
 ```
 
 ## What is in the box

@@ -4,7 +4,7 @@ Checks that a release was signed by its developer before your program installs i
 
 ```toml
 [dependencies]
-mbr-release-signing = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
+mbr-release-signing = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
 ```
 
 ```rust
