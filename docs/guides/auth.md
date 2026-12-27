@@ -96,7 +96,48 @@ not configurable:
 - `POST /auth/recovery` with a code signs in with the `credential_management` scope only: enough
   to register a new passkey, not enough for `SessionUser`-protected routes.
 
-The anonymous sign-in routes are exempt from `CsrfLayer` and must be rate-limited by the
+### Inviting people
+
+A service with passkeys and no other login needs a way to let people in. Give the builder the
+same store for invitations:
+
+```rust
+let auth = AuthState::builder(origin)
+    .store_with_passkeys(store.clone())
+    .invitations(store)
+    .passkeys(passkeys)
+    .finish()?;
+
+// In a route only administrators can reach:
+let invited = auth
+    .invitations
+    .as_ref()
+    .expect("configured above")
+    .issue(identity, Duration::from_hours(48))
+    .await?;
+let link = format!("{origin}join#{}", invited.token.expose_secret());
+```
+
+The page behind the link reads the token from `location.hash`, clears it with
+`history.replaceState`, then calls `redeemInvitation(token)` and `registerPasskey()` from
+`@mbround18/auth-client/passkeys`. The person then signs in with that passkey.
+
+- **Keep the token after the `#`.** That part of an address isn't sent to servers, so it stays out
+  of access logs.
+- **Check who is inviting.** The library doesn't: an invitation can carry any role.
+- A link works once and for at most 30 days. A new one for the same person replaces it, and
+  `withdraw(&user)` takes it back. Every link that doesn't work gets the same 410
+  `invitation_gone`.
+- Inviting someone who is already a user lets them back in to register another passkey. Their
+  roles stay as they are now, whatever the invitation says.
+- For the first administrator, issue an invitation at startup while there are no users, and print
+  the link.
+
+The MongoDB store has neither passkeys nor invitations.
+
+### Rate limits
+
+The anonymous sign-in routes, `/invitations/redeem` included, are exempt from `CsrfLayer` and must be rate-limited by the
 service (`SIGN_IN_RATE` in the example).
 
 ## Bearer resource servers
@@ -117,6 +158,7 @@ Both procedures work on any store and take effect on the user's next request.
 | Situation | Action | Effect |
 |---|---|---|
 | Lost device, suspected compromise | `auth.sessions.end_all(&user, EndReason::Revoked)` | sessions deleted now; `Ended` events published |
+| Someone leaves | `auth.remove_user(&user)` | user, passkeys, recovery codes, open invitation and every session deleted; `auth.users.remove` alone leaves them signed in |
 | Roles or groups changed | `auth.bump_authz_epoch(&user)` | every session issued before the bump ends on its next use; user logs in again |
 | Service-wide incident | bump every row in `auth_user_epochs` (SQL in the `mbr-auth-axum` README) | all users re-authenticate |
 | Rotated webhook secret | `WebhookVerifyLayer::rotate(Secrets::new(new).with_previous(old, until))` | both accepted until `until` |

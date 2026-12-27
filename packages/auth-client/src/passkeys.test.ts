@@ -9,6 +9,7 @@ import {
   listPasskeys,
   loginWithPasskey,
   recoverWithCode,
+  redeemInvitation,
   regenerateRecoveryCodes,
   registerPasskey,
   renamePasskey,
@@ -149,6 +150,16 @@ describe("passkeys", () => {
     expect(call(f, 0).body).toEqual({ code: "CODE-1" });
     await expect(regenerateRecoveryCodes({ fetch: f })).resolves.toEqual(["n1"]);
     expect(call(f, 1).url).toBe("/auth/recovery/regenerate");
+    expectHardened(f);
+  });
+
+  it("redeemInvitation POSTs the token to /auth/invitations/redeem", async () => {
+    const f = scripted(json(200, { userId: "u1" }), json(410, { error: "gone", code: "invitation_gone" }));
+    await expect(redeemInvitation("tok", { fetch: f })).resolves.toEqual({ userId: "u1" });
+    expect(call(f, 0).url).toBe("/auth/invitations/redeem");
+    expect(call(f, 0).init.method).toBe("POST");
+    expect(call(f, 0).body).toEqual({ token: "tok" });
+    await expect(redeemInvitation("tok", { fetch: f })).rejects.toMatchObject({ status: 410 });
     expectHardened(f);
   });
 

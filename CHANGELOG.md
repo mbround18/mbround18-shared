@@ -13,9 +13,13 @@ All notable changes to this repository are recorded here. The format follows
 - `mbr-audiogen` (045): voices made from a written description. `VoiceDesigner` makes a `VoiceProfile` to save and read any line in, `QwenTts` is an adapter for a local Qwen3-TTS server, and `mem` does both for tests. No recording of a person goes in.
 - `mbr-storyboard` (045): `Character::sounds`, `Character::voice_profile` and `Character::voice_prompt`.
 - The playground (045) makes three voices for a character to choose from, and says any line in the one you keep. `make playground-voices` starts the voice maker, on the CPU.
+- `mbr-auth-axum` (047): `AuthStateBuilder::invitations(store)` lets people in by a single-use link to register a passkey, through `POST /auth/invitations/redeem`. Off unless you call it. The memory, PostgreSQL and SQLite stores support it, with a new `auth_invitations` table (migration 0004).
+- `mbr-auth-axum` (047): `AuthState::remove_user` removes a user and signs them out everywhere. `UserDirectory::remove` alone leaves their sessions running until they expire.
+- `mbr-auth-core` (047): `Invitations`, `InvitationStore` and `AuthError::InvitationGone`; `mbr-auth-testkit`: `invitation_store_conformance!`; `@mbround18/auth-client/passkeys`: `redeemInvitation`.
 
 ### Changed
 
+- `mbr-auth-axum` (047): `invitations` is now a reserved provider id.
 - `mbr-storyboard`: a character with a `face` is painted from their sheet and their face in every shot with room for both, not only from the face in close-ups, so an eye or a scar holds in medium shots too. In the playground, a new face now remakes all of that character's pictures.
 - `mbr-ffmpeg`: **breaking.** `Cut` and `Soundtrack` have new public fields and `Entry` a new variant. `Cut::new` and `Soundtrack::default` are unchanged; a struct literal or a full match isn't.
 - `mbr-storyboard`: **breaking** in the same way for `Character`, `Scene`, `Shot` and `Entry`. Saved JSON still reads.
