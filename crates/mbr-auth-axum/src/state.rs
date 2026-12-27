@@ -15,7 +15,9 @@ use crate::bearer::{ApiKeyResolver, SharedApiKeyResolver};
 use crate::cookie::{CookieConfig, SameSite};
 use crate::registry::ProviderRegistry;
 #[cfg(feature = "passkeys")]
-use mbr_auth_core::{PasskeyStore, RecoveryCodeStore};
+use mbr_auth_core::{
+    InvitationStore, Invitations, PasskeyStore, RecoveryCodeStore, SharedInvitationStore,
+};
 #[cfg(feature = "passkeys")]
 use mbr_auth_passkeys::{Ceremonies, PasskeyConfig, SharedCredentialStore};
 
@@ -118,6 +120,10 @@ pub struct AuthState {
     /// Passkey ceremonies, when `.passkeys(..)` was configured.
     #[cfg(feature = "passkeys")]
     pub passkeys: Option<Arc<Ceremonies>>,
+    /// Invitations, when `.invitations(..)` was configured. Who may issue one is up to the
+    /// service: check the caller before calling [`Invitations::issue`].
+    #[cfg(feature = "passkeys")]
+    pub invitations: Option<Invitations>,
     sweeper: Arc<Sweeper>,
 }
 
@@ -155,6 +161,8 @@ impl AuthState {
             passkeys: None,
             #[cfg(feature = "passkeys")]
             passkey_store: None,
+            #[cfg(feature = "passkeys")]
+            invitation_store: None,
         }
     }
 
@@ -217,6 +225,30 @@ impl AuthState {
         self.sessions.bump_authz_epoch(user).await
     }
 
+    /// Remove a user and everything that lets them in: passkeys, recovery codes, an open
+    /// invitation and every session. Returns whether the directory knew them.
+    ///
+    /// Sessions end last, so a failure can be retried until it succeeds.
+    ///
+    /// # Errors
+    /// [`AuthError::Store`] on store failure.
+    pub async fn remove_user(&self, user: &mbr_auth_core::UserId) -> Result<bool, AuthError> {
+        let existed = self.users.remove(user).await?;
+        // The directory drops only what its own store holds.
+        #[cfg(feature = "passkeys")]
+        if let Some(invitations) = &self.invitations {
+            invitations.withdraw(user).await?;
+        }
+        #[cfg(feature = "passkeys")]
+        if let Some(passkeys) = &self.passkeys {
+            passkeys.forget(user).await?;
+        }
+        self.sessions
+            .end_all(user, mbr_auth_core::EndReason::Revoked)
+            .await?;
+        Ok(existed)
+    }
+
     /// Subscribe to session lifecycle events (issued, ended, epoch bumped).
     #[must_use]
     pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<mbr_auth_core::SessionEvent> {
@@ -259,6 +291,8 @@ pub struct AuthStateBuilder {
     passkeys: Option<PasskeyConfig>,
     #[cfg(feature = "passkeys")]
     passkey_store: Option<SharedCredentialStore>,
+    #[cfg(feature = "passkeys")]
+    invitation_store: Option<SharedInvitationStore>,
 }
 
 impl AuthStateBuilder {
@@ -362,6 +396,14 @@ impl AuthStateBuilder {
         self
     }
 
+    /// Enable invitations and `POST <prefix>/invitations/redeem`. Needs `.passkeys(..)`. Pass
+    /// a clone of the store the users are in: redeeming adds the user there.
+    #[cfg(feature = "passkeys")]
+    pub fn invitations<S: InvitationStore>(mut self, store: S) -> Self {
+        self.invitation_store = Some(SharedInvitationStore::new(store));
+        self
+    }
+
     /// Enable the passkey routes. Needs a credential store: `.store_with_passkeys(..)`,
     /// `.in_memory()` or `.passkey_store(..)`.
     #[cfg(feature = "passkeys")]
@@ -424,14 +466,14 @@ impl AuthStateBuilder {
         self
     }
 
-    /// Validate and build. Starts the sweeper (sessions and challenges every
-    /// `policy.sweep_interval`) when called inside a tokio runtime.
+    /// Validate and build. Starts the sweeper (sessions, challenges and invitations
+    /// every `policy.sweep_interval`) when called inside a tokio runtime.
     ///
     /// # Errors
     /// [`AuthError::Config`] when no store is configured, neither a provider nor passkeys are
-    /// configured, passkeys are configured without a credential store, the origin is plain
-    /// `http://` off loopback, the cookie name is invalid, or the post-logout redirect does not
-    /// resolve against the origin.
+    /// configured, passkeys are configured without a credential store, invitations without
+    /// passkeys, the origin is plain `http://` off loopback, the cookie name is invalid, or the
+    /// post-logout redirect does not resolve against the origin.
     pub fn finish(self) -> Result<AuthState, AuthError> {
         let Some(stores) = self.stores else {
             return Err(AuthError::Config(
@@ -445,6 +487,12 @@ impl AuthStateBuilder {
         let passkey_login = passkey_config.is_some();
         #[cfg(not(feature = "passkeys"))]
         let passkey_login = passkey_config(self.passkeys_declared)?;
+        #[cfg(feature = "passkeys")]
+        if self.invitation_store.is_some() && !passkey_login {
+            return Err(AuthError::Config(
+                "invitations need passkeys: call `.passkeys(..)`".to_owned(),
+            ));
+        }
         let providers = ProviderRegistry::new(self.providers)?;
         if providers.is_empty() && !passkey_login {
             return Err(AuthError::Config(
@@ -477,22 +525,26 @@ impl AuthStateBuilder {
             Arc::clone(&clock),
             Arc::clone(&rng),
         ));
+        #[cfg(feature = "passkeys")]
+        let invitations = self
+            .invitation_store
+            .map(|store| Invitations::new(store, Arc::clone(&clock), Arc::clone(&rng)));
         let sweeper = spawn_sweeper(
             Arc::clone(&sessions),
             stores.challenges.clone(),
             Arc::clone(&clock),
+            #[cfg(feature = "passkeys")]
+            invitations.clone(),
         );
         #[cfg(feature = "passkeys")]
         let passkeys = match passkey_config {
             None => None,
             Some(cfg) => {
-                let Some(store) = self.passkey_store else {
-                    return Err(AuthError::Config(
-                        "passkeys need a credential store: call `.store_with_passkeys(..)`, \
-                         `.in_memory()` or `.passkey_store(..)`"
-                            .to_owned(),
-                    ));
-                };
+                let store = self.passkey_store.ok_or_else(|| {
+                    let need = "passkeys need a credential store: call \
+                                `.store_with_passkeys(..)`, `.in_memory()` or `.passkey_store(..)`";
+                    AuthError::Config(need.to_owned())
+                })?;
                 Some(Arc::new(Ceremonies::with_stores(
                     cfg,
                     store,
@@ -518,17 +570,20 @@ impl AuthStateBuilder {
             bearer_memberships: Arc::new(self.bearer_memberships),
             #[cfg(feature = "passkeys")]
             passkeys,
+            #[cfg(feature = "passkeys")]
+            invitations,
             sweeper: Arc::new(sweeper),
         })
     }
 }
 
-/// Sweep sessions and challenges on the policy's interval. Without a runtime, nothing runs and
-/// the caller is expected to call `sweep_once`/`sweep` itself.
+/// Sweep sessions, challenges and invitations on the policy's interval. Without a runtime,
+/// nothing runs and the caller is expected to call `sweep_once`/`sweep` itself.
 fn spawn_sweeper(
     sessions: Arc<SessionManager<SharedSessionStore>>,
     challenges: SharedChallengeStore,
     clock: Arc<dyn Clock>,
+    #[cfg(feature = "passkeys")] invitations: Option<Invitations>,
 ) -> Sweeper {
     let Ok(handle) = tokio::runtime::Handle::try_current() else {
         tracing::debug!(target: "mbr_auth", "no tokio runtime at AuthState::finish; sweeper not started");
@@ -546,6 +601,12 @@ fn spawn_sweeper(
             }
             if let Err(e) = challenges.sweep(clock.now()).await {
                 tracing::warn!(target: "mbr_auth", error = %e, "challenge sweep failed");
+            }
+            #[cfg(feature = "passkeys")]
+            if let Some(invitations) = &invitations
+                && let Err(e) = invitations.sweep().await
+            {
+                tracing::warn!(target: "mbr_auth", error = %e, "invitation sweep failed");
             }
         }
     });

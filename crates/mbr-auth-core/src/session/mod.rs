@@ -36,7 +36,7 @@ use crate::token::TokenHash;
 pub enum SessionScope {
     /// A normal login.
     Full,
-    /// Issued from a recovery code: may only manage credentials.
+    /// Issued from a recovery code or an invitation: may only manage credentials.
     CredentialManagement,
 }
 
@@ -49,7 +49,8 @@ pub struct Session {
     pub user_id: UserId,
     /// Identity snapshot at login.
     pub identity: Identity,
-    /// Provider name that produced the identity (`"oidc"`, `"github"`, `"passkey"`, `"recovery"`).
+    /// Provider name that produced the identity (`"oidc"`, `"github"`, `"passkey"`, `"recovery"`,
+    /// `"invitation"`).
     pub provider: String,
     /// Scope.
     pub scope: SessionScope,
@@ -131,7 +132,11 @@ pub trait UserDirectory: Send + Sync + 'static {
         &self,
         user: &UserId,
     ) -> impl Future<Output = Result<Option<Identity>, StoreError>> + Send;
-    /// Remove a user and (cascade) their passkeys and recovery codes. Returns whether it existed.
+    /// Remove a user and (cascade) the passkeys, recovery codes and open invitation this store
+    /// holds for them. Returns whether it existed.
+    ///
+    /// Sessions are not touched: end them too with [`SessionManager::end_all`], or use
+    /// `AuthState::remove_user` in `mbr-auth-axum`, which does both.
     fn remove(&self, user: &UserId) -> impl Future<Output = Result<bool, StoreError>> + Send;
     /// Memberships assigned to `user` in this service, merged into every session's snapshot
     /// (016 FR-040). Empty for an unknown user; the provided implementation is always empty.

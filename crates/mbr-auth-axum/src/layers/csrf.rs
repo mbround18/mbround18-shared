@@ -27,9 +27,9 @@ use crate::state::AuthState;
 /// `csrf_rejected` otherwise). The resolved session is inserted into the request extensions, so
 /// [`crate::SessionUser`] and friends do not look it up again.
 ///
-/// With passkeys configured, the three sign-in routes that create a session rather than act
+/// With passkeys configured, the sign-in routes that create a session rather than act
 /// inside one (`<prefix>/passkeys/login/start`, `<prefix>/passkeys/login/finish`,
-/// `<prefix>/recovery`) pass without a session; they still fail `csrf_rejected` on a cross-site
+/// `<prefix>/recovery`, `<prefix>/invitations/redeem`) pass without a session; they still fail `csrf_rejected` on a cross-site
 /// `Sec-Fetch-Site` or a foreign `Origin`.
 #[derive(Clone, Debug)]
 pub struct CsrfLayer {
@@ -62,7 +62,7 @@ pub struct CsrfService<S> {
     state: AuthState,
 }
 
-/// Whether `path` is one of the passkey/recovery sign-in routes, which have no session yet.
+/// Whether `path` is one of the passkey, recovery or invitation sign-in routes, which have no session yet.
 fn is_anonymous_signin(state: &AuthState, path: &str) -> bool {
     if !state.has_passkeys() {
         return false;
@@ -71,7 +71,10 @@ fn is_anonymous_signin(state: &AuthState, path: &str) -> bool {
     path.strip_prefix(prefix).is_some_and(|rest| {
         matches!(
             rest,
-            "/passkeys/login/start" | "/passkeys/login/finish" | "/recovery"
+            "/passkeys/login/start"
+                | "/passkeys/login/finish"
+                | "/recovery"
+                | "/invitations/redeem"
         )
     })
 }

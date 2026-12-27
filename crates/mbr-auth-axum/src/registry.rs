@@ -89,6 +89,7 @@ const RESERVED: &[&str] = &[
     "providers",
     "passkeys",
     "recovery",
+    "invitations",
     "approval",
 ];
 

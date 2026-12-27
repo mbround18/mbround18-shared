@@ -1,6 +1,6 @@
 # mbr-auth-testkit
 
-Deterministic doubles for auth tests: `FakeProvider`, `test_keys`, `ClaimsBuilder`, `SessionJar`, and `session_store_conformance!` / `passkey_store_conformance!` / `provider_conformance!` macros.
+Deterministic doubles for auth tests: `FakeProvider`, `test_keys`, `ClaimsBuilder`, `SessionJar`, and `session_store_conformance!` / `passkey_store_conformance!` / `invitation_store_conformance!` / `provider_conformance!` macros.
 
 ```toml
 [dependencies]

@@ -16,7 +16,7 @@ React glue for the 006 auth BFF. It does no PKCE and keeps no tokens in the brow
 ## Features
 No feature flags.
 - `.`: `AuthGate`, `createUnauthenticatedStore`, `accessEventsFor`, `urqlAuthExchange`, `signInHref`, `useMe` with `MeDocument` (re-exported from `@mbround18/contracts`), `signOut`, and `signedInBefore` / `markSignedInBefore` / `clearSignedInBefore`.
-- `./passkeys`: `registerPasskey`, `loginWithPasskey({ conditional })`, `listPasskeys`, `renamePasskey`, `deletePasskey`, `recoverWithCode`, `regenerateRecoveryCodes`, `fetchSession` and `browserSupportsWebAuthn`. Each takes `{ fetch?, prefix?, csrfToken? }`, and the prefix defaults to `/auth`.
+- `./passkeys`: `registerPasskey`, `loginWithPasskey({ conditional })`, `listPasskeys`, `renamePasskey`, `deletePasskey`, `recoverWithCode`, `redeemInvitation`, `regenerateRecoveryCodes`, `fetchSession` and `browserSupportsWebAuthn`. Each takes `{ fetch?, prefix?, csrfToken? }`, and the prefix defaults to `/auth`.
 
 ## Environment
 None. The client reads no env vars. The route prefix is `/auth` and the hint key is `mbr:signedInBefore`.

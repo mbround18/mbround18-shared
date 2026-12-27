@@ -113,7 +113,7 @@ Everything an axum service needs to log users in and tell who is calling: `AuthS
 |---|---|---|
 | `oidc` | yes | `mbr-auth-oidc` re-export for `OidcProvider` |
 | `oauth-github`, `oauth-discord` | no | `mbr-auth-oauth` providers |
-| `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}` |
+| `passkeys` | no | `/passkeys/*` and `/recovery*` routes, `AuthStateBuilder::{passkeys, passkey_store, store_with_passkeys}`; `/invitations/redeem` with `AuthStateBuilder::invitations(store)` |
 | `providers` | no | `AuthStateBuilder::providers(LoadedProviders)` for `#[auth_providers]` declarations; enables passkeys (defaults) when declared |
 | `macros` | no | `#[require_role]`, `#[require_group]`, `#[require_any]`, `#[require_all]` (plus the startup audit); `Guard<R>` and `RequireLayer` need no feature |
 | `postgres`, `sqlite` | no | `mbr_auth_axum::store::{postgres, sqlite}` re-exports |
@@ -157,7 +157,7 @@ fn app(origin: Url, provider: impl IdentityProvider, store: PgAuthStore) -> Resu
 | `GET /auth/callback` | exchanges the code, issues a session, sets cookies, 303 to `return_to`; IdP errors → 403 `login_denied` / `not_a_member` |
 | `POST /auth/logout` | CSRF-checked; ends the session, clears cookies, 303 to `post_logout_redirect` or the IdP end-session URL |
 | `GET /auth/me` | `{identity, userId, provider, scope, csrfToken, createdAt, expiresAt, idleExpiresAt}`; `Cache-Control: no-store` |
-| `POST /auth/passkeys/{register,login}/{start,finish}`, `GET /auth/passkeys`, `PATCH\|DELETE /auth/passkeys/{id}`, `POST /auth/recovery[/regenerate]` | feature `passkeys`; sign-in routes are anonymous and rate-limited by the service |
+| `POST /auth/passkeys/{register,login}/{start,finish}`, `GET /auth/passkeys`, `PATCH\|DELETE /auth/passkeys/{id}`, `POST /auth/recovery[/regenerate]`, `POST /auth/invitations/redeem` | feature `passkeys`; sign-in routes are anonymous and rate-limited by the service |
 
 | Extractor | Rejects with |
 |---|---|
@@ -176,7 +176,7 @@ Operator procedures (`auth.sessions.end_all`, `auth.bump_authz_epoch`) are in th
 ## mbr-auth-core (0.6.3)
 
 ### Purpose
-Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` ports, `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
+Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#subject`), `Claims` + `ClaimsConfig` role mapping (`generic()`, `keycloak()`, `keycloak_client(id)`, `RoleMapping::require_mapped()`), `Session` + `SessionManager` (opaque tokens stored as `TokenHash` = SHA-256 hex, absolute 8 h / idle 30 min / per-user `authz_epoch`), the `IdentityProvider` port every login adapter implements, `Pkce`, CSRF rules (`check_mutation`, `safe_return_path`), the `SessionStore` / `UserDirectory` / `ChallengeStore` / `PasskeyStore` / `RecoveryCodeStore` / `InvitationStore` ports, `Invitations` (single-use links: `issue`, `redeem`, `withdraw`), `AuthError` with stable snake_case codes, and `MemoryAuthStore` implementing every port in one process-local map.
 
 ### When not to use
 - Do not depend on it from an axum handler directly; `mbr-auth-axum` owns cookies, extractors and routes. Depend on the core from adapters, domain code and tests.
@@ -185,7 +185,7 @@ Transport-agnostic authentication core: `Identity` / `Role` / `UserId` (`issuer#
 - Do not implement your own role hierarchy: `has_role` is a plain set test and `primary_role()` is the most privileged role (owner, admin, user).
 
 ### Features
-- `mem` (default): `MemoryAuthStore` (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`), `debug_dump()` for tests.
+- `mem` (default): `MemoryAuthStore` (`SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore`, `InvitationStore`), `debug_dump()` for tests.
 
 ### Environment
 None. The core reads no environment; `ClaimsConfig`, `SessionPolicy` and `CsrfConfig` are built by the adapters (`OidcConfig::from_env` maps `OIDC_ROLES_CLAIM`, `OIDC_ROLE_OWNER/ADMIN/USER/REQUIRED`, `OIDC_CLAIMS_PRESET`).
@@ -590,7 +590,7 @@ async fn auth(origin: Url, provider: impl mbr_auth_core::IdentityProvider)
 ## mbr-auth-store-postgres (0.6.3)
 
 ### Purpose
-PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with migrations for `auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys` and `auth_recovery_codes`, an `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
+PostgreSQL store for every `mbr-auth-core` port, with embedded migrations. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore` and `InvitationStore` over `sqlx` 0.9, with migrations for `auth_users`, `auth_user_epochs`, `auth_sessions`, `auth_challenges`, `auth_passkeys`, `auth_recovery_codes` and `auth_invitations`, an `mbr-health` check, and an opt-in compatibility migration that copies fathom keel's `users`/`sessions` so pre-migration cookies keep resolving.
 
 ### When not to use
 - Do not use for a single-binary desktop or edge deployment; `mbr-auth-store-sqlite` needs no server.
@@ -638,7 +638,7 @@ With `--features integration`, `testing::fresh_store()` returns a store on a fre
 ## mbr-auth-store-sqlite (0.6.3)
 
 ### Purpose
-SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore` and `RecoveryCodeStore` over `sqlx` 0.9, with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
+SQLite store for every `mbr-auth-core` port, with the same schema shape and conformance suite as the Postgres store. It implements `SessionStore`, `UserDirectory`, `ChallengeStore`, `PasskeyStore`, `RecoveryCodeStore` and `InvitationStore` over `sqlx` 0.9, with embedded migrations, WAL journal mode, timestamps as unix milliseconds, `connect_memory()` / `connect_temp_file()` for tests and an `mbr-health` check.
 
 ### When not to use
 - Do not use behind more than one replica or on a network filesystem; SQLite is single-writer and file-local. Use `mbr-auth-store-postgres`.
@@ -678,7 +678,7 @@ async fn auth(cfg: &DatabaseConfig, origin: Url, provider: impl mbr_auth_core::I
 ## mbr-auth-testkit (0.6.3)
 
 ### Purpose
-Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` (an `IdentityProvider` + `JwksFetch` that mints real RS256/ES256 ID tokens for staged claims, stages refresh and error outcomes, rotates keys and forges invalid tokens), `ClaimsBuilder`, fixed `TestKey`s, `capture_spans`, and the macros `session_store_conformance!`, `passkey_store_conformance!`, `provider_conformance!` that any store or provider adapter must pass. Behind features: `SessionJar` (cookie-tracking in-process HTTP client), `SoftAuthenticator` (software passkey), `wiremock_issuer::start` and `start_oauth` (HTTP mocks shaped like an OIDC issuer, GitHub and Discord). Re-exports `mbr_testkit::*` (`FakeClock`, `SystemClock`, `Clock`).
+Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` (an `IdentityProvider` + `JwksFetch` that mints real RS256/ES256 ID tokens for staged claims, stages refresh and error outcomes, rotates keys and forges invalid tokens), `ClaimsBuilder`, fixed `TestKey`s, `capture_spans`, and the macros `session_store_conformance!`, `passkey_store_conformance!`, `invitation_store_conformance!`, `provider_conformance!` that any store or provider adapter must pass. Behind features: `SessionJar` (cookie-tracking in-process HTTP client), `SoftAuthenticator` (software passkey), `wiremock_issuer::start` and `start_oauth` (HTTP mocks shaped like an OIDC issuer, GitHub and Discord). Re-exports `mbr_testkit::*` (`FakeClock`, `SystemClock`, `Clock`).
 
 ### When not to use
 - Do not ship it in a non-dev dependency; keys here are public fixtures.
@@ -4076,7 +4076,7 @@ React glue for the 006 auth BFF. It does no PKCE and keeps no tokens in the brow
 ### Features
 No feature flags.
 - `.`: `AuthGate`, `createUnauthenticatedStore`, `accessEventsFor`, `urqlAuthExchange`, `signInHref`, `useMe` with `MeDocument` (re-exported from `@mbround18/contracts`), `signOut`, and `signedInBefore` / `markSignedInBefore` / `clearSignedInBefore`.
-- `./passkeys`: `registerPasskey`, `loginWithPasskey({ conditional })`, `listPasskeys`, `renamePasskey`, `deletePasskey`, `recoverWithCode`, `regenerateRecoveryCodes`, `fetchSession` and `browserSupportsWebAuthn`. Each takes `{ fetch?, prefix?, csrfToken? }`, and the prefix defaults to `/auth`.
+- `./passkeys`: `registerPasskey`, `loginWithPasskey({ conditional })`, `listPasskeys`, `renamePasskey`, `deletePasskey`, `recoverWithCode`, `redeemInvitation`, `regenerateRecoveryCodes`, `fetchSession` and `browserSupportsWebAuthn`. Each takes `{ fetch?, prefix?, csrfToken? }`, and the prefix defaults to `/auth`.
 
 ### Environment
 None. The client reads no env vars. The route prefix is `/auth` and the hint key is `mbr:signedInBefore`.

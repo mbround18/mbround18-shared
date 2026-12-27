@@ -150,6 +150,16 @@ export async function recoverWithCode(code: string, opts: PasskeyOptions = {}): 
   return session;
 }
 
+/**
+ * Use up an invitation for a credential-management session; call `registerPasskey` next. Rejects
+ * with `HttpError` 410 `invitation_gone` for a link that no longer works.
+ */
+export async function redeemInvitation(token: string, opts: PasskeyOptions = {}): Promise<SessionInfo> {
+  const session = await call<SessionInfo>(opts, "POST", "/invitations/redeem", { token });
+  markSignedInBefore();
+  return session;
+}
+
 /** Replace the user's recovery codes. Show once; never log or persist. */
 export async function regenerateRecoveryCodes(opts: PasskeyOptions = {}): Promise<readonly string[]> {
   const out = await call<{ recoveryCodes: string[] }>(opts, "POST", "/recovery/regenerate", {});

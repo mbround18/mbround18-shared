@@ -23,6 +23,7 @@ pub mod csrf;
 mod ct;
 mod error;
 pub mod identity;
+pub mod invitation;
 pub mod memberships;
 pub mod passkeys;
 pub mod pkce;
@@ -41,6 +42,10 @@ pub use csrf::{CsrfConfig, CsrfError, RequestParts};
 pub use ct::ct_eq;
 pub use error::{AuthError, Result, StoreError};
 pub use identity::{Identity, Role, UserId, VerifiedIdentity};
+pub use invitation::{
+    DynInvitationStore, Invitation, InvitationStore, Invitations, IssuedInvitation,
+    SharedInvitationStore,
+};
 pub use memberships::{
     DEFAULT_MEMBERSHIP_CAP, GroupPath, InvalidGroupPath, Memberships, RoleScope, ScopedRole,
 };

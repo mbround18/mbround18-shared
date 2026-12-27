@@ -12,6 +12,7 @@
 mod challenge;
 mod error;
 mod health;
+mod invitations;
 mod passkeys;
 mod recovery;
 mod session;
@@ -152,7 +153,7 @@ impl SqliteAuthStore {
 
     /// Every row of every table rendered as JSON text, for tests (never log this).
     pub async fn debug_dump(&self) -> String {
-        const TABLES: [(&str, &str); 6] = [
+        const TABLES: [(&str, &str); 7] = [
             (
                 "auth_sessions",
                 "json_object('token_hash', token_hash, 'user_id', user_id, 'identity', json(identity), \
@@ -184,6 +185,11 @@ impl SqliteAuthStore {
             (
                 "auth_recovery_codes",
                 "json_object('code_hash', code_hash, 'user_id', user_id, 'created_at', created_at, 'used_at', used_at)",
+            ),
+            (
+                "auth_invitations",
+                "json_object('user_id', user_id, 'token_hash', token_hash, 'identity', json(identity), \
+                 'created_at', created_at, 'expires_at', expires_at)",
             ),
         ];
         let mut out = String::new();

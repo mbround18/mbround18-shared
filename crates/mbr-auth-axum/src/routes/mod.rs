@@ -1,7 +1,9 @@
 //! `/login`, `/callback`, `/logout`, `/me` and, with the `passkeys` feature, `/passkeys/*` and
-//! `/recovery*`. Mount with `Router::nest(routes.prefix, routes(state))`.
+//! `/recovery*`, plus `/invitations/redeem` with invitations. Mount with `Router::nest(routes.prefix, routes(state))`.
 
 mod callback;
+#[cfg(feature = "passkeys")]
+mod invitations;
 mod login;
 mod logout;
 mod me;
@@ -50,6 +52,12 @@ where
             )
             .route("/recovery", post(recovery::recover))
             .route("/recovery/regenerate", post(recovery::regenerate))
+    } else {
+        router
+    };
+    #[cfg(feature = "passkeys")]
+    let router = if state.invitations.is_some() {
+        router.route("/invitations/redeem", post(invitations::redeem))
     } else {
         router
     };
