@@ -68,7 +68,12 @@ fn config<E: std::fmt::Display>(e: E) -> MailError {
     MailError::Config(e.to_string())
 }
 
-#[allow(clippy::needless_pass_by_value, unused_variables)]
+// With few features on, some arguments go unused and nothing here can fail.
+#[allow(
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_wraps,
+    unused_variables
+)]
 fn build<L: Lookup>(r: &Resolver<L>, provider: &str, from: Mailbox) -> Result<DynMailer> {
     match provider {
         #[cfg(feature = "smtp")]

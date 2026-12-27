@@ -1,4 +1,5 @@
 //! T073: `WebhookVerifyLayer` status mapping, dedupe, body limit and rotation.
+#![cfg(feature = "webhooks")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::num::NonZeroUsize;
