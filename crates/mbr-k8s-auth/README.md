@@ -6,7 +6,7 @@ secret keys read from files nobody else can read.
 
 ```toml
 [dependencies]
-mbr-k8s-auth = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.3" }
+mbr-k8s-auth = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.4" }
 ```
 
 ## What is in the box

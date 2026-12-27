@@ -5,6 +5,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-27
+
 ### Added
 
 - `mbr-ffmpeg` (044): `Cut::camera` pushes in, pulls out, pans and tilts, `Entry::Whip` is a whip-pan, and `Soundtrack` has `ambience` (rain, wind, fire, engine, hum) and `effects` (click, whoosh, engine, beep, thunder), all made by ffmpeg.
