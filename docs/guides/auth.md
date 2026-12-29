@@ -19,6 +19,7 @@ accepts several ways to sign in.
 | GitHub OAuth | `mbr-auth-oauth` (`github`) | Developer tools, org-gated access | none (tokens do not expire) | `GITHUB_ALLOWED_ORGS` + generic mapping |
 | Discord OAuth | `mbr-auth-oauth` (`discord`) | Community services | yes | `DISCORD_REQUIRED_GUILD`, guild roles with `DISCORD_GUILD_ROLES=true` |
 | Passkeys | `mbr-auth-passkeys` | Second factor, or primary login without an IdP | n/a | existing identity |
+| Passkey approvals checked elsewhere | `mbr-auth-passkeys-verify` | Another program must verify what was approved without trusting the server ([guide](auth-providers.md#approvals-another-program-can-verify)) | n/a | n/a |
 | Bearer access tokens | `mbr-auth-jwt` + `BearerLayer` | Resource servers (MCP, service-to-service) | n/a | `scope` claim |
 
 Role mapping is shared by every provider. `*_ROLE_OWNER`, `*_ROLE_ADMIN` and `*_ROLE_USER` list

@@ -1,6 +1,7 @@
 //! Ceremony failures: the `mbr-auth-core` table plus the passkey-management cases.
 
 use mbr_auth_core::{AuthError, StoreError};
+use mbr_auth_passkeys_verify::VerifyError;
 use mbr_errors::ApiError;
 use webauthn_rs_core::error::WebauthnError;
 
@@ -51,6 +52,15 @@ impl PasskeyError {
                 Self::Auth(AuthError::InvalidCredential)
             }
         }
+    }
+
+    /// Map a refused signed approval the same way.
+    pub(crate) fn from_verify(e: VerifyError) -> Self {
+        if e == VerifyError::UserNotVerified {
+            return Self::Auth(AuthError::UserVerificationRequired);
+        }
+        tracing::debug!(target: "mbr_auth", error = %e, code = e.code(), "signed approval refused");
+        Self::Auth(AuthError::InvalidCredential)
     }
 }
 

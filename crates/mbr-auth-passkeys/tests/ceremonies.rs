@@ -6,8 +6,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use mbr_auth_core::{AuthError, CredentialId, Identity, MemoryAuthStore, UserDirectory, UserId};
+use mbr_auth_core::{
+    AuthError, CredentialId, Identity, MemoryAuthStore, PasskeyStore as _, UserDirectory, UserId,
+};
 use mbr_auth_passkeys::{Ceremonies, PasskeyConfig, PasskeyError};
+use mbr_auth_passkeys_verify::{ApprovalRecord, ApprovalVerifier};
 use mbr_auth_testkit::{
     Clock as _, FakeClock, FakeRandom, SoftAuthenticator, SoftAuthenticatorOptions,
 };
@@ -729,4 +732,252 @@ async fn forgetting_a_user_drops_their_passkeys_and_codes_only() {
     assert_eq!(left.recovery_codes_remaining, 0);
     assert!(login(&fx, &mut alice).await.is_err());
     login(&fx, &mut bob).await.unwrap();
+}
+
+// 052: approvals another program can verify.
+
+fn deploy_record(fx: &Fx, valid_for: Duration) -> ApprovalRecord {
+    let expires_at = (fx.clock.now() + valid_for)
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut body = serde_json::Map::new();
+    body.insert("action".into(), "deploy".into());
+    ApprovalRecord::new("test.approval", "r1", expires_at, body).unwrap()
+}
+
+const TTL: Duration = Duration::from_mins(1);
+
+#[tokio::test]
+async fn a_signed_approval_verifies_without_the_server() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    let reg = register(&fx, &mut auth, "alice", "Laptop").await;
+    let record = deploy_record(&fx, Duration::from_mins(5));
+
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    assert_eq!(start.expires_at, fx.clock.now() + TTL);
+    let options = &start.public_key.public_key;
+    assert_eq!(options.challenge, record.challenge());
+    assert_eq!(options.allow_credentials.len(), 1);
+
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let out = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap();
+    assert_eq!(out.record, record);
+    assert_eq!(out.credential.sign_count, 2);
+    assert_eq!(
+        fx.store
+            .find_by_credential_id(&reg.credential.credential_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .sign_count,
+        2
+    );
+
+    // The other program has the key from registration, and nothing else from the server.
+    let verified = ApprovalVerifier::new("test.approval", "app.example", &fx.origin)
+        .unwrap()
+        .verify(
+            &out.record.to_bytes(),
+            &out.assertion,
+            &reg.credential.public_key,
+        )
+        .unwrap();
+    assert_eq!(verified.record, record);
+
+    let replay = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&replay), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn the_two_kinds_of_approval_do_not_mix() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+    let record = deploy_record(&fx, Duration::from_mins(5));
+
+    let signed = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &signed.public_key);
+    let err = fx
+        .ceremonies
+        .approval_finish(&signed.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+
+    // Even a binding that looks like a stored record stays a binding.
+    let plain = fx
+        .ceremonies
+        .approval_start(
+            &user("alice"),
+            serde_json::json!({"signed_record": String::from_utf8(record.to_bytes()).unwrap()}),
+            TTL,
+        )
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &plain.public_key);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&plain.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn signed_approvals_always_need_user_verification() {
+    let fx = fixture(|b| b.danger_user_verification_preferred(true)).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+    auth.set_user_verification(false);
+    let record = deploy_record(&fx, Duration::from_mins(5));
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&start.public_key).unwrap()["publicKey"]["userVerification"],
+        "required"
+    );
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        auth_err(&err),
+        AuthError::UserVerificationRequired
+    ));
+}
+
+#[tokio::test]
+async fn a_signed_approval_never_outlives_its_record() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+
+    let record = deploy_record(&fx, Duration::from_secs(30));
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    assert_eq!(start.expires_at, fx.clock.now() + Duration::from_secs(30));
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    fx.clock.advance(Duration::from_secs(30));
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+
+    let err = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+}
+
+#[tokio::test]
+async fn signed_approvals_keep_the_owner_and_counter_checks() {
+    let fx = fixture(|b| b).await;
+    fx.store.upsert(&identity("bob")).await.unwrap();
+    let mut alice = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(1));
+    let mut bob = SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(2));
+    let record = deploy_record(&fx, Duration::from_mins(5));
+
+    let err = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, PasskeyError::PasskeyRequired));
+
+    register(&fx, &mut alice, "alice", "A").await;
+    register(&fx, &mut bob, "bob", "B").await;
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    let mut options = start.public_key.clone();
+    options.public_key.allow_credentials.clear();
+    let assertion = bob.authenticate(&fx.origin, &options);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
+
+    // Another user can't redeem Alice's challenge.
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    let assertion = alice.authenticate(&fx.origin, &start.public_key);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("bob"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidState));
+
+    // A counter that goes backwards flags the passkey.
+    alice.set_counter(0);
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    let assertion = alice.authenticate(&fx.origin, &start.public_key);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::CredentialCloned));
+}
+
+#[tokio::test]
+async fn signed_approvals_are_refused_from_another_sites_frame() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+    auth.set_cross_origin(Some(true));
+    let record = deploy_record(&fx, Duration::from_mins(5));
+    let start = fx
+        .ceremonies
+        .signed_approval_start(&user("alice"), &record, TTL)
+        .await
+        .unwrap();
+    let assertion = auth.authenticate(&fx.origin, &start.public_key);
+    let err = fx
+        .ceremonies
+        .signed_approval_finish(&start.challenge_id, &assertion, &user("alice"))
+        .await
+        .unwrap_err();
+    assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
 }

@@ -101,6 +101,9 @@ pub struct SoftAuthenticator {
     rng: Arc<dyn RandomSource>,
     creds: BTreeMap<Vec<u8>, StoredKey>,
     counter: u32,
+    assertion_type: String,
+    cross_origin: Option<bool>,
+    top_origin: Option<String>,
 }
 
 impl std::fmt::Debug for SoftAuthenticator {
@@ -130,6 +133,9 @@ impl SoftAuthenticator {
             rng: options.rng,
             creds: BTreeMap::new(),
             counter: 0,
+            assertion_type: "webauthn.get".to_owned(),
+            cross_origin: Some(false),
+            top_origin: None,
         }
     }
 
@@ -163,7 +169,7 @@ impl SoftAuthenticator {
             }
         };
         let counter = self.next_counter();
-        let client_data = client_data_json("webauthn.create", &pk.challenge, rp_origin);
+        let client_data = self.client_data_json("webauthn.create", &pk.challenge, rp_origin);
 
         let mut auth_data = auth_data_prefix(&pk.rp.id, self.flags() | FLAG_AT, counter);
         auth_data.extend_from_slice(&[0u8; 16]);
@@ -224,7 +230,7 @@ impl SoftAuthenticator {
             panic!("no credential for rpId {}", pk.rp_id);
         };
         let counter = self.next_counter();
-        let client_data = client_data_json("webauthn.get", &pk.challenge, rp_origin);
+        let client_data = self.client_data_json(&self.assertion_type, &pk.challenge, rp_origin);
         let authenticator_data = auth_data_prefix(&stored.rp_id, self.flags(), counter);
 
         let mut message = authenticator_data.clone();
@@ -261,6 +267,22 @@ impl SoftAuthenticator {
         self.user_verification = yes;
     }
 
+    /// The client-data `type` of subsequent assertions (`webauthn.get` unless changed).
+    pub fn set_assertion_type(&mut self, type_: impl Into<String>) {
+        self.assertion_type = type_.into();
+    }
+
+    /// The client-data `crossOrigin` of subsequent ceremonies: `Some(true)` is a page in another
+    /// site's frame, `None` leaves the field out. `Some(false)` unless changed.
+    pub const fn set_cross_origin(&mut self, value: Option<bool>) {
+        self.cross_origin = value;
+    }
+
+    /// The client-data `topOrigin` of subsequent ceremonies; left out unless set.
+    pub fn set_top_origin(&mut self, value: Option<String>) {
+        self.top_origin = value;
+    }
+
     /// A copy with the same keys and counter: a cloned authenticator.
     #[must_use]
     pub fn clone_authenticator(&self) -> Self {
@@ -271,6 +293,21 @@ impl SoftAuthenticator {
     #[must_use]
     pub fn credential_ids(&self) -> Vec<Vec<u8>> {
         self.creds.keys().cloned().collect()
+    }
+
+    fn client_data_json(&self, type_: &str, challenge: &[u8], origin: &Url) -> Vec<u8> {
+        let mut data = serde_json::json!({
+            "type": type_,
+            "challenge": URL_SAFE_NO_PAD.encode(challenge),
+            "origin": origin.origin().ascii_serialization(),
+        });
+        if let Some(cross_origin) = self.cross_origin {
+            data["crossOrigin"] = cross_origin.into();
+        }
+        if let Some(top_origin) = &self.top_origin {
+            data["topOrigin"] = top_origin.as_str().into();
+        }
+        data.to_string().into_bytes()
     }
 
     const fn flags(&self) -> u8 {
@@ -289,17 +326,6 @@ impl SoftAuthenticator {
             0
         }
     }
-}
-
-fn client_data_json(type_: &str, challenge: &[u8], origin: &Url) -> Vec<u8> {
-    serde_json::json!({
-        "type": type_,
-        "challenge": URL_SAFE_NO_PAD.encode(challenge),
-        "origin": origin.origin().ascii_serialization(),
-        "crossOrigin": false,
-    })
-    .to_string()
-    .into_bytes()
 }
 
 /// `rpIdHash ‖ flags ‖ signCount`.

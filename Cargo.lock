@@ -5594,6 +5594,7 @@ version = "0.6.6"
 dependencies = [
  "base64 0.23.1",
  "mbr-auth-core",
+ "mbr-auth-passkeys-verify",
  "mbr-auth-testkit",
  "mbr-config",
  "mbr-errors",
@@ -5607,6 +5608,21 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
+ "webauthn-rs-core",
+ "webauthn-rs-proto",
+]
+
+[[package]]
+name = "mbr-auth-passkeys-verify"
+version = "0.6.6"
+dependencies = [
+ "base64 0.23.1",
+ "mbr-auth-testkit",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.24",
+ "url",
  "webauthn-rs-core",
  "webauthn-rs-proto",
 ]

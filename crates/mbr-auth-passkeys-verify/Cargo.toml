@@ -1,0 +1,33 @@
+[package]
+name = "mbr-auth-passkeys-verify"
+description = "Verify a passkey approval with only the record, the assertion and the public key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["webauthn", "passkeys", "approval", "auth"]
+categories = ["authentication", "cryptography"]
+
+[features]
+default = []
+
+[dependencies]
+base64 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+webauthn-rs-core = { workspace = true }
+webauthn-rs-proto = { workspace = true }
+
+[dev-dependencies]
+mbr-auth-testkit = { workspace = true, features = ["passkeys"] }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

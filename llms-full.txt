@@ -458,7 +458,7 @@ Builder form: `OidcConfig::builder(issuer, "client").client_secret(secret).redir
 ## mbr-auth-passkeys (0.6.6)
 
 ### Purpose
-WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports: `Ceremonies::{register_start, register_finish, login_start, login_finish, list, rename, delete, regenerate_recovery_codes, consume_recovery_code}` with user verification **required**, resident keys required, sign-counter regression → `credential_cloned` flag, challenges with a 5 min TTL in a `ChallengeStore`, the last credential undeletable, and ten single-use recovery codes stored hashed. `PasskeyConfig::from_env` reads the `PASSKEY_*` table; `mbr-auth-axum` (feature `passkeys`) exposes the ceremonies as routes.
+WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports: `Ceremonies::{register_start, register_finish, login_start, login_finish, list, rename, delete, regenerate_recovery_codes, consume_recovery_code}` with user verification **required**, resident keys required, sign-counter regression → `credential_cloned` flag, challenges with a 5 min TTL in a `ChallengeStore`, the last credential undeletable, and ten single-use recovery codes stored hashed. `PasskeyConfig::from_env` reads the `PASSKEY_*` table; `mbr-auth-axum` (feature `passkeys`) exposes the ceremonies as routes. `signed_approval_start` / `signed_approval_finish` have the passkey sign an `ApprovalRecord` itself, so another program can check it with `mbr-auth-passkeys-verify` (re-exported as `verify`).
 
 ### When not to use
 - Do not use as the only factor when the deployment has no account-recovery story; recovery codes are generated at first registration and must be shown once.
@@ -498,6 +498,42 @@ fn ceremonies(lookup: &impl mbr_config::Lookup, origin: &Url) -> Result<Ceremoni
 
 ### Test adapter
 `mbr_auth_testkit::SoftAuthenticator::new(SoftAuthenticatorOptions::seeded(7))` (feature `passkeys`) is a software P-256 authenticator: `register(&rp_origin, &creation_challenge)` / `authenticate(&rp_origin, &request_challenge)` answer the ceremonies, `clone_authenticator()` replays a cloned counter, and the options `user_verification: false` / `counter: false` produce an unverified assertion or a counter-less key. `passkey_store_conformance!(name, factory)` checks any `PasskeyStore` + `RecoveryCodeStore`; `tests/ceremonies.rs` is the reference for the clone and last-credential rules.
+
+
+## mbr-auth-passkeys-verify (0.6.6)
+
+### Purpose
+Verify a passkey approval with only the record, the assertion and the public key: `ApprovalRecord` (context, unique id, expiry, JSON body; one canonical byte form, whose SHA-256 is the WebAuthn challenge), `SignedAssertion` (serializes to base64url JSON) and `ApprovalVerifier::verify`, which returns a `VerifiedApproval` or a `VerifyError` with a stable `code()`. For a program that doesn't trust the server that collected the approval. User verification is always required, the origin must match exactly, and assertions made in another site's frame are refused.
+
+### When not to use
+- To guard a route of the server itself, use `#[require_approval]` from `mbr-auth-axum`.
+- To start and finish the approval on the server, use `signed_approval_start` and `signed_approval_finish` from `mbr-auth-passkeys`, which run this verifier too.
+- Not for sign-in assertions: their challenge is random.
+- `verify` doesn't check the expiry, reuse of the record's id, the body, removed passkeys or the signature counter. Do those yourself.
+- Don't take the public key from the server along with the approval; store it when the passkey is enrolled.
+
+### Features
+None.
+
+### Environment
+None.
+
+### Wiring example
+```rust
+use mbr_auth_passkeys_verify::{ApprovalVerifier, SignedAssertion};
+
+// `record` and `assertion` come from the server; `key` is the `PasskeyCredential::public_key` stored at enrolment.
+let verifier = ApprovalVerifier::new("myapp.approval", "app.example", &"https://app.example".parse()?)?;
+let assertion: SignedAssertion = serde_json::from_str(&assertion_json)?;
+let approved = verifier.verify(record_json.as_bytes(), &assertion, &key)?;
+if approved.record.is_expired(SystemTime::now()) || !pending.remove(approved.record.id()) {
+    return Err(Refused); // expired, used before, or never asked for
+}
+run(approved.record.body())?;
+```
+
+### Test adapter
+`mbr_auth_testkit::SoftAuthenticator` (feature `passkeys`) signs the challenges; `set_user_verification`, `set_assertion_type`, `set_cross_origin` and `set_top_origin` make assertions that must be refused. `tests/verify.rs` shows how to set one up.
 
 
 ## mbr-auth-providers (0.6.6)
@@ -734,7 +770,7 @@ Test doubles and conformance suites for the `mbr-auth-*` crates: `FakeProvider` 
 
 ### Features
 - `wiremock`: `wiremock_issuer::start(&fake) -> MockIssuer`, `start_oauth(&fake, Flavor::{GitHub, Discord})`, `TokenRequest` inspection.
-- `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`.
+- `passkeys`: `SoftAuthenticator`, `SoftAuthenticatorOptions`; `set_assertion_type`, `set_cross_origin` and `set_top_origin` produce assertions a verifier must refuse.
 - `http`: `SessionJar` (`get`, `post_json`, `send` returning `http::Response<Bytes>`, cookies carried automatically, `csrf()` for the header; with `wiremock` also `login(app, &issuer, claims, "/auth/login")`).
 - `sqlite`, `postgres`, `mongo`: `DebugDump` impls so those stores can run `session_store_conformance!`.
 - `server`: `grant_store_conformance!(name, factory)`, the `mbr-auth-server` `GrantStore` contract (codes and refresh tokens taken once under races, rotation narrowing, ended grants, sweep).

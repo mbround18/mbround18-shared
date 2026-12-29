@@ -15,6 +15,7 @@ default = []
 
 [dependencies]
 mbr-auth-core = { workspace = true }
+mbr-auth-passkeys-verify = { workspace = true }
 mbr-config = { workspace = true }
 mbr-errors = { workspace = true }
 mbr-testkit = { workspace = true }

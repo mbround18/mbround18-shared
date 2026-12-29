@@ -245,6 +245,36 @@ Error bodies use the repository's `{"error", "code"}` shape, with the extra fiel
 - Put role and group checks inside the approval, as attributes on the same handler or with `ApprovalLayer::requiring(..)`, so that they run first.
 - A `RequireLayer` outside an `ApprovalLayer` works. However, the startup audit then shows the outer guard twice, and one of those entries carries `approval=none`.
 
+## Approvals another program can verify
+
+`#[require_approval]` signs a random challenge, so only the server knows what was approved. When a second program must be able to check an approval without trusting the server, have the passkey sign the record itself:
+
+```rust,ignore
+// On the server
+let record = ApprovalRecord::new("myapp.approval", id, expires_at_unix, body)?;
+let start = ceremonies.signed_approval_start(&user, &record, ttl).await?;
+// The browser signs `start.public_key`, then:
+let done = ceremonies.signed_approval_finish(&start.challenge_id, &credential, &user).await?;
+// Send `done.record.to_bytes()` and `done.assertion` to the other program.
+
+// In the other program
+let verifier = ApprovalVerifier::new("myapp.approval", "app.example", &origin)?;
+let approved = verifier.verify(&record_bytes, &assertion, &public_key)?;
+```
+
+The other program depends only on `mbr-auth-passkeys-verify`. The record has one byte form: JSON with sorted ASCII keys, no whitespace, and only integers from -(2^53-1) to 2^53-1. Send those bytes unchanged. Any [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) encoder produces the same ones.
+
+The verifier checks the signature, the record, the context, the RP id and the exact origin. It always requires user verification, even with `PASSKEY_DANGER_UV_PREFERRED`, and refuses assertions made in another site's frame.
+
+The other program still has to:
+
+- get the public key (`PasskeyCredential::public_key`) from a source it trusts, at enrolment, and drop it when the passkey is removed;
+- accept each record id once, and only ids it issued;
+- check `record.is_expired(now)`;
+- compare every field of the body with what it is about to do.
+
+The passkey prompt doesn't show the record. The page has to show it, and a page that lies about it can still get another record signed.
+
 ## Startup audit
 
 `routes(auth)` logs one `info!` line per macro-declared requirement, on target `mbr_auth::audit`:

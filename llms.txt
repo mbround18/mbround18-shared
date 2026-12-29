@@ -17,6 +17,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-auth-oauth](crates/mbr-auth-oauth/llms.md): OAuth 2.0 social-login `IdentityProvider`s for `mbr-auth-core`. Features: `discord`, `github`.
 - [mbr-auth-oidc](crates/mbr-auth-oidc/llms.md): OpenID Connect `IdentityProvider` for `mbr-auth-core`. Features: `origin-locked`.
 - [mbr-auth-passkeys](crates/mbr-auth-passkeys/llms.md): WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports.
+- [mbr-auth-passkeys-verify](crates/mbr-auth-passkeys-verify/llms.md): Verify a passkey approval with only the record, the assertion and the public key.
 - [mbr-auth-providers](crates/mbr-auth-providers/llms.md): Framework-agnostic provider registry and async env loader behind `#[auth_providers(..)]`. Features: `discord`, `github`, `oidc`, `passkeys`.
 - [mbr-auth-server](crates/mbr-auth-server/llms.md): An OAuth 2.1 authorisation server for MCP services, with one scope model for tools, routes and GraphQL fields. Features: `axum`, `client-metadata`, `graphql`, `mcp`, `mem`, `otel`.
 - [mbr-auth-store-mongo](crates/mbr-auth-store-mongo/llms.md): MongoDB store for `mbr-auth-core` sessions, users and challenges. Features: `integration`.
