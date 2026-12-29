@@ -7,6 +7,19 @@ All notable changes to this repository are recorded here. The format follows
 
 Each change is a file in [`changelog.d`](changelog.d) until the next release.
 
+## [0.6.7] - 2026-12-29
+
+### Added
+
+- `mbr-auth-passkeys-verify` (052): a program that doesn't trust the server can check by itself what someone approved with their passkey. It needs only the record, the assertion and the public key, and pulls in no store, async runtime or web framework.
+- `mbr-auth-passkeys` (052): `signed_approval_start` and `signed_approval_finish` have the passkey sign the approved record itself and return the assertion. `approval_start`, `approval_finish` and `#[require_approval]` keep their API.
+- `mbr-auth-testkit` (052): `SoftAuthenticator` can sign another client-data type, and claim to be in another site's frame.
+- `mbr-auth-oidc` (053): with `OIDC_ALLOWED_ORIGINS`, a server can reach the issuer's token, JWKS and userinfo endpoints at an internal address, plain `http` included, while the origin lock stays on.
+
+### Security
+
+- `mbr-auth-passkeys`: passkey sign-in and `#[require_approval]` now refuse a passkey used while the page sits in another site's frame, as registration already did. An app that signs people in from inside another site's frame has to open its own page for that.
+
 ## [0.6.6] - 2026-12-28
 
 ### Added

@@ -7,7 +7,7 @@ logging with a single warning instead of stopping the process.
 
 ```toml
 [dependencies]
-mbr-telemetry = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.6", features = ["otlp-http", "axum", "json"] }
+mbr-telemetry = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.7", features = ["otlp-http", "axum", "json"] }
 ```
 
 ```rust
