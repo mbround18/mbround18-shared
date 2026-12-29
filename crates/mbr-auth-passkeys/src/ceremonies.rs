@@ -259,6 +259,17 @@ pub struct SignedApprovalOutcome {
     pub credential: PasskeyCredential,
 }
 
+/// Whether the browser says the page was framed by another site. Client data that isn't JSON is
+/// left for the library to refuse.
+fn from_another_sites_frame(credential: &PublicKeyCredential) -> bool {
+    serde_json::from_slice::<serde_json::Value>(&credential.response.client_data_json).is_ok_and(
+        |data| {
+            data.get("crossOrigin") == Some(&serde_json::Value::Bool(true))
+                || data.get("topOrigin").is_some()
+        },
+    )
+}
+
 /// The payload key of a signed approval: the record's canonical bytes. [`ApprovalPayload`] never
 /// has it, which keeps the two kinds of approval apart.
 const SIGNED_RECORD: &str = "signed_record";
@@ -738,6 +749,11 @@ impl Ceremonies {
         owner: Option<&UserId>,
         now: SystemTime,
     ) -> Result<PasskeyCredential, PasskeyError> {
+        // The library checks this for registration only.
+        if from_another_sites_frame(credential) {
+            tracing::warn!(target: "mbr_auth", "assertion made in another site's frame");
+            return Err(AuthError::InvalidCredential.into());
+        }
         let stored = self.usable_credential(credential, owner).await?;
         let known: Credential =
             serde_json::from_value(stored.public_key.clone()).map_err(StoreError::serialization)?;
