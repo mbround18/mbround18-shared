@@ -981,3 +981,51 @@ async fn signed_approvals_are_refused_from_another_sites_frame() {
         .unwrap_err();
     assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
 }
+
+/// Sign-in and approvals share this check; registration has the library's own.
+#[tokio::test]
+async fn assertions_from_another_sites_frame_are_refused() {
+    let fx = fixture(|b| b).await;
+    let mut auth = SoftAuthenticator::default();
+    register(&fx, &mut auth, "alice", "Laptop").await;
+
+    for (cross_origin, top_origin, refused) in [
+        (Some(true), None, true),
+        (Some(false), Some("https://evil.example"), true),
+        (None, Some("https://evil.example"), true),
+        (Some(false), None, false),
+        (None, None, false),
+    ] {
+        auth.set_cross_origin(cross_origin);
+        auth.set_top_origin(top_origin.map(str::to_owned));
+
+        let start = fx.ceremonies.login_start(false).await.unwrap();
+        let assertion = auth.authenticate(&fx.origin, &start.public_key);
+        let login = fx
+            .ceremonies
+            .login_finish(&start.challenge_id, &assertion)
+            .await
+            .map(|_| ());
+
+        let start = fx
+            .ceremonies
+            .approval_start(&user("alice"), serde_json::json!({"n": 1}), TTL)
+            .await
+            .unwrap();
+        let assertion = auth.authenticate(&fx.origin, &start.public_key);
+        let approval = fx
+            .ceremonies
+            .approval_finish(&start.challenge_id, &assertion, &user("alice"))
+            .await
+            .map(|_| ());
+
+        for result in [login, approval] {
+            if refused {
+                let err = result.unwrap_err();
+                assert!(matches!(auth_err(&err), AuthError::InvalidCredential));
+            } else {
+                result.unwrap();
+            }
+        }
+    }
+}

@@ -182,6 +182,8 @@ Subscribe to `auth.subscribe()` to forward `SessionEvent`s to audit logs or NATS
 - Provider HTTP clients are origin-locked to the issuer, capped at 1 MiB and 10 s.
 - CSRF is enforced on every mutation under `CsrfLayer`; the anonymous passkey sign-in routes
   are the only exemption.
+- A passkey used while the page sits in another site's frame is refused, for registration,
+  sign-in and approvals.
 - Secrets (client secrets, private keys, tokens) are `SecretString`/`SecretBox` and never
   appear in `Debug` output, logs or error bodies.
 - Webhook signatures are compared in constant time; bodies and signatures are never logged.
