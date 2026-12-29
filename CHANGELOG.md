@@ -7,6 +7,20 @@ All notable changes to this repository are recorded here. The format follows
 
 Each change is a file in [`changelog.d`](changelog.d) until the next release.
 
+## [0.6.6] - 2026-12-28
+
+### Added
+
+- `mbr-server` (051): `ServeOptions` has `idle_timeout`, `http2_ping_interval`, `http2_ping_timeout` and `max_connections`. With `max_connections` set, further connections wait until one closes; it is unset by default.
+
+### Changed
+
+- `mbr-server` (051): a connection without an open request is closed after 60 s, and an HTTP/2 peer that doesn't answer a ping within 10 s is dropped. Event streams, long responses and WebSockets aren't idle.
+
+### Security
+
+- `mbr-server` (051): a client that sent only the HTTP/2 preface and settings stayed connected for good, so anyone who could reach the port could use up its file descriptors.
+
 ## [0.6.5] - 2026-12-27
 
 ### Added

@@ -1,4 +1,5 @@
-//! [`FirstByte`]: an I/O wrapper that records when the peer first sends data.
+//! [`FirstByte`]: an I/O wrapper that records when the peer first sends data and holds the
+//! connection's `max_connections` slot until the socket closes, also after an upgrade.
 //!
 //! hyper-util's `auto` builder sniffs the HTTP version before hyper's `header_read_timeout` is
 //! armed, so a peer that connects and stays silent would hold a connection forever. `serve`
@@ -11,19 +12,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::sync::OwnedSemaphorePermit;
 
 pub(crate) struct FirstByte<I> {
     inner: I,
     seen: Arc<AtomicBool>,
+    // Declared after `inner`, so the socket is closed before its slot is free.
+    _slot: Option<OwnedSemaphorePermit>,
 }
 
 impl<I> FirstByte<I> {
-    pub(crate) fn new(inner: I) -> (Self, Arc<AtomicBool>) {
+    pub(crate) fn new(inner: I, slot: Option<OwnedSemaphorePermit>) -> (Self, Arc<AtomicBool>) {
         let seen = Arc::new(AtomicBool::new(false));
         (
             Self {
                 inner,
                 seen: Arc::clone(&seen),
+                _slot: slot,
             },
             seen,
         )

@@ -56,6 +56,7 @@
 #![forbid(unsafe_code)]
 
 mod accept;
+mod activity;
 mod crypto;
 mod error;
 mod io;

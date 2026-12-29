@@ -7,13 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use axum::Router;
 use axum::extract::ConnectInfo;
 use hyper::body::Incoming;
+use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
-use hyper_util::server::graceful::GracefulShutdown;
-use hyper_util::service::TowerToHyperService;
-use tower::ServiceExt as _;
+use tokio::sync::{Semaphore, watch};
 
 use crate::accept::{Accept, AcceptBackoff};
+use crate::activity::Activity;
 use crate::io::{FirstByte, silent_for};
 use crate::{ServeError, ServeOptions, install_crypto_provider};
 
@@ -37,12 +37,16 @@ pub async fn serve<A: Accept>(
 /// A connection that sends nothing is closed after `header_read_timeout`; one that has started a
 /// request head gets hyper's own `header_read_timeout` on top to finish it.
 ///
+/// A connection without an open request is closed after `idle_timeout`, and an HTTP/2 peer that
+/// doesn't answer pings is dropped. With `max_connections`, accepting waits for a free slot.
+///
 /// Shutdown order: readiness `serving = false` → stop accepting → drain in-flight requests for
 /// at most `drain_timeout` → `on_shutdown` hooks → telemetry guard flush → `Ok(())`.
 ///
 /// # Errors
 /// [`ServeError::LocalAddr`] if the listener cannot report its address.
-#[allow(clippy::too_many_lines)]
+// `significant_drop_tightening`: a connection holds its slot on purpose, for as long as it lives.
+#[allow(clippy::too_many_lines, clippy::significant_drop_tightening)]
 pub async fn serve_with<A: Accept>(
     listener: A,
     router: Router,
@@ -61,6 +65,10 @@ pub async fn serve_with<A: Accept>(
         #[cfg(feature = "telemetry")]
         telemetry,
         on_shutdown,
+        http2_ping_interval,
+        http2_ping_timeout,
+        idle_timeout,
+        max_connections,
     } = opts;
 
     #[cfg(feature = "health")]
@@ -77,10 +85,16 @@ pub async fn serve_with<A: Accept>(
         .http1()
         .timer(TokioTimer::new())
         .header_read_timeout(header_read_timeout);
-    builder.http2().timer(TokioTimer::new());
+    builder
+        .http2()
+        .timer(TokioTimer::new())
+        .keep_alive_interval(http2_ping_interval)
+        .keep_alive_timeout(http2_ping_timeout);
     let builder = Arc::new(builder);
 
-    let graceful = GracefulShutdown::new();
+    // Sending tells every connection to finish; `closed` resolves once they all have.
+    let (drain, _) = watch::channel(());
+    let slots = max_connections.map(|max| Arc::new(Semaphore::new(max)));
     let in_flight = Arc::new(AtomicUsize::new(0));
     let mut backoff = AcceptBackoff::new();
     let mut shutdown = pin!(shutdown);
@@ -98,6 +112,15 @@ pub async fn serve_with<A: Accept>(
     );
 
     loop {
+        let slot = match &slots {
+            Some(slots) => tokio::select! {
+                biased;
+                () = &mut shutdown => break,
+                // The semaphore is never closed, so this always yields a slot.
+                slot = Arc::clone(slots).acquire_owned() => slot.ok(),
+            },
+            None => None,
+        };
         let accepted = tokio::select! {
             biased;
             () = &mut shutdown => break,
@@ -106,33 +129,48 @@ pub async fn serve_with<A: Accept>(
         match accepted {
             Ok((io, peer)) => {
                 backoff.on_success();
-                let service =
-                    router
-                        .clone()
-                        .map_request(move |mut req: http::Request<Incoming>| {
-                            req.extensions_mut().insert(ConnectInfo(peer));
-                            req
-                        });
-                let (io, seen) = FirstByte::new(io);
+                let activity = Activity::new();
+                let idle = activity.idle_for(idle_timeout);
+                let still_idle = activity.idle_for(Some(http2_ping_timeout));
+                let router = router.clone();
+                let service = service_fn(move |mut req: http::Request<Incoming>| {
+                    req.extensions_mut().insert(ConnectInfo(peer));
+                    activity.call(router.clone(), req)
+                });
+                let (io, seen) = FirstByte::new(io, slot);
                 let conn = builder
-                    .serve_connection_with_upgrades(
-                        TokioIo::new(io),
-                        TowerToHyperService::new(service),
-                    )
+                    .serve_connection_with_upgrades(TokioIo::new(io), service)
                     .into_owned();
-                let watched = graceful.watch(conn);
+                let mut draining = drain.subscribe();
                 let counter = Arc::clone(&in_flight);
                 counter.fetch_add(1, Ordering::SeqCst);
                 tokio::spawn(async move {
-                    tokio::select! {
-                        result = watched => {
-                            if let Err(e) = result {
-                                tracing::debug!(target: TARGET, peer = %peer, error = %e, "connection ended with error");
+                    let mut conn = pin!(conn);
+                    let ended = tokio::select! {
+                        result = conn.as_mut() => Some(result),
+                        _ = draining.changed() => {
+                            conn.as_mut().graceful_shutdown();
+                            tokio::select! {
+                                result = conn => Some(result),
+                                () = silent_for(seen, header_read_timeout) => None,
                             }
                         }
-                        () = silent_for(seen, header_read_timeout) => {
-                            tracing::debug!(target: TARGET, peer = %peer, "closing silent connection");
+                        () = idle => {
+                            tracing::debug!(target: TARGET, peer = %peer, "closing idle connection");
+                            conn.as_mut().graceful_shutdown();
+                            // An HTTP/2 peer has to answer that before hyper ends the connection.
+                            tokio::select! {
+                                result = conn => Some(result),
+                                () = still_idle => None,
+                            }
                         }
+                        () = silent_for(Arc::clone(&seen), header_read_timeout) => {
+                            tracing::debug!(target: TARGET, peer = %peer, "closing silent connection");
+                            None
+                        }
+                    };
+                    if let Some(Err(e)) = ended {
+                        tracing::debug!(target: TARGET, peer = %peer, error = %e, "connection ended with error");
                     }
                     counter.fetch_sub(1, Ordering::SeqCst);
                 });
@@ -162,10 +200,12 @@ pub async fn serve_with<A: Accept>(
     }
     drop(listener);
     tracing::info!(target: TARGET, in_flight = in_flight.load(Ordering::SeqCst), "draining");
-    if tokio::time::timeout(drain_timeout, graceful.shutdown())
-        .await
-        .is_ok()
-    {
+    let drained = async {
+        // Fails only when no connection is left, which `closed` then reports at once.
+        let _ = drain.send(());
+        drain.closed().await;
+    };
+    if tokio::time::timeout(drain_timeout, drained).await.is_ok() {
         tracing::info!(target: TARGET, "stopped");
     } else {
         tracing::warn!(

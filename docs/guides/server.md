@@ -99,7 +99,33 @@ Concurrency limiting and load shedding cannot be switched off; raise `CONCURRENC
 5. returns `Ok(())`, so the process exits 0.
 
 Set the pod's `terminationGracePeriodSeconds` above the drain timeout plus the telemetry flush.
-Connections that never send a request head are closed after 10 s (`header_read_timeout`).
+
+## Idle connections and limits
+
+`serve` closes connections that do nothing. The defaults suit most services; change them on `ServeOptions`:
+
+| `ServeOptions` | Default | What it does |
+|---|---|---|
+| `header_read_timeout` | 10 s | Time to send a request head. On HTTP/1 it also runs between requests. |
+| `idle_timeout` | 60 s | Closes a connection without an open request. On HTTP/1 the shorter of this and `header_read_timeout` counts. `None` turns it off. |
+| `http2_ping_interval` | 30 s | Pings an HTTP/2 connection that has been quiet this long. `None` turns pings off. |
+| `http2_ping_timeout` | 10 s | Drops an HTTP/2 peer that hasn't answered a ping by then, also in the middle of a response. Raise it if clients download over very slow links. |
+| `max_connections` | no limit | Lets further connections wait until one closes. |
+
+A request is open until its whole response has been written, so event streams, slow handlers and
+slow downloads aren't idle. WebSockets are exempt from the idle time and the pings.
+
+Set `max_connections` on a server that is reachable from the internet, below the process's file
+descriptor limit (`ulimit -n`): without it, many connections or requests held open can use up every descriptor.
+
+```rust
+let opts = ServeOptions::from_env()?.max_connections(1_000);
+```
+
+Event streams and WebSockets hold a slot for as long as they are connected. At the limit, health
+probes on the same port wait too, and Kubernetes may restart the pod; leave room, or serve the
+probes on a second listener. With `TlsListener`, connections still in the handshake don't count;
+`max_concurrent_handshakes` bounds those.
 
 ## TLS, PROXY protocol and redirects
 

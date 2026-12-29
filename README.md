@@ -9,7 +9,7 @@ Every crate follows the same shape: an agnostic core with a trait per external d
 Point your assistant at [`llms.txt`](llms.txt) (one line per crate) or [`llms-full.txt`](llms-full.txt) (full reference), then pin a git tag:
 
 ```toml
-mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.5" }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.6.6" }
 ```
 
 See [docs/guides/adopting-a-crate.md](docs/guides/adopting-a-crate.md).
@@ -54,7 +54,7 @@ The TypeScript packages ship source (no build step) and install from the same gi
 | [`@mbround18/release-signing`](packages/release-signing/llms.md) | `openRelease`, `isSigned` and `sha256`: check a release against its developer's `ssh-keygen` signature, with only `node:crypto` |
 
 ```json
-"@mbround18/api-client": "github:mbround18/mbround18-shared#v0.6.5&path:packages/api-client"
+"@mbround18/api-client": "github:mbround18/mbround18-shared#v0.6.6&path:packages/api-client"
 ```
 
 See [docs/guides/adopting-ts-packages.md](docs/guides/adopting-ts-packages.md).

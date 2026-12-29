@@ -41,6 +41,8 @@ tokio-rustls = { workspace = true, optional = true }
 [dev-dependencies]
 bytes = { workspace = true }
 clap = { workspace = true }
+http-body-util = { workspace = true }
+hyper = { workspace = true, features = ["client", "http1", "http2", "server"] }
 mbr-config = { workspace = true, features = ["clap"] }
 mbr-health = { workspace = true, features = ["axum"] }
 mbr-server-layers = { workspace = true, default-features = true }
