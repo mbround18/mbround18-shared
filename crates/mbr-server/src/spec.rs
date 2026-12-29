@@ -12,6 +12,9 @@ pub const SHUTDOWN_DRAIN_TIMEOUT: &str = "SHUTDOWN_DRAIN_TIMEOUT";
 
 const DEFAULT_HEADER_READ_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_HTTP2_PING_INTERVAL: Duration = Duration::from_secs(30);
+const DEFAULT_HTTP2_PING_TIMEOUT: Duration = Duration::from_secs(10);
+const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 type Hook = Box<dyn FnOnce() + Send>;
 
@@ -20,6 +23,10 @@ type Hook = Box<dyn FnOnce() + Send>;
 pub struct ServeOptions {
     pub(crate) header_read_timeout: Duration,
     pub(crate) drain_timeout: Duration,
+    pub(crate) http2_ping_interval: Option<Duration>,
+    pub(crate) http2_ping_timeout: Duration,
+    pub(crate) idle_timeout: Option<Duration>,
+    pub(crate) max_connections: Option<usize>,
     #[cfg(feature = "health")]
     pub(crate) health: Option<HealthRoutes>,
     #[cfg(feature = "telemetry")]
@@ -32,6 +39,10 @@ impl Default for ServeOptions {
         Self {
             header_read_timeout: DEFAULT_HEADER_READ_TIMEOUT,
             drain_timeout: DEFAULT_DRAIN_TIMEOUT,
+            http2_ping_interval: Some(DEFAULT_HTTP2_PING_INTERVAL),
+            http2_ping_timeout: DEFAULT_HTTP2_PING_TIMEOUT,
+            idle_timeout: Some(DEFAULT_IDLE_TIMEOUT),
+            max_connections: None,
             #[cfg(feature = "health")]
             health: None,
             #[cfg(feature = "telemetry")]
@@ -45,7 +56,11 @@ impl fmt::Debug for ServeOptions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut d = f.debug_struct("ServeOptions");
         d.field("header_read_timeout", &self.header_read_timeout)
-            .field("drain_timeout", &self.drain_timeout);
+            .field("drain_timeout", &self.drain_timeout)
+            .field("http2_ping_interval", &self.http2_ping_interval)
+            .field("http2_ping_timeout", &self.http2_ping_timeout)
+            .field("idle_timeout", &self.idle_timeout)
+            .field("max_connections", &self.max_connections);
         #[cfg(feature = "health")]
         d.field("health", &self.health.is_some());
         #[cfg(feature = "telemetry")]
@@ -91,6 +106,42 @@ impl ServeOptions {
     /// How long in-flight requests get to finish after shutdown starts (default 30 s).
     pub const fn drain_timeout(mut self, timeout: Duration) -> Self {
         self.drain_timeout = timeout;
+        self
+    }
+
+    /// How long an HTTP/2 connection may be quiet before it is pinged (default 30 s).
+    ///
+    /// `None` or zero turns pings off, so a peer that vanished is only noticed by TCP.
+    pub fn http2_ping_interval(mut self, interval: impl Into<Option<Duration>>) -> Self {
+        self.http2_ping_interval = interval.into().filter(|d| !d.is_zero());
+        self
+    }
+
+    /// How long an HTTP/2 peer has to answer a ping before it is dropped (default 10 s).
+    ///
+    /// Also how long an idle peer that was told to go away gets to do so.
+    pub const fn http2_ping_timeout(mut self, timeout: Duration) -> Self {
+        self.http2_ping_timeout = timeout;
+        self
+    }
+
+    /// How long a connection may go without an open request before it is closed (default 60 s).
+    ///
+    /// A request is open until its whole response has been handed to the connection, so event
+    /// streams and slow downloads are safe; so are `WebSocket`s. On HTTP/1 `header_read_timeout`
+    /// applies between requests as well, so the shorter of the two counts. `None` or zero turns
+    /// this off.
+    pub fn idle_timeout(mut self, timeout: impl Into<Option<Duration>>) -> Self {
+        self.idle_timeout = timeout.into().filter(|d| !d.is_zero());
+        self
+    }
+
+    /// Hold at most `max` connections (at least 1) and let further ones wait (default: no limit).
+    ///
+    /// Event streams and `WebSocket`s hold a slot for as long as they are connected. Health probes
+    /// on the same port wait too, so leave room for them.
+    pub fn max_connections(mut self, max: usize) -> Self {
+        self.max_connections = Some(max.clamp(1, tokio::sync::Semaphore::MAX_PERMITS));
         self
     }
 
@@ -193,6 +244,10 @@ mod tests {
         assert_eq!(opts.header_read_timeout, Duration::from_secs(10));
         assert_eq!(opts.drain_timeout, Duration::from_secs(30));
         assert!(opts.on_shutdown.is_empty());
+        assert_eq!(opts.http2_ping_interval, Some(Duration::from_secs(30)));
+        assert_eq!(opts.http2_ping_timeout, Duration::from_secs(10));
+        assert_eq!(opts.idle_timeout, Some(Duration::from_secs(60)));
+        assert_eq!(opts.max_connections, None);
     }
 
     #[test]
@@ -227,6 +282,26 @@ mod tests {
         assert_eq!(opts.drain_timeout, Duration::from_secs(2));
         assert_eq!(opts.on_shutdown.len(), 1);
         assert!(format!("{opts:?}").contains("on_shutdown: 1"));
+    }
+
+    #[test]
+    fn connection_limits() {
+        let opts = ServeOptions::default()
+            .http2_ping_interval(Duration::from_secs(1))
+            .http2_ping_timeout(Duration::from_secs(2))
+            .idle_timeout(Duration::from_secs(3))
+            .max_connections(0);
+        assert_eq!(opts.http2_ping_interval, Some(Duration::from_secs(1)));
+        assert_eq!(opts.http2_ping_timeout, Duration::from_secs(2));
+        assert_eq!(opts.idle_timeout, Some(Duration::from_secs(3)));
+        assert_eq!(opts.max_connections, Some(1));
+        let opts = opts
+            .http2_ping_interval(None)
+            .idle_timeout(Duration::ZERO)
+            .max_connections(usize::MAX);
+        assert_eq!(opts.http2_ping_interval, None);
+        assert_eq!(opts.idle_timeout, None);
+        let _ = tokio::sync::Semaphore::new(opts.max_connections.unwrap_or_default());
     }
 
     #[cfg(feature = "health")]

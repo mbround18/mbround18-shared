@@ -20,6 +20,10 @@ let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await?;
 serve_with(listener, router, shutdown_signal(), opts).await?;
 ```
 
+Connections that send nothing, stay idle for 60 s or stop answering HTTP/2 pings are closed; event
+streams, long responses and WebSockets are not. `ServeOptions::max_connections` caps how many are
+held at once (no limit by default).
+
 Features: `health` and `telemetry` (default), `tls`. Full wiring with config, hardening and an SPA
 is the crate-level doctest and `apps/example-service`. Guide:
 [`docs/guides/server.md`](../../docs/guides/server.md).
