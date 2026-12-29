@@ -206,7 +206,7 @@ pub enum MbrSource {
     Git {
         /// Repository URL.
         url: String,
-        /// Tag, e.g. `v0.6.5`.
+        /// Tag, e.g. `v0.6.6`.
         tag: String,
     },
     /// A local checkout of this repository (`<dir>/crates/<crate>`).
