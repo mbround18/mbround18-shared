@@ -265,6 +265,11 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 	@if cargo tree --locked -p mbr-mail --no-default-features -e normal | grep -qE '^.* (lettre|reqwest) '; then \
 		echo "deps-check: mbr-mail --no-default-features pulls lettre or reqwest" >&2; exit 1; \
 	fi
+	@# 052 FR-008: an approval can be verified without the store, configuration, runtime or web framework.
+	@if cargo tree --locked -p mbr-auth-passkeys-verify --all-features -e normal,build --prefix none \
+			| grep -E '^(mbr-auth-core|mbr-config|mbr-testkit|tokio|axum|sqlx) '; then \
+		echo "deps-check: mbr-auth-passkeys-verify pulls the crates above" >&2; exit 1; \
+	fi
 	@echo "deps-check: ok"
 
 schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema

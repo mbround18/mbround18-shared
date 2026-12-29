@@ -13,6 +13,7 @@ use mbr_auth_core::{
     PasskeyStore, RecoveryCode, RecoveryCodeStore, RecoveryCodes, SharedChallengeStore,
     SharedUserDirectory, StoreError, TokenHash, UserDirectory, UserId,
 };
+use mbr_auth_passkeys_verify::{ApprovalRecord, ApprovalVerifier, SignedAssertion};
 use mbr_testkit::{Clock, RandomSource, RandomSourceExt as _};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -20,6 +21,7 @@ use webauthn_rs_core::WebauthnCore;
 use webauthn_rs_core::error::WebauthnError;
 use webauthn_rs_core::proto::{
     AttestationConveyancePreference, AuthenticationState, Credential, RegistrationState,
+    UserVerificationPolicy,
 };
 use webauthn_rs_proto::{
     CreationChallengeResponse, Mediation, PublicKeyCredential, RegisterPublicKeyCredential,
@@ -244,6 +246,22 @@ pub struct ApprovalOutcome {
     /// The credential used, after the counter update.
     pub credential: PasskeyCredential,
 }
+
+/// A finished signed approval.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct SignedApprovalOutcome {
+    /// What was approved. `to_bytes()` is what the passkey signed.
+    pub record: ApprovalRecord,
+    /// The assertion as received, for another program to verify.
+    pub assertion: SignedAssertion,
+    /// The credential used, with its updated counter.
+    pub credential: PasskeyCredential,
+}
+
+/// The payload key of a signed approval: the record's canonical bytes. [`ApprovalPayload`] never
+/// has it, which keeps the two kinds of approval apart.
+const SIGNED_RECORD: &str = "signed_record";
 
 #[derive(Serialize, Deserialize)]
 struct ApprovalPayload {
@@ -532,26 +550,9 @@ impl Ceremonies {
         binding: serde_json::Value,
         ttl: Duration,
     ) -> Result<ApprovalStart, PasskeyError> {
-        let allowed = self
-            .store
-            .credentials_for_user(user)
-            .await?
-            .into_iter()
-            .filter(|c| c.cloned_at.is_none())
-            .map(|c| serde_json::from_value::<Credential>(c.public_key))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(StoreError::serialization)?;
-        if allowed.is_empty() {
-            return Err(PasskeyError::PasskeyRequired);
-        }
-        let builder = self
-            .core
-            .new_challenge_authenticate_builder(allowed, Some(self.cfg.user_verification_policy()))
-            .map_err(|e| PasskeyError::Config(e.to_string()))?;
         let (public_key, state) = self
-            .core
-            .generate_challenge_authenticate(builder)
-            .map_err(|e| PasskeyError::Config(e.to_string()))?;
+            .approval_options(user, self.cfg.user_verification_policy())
+            .await?;
         let expires_at = self.clock.now() + ttl;
         let challenge_id = self
             .issue_challenge(
@@ -582,16 +583,12 @@ impl Ceremonies {
         expected_user: &UserId,
     ) -> Result<ApprovalOutcome, PasskeyError> {
         let now = self.clock.now();
-        let challenge = self
-            .challenges
-            .take(challenge_id, ChallengeKind::PasskeyApproval, now)
-            .await?
-            .ok_or(AuthError::InvalidState)?;
-        if challenge.user_id.as_ref() != Some(expected_user) {
+        let payload = self.take_approval(challenge_id, expected_user, now).await?;
+        if payload.get(SIGNED_RECORD).is_some() {
             return Err(AuthError::InvalidState.into());
         }
         let payload: ApprovalPayload =
-            serde_json::from_value(challenge.payload).map_err(StoreError::serialization)?;
+            serde_json::from_value(payload).map_err(StoreError::serialization)?;
         let used = self
             .verify_assertion(payload.state, credential, Some(expected_user), now)
             .await?;
@@ -600,6 +597,135 @@ impl Ceremonies {
             binding: payload.binding,
             credential: used,
         })
+    }
+
+    /// Begin an approval that another program can verify with `mbr-auth-passkeys-verify`: the
+    /// passkey signs the hash of `record` itself. User verification is always required, and the
+    /// challenge lives for `ttl` or until the record expires, whichever comes first.
+    ///
+    /// # Errors
+    /// `invalid_state` when the record has expired; `passkey_required` when the user has no
+    /// usable passkey; store failures.
+    pub async fn signed_approval_start(
+        &self,
+        user: &UserId,
+        record: &ApprovalRecord,
+        ttl: Duration,
+    ) -> Result<ApprovalStart, PasskeyError> {
+        let now = self.clock.now();
+        let ttl = ttl.min(record.remaining(now));
+        if ttl.is_zero() {
+            return Err(AuthError::InvalidState.into());
+        }
+        let (mut public_key, _) = self
+            .approval_options(user, UserVerificationPolicy::Required)
+            .await?;
+        public_key.public_key.challenge = record.challenge().to_vec();
+        let signed_record =
+            String::from_utf8(record.to_bytes()).map_err(StoreError::serialization)?;
+        let challenge_id = self
+            .issue_challenge(
+                ChallengeKind::PasskeyApproval,
+                Some(user.clone()),
+                &serde_json::json!({ SIGNED_RECORD: signed_record }),
+                ttl,
+            )
+            .await?;
+        Ok(ApprovalStart {
+            challenge_id,
+            public_key,
+            expires_at: now + ttl,
+        })
+    }
+
+    /// Finish an approval begun with [`Self::signed_approval_start`]. The challenge is consumed
+    /// whatever the outcome. Pass the outcome's record bytes and assertion on to the program
+    /// that verifies them.
+    ///
+    /// # Errors
+    /// As [`Self::approval_finish`]. A challenge from [`Self::approval_start`] is
+    /// `invalid_state`, and so is a record that has expired since.
+    pub async fn signed_approval_finish(
+        &self,
+        challenge_id: &str,
+        credential: &PublicKeyCredential,
+        expected_user: &UserId,
+    ) -> Result<SignedApprovalOutcome, PasskeyError> {
+        let now = self.clock.now();
+        let payload = self.take_approval(challenge_id, expected_user, now).await?;
+        let record = payload
+            .get(SIGNED_RECORD)
+            .and_then(serde_json::Value::as_str)
+            .ok_or(AuthError::InvalidState)?;
+        let stored = self
+            .usable_credential(credential, Some(expected_user))
+            .await?;
+        let assertion = SignedAssertion::from(credential);
+        let context = ApprovalRecord::parse(record.as_bytes())
+            .map_err(StoreError::serialization)?
+            .context()
+            .to_owned();
+        let verified = ApprovalVerifier::new(context, &self.cfg.rp_id, &self.cfg.rp_origin)
+            .map_err(|e| PasskeyError::Config(e.to_string()))?
+            .verify(record.as_bytes(), &assertion, &stored.public_key)
+            .map_err(PasskeyError::from_verify)?;
+        if verified.record.is_expired(now) {
+            return Err(AuthError::InvalidState.into());
+        }
+        let used = self
+            .record_use(stored, verified.sign_count, verified.backup_state, now)
+            .await?;
+        tracing::debug!(target: "mbr_auth", user = %expected_user, credential = %used.credential_id, "signed passkey approval verified");
+        Ok(SignedApprovalOutcome {
+            record: verified.record,
+            assertion,
+            credential: used,
+        })
+    }
+
+    /// Request options that allow any of the user's usable passkeys.
+    async fn approval_options(
+        &self,
+        user: &UserId,
+        policy: UserVerificationPolicy,
+    ) -> Result<(RequestChallengeResponse, AuthenticationState), PasskeyError> {
+        let allowed = self
+            .store
+            .credentials_for_user(user)
+            .await?
+            .into_iter()
+            .filter(|c| c.cloned_at.is_none())
+            .map(|c| serde_json::from_value::<Credential>(c.public_key))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::serialization)?;
+        if allowed.is_empty() {
+            return Err(PasskeyError::PasskeyRequired);
+        }
+        let builder = self
+            .core
+            .new_challenge_authenticate_builder(allowed, Some(policy))
+            .map_err(|e| PasskeyError::Config(e.to_string()))?;
+        self.core
+            .generate_challenge_authenticate(builder)
+            .map_err(|e| PasskeyError::Config(e.to_string()))
+    }
+
+    /// Consume `user`'s approval challenge and return its payload.
+    async fn take_approval(
+        &self,
+        challenge_id: &str,
+        user: &UserId,
+        now: SystemTime,
+    ) -> Result<serde_json::Value, PasskeyError> {
+        let challenge = self
+            .challenges
+            .take(challenge_id, ChallengeKind::PasskeyApproval, now)
+            .await?
+            .ok_or(AuthError::InvalidState)?;
+        if challenge.user_id.as_ref() != Some(user) {
+            return Err(AuthError::InvalidState.into());
+        }
+        Ok(challenge.payload)
     }
 
     /// The assertion checks login and approval share: a known, unflagged credential (owned by
@@ -612,19 +738,7 @@ impl Ceremonies {
         owner: Option<&UserId>,
         now: SystemTime,
     ) -> Result<PasskeyCredential, PasskeyError> {
-        let id = CredentialId::new(credential.raw_id.clone());
-        let Some(stored) = self.store.find_by_credential_id(&id).await? else {
-            tracing::debug!(target: "mbr_auth", credential = %id, "unknown passkey");
-            return Err(AuthError::InvalidCredential.into());
-        };
-        if owner.is_some_and(|o| o != &stored.user_id) {
-            tracing::warn!(target: "mbr_auth", credential = %id, "assertion with another user's passkey");
-            return Err(AuthError::InvalidCredential.into());
-        }
-        if stored.cloned_at.is_some() {
-            tracing::warn!(target: "mbr_auth", credential = %id, user = %stored.user_id, "assertion with a flagged passkey");
-            return Err(AuthError::InvalidCredential.into());
-        }
+        let stored = self.usable_credential(credential, owner).await?;
         let known: Credential =
             serde_json::from_value(stored.public_key.clone()).map_err(StoreError::serialization)?;
         state.set_allowed_credentials(vec![known.clone()]);
@@ -639,17 +753,52 @@ impl Ceremonies {
             }
             Err(e) => return Err(PasskeyError::from_webauthn(e)),
         };
-        let counter = result.counter();
+        self.record_use(stored, result.counter(), result.backup_state(), now)
+            .await
+    }
+
+    /// The stored credential an assertion claims to be from: known, `owner`'s when given, and
+    /// not flagged as cloned.
+    async fn usable_credential(
+        &self,
+        credential: &PublicKeyCredential,
+        owner: Option<&UserId>,
+    ) -> Result<PasskeyCredential, PasskeyError> {
+        let id = CredentialId::new(credential.raw_id.clone());
+        let Some(stored) = self.store.find_by_credential_id(&id).await? else {
+            tracing::debug!(target: "mbr_auth", credential = %id, "unknown passkey");
+            return Err(AuthError::InvalidCredential.into());
+        };
+        if owner.is_some_and(|o| o != &stored.user_id) {
+            tracing::warn!(target: "mbr_auth", credential = %id, "assertion with another user's passkey");
+            return Err(AuthError::InvalidCredential.into());
+        }
+        if stored.cloned_at.is_some() {
+            tracing::warn!(target: "mbr_auth", credential = %id, user = %stored.user_id, "assertion with a flagged passkey");
+            return Err(AuthError::InvalidCredential.into());
+        }
+        Ok(stored)
+    }
+
+    /// After a verified assertion: refuse and flag a counter that didn't move forward, else
+    /// store it and return the updated credential.
+    async fn record_use(
+        &self,
+        stored: PasskeyCredential,
+        counter: u32,
+        backup_state: bool,
+        now: SystemTime,
+    ) -> Result<PasskeyCredential, PasskeyError> {
         let tracks = stored.counter_supported || stored.sign_count > 0 || counter > 0;
         if tracks && counter <= stored.sign_count {
             return Err(self.flag(&stored, now).await);
         }
         self.store
-            .update_sign_count(&id, counter, result.backup_state(), now)
+            .update_sign_count(&stored.credential_id, counter, backup_state, now)
             .await?;
         Ok(PasskeyCredential {
             sign_count: counter,
-            backup_state: result.backup_state(),
+            backup_state,
             last_used_at: Some(now),
             ..stored
         })
