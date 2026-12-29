@@ -1,4 +1,4 @@
-//! The adapter's only HTTP client: pinned to the issuer's origin, bounded in time and size.
+//! The adapter's only HTTP client: pinned to the issuer's origin and any listed ones, bounded in time and size.
 
 use std::path::Path;
 use std::time::Duration;
@@ -19,8 +19,8 @@ pub const MAX_BODY_BYTES: usize = 1024 * 1024;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum HttpError {
-    /// The URL's origin is not the issuer's.
-    #[error("refusing request to {url}: origin is not the issuer's ({issuer})")]
+    /// The URL's origin is neither the issuer's nor an allowed one.
+    #[error("refusing request to {url}: origin is not the issuer's ({issuer}) or an allowed one")]
     OriginMismatch {
         /// The refused URL, query stripped.
         url: String,
@@ -59,13 +59,16 @@ impl HttpError {
     }
 }
 
-/// `reqwest` under the adapter's policy: [`TIMEOUT`], no redirects, [`MAX_BODY_BYTES`], optional
-/// extra root certificate, and (when locked) a refusal of any URL whose origin differs from the
-/// issuer's.
+/// `reqwest` under the adapter's policy.
+///
+/// [`TIMEOUT`], no redirects, [`MAX_BODY_BYTES`], optional extra root certificate, and (when
+/// locked) a refusal of any URL whose origin is neither the issuer's nor one given to
+/// [`Self::allow_origins`].
 #[derive(Clone, Debug)]
 pub struct OriginLockedClient {
     client: reqwest::Client,
     origin: Option<url::Origin>,
+    allowed: Vec<url::Origin>,
     issuer: String,
 }
 
@@ -103,22 +106,33 @@ impl OriginLockedClient {
         Ok(Self {
             client,
             origin: locked.then(|| issuer.origin()),
+            allowed: Vec::new(),
             issuer: issuer.origin().ascii_serialization(),
         })
     }
 
-    /// Whether requests are pinned to the issuer's origin.
+    /// Also accept these origins while locked.
+    #[must_use]
+    pub fn allow_origins(mut self, origins: impl IntoIterator<Item = url::Origin>) -> Self {
+        self.allowed.extend(origins);
+        self
+    }
+
+    /// Whether requests are pinned to the issuer's and the allowed origins.
     #[must_use]
     pub const fn is_locked(&self) -> bool {
         self.origin.is_some()
     }
 
     fn check(&self, url: &Url) -> Result<(), HttpError> {
+        let target = url.origin();
         match &self.origin {
-            Some(origin) if *origin != url.origin() => Err(HttpError::OriginMismatch {
-                url: without_query(url),
-                issuer: self.issuer.clone(),
-            }),
+            Some(origin) if *origin != target && !self.allowed.contains(&target) => {
+                Err(HttpError::OriginMismatch {
+                    url: without_query(url),
+                    issuer: self.issuer.clone(),
+                })
+            }
             _ => Ok(()),
         }
     }

@@ -1,10 +1,10 @@
 ## Purpose
-OpenID Connect `IdentityProvider` for `mbr-auth-core`: discovery (or manual endpoints), authorization-code + PKCE S256 + state + nonce, ID-token verification through `mbr-auth-jwt`, refresh (ID token or UserInfo), RP-initiated logout, over an `OriginLockedClient` that refuses any URL outside the issuer's origin (1 MiB bodies, 10 s timeout). `OidcConfig::from_env` reads the `OIDC_*` table below; `ClaimsConfig` presets map Keycloak realm or client roles to owner/admin/user.
+OpenID Connect `IdentityProvider` for `mbr-auth-core`: discovery (or manual endpoints), authorization-code + PKCE S256 + state + nonce, ID-token verification through `mbr-auth-jwt`, refresh (ID token or UserInfo), RP-initiated logout, over an `OriginLockedClient` that refuses any URL outside the issuer's origin and `OIDC_ALLOWED_ORIGINS` (1 MiB bodies, 10 s timeout). `OidcConfig::from_env` reads the `OIDC_*` table below; `ClaimsConfig` presets map Keycloak realm or client roles to owner/admin/user.
 
 ## When not to use
 - Do not use for GitHub or Discord; they are OAuth 2.0 without ID tokens (`mbr-auth-oauth`).
 - Do not use for bearer-token resource servers; verify access tokens with `mbr-auth-jwt` directly.
-- Do not turn `origin_locked` off outside tests; a discovery document pointing at another host is then followed.
+- Do not turn `origin_locked` off outside tests; a discovery document pointing at another host is then followed. For an issuer reached at an internal address, list that origin in `OIDC_ALLOWED_ORIGINS`.
 - Do not pass `OIDC_CLIENT_SECRET` to a browser-only client; public clients omit it and rely on PKCE.
 
 ## Features
@@ -25,6 +25,7 @@ OpenID Connect `IdentityProvider` for `mbr-auth-core`: discovery (or manual endp
 | `OIDC_ROLE_REQUIRED` | empty | Values at least one of which must be present, else 403 `not_a_member` |
 | `OIDC_SILENT_REAUTH` | `true` | Try `prompt=none` when a session's refresh fails |
 | `OIDC_ORIGIN_LOCKED` | feature default | Set `false` only in tests |
+| `OIDC_ALLOWED_ORIGINS` | unset | Comma-separated further origins (`http://keycloak:8080`) the token, JWKS and userinfo endpoints may be on; exact, no wildcards. A listed `http` origin gets the client secret and tokens without TLS |
 | `OIDC_LEEWAY_SECS` | `60` | Clock skew, capped at 300 |
 | `OIDC_AUTHORIZATION_URL`, `OIDC_TOKEN_URL`, `OIDC_JWKS_URL`, `OIDC_END_SESSION_URL`, `OIDC_USERINFO_URL` | unset | Skip discovery; the first three together |
 

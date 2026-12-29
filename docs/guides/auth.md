@@ -172,6 +172,24 @@ Both procedures work on any store and take effect on the user's next request.
 `UserId` is `issuer#subject`; find it in `/auth/me` (`userId`) or the `auth_users` table.
 Subscribe to `auth.subscribe()` to forward `SessionEvent`s to audit logs or NATS.
 
+## An issuer at an internal address
+
+When browsers reach the issuer at a public address but your server reaches it at another one,
+such as Keycloak inside the same cluster, set the endpoints and list the internal origin:
+
+```sh
+OIDC_ISSUER=https://id.example.com/realms/main
+OIDC_AUTHORIZATION_URL=https://id.example.com/realms/main/protocol/openid-connect/auth
+OIDC_END_SESSION_URL=https://id.example.com/realms/main/protocol/openid-connect/logout
+OIDC_TOKEN_URL=http://keycloak:8080/realms/main/protocol/openid-connect/token
+OIDC_JWKS_URL=http://keycloak:8080/realms/main/protocol/openid-connect/certs
+OIDC_USERINFO_URL=http://keycloak:8080/realms/main/protocol/openid-connect/userinfo
+OIDC_ALLOWED_ORIGINS=http://keycloak:8080
+```
+
+Tokens must still name the public issuer. Each entry is one exact origin; wildcards are refused.
+The pages the browser visits (authorization and logout) stay `https`.
+
 ## Security defaults
 
 - Session tokens are 256-bit random, stored only as SHA-256; cookies are `__Host-`, `Secure`,
@@ -179,7 +197,8 @@ Subscribe to `auth.subscribe()` to forward `SessionEvent`s to audit logs or NATS
 - `PUBLIC_ORIGIN` must be `https://` outside loopback; the builder refuses otherwise.
 - Login uses PKCE S256, `state` and `nonce`; the callback rejects a mismatch of any of them.
 - ID and access tokens accept RS256 and ES256 only; `alg=none`, HS* and unknown `kid` fail.
-- Provider HTTP clients are origin-locked to the issuer, capped at 1 MiB and 10 s.
+- Provider HTTP clients are origin-locked to the issuer (and `OIDC_ALLOWED_ORIGINS`), capped at
+  1 MiB and 10 s.
 - CSRF is enforced on every mutation under `CsrfLayer`; the anonymous passkey sign-in routes
   are the only exemption.
 - A passkey used while the page sits in another site's frame is refused, for registration,
@@ -195,6 +214,7 @@ Subscribe to `auth.subscribe()` to forward `SessionEvent`s to audit logs or NATS
 |---|---|---|
 | `PASSKEY_DANGER_UV_PREFERRED=true` / `danger_user_verification_preferred(true)` | `mbr-auth-passkeys` | A passkey on an unlocked security key signs in without PIN or biometric. Possession becomes the only factor. Only for kiosks that cannot verify users. |
 | `OIDC_ORIGIN_LOCKED=false` | `mbr-auth-oidc` | Discovery documents may point the client at another host, which then receives the client secret and code. Tests only. |
+| `OIDC_ALLOWED_ORIGINS` with an `http://` entry | `mbr-auth-oidc` | The client secret, code and tokens cross that network without TLS. Only for a private network you trust. |
 | `CsrfConfig::require_token(false)` (default) | `mbr-auth-core` | Mutations are accepted on `Origin` / `Sec-Fetch-Site` alone; `require_token(true)` demands the header on every mutation. |
 | `OptionalUser` | `mbr-auth-axum` | The route is public; it only learns who is calling when a cookie is present. |
 | `connect_skip_migrations` | store crates | The schema is someone else's responsibility; a missing migration surfaces as a query error at runtime. |
