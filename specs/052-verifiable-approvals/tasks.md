@@ -7,4 +7,4 @@
 - [x] T005 `signed_approval_start` and `signed_approval_finish`
 - [x] T006 Dependency check in `make deps-check`
 - [x] T007 READMEs, `llms.md`, guides, changelog
-- [ ] T008 Targeted checks, then `make check` once
+- [x] T008 Targeted checks, then `make check` once
