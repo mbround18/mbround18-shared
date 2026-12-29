@@ -65,8 +65,10 @@ pub struct OidcConfig {
     pub endpoints: Endpoints,
     /// Send `prompt=none` when the pending login's `return_to` carries `silent=1`.
     pub silent_reauth: bool,
-    /// Refuse HTTP requests to any origin but the issuer's.
+    /// Refuse HTTP requests to any origin but the issuer's and [`Self::allowed_origins`].
     pub origin_locked: bool,
+    /// Further origins the token, JWKS and `UserInfo` endpoints may be on, `http` ones included.
+    pub allowed_origins: Vec<Url>,
     /// Clock leeway for `exp`/`iat`/`nbf`.
     pub leeway: Duration,
     /// Keep `email` only when the verified ID token says `email_verified: true` (Google).
@@ -91,6 +93,7 @@ impl OidcConfig {
             endpoints: Endpoints::Discover,
             silent_reauth: false,
             origin_locked: cfg!(feature = "origin-locked"),
+            allowed_origins: Vec::new(),
             leeway: DEFAULT_LEEWAY,
             require_verified_email: false,
             allowed_hosted_domains: Vec::new(),
@@ -112,7 +115,7 @@ impl OidcConfig {
     /// (`keycloak` | `generic` | `keycloak-client` | `google`), `_ALLOWED_DOMAINS` (`hd` allow-list),
     /// `_REQUIRE_VERIFIED_EMAIL` (default true for `google`), `_ROLES_CLAIM`, `_ROLE_OWNER`, `_ROLE_ADMIN`,
     /// `_ROLE_USER`, `_ROLE_REQUIRED`, `_MEMBERSHIP_CLIENTS` (comma lists), `_SILENT_REAUTH`, `_ORIGIN_LOCKED`,
-    /// `_LEEWAY_SECS`, and for issuers without discovery `_AUTHORIZATION_URL`, `_TOKEN_URL`,
+    /// `_ALLOWED_ORIGINS` (comma list), `_LEEWAY_SECS`, and for issuers without discovery `_AUTHORIZATION_URL`, `_TOKEN_URL`,
     /// `_JWKS_URL`, `_END_SESSION_URL`, `_USERINFO_URL`.
     ///
     /// # Errors
@@ -174,6 +177,21 @@ impl OidcConfig {
         }
         if let Some(v) = env.bool("ORIGIN_LOCKED")? {
             b.origin_locked = v;
+        }
+        if let Some(list) = env.string("ALLOWED_ORIGINS") {
+            b.allowed_origins = list
+                .split(',')
+                .enumerate()
+                .map(|(i, raw)| {
+                    let invalid = |reason: &str| {
+                        env.invalid("ALLOWED_ORIGINS", &format!("entry {} {reason}", i + 1))
+                    };
+                    let url = Url::parse(raw.trim())
+                        .map_err(|_| invalid("is not an origin like https://host:port"))?;
+                    require_origin(&url).map_err(invalid)?;
+                    Ok(url)
+                })
+                .collect::<Result<_, OidcError>>()?;
         }
         if let Some(secs) = env.string("LEEWAY_SECS") {
             let secs: u64 = secs
@@ -262,6 +280,7 @@ pub struct OidcConfigBuilder {
     endpoints: Endpoints,
     silent_reauth: bool,
     origin_locked: bool,
+    allowed_origins: Vec<Url>,
     leeway: Duration,
     require_verified_email: bool,
     allowed_hosted_domains: Vec<String>,
@@ -340,10 +359,19 @@ impl OidcConfigBuilder {
         self
     }
 
-    /// Lock HTTP requests to the issuer's origin.
+    /// Lock HTTP requests to the issuer's origin and [`Self::allowed_origins`].
     #[must_use]
     pub const fn origin_locked(mut self, on: bool) -> Self {
         self.origin_locked = on;
+        self
+    }
+
+    /// Further origins the token, JWKS and `UserInfo` endpoints may be on, such as the issuer's
+    /// address inside a cluster. A listed `http` origin may be used without TLS, so the client
+    /// secret and tokens cross that network in the clear.
+    #[must_use]
+    pub fn allowed_origins(mut self, origins: impl IntoIterator<Item = Url>) -> Self {
+        self.allowed_origins = origins.into_iter().collect();
         self
     }
 
@@ -379,7 +407,8 @@ impl OidcConfigBuilder {
     ///
     /// # Errors
     /// [`OidcError::Config`] when the issuer is not `https` (and not loopback), the redirect URL is
-    /// missing, `client_id` or a scope is empty, or `openid` is not among the scopes.
+    /// missing, `client_id` or a scope is empty, `openid` is not among the scopes, or an allowed
+    /// origin is more or less than one exact origin.
     pub fn finish(self) -> Result<OidcConfig, OidcError> {
         require_https(&self.issuer, "issuer")?;
         let redirect_url = self
@@ -401,6 +430,10 @@ impl OidcConfigBuilder {
         if !self.scopes.iter().any(|s| s == "openid") {
             return Err(OidcError::Config("scopes must include `openid`".into()));
         }
+        for origin in &self.allowed_origins {
+            require_origin(origin)
+                .map_err(|e| OidcError::Config(format!("allowed origins: an entry {e}")))?;
+        }
         if let Endpoints::Manual {
             authorization,
             token,
@@ -409,14 +442,22 @@ impl OidcConfigBuilder {
             userinfo,
         } = &self.endpoints
         {
+            // The browser goes to these two, so a listed origin doesn't excuse them from https.
             require_https(authorization, "authorization endpoint")?;
-            require_https(token, "token endpoint")?;
-            require_https(jwks, "jwks uri")?;
+            if let Some(url) = end_session {
+                require_https(url, "end_session endpoint")?;
+            }
             for (url, what) in [
-                (end_session, "end_session endpoint"),
-                (userinfo, "userinfo endpoint"),
+                (Some(token), "token endpoint"),
+                (Some(jwks), "jwks uri"),
+                (userinfo.as_ref(), "userinfo endpoint"),
             ] {
-                if let Some(url) = url {
+                if let Some(url) = url
+                    && !self
+                        .allowed_origins
+                        .iter()
+                        .any(|o| o.origin() == url.origin())
+                {
                     require_https(url, what)?;
                 }
             }
@@ -432,6 +473,7 @@ impl OidcConfigBuilder {
             endpoints: self.endpoints,
             silent_reauth: self.silent_reauth,
             origin_locked: self.origin_locked,
+            allowed_origins: self.allowed_origins,
             leeway: self.leeway,
             require_verified_email: self.require_verified_email,
             allowed_hosted_domains: self.allowed_hosted_domains,
@@ -500,6 +542,25 @@ pub(crate) fn is_loopback(url: &Url) -> bool {
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
         None => false,
     }
+}
+
+/// One exact `http(s)` origin. The error never quotes the entry, which may hold a password.
+fn require_origin(url: &Url) -> Result<(), &'static str> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("must start with http:// or https://");
+    }
+    if url.host_str().is_none_or(|h| h.contains('*')) {
+        return Err("must name one host, without wildcards");
+    }
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("must be only a scheme, host and port");
+    }
+    Ok(())
 }
 
 fn require_https(url: &Url, what: &str) -> Result<(), OidcError> {

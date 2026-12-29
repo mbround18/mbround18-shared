@@ -54,7 +54,8 @@ impl OidcProvider {
     /// [`OidcError::Config`] for a bad CA file or leeway; [`OidcError::Discovery`] when the
     /// discovery document cannot be fetched, parsed, or names another issuer.
     pub async fn discover(cfg: OidcConfig, clock: Arc<dyn Clock>) -> Result<Self, OidcError> {
-        let http = OriginLockedClient::new(&cfg.issuer, cfg.ca_file.as_deref(), cfg.origin_locked)?;
+        let http = OriginLockedClient::new(&cfg.issuer, cfg.ca_file.as_deref(), cfg.origin_locked)?
+            .allow_origins(cfg.allowed_origins.iter().map(url::Url::origin));
         let metadata = ProviderMetadata::resolve(&cfg, &http).await?;
         let issuer = cfg.issuer_str().to_owned();
         let cache = Arc::new(JwksCache::new(
