@@ -8,4 +8,4 @@
 - [x] T006 `mbr-auth-native`
 - [x] T007 Dependency check in `make deps-check`
 - [x] T008 README, `llms.md`, guide, changelog
-- [ ] T009 Targeted checks, then `make check` once
+- [x] T009 Targeted checks, then `make check` once
