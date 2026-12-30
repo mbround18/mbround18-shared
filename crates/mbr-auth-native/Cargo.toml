@@ -1,0 +1,44 @@
+[package]
+name = "mbr-auth-native"
+description = "Sign a person in to an mbr-auth-server host from a program on their own computer, and share the tokens between programs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["oauth", "pkce", "cli", "mcp", "auth"]
+categories = ["authentication", "command-line-interface"]
+
+[features]
+default = []
+
+[dependencies]
+base64 = { workspace = true }
+futures = { workspace = true }
+hex = { workspace = true }
+mbr-auth-core = { workspace = true }
+mbr-testkit = { workspace = true }
+reqwest = { workspace = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "net"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+mbr-auth-server = { workspace = true, features = ["axum", "mem"] }
+tokio = { workspace = true, features = ["process", "test-util"] }
+tracing-subscriber = { workspace = true }
+wiremock = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

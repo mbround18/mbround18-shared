@@ -5551,6 +5551,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbr-auth-native"
+version = "0.6.7"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "futures",
+ "hex",
+ "mbr-auth-core",
+ "mbr-auth-server",
+ "mbr-testkit",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "wiremock",
+]
+
+[[package]]
 name = "mbr-auth-oauth"
 version = "0.6.7"
 dependencies = [

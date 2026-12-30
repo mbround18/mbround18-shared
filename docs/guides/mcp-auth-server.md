@@ -14,6 +14,9 @@ This guide covers:
 The crate's [README](../../crates/mbr-auth-server/README.md) has both wiring paths as code that
 compiles.
 
+To write a client of your own that runs on the person's computer, use `mbr-auth-native`; see
+[native-sign-in.md](native-sign-in.md).
+
 ## How a client gets in
 
 1. The client calls your MCP endpoint without a token and gets `401` with a
