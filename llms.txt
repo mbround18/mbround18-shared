@@ -14,6 +14,7 @@ Each linked `llms.md` has the same sections: Purpose, When not to use, Features,
 - [mbr-auth-core](crates/mbr-auth-core/llms.md): Transport-agnostic authentication core. Features: `mem`.
 - [mbr-auth-jwt](crates/mbr-auth-jwt/llms.md): JWT verification for ID tokens and OAuth access tokens against a JWKS with cached rotation. Features: `reqwest`.
 - [mbr-auth-macros](crates/mbr-auth-macros/llms.md): Proc-macro crate behind `#[auth_providers]` and the `#[require_*]` route macros.
+- [mbr-auth-native](crates/mbr-auth-native/llms.md): Sign a person in to an `mbr-auth-server` host from a program on their own computer, with no secret in the program.
 - [mbr-auth-oauth](crates/mbr-auth-oauth/llms.md): OAuth 2.0 social-login `IdentityProvider`s for `mbr-auth-core`. Features: `discord`, `github`.
 - [mbr-auth-oidc](crates/mbr-auth-oidc/llms.md): OpenID Connect `IdentityProvider` for `mbr-auth-core`. Features: `origin-locked`.
 - [mbr-auth-passkeys](crates/mbr-auth-passkeys/llms.md): WebAuthn / passkey ceremonies over the `mbr-auth-core` store ports.

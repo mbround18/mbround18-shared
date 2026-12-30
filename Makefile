@@ -270,6 +270,11 @@ deps-check: ## Non-Postgres storage crates carry no sqlx/tokio-postgres; storage
 			| grep -E '^(mbr-auth-core|mbr-config|mbr-testkit|tokio|axum|sqlx) '; then \
 		echo "deps-check: mbr-auth-passkeys-verify pulls the crates above" >&2; exit 1; \
 	fi
+	@# 054: a program that signs in doesn't compile the server or a web framework.
+	@if cargo tree --locked -p mbr-auth-native --all-features -e normal,build --prefix none \
+			| grep -E '^(mbr-auth-server|axum|sqlx) '; then \
+		echo "deps-check: mbr-auth-native pulls the crates above" >&2; exit 1; \
+	fi
 	@echo "deps-check: ok"
 
 schema-check: ## Fail if packages/contracts/schema.graphql drifted from the example service's schema

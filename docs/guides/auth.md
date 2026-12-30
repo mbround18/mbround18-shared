@@ -27,6 +27,9 @@ claim values; an empty `USER` list makes every member a user, a non-empty one re
 `*_ROLE_REQUIRED` turns "no mapped role" into 403 `not_a_member`. The most privileged role is
 first in `identity.roles` and in `/auth/me`.
 
+A program on the person's own computer, such as a command-line tool, signs in to an
+`mbr-auth-server` host with `mbr-auth-native`; see [native-sign-in.md](native-sign-in.md).
+
 ## Choose a store
 
 | Store | Crate | Replicas | Needs |
