@@ -36,7 +36,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@urql/core": "^6.0.4",
-    "graphql": "^17.1.0",
+    "graphql": "^17.2.0",
     "jsdom": "^31.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

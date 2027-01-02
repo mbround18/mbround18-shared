@@ -28,12 +28,12 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.3.0",
-    "graphql": "^17.1.0"
+    "graphql": "^17.2.0"
   },
   "devDependencies": {
-    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/cli": "^8.0.1",
     "@graphql-codegen/typed-document-node": "^8.0.0",
-    "@graphql-codegen/typescript": "^7.0.2",
+    "@graphql-codegen/typescript": "^7.0.3",
     "@graphql-codegen/typescript-operations": "^7.0.5"
   }
 }
