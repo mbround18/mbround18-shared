@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.3.0",
-    "graphql": "^17.1.0"
+    "graphql": "^17.2.0"
   },
   "peerDependencies": {
     "@urql/core": "^6.0.4",
